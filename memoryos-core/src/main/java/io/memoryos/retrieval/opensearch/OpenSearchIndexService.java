@@ -29,6 +29,7 @@ import io.memoryos.retrieval.embedding.ValidatedEmbeddingService;
 import io.memoryos.retrieval.settings.SearchGeneration;
 import io.memoryos.retrieval.settings.SearchGenerations;
 import io.memoryos.usage.AiUsageFlow;
+import java.text.Normalizer;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -540,12 +541,39 @@ public class OpenSearchIndexService implements SearchIndex {
 
     private Object hybridQuery(String query, float[] vector, List<Object> filters, double minimumSemanticScore) {
         Object filter = Map.of("bool", Map.of("filter", filters));
-        Object keyword = Map.of("bool", Map.of("filter", filters, "must", List.of(Map.of("multi_match", Map.of(
-                "query", query, "fields", List.of("title^2", "title.folded^2", "content", "content.folded"))))));
+        Object keyword = keywordQuery(query, filters);
         Object semantic = Map.of("knn", Map.of("vector", Map.of(
                 "vector", vector, "min_score", minimumSemanticScore,
                 "method_parameters", Map.of("ef_search", properties.candidateLimit()), "filter", filter)));
         return Map.of("hybrid", Map.of("pagination_depth", properties.candidateLimit(), "queries", List.of(keyword, semantic)));
+    }
+
+    /**
+     * The BM25 branch. The title counts only a little more than the body, so a title that holds the question's
+     * words does not outrank a passage that answers it. A chunk holding the question as one phrase scores above
+     * one holding its words apart, by the phrase's own BM25 score at the default boost; the phrase clause is a {@code should} beside the {@code must}, so it adds score
+     * and never removes a match. A question typed with Vietnamese diacritics halves the accent-folded fields, so
+     * "bán" ranks a chunk holding "bán" above one holding "bạn"; a question typed without them keeps the folded
+     * fields whole, because the reader may have meant any accented word.
+     */
+    static Object keywordQuery(String query, List<Object> filters) {
+        boolean accented = hasVietnameseDiacritic(query);
+        List<String> fields = accented
+                ? List.of("title^1.1", "title.folded^0.55", "content", "content.folded^0.5")
+                : List.of("title^1.1", "title.folded^1.1", "content", "content.folded");
+        return Map.of("bool", Map.of("filter", filters,
+                "must", List.of(Map.of("multi_match", Map.of("query", query, "fields", fields))),
+                "should", List.of(Map.of("match_phrase", Map.of("content", query)))));
+    }
+
+    /** Whether the text carries a diacritic: a combining mark once decomposed, or the letter đ, which has none. */
+    static boolean hasVietnameseDiacritic(String text) {
+        if (text.indexOf('đ') >= 0 || text.indexOf('Đ') >= 0) return true;
+        String decomposed = Normalizer.normalize(text, Normalizer.Form.NFD);
+        for (int index = 0; index < decomposed.length(); index++) {
+            if (Character.getType(decomposed.charAt(index)) == Character.NON_SPACING_MARK) return true;
+        }
+        return false;
     }
 
     /** Bounded metadata and ordinal-window query; no embedding or PostgreSQL content load. */
