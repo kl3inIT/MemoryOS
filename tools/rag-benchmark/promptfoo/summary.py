@@ -185,18 +185,26 @@ def agreement(rows: list[Row]) -> list[str]:
     return lines
 
 
-def paired(rows: list[Row], against: list[Row]) -> list[str]:
-    """Run minus `against` on the rows both completed, per metric, clustered by question."""
+def paired(rows: list[Row], against: list[Row], strata: list[str] = ()) -> list[str]:
+    """Run minus `against` on the rows both completed, per metric, clustered by question, over all rows
+    and within each stratum (the same question draws for both runs, so the difference is paired)."""
     other = {(r["id"], r["role"]): r for r in against}
-    lines = ["| Metric | Difference |", "| --- | --- |"]
+    lines = [
+        "| Metric | All | " + " | ".join(strata) + " |",
+        "| --- | --- |" + " --- |" * len(strata),
+    ]
+    subsets = [rows] + [[r for r in rows if f"{r[k]}" == v] for k, v in _strata(list(strata))]
     for metric in sorted({m for r in rows for m in r["scores"]}):
-        clusters: dict[str, list[float]] = defaultdict(list)
-        for row in rows:
-            twin = other.get((row["id"], row["role"]))
-            if twin and metric in row["scores"] and metric in twin["scores"]:
-                clusters[str(row["id"])].append(row["scores"][metric] - twin["scores"][metric])
-        n = sum(len(v) for v in clusters.values())
-        lines.append(f"| {metric} | {fmt(*bootstrap(clusters, mean), n)} |")
+        cells = []
+        for subset in subsets:
+            clusters: dict[str, list[float]] = defaultdict(list)
+            for row in subset:
+                twin = other.get((row["id"], row["role"]))
+                if twin and metric in row["scores"] and metric in twin["scores"]:
+                    clusters[str(row["id"])].append(row["scores"][metric] - twin["scores"][metric])
+            n = sum(len(v) for v in clusters.values())
+            cells.append(fmt(*bootstrap(clusters, mean), n))
+        lines.append(f"| {metric} | " + " | ".join(cells) + " |")
     return lines
 
 
@@ -241,7 +249,7 @@ def main() -> None:
     out += [""] + agreement(rows)
     if args.against:
         against = merged([load(path, layers) for path in args.against])
-        out += ["", f"Paired against {args.against[0].name}:", ""] + paired(rows, against)
+        out += ["", f"Paired against {args.against[0].name}:", ""] + paired(rows, against, strata)
     print("\n".join(out))
 
 

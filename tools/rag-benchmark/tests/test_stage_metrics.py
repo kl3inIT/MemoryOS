@@ -146,3 +146,18 @@ def test_retrieval_tests_cover_the_questions_exec_must_answer_or_follow() -> Non
     tests = build_config.retrieval_tests(None)
     assert len(tests) == 97
     assert all(json.loads(t["vars"]["gold"]) for t in tests)
+
+
+def test_paired_difference_is_reported_within_each_stratum() -> None:
+    def row(question: str, layer: str, score: float) -> dict:
+        return {"id": question, "role": "exec", "layer": layer, "scores": {"recall": score}}
+
+    run = [row("q1", "mixed", 1.0), row("q2", "mixed", 1.0), row("q3", "text", 0.0)]
+    against = [row("q1", "mixed", 0.0), row("q2", "mixed", 1.0), row("q3", "text", 0.0)]
+
+    lines = summary.paired(run, against, ["layer=mixed", "layer=text"])
+
+    assert lines[0] == "| Metric | All | layer=mixed | layer=text |"
+    # All: (1 + 0 + 0) / 3; mixed: (1 + 0) / 2; text: 0.
+    assert lines[2].startswith("| recall | 33.3% [")
+    assert "| 50.0% [0.0, 100.0] (n=2) | 0.0% [0.0, 0.0] (n=1) |" in lines[2]
