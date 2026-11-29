@@ -1544,8 +1544,9 @@ test("marks the question and its sentence inside a PDF's cited region, and fills
   await expect(best.getByText("Exact match")).toBeVisible();
   await expect(best.getByText("Page 3")).toBeVisible();
   await expect(best.locator('mark[data-mark="phrase"]')).toHaveText("leave policy");
+  // The second holds none of the words, but the title ("Leave handbook") holds one: it says so.
   const related = page.getByRole("button", { name: `Open related match 2 in ${title}` });
-  await expect(related.getByRole("img", { name: "Related in meaning" })).toBeVisible();
+  await expect(related.getByRole("img", { name: "Title match" })).toBeVisible();
   await expect(related.locator("mark")).toHaveCount(0);
 
   await best.click();
@@ -1574,5 +1575,5 @@ test("marks the question and its sentence inside a PDF's cited region, and fills
   await expect(mark).toHaveCount(0);
   const rail = dialog.getByRole("complementary");
   await expect(rail.getByText("Exact match")).toBeVisible();
-  await expect(rail.getByText("Related in meaning")).toBeVisible();
+  await expect(rail.getByText("Title match")).toBeVisible();
 });
