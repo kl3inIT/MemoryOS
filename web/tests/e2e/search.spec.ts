@@ -12,12 +12,12 @@ const documentId = "73835d74-d386-4b4e-b392-ad7f81e3b55a";
 const generation = "6b780b3a-de22-4307-ace9-6c2f44e22fc1";
 const passage = {
   ordinal: 2,
-  content: "Mỗi nhân viên có 12 ngày nghỉ phép. <script>alert('x')</script>",
+  content: "Mỗi nhân viên có 12 ngày nghỉ phép.",
   provenanceJson: "[]",
 };
 const nextPassage = {
   ordinal: 3,
-  content: "Đăng ký nghỉ với quản lý trước ba ngày.",
+  content: "Đăng ký nghỉ với quản lý trước ba ngày. <script>alert('x')</script>",
   provenanceJson: "[]",
 };
 const sections = [
@@ -27,6 +27,8 @@ const sections = [
     matchingOrdinal: 3,
     score: 0.8,
     content: `Title: HR-2026 Quy định nghỉ phép\n${"Thông tin nội bộ và hướng dẫn thực hiện. ".repeat(12)}${passage.content}\n${nextPassage.content}`,
+    // The card describes the chunk that matched, the one the original marks: ordinal 3.
+    matchingContent: `Title: HR-2026 Quy định nghỉ phép\n${nextPassage.content}`,
     provenance: [
       { ordinal: 2, provenanceJson: "[]" },
       { ordinal: 3, provenanceJson: "[]" },
@@ -38,6 +40,7 @@ const sections = [
     matchingOrdinal: 40,
     score: 0.7,
     content: "Ngày phép còn lại được đối soát cuối năm.",
+    matchingContent: "Ngày phép còn lại được đối soát cuối năm.",
     provenance: [{ ordinal: 40, provenanceJson: "[]" }],
   },
 ];
@@ -233,6 +236,7 @@ test("picks a range of update days on the calendar beside the presets", async ({
         matchingOrdinal: 0,
         score: 0.8,
         content: "Doanh thu quý III tăng 12% so với cùng kỳ, chủ yếu nhờ mảng logistics.",
+        matchingContent: "Doanh thu quý III tăng 12% so với cùng kỳ, chủ yếu nhờ mảng logistics.",
         provenance: [{ ordinal: 0, provenanceJson: "[]" }],
       },
     ],
@@ -518,6 +522,8 @@ test("shows source type, provider and authors, links to Google Drive and outline
                 ...sections[0],
                 content:
                   "Bảng theo dõi ngày phép 2026: Alice còn 8 ngày nghỉ phép, Bình còn 5 ngày, Chi đã dùng hết.",
+                matchingContent:
+                  "Bảng theo dõi ngày phép 2026: Alice còn 8 ngày nghỉ phép, Bình còn 5 ngày, Chi đã dùng hết.",
                 provenance: [{ ordinal: 2, provenanceJson: '[{"sheetName":"2026"}]' }],
               },
             ],
@@ -536,6 +542,8 @@ test("shows source type, provider and authors, links to Google Drive and outline
               {
                 ...sections[0],
                 content:
+                  "Quy trình nghỉ phép: gửi đơn trên cổng nội bộ, quản lý duyệt trong hai ngày làm việc.",
+                matchingContent:
                   "Quy trình nghỉ phép: gửi đơn trên cổng nội bộ, quản lý duyệt trong hai ngày làm việc.",
                 provenance: [{ ordinal: 2, provenanceJson: "[]" }],
               },
@@ -1077,7 +1085,12 @@ test("marks the question in its line on a picture, over the citation's lines in 
             updatedAt: "2026-09-08T00:00:00Z",
             score: 0.8,
             sections: [
-              { ...sections[0], matchingOrdinal: 2, provenance: [{ ordinal: 2, provenanceJson }] },
+              {
+                ...sections[0],
+                matchingOrdinal: 2,
+                matchingContent: `Title: HR-2026 Quy định nghỉ phép\n${passage.content}`,
+                provenance: [{ ordinal: 2, provenanceJson }],
+              },
             ],
             sourceTypes: ["FILE"],
             authors: [],
@@ -1207,7 +1220,12 @@ test("marks the question in its line on a scanned PDF page, the other block in t
             updatedAt: "2026-09-08T00:00:00Z",
             score: 0.8,
             sections: [
-              { ...sections[0], matchingOrdinal: 2, provenance: [{ ordinal: 2, provenanceJson }] },
+              {
+                ...sections[0],
+                matchingOrdinal: 2,
+                matchingContent: `Title: HR-2026 Quy định nghỉ phép\n${passage.content}`,
+                provenance: [{ ordinal: 2, provenanceJson }],
+              },
             ],
             sourceTypes: ["FILE"],
             authors: [],
@@ -1318,6 +1336,7 @@ function matchedPassages(
           matchingOrdinal: index * 10,
           score: 0.9 - index * 0.05,
           content: match.content,
+          matchingContent: match.content,
           provenance: [{ ordinal: index * 10, provenanceJson: match.provenanceJson }],
         })),
         sourceTypes: ["FILE"],

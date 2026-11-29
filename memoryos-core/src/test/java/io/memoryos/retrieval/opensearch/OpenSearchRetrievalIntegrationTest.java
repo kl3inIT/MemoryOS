@@ -359,6 +359,51 @@ class OpenSearchRetrievalIntegrationTest {
     }
 
     @Test
+    void aQuestionNamingTheDocumentRanksThePassageThatHoldsItAboveATableRowThatOnlyRepeatsTheTitle() throws Exception {
+        var config = new SearchInfrastructureConfiguration();
+        var properties = new SearchProperties(new URI("http", null, OPENSEARCH.getHost(), OPENSEARCH.getMappedPort(9200), null, null, null),
+                "", "", "", "https://api.openai.com/v1", "text-embedding-3-large", 3072, 32, 2, Duration.ofSeconds(10), 2, 50, .5,
+                .70, Duration.ofSeconds(30), "memoryos-body", 0, "", "");
+        var mapper = new ObjectMapper();
+        var model = mock(EmbeddingModel.class);
+        // Every passage and the question share one vector, so the words alone order them.
+        when(model.call(any())).thenAnswer(invocation -> {
+            EmbeddingRequest request = invocation.getArgument(0);
+            var values = new ArrayList<Embedding>();
+            for (int i = 0; i < request.getInstructions().size(); i++) {
+                float[] vector = new float[3072];
+                vector[0] = 1;
+                values.add(new Embedding(vector, i));
+            }
+            return new EmbeddingResponse(values, new EmbeddingResponseMetadata("text-embedding-3-large", new EmptyUsage()));
+        });
+        try (var transport = config.searchTransport(properties)) {
+            var gateway = new OpenSearchGateway(config.searchClient(transport), mapper);
+            var sourceSearch = mock(SourceSearchService.class);
+            when(sourceSearch.indexMetadata(any(), any(), any())).thenReturn(List.of());
+            when(sourceSearch.indexAccess(any(), any(DocumentId.class))).thenReturn(new DocumentAccess(true, Set.of()));
+            var index = new OpenSearchIndexService(gateway, generations(properties, new ValidatedEmbeddingService(model, properties.model(), 3072, 32, 2)),
+                    properties, mapper, mock(DocumentChunkPort.class), sourceSearch, timings());
+            var tenant = new TenantId(UUID.randomUUID());
+            String title = "Báo cáo tài chính năm 2023.pdf";
+            String header = "Title: " + title + "\nSection: BÁO CÁO KIỂM TOÁN ĐỘC LẬP\n";
+            String row = header + "TÀI SẢN: Nguyên giá\nMã số: 228\nSố cuối năm: 799.759.838";
+            String audit = header + "Chúng tôi đã kiểm toán báo cáo tài chính kèm theo của Công ty, được lập ngày 29 tháng 3 năm"
+                    + " 2024, gồm Bảng cân đối kế toán tại ngày 31 tháng 12 năm 2023, Báo cáo kết quả hoạt động kinh doanh,"
+                    + " Báo cáo lưu chuyển tiền tệ và Bản thuyết minh báo cáo tài chính cho năm tài chính kết thúc cùng ngày.";
+            var report = new DocumentChunkSet(tenant, new DocumentId(UUID.randomUUID()), UUID.randomUUID(), title, "application/pdf",
+                    Instant.now(), List.of(new DocumentChunk(0, row, List.of(), 0, 0, "[]", Sha256.hex(row), 40),
+                    new DocumentChunk(1, audit, List.of(), 1, 0, "[]", Sha256.hex(audit), 90)));
+            index.index(report);
+
+            var hits = index.search(tenant, "Báo cáo tài chính", List.of(), null, Set.of());
+            assertEquals(1, hits.getFirst().ordinal(), "the passage holding the question outranks a row that only repeats the title");
+            // Content keeps the header the passage was embedded and is shown with; only matching leaves it out.
+            assertTrue(hits.stream().allMatch(hit -> hit.content().startsWith("Title: ")));
+        }
+    }
+
+    @Test
     void anIndexThatDisagreesWithItsGenerationFailsLoudlyAndAnIndexFromBeforeGenerationsIsRecordedOnce() throws Exception {
         var config = new SearchInfrastructureConfiguration();
         var properties = new SearchProperties(new URI("http", null, OPENSEARCH.getHost(), OPENSEARCH.getMappedPort(9200), null, null, null),

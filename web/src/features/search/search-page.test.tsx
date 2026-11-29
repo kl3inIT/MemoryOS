@@ -421,6 +421,7 @@ describe("SearchPage", () => {
                 matchingOrdinal: 2,
                 score: 0.8,
                 content: "Nhân viên có 12 ngày nghỉ phép.",
+                matchingContent: "Nhân viên có 12 ngày nghỉ phép.",
                 provenance: [],
               },
             ],

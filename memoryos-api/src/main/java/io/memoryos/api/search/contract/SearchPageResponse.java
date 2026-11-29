@@ -60,10 +60,13 @@ public record SearchPageResponse(
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int matchingOrdinal,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) double score,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String content,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED,
+                    description = "The matching chunk alone, header included")
+            String matchingContent,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<ChunkProvenance> provenance) {
         private static Section from(SearchPage.Section section) {
             return new Section(section.startOrdinal(), section.endOrdinal(), section.matchingOrdinal(), section.score(),
-                    section.content(), section.provenance().stream()
+                    section.content(), section.matchingContent(), section.provenance().stream()
                             .map(value -> new ChunkProvenance(value.ordinal(), value.provenanceJson())).toList());
         }
     }

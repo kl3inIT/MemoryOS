@@ -200,7 +200,7 @@ public class DocumentSearchService {
         String content = chunks.getFirst().content() + chunks.stream().skip(1)
                 .map(hit -> "\n" + DocumentChunk.body(hit.content())).collect(Collectors.joining());
         return new SearchPage.Section(chunks.getFirst().ordinal(), chunks.getLast().ordinal(), best.ordinal(),
-                best.score(), content,
+                best.score(), content, best.content(),
                 chunks.stream().map(hit -> new SearchPage.ChunkProvenance(hit.ordinal(), hit.provenanceJson())).toList());
     }
 

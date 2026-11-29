@@ -288,7 +288,7 @@ class McpEndpointIntegrationTest {
         UUID document = UUID.randomUUID();
         when(documents.search(any(), any())).thenReturn(new SearchPage(List.of(new SearchPage.Result(document,
                 UUID.randomUUID(), "Leave policy", "text/plain", Instant.parse("2026-09-30T00:00:00Z"), 1.0,
-                List.of(new SearchPage.Section(0, 0, 0, 1.0, "Annual leave is 12 days.", List.of()))))
+                List.of(new SearchPage.Section(0, 0, 0, 1.0, "Annual leave is 12 days.", "Annual leave is 12 days.", List.of()))))
                 , 0, false, 1, 50, new SearchPage.SourceFacets(1, List.of())));
 
         var result = json(post(endpointToken(), call("search", Map.of("query", "leave")), "2025-11-25").body())

@@ -111,18 +111,31 @@ describe("sectionMatchKind", () => {
     expect(sectionMatchKind("Vắng mặt có lý do.", "a.pdf", "nghỉ phép")).toBe("none");
     expect(sectionMatchKind("Được nghỉ phép.", "a.pdf", "nghỉ phép")).toBe("exact");
   });
+
+  it("finds no match in a table row whose header alone repeats a question that names the document", () => {
+    // The 2023 statements on staging: every chunk led by the title and an auditor's heading trail, the matching
+    // one a balance-sheet row. Read with its header the row matched the whole question and was labelled exact.
+    const row =
+      "Title: Báo cáo tài chính năm 2023.pdf\nSection: BÁO CÁO KIỂM TOÁN ĐỘC LẬP\nChỉ tiêu: Nguyên giá\nMã số: 228";
+    expect(sectionMatchKind(row, "Báo cáo tài chính năm 2023.pdf", "Báo cáo tài chính")).toBe(
+      "none",
+    );
+  });
 });
 
 describe("sectionPlace", () => {
+  /** A section of chunks 1 and 2 whose chunk 2 matched; `matchingContent` is that chunk's own text. */
   const section = (
     provenance: Array<{ ordinal: number; provenanceJson: string }>,
-    content = "",
+    matchingContent = "",
+    content = matchingContent,
   ) => ({
     startOrdinal: 1,
     endOrdinal: 2,
     matchingOrdinal: 2,
     score: 0.9,
     content,
+    matchingContent,
     provenance,
   });
 
@@ -133,19 +146,18 @@ describe("sectionPlace", () => {
           { ordinal: 1, provenanceJson: '[{"page_no":1}]' },
           { ordinal: 2, provenanceJson: '[{"page_no":3}]' },
         ],
-        "Title: a.pdf\nSection: Chương 2 > Điều 3\nPhạm vi.\nTitle: a.pdf\nSection: Chương 2 > Điều 4. Nghỉ phép năm\nĐược nghỉ phép.",
+        "Title: a.pdf\nSection: Chương 2 > Điều 4. Nghỉ phép năm\nĐược nghỉ phép.",
+        // The section keeps only its first chunk's header, so it says nothing of the second chunk's heading.
+        "Title: a.pdf\nSection: Chương 2 > Điều 3\nPhạm vi.\nĐược nghỉ phép.",
       ),
     );
     // The second chunk matched: its heading, not the first chunk's.
     expect(place).toEqual({ page: 3, sheet: undefined, heading: "Điều 4. Nghỉ phép năm" });
   });
 
-  it("names no heading when the section does not split into one part a chunk", () => {
+  it("names no heading for a matching chunk read under none", () => {
     const place = sectionPlace(
-      section(
-        [{ ordinal: 2, provenanceJson: '[{"page_no":3}]' }],
-        "Title: a.pdf\nSection: Điều 3\nPhạm vi và được nghỉ phép.",
-      ),
+      section([{ ordinal: 2, provenanceJson: '[{"page_no":3}]' }], "Title: a.pdf\nPhạm vi."),
     );
     expect(place).toEqual({ page: 3, sheet: undefined, heading: undefined });
   });
@@ -163,7 +175,12 @@ describe("sectionPlace", () => {
         "Title: a.pdf\nSection: PHẦN II > Tiền và các khoản tương đương tiền\nColumn 1: Tiền mặt",
       ),
     );
-    expect(place).toEqual({ page: 22, sheet: undefined, heading: undefined, table: true });
+    expect(place).toEqual({
+      page: 22,
+      sheet: undefined,
+      heading: "Tiền và các khoản tương đương tiền",
+      table: true,
+    });
   });
 
   it("does not take a prose passage for a table row from another chunk of its section", () => {

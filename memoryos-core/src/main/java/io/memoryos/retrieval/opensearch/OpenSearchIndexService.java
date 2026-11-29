@@ -61,6 +61,10 @@ public class OpenSearchIndexService implements SearchIndex {
     private final SourceSearchService sourceSearch;
     private final SearchTimings timings;
     private static final int ACCESS_UPDATE_BATCH = 128;
+    /** The weights of {@link #lexicalQuery}, those Onyx uses for the same fields (its {@code search.py}). */
+    private static final double BODY_PHRASE_BOOST = 1.5;
+    private static final double TITLE_BOOST = 0.1;
+    private static final double TITLE_PHRASE_BOOST = 0.2;
     /**
      * The most chunks written before a batch waits for a refresh. One refresh builds the vector graph of everything
      * written since the last, and the request that waits for it waits for all of that: without a bound the last
@@ -75,6 +79,12 @@ public class OpenSearchIndexService implements SearchIndex {
     private final Map<String, UUID> ensured = new ConcurrentHashMap<>();
     /** One verification or creation at a time per index; other indexes and verified writes are not held up. */
     private final Map<String, Object> ensuring = new ConcurrentHashMap<>();
+    /**
+     * Whether each index maps {@code body}, the passage without the chunker's header, read from its mapping once. An
+     * index created before the field keeps matching words in {@code content}, header included, until the rebuild its
+     * chunk convention starts replaces it; its strict mapping refuses the field, so it is never written there.
+     */
+    private final Map<String, Boolean> bodied = new ConcurrentHashMap<>();
     private static final Duration QUERY_VECTOR_TTL = Duration.ofMinutes(10);
     private static final long QUERY_VECTOR_BYTES = 16L * 1024 * 1024;
     /**
@@ -157,6 +167,7 @@ public class OpenSearchIndexService implements SearchIndex {
         gateway.delete("/_search/pipeline/" + pipeline(identity));
         sweepCursors.remove(identity);
         ensured.remove(identity);
+        bodied.remove(identity);
         return !gateway.exists("/" + identity);
     }
 
@@ -200,6 +211,7 @@ public class OpenSearchIndexService implements SearchIndex {
             }
             fields.put("title", textMapping());
             fields.put("content", textMapping());
+            fields.put("body", textMapping());
             fields.put("ordinal", Map.of("type", "integer"));
             fields.put("updated_at", Map.of("type", "date"));
             fields.put("provenance", Map.of("type", "text", "index", false));
@@ -214,6 +226,7 @@ public class OpenSearchIndexService implements SearchIndex {
         }
         var mapping = gateway.json("GET", "/" + identity + "/_mapping", Map.of(), null).path(identity).path("mappings");
         verifyGeneration(generation, mapping);
+        bodied.put(identity, mapping.path("properties").has("body"));
         // Additive mapping keeps the vector identity and all reusable embeddings intact.
         if (!mapping.path("properties").has("user_file_id")) gateway.json("PUT", "/" + identity + "/_mapping", Map.of(),
                 Map.of("properties", Map.of("user_file_id", Map.of("type", "keyword"))));
@@ -334,6 +347,7 @@ public class OpenSearchIndexService implements SearchIndex {
                 source.put("title", document.title());
                 source.put("media_type", document.mediaType());
                 source.put("content", chunk.content());
+                if (bodied(identity)) source.put("body", DocumentChunk.body(chunk.content()));
                 source.put("provenance", chunk.provenanceJson());
                 source.put("updated_at", document.updatedAt().toString());
                 source.put("source_metadata", sourceMetadata);
@@ -525,7 +539,7 @@ public class OpenSearchIndexService implements SearchIndex {
         var response = gateway.jsonOrMissing("POST", "/" + readAlias(identity) + "/_search", Map.of(), Map.of(
                 "size", properties.candidateLimit(), "_source", Map.of("excludes", List.of("vector")),
                 "search_pipeline", hybridPipeline(),
-                "query", hybridQuery(query, vector, filters, active.generation().minimumSemanticScore())));
+                "query", hybridQuery(query, vector, filters, active.generation().minimumSemanticScore(), bodied(identity))));
         if (OpenSearchGateway.indexMissing(response)) return List.of();
         var hits = new ArrayList<SearchHit>();
         for (var hit : response.path("hits").path("hits")) {
@@ -538,14 +552,45 @@ public class OpenSearchIndexService implements SearchIndex {
         return List.copyOf(hits);
     }
 
-    private Object hybridQuery(String query, float[] vector, List<Object> filters, double minimumSemanticScore) {
+    private Object hybridQuery(String query, float[] vector, List<Object> filters, double minimumSemanticScore, boolean bodied) {
         Object filter = Map.of("bool", Map.of("filter", filters));
-        Object keyword = Map.of("bool", Map.of("filter", filters, "must", List.of(Map.of("multi_match", Map.of(
-                "query", query, "fields", List.of("title^2", "title.folded^2", "content", "content.folded"))))));
+        Object keyword = Map.of("bool", Map.of("filter", filters, "must", List.of(lexicalQuery(query, bodied))));
         Object semantic = Map.of("knn", Map.of("vector", Map.of(
                 "vector", vector, "min_score", minimumSemanticScore,
                 "method_parameters", Map.of("ef_search", properties.candidateLimit()), "filter", filter)));
         return Map.of("hybrid", Map.of("pagination_depth", properties.candidateLimit(), "queries", List.of(keyword, semantic)));
+    }
+
+    /**
+     * The words of the question in the passage itself, and only slightly in the title. Every passage of a document
+     * repeats its title and heading trail in {@code content}, so matching there gives each passage the question's
+     * words when the question names the document, and the shortest passage, a table row or a signature, the best
+     * score. The passage's own text is matched as words and, a little higher, as a phrase; the title adds a small
+     * boost, as words and as a phrase, so a document named by the question still ranks above one that is not,
+     * without its title deciding which passage is shown. An index without {@code body} matches as before.
+     */
+    private static Object lexicalQuery(String query, boolean bodied) {
+        if (!bodied) return Map.of("multi_match", Map.of(
+                "query", query, "fields", List.of("title^2", "title.folded^2", "content", "content.folded")));
+        return Map.of("bool", Map.of("minimum_should_match", 1, "should", List.of(
+                Map.of("multi_match", Map.of("query", query, "fields", List.of("body", "body.folded"))),
+                Map.of("multi_match", Map.of("query", query, "type", "phrase", "slop", 1,
+                        "fields", List.of("body", "body.folded"), "boost", BODY_PHRASE_BOOST)),
+                Map.of("multi_match", Map.of("query", query, "fields", List.of("title", "title.folded"),
+                        "boost", TITLE_BOOST)),
+                Map.of("multi_match", Map.of("query", query, "type", "phrase", "slop", 1,
+                        "fields", List.of("title", "title.folded"), "boost", TITLE_PHRASE_BOOST)))));
+    }
+
+    /** Whether the index maps {@code body}: read once from its mapping; a missing index answers nothing either way. */
+    private boolean bodied(String identity) {
+        Boolean known = bodied.get(identity);
+        if (known != null) return known;
+        var response = gateway.jsonOrMissing("GET", "/" + identity + "/_mapping", Map.of(), null);
+        if (OpenSearchGateway.indexMissing(response)) return true;
+        boolean found = response.path(identity).path("mappings").path("properties").has("body");
+        bodied.put(identity, found);
+        return found;
     }
 
     /** Bounded metadata and ordinal-window query; no embedding or PostgreSQL content load. */

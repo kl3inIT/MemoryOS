@@ -353,10 +353,10 @@ class PaddleOcrVlDocumentTest {
 
         var lines = PaddleOcrVlDocument.lines(spotting, List.of(), blocks);
 
-        // The running header has no block, a table's cell is not a text line, and an empty, three-cornered,
-        // off-page or flat line is no line.
-        assertEquals(List.of("Dòng một của đoạn", "Dòng hai", "Tiêu đề"), lines.stream().map(Line::text).toList());
-        assertEquals(List.of(0, 0, 1), lines.stream().map(Line::block).toList());
+        // The running header has no block, and an empty, three-cornered, off-page or flat line is no line. A
+        // table's line is the table's: its passages are cited by the table's box, which the line narrows.
+        assertEquals(List.of("Dòng một của đoạn", "Dòng hai", "Tiêu đề", "Ô bảng"), lines.stream().map(Line::text).toList());
+        assertEquals(List.of(0, 0, 1, 2), lines.stream().map(Line::block).toList());
         assertTrue(lines.stream().allMatch(line -> line.pageNo() == 1));
         var first = lines.getFirst().bbox();
         assertFramed(110, 110, 890, 150, 1000, 800, first);

@@ -27622,6 +27622,9 @@ components:
           format: double
         content:
           type: string
+        matchingContent:
+          type: string
+          description: "The matching chunk alone, header included"
         provenance:
           type: array
           items:
@@ -27629,6 +27632,7 @@ components:
       required:
       - content
       - endOrdinal
+      - matchingContent
       - matchingOrdinal
       - provenance
       - score
