@@ -28,6 +28,8 @@ import tools.jackson.databind.node.ArrayNode;
 public final class StructuredDocumentChunker {
     public static final int MAX_TOKENS = 768;
     private static final int MAX_CHUNKS = 10_000;
+    /** Heading levels run 1 to 8, so a trail of bare headings glued forward stops at eight. */
+    private static final int MAX_HEADINGS = 8;
     private final ObjectMapper mapper;
     private final TokenCountEstimator tokens = Tokenizers.cl100k();
 
@@ -38,7 +40,14 @@ public final class StructuredDocumentChunker {
     public List<DocumentChunk> chunk(String title, String canonicalJson) {
         ExtractedDocument document = ExtractionArtifactReader.read(mapper, canonicalJson);
         var result = new ArrayList<DocumentChunk>();
+        // A heading is not a chunk of its own: it is the trail every later chunk carries in its
+        // Section: line, each entry with its level. A heading no chunk has followed yet is glued
+        // forward, so the next heading of its level becomes its child rather than taking its place.
         var headings = new ArrayList<String>();
+        var levels = new ArrayList<Integer>();
+        int bareLevel = 0;
+        int chunksAtBareHeading = 0;
+        @Nullable Block lastHeading = null;
         // Adjacent text blocks share one chunk up to the token bound; reports with thousands of
         // one-line paragraphs would otherwise exhaust MAX_CHUNKS. Headings and tables flush the
         // buffer so a merged chunk never crosses a section boundary.
@@ -65,8 +74,21 @@ public final class StructuredDocumentChunker {
             }
             if (kind == Kind.HEADING) {
                 int level = Math.clamp(block.headingLevel() == null ? 1 : block.headingLevel(), 1, 8);
-                while (headings.size() >= level) headings.removeLast();
-                if (!text.isEmpty()) headings.add(text);
+                // Docling reads every PDF section header at level 1, so "III. …" and its "1. …" are
+                // siblings; gluing keeps the bare one. A shallower heading still closes it.
+                boolean glue = level == bareLevel && result.size() == chunksAtBareHeading;
+                while (!levels.isEmpty() && (glue ? headings.size() >= MAX_HEADINGS : levels.getLast() >= level)) {
+                    headings.removeLast();
+                    levels.removeLast();
+                }
+                bareLevel = 0;
+                if (!text.isEmpty()) {
+                    headings.add(text);
+                    levels.add(level);
+                    bareLevel = level;
+                    chunksAtBareHeading = result.size();
+                    lastHeading = block;
+                }
             }
             String prefix = prefix(title, headings);
             JsonNode location = provenance(block);
@@ -77,12 +99,7 @@ public final class StructuredDocumentChunker {
                 String tablePrefix = block.table().hasColumnHeaders() || sheet.isBlank()
                         ? prefix : prefix(title, List.of(sheet));
                 appendTable(result, block.table(), tablePrefix, headings, blockIndex, provenance, 0);
-            } else if (kind == Kind.HEADING) {
-                if (!text.isEmpty()) {
-                    append(result, text, prefix, headings, blockIndex, provenance,
-                            linesJson(List.of(blockIndex), lines), 0);
-                }
-            } else if (kind != Kind.IMAGE && !text.isEmpty()) {
+            } else if (kind != Kind.HEADING && kind != Kind.IMAGE && !text.isEmpty()) {
                 if (pending.isEmpty()) {
                     pendingIndex = blockIndex;
                 } else if (tokens.estimate(prefix + pending + "\n\n" + text) > MAX_TOKENS) {
@@ -106,6 +123,12 @@ public final class StructuredDocumentChunker {
         if (!pending.isEmpty()) {
             append(result, pending.toString(), prefix(title, headings), headings, pendingIndex,
                     mergedProvenance(pendingProvenance), linesJson(pendingBlocks, lines), 0);
+        }
+        if (result.isEmpty() && lastHeading != null) {
+            // A document of headings alone (a cover page, a titled picture) stays searchable by its last one.
+            int index = lastHeading.index();
+            append(result, lastHeading.text().strip(), prefix(title, headings), headings, index,
+                    mapper.writeValueAsString(provenance(lastHeading)), linesJson(List.of(index), lines), 0);
         }
         if (result.isEmpty()) throw new DocumentContentException("SEARCH_INDEX_NO_TEXT", "artifact has no searchable text");
         return List.copyOf(result);

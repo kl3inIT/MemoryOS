@@ -23,7 +23,9 @@ import tools.jackson.databind.node.ObjectNode;
 /**
  * Stored `memoryos-extraction-v1` artifacts must chunk as they did before the v2 model. The
  * `*.convention-v2.json` expectations were recorded by running the convention-v2 chunker on the
- * v1 fixtures before the model existed; they are not derived from the code under test.
+ * v1 fixtures before the model existed; they are not derived from the code under test. Since
+ * convention v5 a heading is no chunk of its own, so the recorded heading chunks are left out and
+ * the rest renumbered; every heading of these fixtures has a body, so no Section: line changes.
  */
 class ExtractionArtifactReaderTest {
     private static final String TITLE = "Tài liệu kiểm thử";
@@ -35,7 +37,7 @@ class ExtractionArtifactReaderTest {
     @ParameterizedTest
     @ValueSource(strings = {"spreadsheet", "google-docs", "plain"})
     void upgradedNativeArtifactsChunkExactlyAsBefore(String fixture) throws IOException {
-        var expected = (ArrayNode) mapper.readTree(resource(fixture + ".convention-v2.json"));
+        var expected = recordedWithoutHeadingChunks(fixture);
         var actual = chunker.chunk(TITLE, resource(fixture + ".json"));
 
         assertEquals(expected.size(), actual.size());
@@ -47,7 +49,7 @@ class ExtractionArtifactReaderTest {
 
     @Test
     void upgradedDoclingArtifactChunksAsBeforeWithOnlyContractLocationKeys() throws IOException {
-        var expected = (ArrayNode) mapper.readTree(resource("docling.convention-v2.json"));
+        var expected = recordedWithoutHeadingChunks("docling");
         var actual = chunker.chunk(TITLE, resource("docling.json"));
 
         assertEquals(expected.size(), actual.size());
@@ -80,7 +82,7 @@ class ExtractionArtifactReaderTest {
 
     @Test
     void googleSheetsProvenanceKeepsTheSheetIndexInsteadOfTheProviderProperties() throws IOException {
-        var expected = (ArrayNode) mapper.readTree(resource("google-sheets.convention-v2.json"));
+        var expected = recordedWithoutHeadingChunks("google-sheets");
         var actual = chunker.chunk(TITLE, resource("google-sheets.json"));
 
         assertEquals(expected.size(), actual.size());
@@ -96,7 +98,6 @@ class ExtractionArtifactReaderTest {
         var chunks = chunker.chunk(TITLE, resource("sharepoint.json"));
 
         assertEquals(List.of(
-                "Title: Tài liệu kiểm thử\nSection: Quy trình mua sắm\nQuy trình mua sắm",
                 "Title: Tài liệu kiểm thử\nSection: Quy trình mua sắm\nMọi đề nghị mua sắm phải được phê duyệt.\n\nLập phiếu đề nghị",
                 "Title: Tài liệu kiểm thử\nSection: Quy trình mua sắm\n[A1] Hạn mức\n[B1] Người duyệt",
                 "Title: Tài liệu kiểm thử\nSection: Quy trình mua sắm\n[A2] Dưới 50 triệu\n[B2] Trưởng phòng"),
@@ -140,6 +141,20 @@ class ExtractionArtifactReaderTest {
             var failure = assertThrows(DocumentContentException.class, () -> chunker.chunk("A", json));
             assertEquals("SEARCH_INDEX_ARTIFACT_INVALID", failure.code());
         }
+    }
+
+    /** The recorded chunks without those of a heading block, each numbered by its new place. */
+    private ArrayNode recordedWithoutHeadingChunks(String fixture) throws IOException {
+        var recorded = (ArrayNode) mapper.readTree(resource(fixture + ".convention-v2.json"));
+        var headingBlocks = ExtractionArtifactReader.read(mapper, resource(fixture + ".json")).blocks().stream()
+                .filter(block -> block.kind() == ExtractedDocument.Kind.HEADING).map(ExtractedDocument.Block::index)
+                .toList();
+        var kept = mapper.createArrayNode();
+        for (JsonNode chunk : recorded) {
+            if (headingBlocks.contains(chunk.path("blockIndex").asInt())) continue;
+            kept.add(((ObjectNode) chunk.deepCopy()).put("ordinal", kept.size()));
+        }
+        return kept;
     }
 
     private void assertSameChunk(JsonNode expected, DocumentChunk actual) {
