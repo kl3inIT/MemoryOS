@@ -28,10 +28,15 @@ import type { PdfHighlight } from "./pdf-pages";
 import type { PreviewContent } from "./preview-content";
 import type { QueryTerms } from "./preview-highlight";
 import type { ScanLine } from "./scan-line-marks";
-import type { Sheets } from "./preview-kind";
+import { parseCsv, type Sheets } from "./preview-kind";
 import { PreviewCanvas } from "./preview-surface";
 import { PreviewToolbar, ToolbarGroup } from "./preview-toolbar";
-import { placeSheetCitations, renderedRows, type SheetCitation } from "./sheet-citations";
+import {
+  placeCsvCitations,
+  placeSheetCitations,
+  renderedRows,
+  type SheetCitation,
+} from "./sheet-citations";
 import { SheetView } from "./sheet-view";
 import { TextView } from "./text-view";
 
@@ -222,13 +227,16 @@ export function FilePreview({
         </CitationSteps>
       );
     case "csv":
-      return highlighted(
-        () => (
-          <PreviewCanvas>
-            <CsvView csv={content.text} truncated={content.truncated} />
-          </PreviewCanvas>
-        ),
-        true,
+      return (
+        <CsvOriginal
+          csv={content.text}
+          truncated={content.truncated}
+          texts={texts}
+          active={active}
+          terms={terms}
+          onPlaced={citations.onPlaced}
+          onActive={citations.onActive}
+        />
       );
     case "markdown":
       return highlighted(
@@ -522,6 +530,66 @@ function WorkbookOriginal({
     <PreviewCanvas>
       <SheetView sheets={sheets} placements={placements} active={active} terms={terms} />
     </PreviewCanvas>
+  );
+}
+
+/**
+ * A CSV shows its citations on their rows, as a workbook does, wherever in the file they are. Its rows are drawn as
+ * they come into view, so the sheet marks the question in each of them itself.
+ */
+function CsvOriginal({
+  csv,
+  truncated,
+  texts,
+  active,
+  terms,
+  onPlaced,
+  onActive,
+}: {
+  csv: string;
+  truncated: boolean;
+  texts: readonly string[];
+  active: number;
+  terms?: QueryTerms;
+  onPlaced?: (confidence: readonly CitationConfidence[]) => void;
+  onActive?: (index: number) => void;
+}) {
+  const rows = useMemo(
+    () => (texts.length ? placeCsvCitations(parseCsv(csv), texts) : NONE),
+    [csv, texts],
+  );
+  const cited = useMemo(
+    () => (texts.length ? rows.filter((row) => row !== undefined) : undefined),
+    [rows, texts],
+  );
+  const report = useRef(onPlaced);
+  useEffect(() => {
+    report.current = onPlaced;
+  }, [onPlaced]);
+  useEffect(() => {
+    if (rows.length) report.current?.(rows.map((row) => (row === undefined ? "none" : "exact")));
+  }, [rows]);
+  return (
+    <CitationSteps
+      active={active}
+      total={texts.length}
+      onActive={onActive}
+      legend={
+        texts.length ? (
+          <HighlightLegend searched={Boolean(terms?.phrase.trim())} surface="text" />
+        ) : null
+      }
+    >
+      <PreviewCanvas>
+        <CsvView
+          csv={csv}
+          truncated={truncated}
+          cited={cited}
+          active={rows[active]}
+          terms={terms}
+        />
+      </PreviewCanvas>
+    </CitationSteps>
   );
 }
 

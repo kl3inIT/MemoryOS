@@ -1,5 +1,5 @@
-import { render, screen } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CsvView } from "./csv-view";
 
 const csv = "Khu vực,Doanh thu\nHà Nội,120\nĐà Nẵng,80\nCần Thơ,45\n";
@@ -14,9 +14,30 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.unstubAllGlobals();
   for (const property of Object.keys(LAID_OUT))
     Reflect.deleteProperty(HTMLElement.prototype, property);
 });
+
+/** jsdom has no Custom Highlight API; this records what is painted, by highlight name. */
+function painted() {
+  const registry = new Map<string, { ranges: Range[] }>();
+  vi.stubGlobal(
+    "Highlight",
+    class {
+      priority = 0;
+      ranges: Range[];
+      constructor(...ranges: Range[]) {
+        this.ranges = ranges;
+      }
+    },
+  );
+  vi.stubGlobal("CSS", { highlights: registry });
+  return (name: string) => registry.get(name)?.ranges.map((range) => range.toString()) ?? [];
+}
+
+const ROW_FILL = "bg-evidence-highlight-surface";
+const cells = (row: HTMLElement | undefined) => Array.from(row?.querySelectorAll("td") ?? []);
 
 describe("CsvView", () => {
   it("marks the cited rows by their sheet row number and says which one is being read", () => {
@@ -36,8 +57,61 @@ describe("CsvView", () => {
     for (const row of screen.getAllByRole("row")) expect(row).not.toHaveAttribute("data-cited");
   });
 
-  it("marks the question in the cell of the row being read, which keeps a light fill", () => {
+  it("marks the question's own words in the row being read, without filling the row or the cell", () => {
+    const marks = painted();
     render(
+      <CsvView
+        csv={"Khu vực,Ghi chú\nHà Nội,Quán cà phê bán hàng tại Hà Nội\nĐà Nẵng,Kho hàng\n"}
+        cited={[1]}
+        active={1}
+        terms={{ phrase: "bán hàng", words: ["bán", "hàng"] }}
+      />,
+    );
+    const row = screen.getAllByRole("row")[1];
+    expect(row).toHaveAttribute("aria-current", "true");
+    expect(row).toHaveAttribute("data-marked", "true");
+    expect(row?.className).not.toContain(ROW_FILL);
+    expect(marks("memoryos-citation-term")).toEqual(["bán hàng"]);
+    // The light mark lies under the words alone: neither the sentence around them nor the rest of the row.
+    expect(marks("memoryos-citation")).toEqual(["bán hàng"]);
+  });
+
+  it("marks each word alone when the row does not hold the whole question", () => {
+    const marks = painted();
+    render(
+      <CsvView
+        csv={"Khu vực,Ghi chú\nHà Nội,Kho hàng tồn lâu ngày chưa bán\n"}
+        cited={[1]}
+        active={1}
+        terms={{ phrase: "bán hàng", words: ["bán", "hàng"] }}
+      />,
+    );
+    expect(marks("memoryos-citation-word")).toEqual(["hàng", "bán"]);
+    expect(marks("memoryos-citation")).toEqual(["hàng", "bán"]);
+    expect(screen.getAllByRole("row")[1]?.className).not.toContain(ROW_FILL);
+  });
+
+  it("marks the words of every cited row, and fills only a cited row holding none of them", () => {
+    const marks = painted();
+    render(
+      <CsvView
+        csv={csv}
+        cited={[1, 2, 3]}
+        active={1}
+        terms={{ phrase: "Nội Nẵng", words: ["Nội", "Nẵng"] }}
+      />,
+    );
+    const rows = screen.getAllByRole("row");
+    expect(marks("memoryos-citation-word")).toEqual(["Nội", "Nẵng"]);
+    expect(rows[2]).toHaveAttribute("data-marked", "true");
+    expect(rows[2]?.className).not.toContain(ROW_FILL);
+    expect(rows[3]).not.toHaveAttribute("data-marked");
+    expect(rows[3]?.className).toContain(ROW_FILL);
+  });
+
+  it("shows the whole text of a cell that holds a marked word, and one line of the others", async () => {
+    painted();
+    const { rerender } = render(
       <CsvView
         csv={csv}
         cited={[2]}
@@ -45,10 +119,25 @@ describe("CsvView", () => {
         terms={{ phrase: "Đà Nẵng", words: ["Đà", "Nẵng"] }}
       />,
     );
-    const rows = screen.getAllByRole("row");
-    expect(rows[2]).toHaveAttribute("aria-current", "true");
-    expect(rows[2]).toHaveAttribute("data-marked", "true");
-    expect(rows[2]?.className).toContain("bg-evidence-highlight-surface/40");
+    const row = screen.getAllByRole("row")[2];
+    expect(cells(row)[0]).toHaveAttribute("data-marked", "true");
+    expect(cells(row)[0]?.className).toContain("data-marked:whitespace-normal");
+    expect(cells(row)[1]).not.toHaveAttribute("data-marked");
+
+    rerender(<CsvView csv={csv} cited={[2]} active={2} terms={{ phrase: "80", words: ["80"] }} />);
+    await waitFor(() => expect(cells(row)[1]).toHaveAttribute("data-marked", "true"));
+    expect(cells(row)[0]).not.toHaveAttribute("data-marked");
+  });
+
+  it("clears its marks when it leaves the page", () => {
+    const marks = painted();
+    const { unmount } = render(
+      <CsvView csv={csv} cited={[2]} active={2} terms={{ phrase: "Đà Nẵng", words: ["Đà"] }} />,
+    );
+    expect(marks("memoryos-citation-term")).toEqual(["Đà Nẵng"]);
+    unmount();
+    expect(marks("memoryos-citation-term")).toEqual([]);
+    expect(marks("memoryos-citation")).toEqual([]);
   });
 
   it("keeps the row being read filled when it holds none of the question", () => {

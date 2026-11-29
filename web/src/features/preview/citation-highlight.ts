@@ -84,6 +84,39 @@ export function placeQuery(
   return placed(read, document_, { start: 0, end: read.raw.length }, "exact", terms, meaning);
 }
 
+/**
+ * A placement in a sheet, whose cells are read one by one: the light mark lies under the question's words alone, not
+ * under the cell they stand in. A placement holding nothing of the question is as it was.
+ */
+export function wordsOnly(placement: CitationPlacement): CitationPlacement {
+  return placement.marks?.length
+    ? { ...placement, focus: placement.marks.map((mark) => mark.range) }
+    : placement;
+}
+
+/**
+ * Names the table cells the marks of `placement` stand in (`data-marked`), so a sheet, whose cells are one truncated
+ * line, can show their whole text; returns what takes the names back.
+ */
+export function nameMarkedCells(placement: CitationPlacement | undefined): () => void {
+  const named = new Set<HTMLElement>();
+  for (const { range } of placement?.marks ?? []) {
+    const first = range.startContainer.parentElement?.closest<HTMLTableCellElement>("td");
+    const last = range.endContainer.parentElement?.closest<HTMLTableCellElement>("td");
+    if (first) named.add(first);
+    if (last) named.add(last);
+    const row = first?.parentElement;
+    // A phrase may run over the cells between its first and its last.
+    if (first && last && row && row === last.parentElement)
+      for (const cell of row.querySelectorAll<HTMLTableCellElement>("td"))
+        if (cell.cellIndex > first.cellIndex && cell.cellIndex < last.cellIndex) named.add(cell);
+  }
+  for (const cell of named) cell.dataset.marked = "true";
+  return () => {
+    for (const cell of named) delete cell.dataset.marked;
+  };
+}
+
 type ReadText = { runs: TextRun[]; breaks: number[]; raw: string };
 
 /** The text the container renders, read once however deeply it is nested, with where each block starts. */

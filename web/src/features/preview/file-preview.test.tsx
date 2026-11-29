@@ -268,3 +268,94 @@ it("marks a picture's cited region and reports the citations as located, or not 
   Reflect.deleteProperty(URL, "createObjectURL");
   Reflect.deleteProperty(URL, "revokeObjectURL");
 });
+
+it("places a CSV citation on its row however far down the file, and marks the words of the one drawn", async () => {
+  const laidOut = { offsetHeight: 600, offsetWidth: 800, clientHeight: 600, clientWidth: 800 };
+  for (const [property, value] of Object.entries(laidOut))
+    Object.defineProperty(HTMLElement.prototype, property, { configurable: true, value });
+  // A row below the window is drawn once scrolled to, which jsdom does not do, so only its placement is checked.
+  const registry = new Map<string, { ranges: Range[] }>();
+  vi.stubGlobal(
+    "Highlight",
+    class {
+      priority = 0;
+      ranges: Range[];
+      constructor(...ranges: Range[]) {
+        this.ranges = ranges;
+      }
+    },
+  );
+  vi.stubGlobal("CSS", { highlights: registry });
+  const body = Array.from({ length: 400 }, (_, index) => `Chi nhánh ${index + 1},${index * 7}`);
+  const text = ["Khu vực,Doanh thu", ...body].join("\n");
+  const onPlaced = vi.fn();
+  render(
+    <FilePreview
+      content={{ kind: "csv", text, truncated: false, bytes: text.length }}
+      filename="doanh-thu.csv"
+      download="/api/files/4/content"
+      citations={{
+        texts: [
+          "Column 1: Chi nhánh 2\nColumn 2: 7",
+          "Column 1: Chi nhánh 390\nColumn 2: 2723",
+          "Column 1: Không có\nColumn 2: 1",
+        ],
+        terms: { phrase: "nhánh", words: ["nhánh"] },
+        onPlaced,
+      }}
+    />,
+  );
+
+  await waitFor(() => expect(onPlaced).toHaveBeenLastCalledWith(["exact", "exact", "none"]));
+  await waitFor(() =>
+    expect(registry.get("memoryos-citation-term")?.ranges.map((range) => range.toString())).toEqual(
+      ["nhánh"],
+    ),
+  );
+  expect(registry.get("memoryos-citation")?.ranges.map((range) => range.toString())).toEqual([
+    "nhánh",
+  ]);
+  for (const property of Object.keys(laidOut))
+    Reflect.deleteProperty(HTMLElement.prototype, property);
+  vi.unstubAllGlobals();
+});
+
+it("marks a question opened on a CSV without a citation by its words, not by the cells around them", async () => {
+  const laidOut = { offsetHeight: 600, offsetWidth: 800, clientHeight: 600, clientWidth: 800 };
+  for (const [property, value] of Object.entries(laidOut))
+    Object.defineProperty(HTMLElement.prototype, property, { configurable: true, value });
+  const registry = new Map<string, { ranges: Range[] }>();
+  vi.stubGlobal(
+    "Highlight",
+    class {
+      priority = 0;
+      ranges: Range[];
+      constructor(...ranges: Range[]) {
+        this.ranges = ranges;
+      }
+    },
+  );
+  vi.stubGlobal("CSS", { highlights: registry });
+  const text = "Khu vực,Ghi chú\nHà Nội,Quán cà phê bán hàng tại Hà Nội\n";
+  const { container } = render(
+    <FilePreview
+      content={{ kind: "csv", text, truncated: false, bytes: text.length }}
+      filename="doanh-thu.csv"
+      download="/api/files/4/content"
+      citations={{ texts: [], terms: { phrase: "bán hàng", words: ["bán", "hàng"] } }}
+    />,
+  );
+
+  await waitFor(() =>
+    expect(registry.get("memoryos-citation")?.ranges.map((range) => range.toString())).toEqual([
+      "bán hàng",
+    ]),
+  );
+  const marked = container.querySelectorAll("td[data-marked]");
+  expect(Array.from(marked, (cell) => cell.textContent)).toEqual([
+    "Quán cà phê bán hàng tại Hà Nội",
+  ]);
+  for (const property of Object.keys(laidOut))
+    Reflect.deleteProperty(HTMLElement.prototype, property);
+  vi.unstubAllGlobals();
+});

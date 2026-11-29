@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { placeSheetCitations, renderedRows } from "./sheet-citations";
+import { placeCsvCitations, placeSheetCitations, renderedRows } from "./sheet-citations";
 
 const sheets = [
   { name: "Tổng hợp", csv: "Khu vực,Doanh thu\nHà Nội,120\nĐà Nẵng,80\n", truncated: false },
@@ -34,6 +34,42 @@ describe("placeSheetCitations", () => {
         { sheet: "Tổng hợp", row: 0 },
         { sheet: "Tổng hợp", row: 3 },
         { row: 1 },
+      ]),
+    ).toEqual([undefined, undefined, undefined, undefined, undefined]);
+  });
+});
+
+describe("placeCsvCitations", () => {
+  const rows = [
+    ["Khu vực", "Doanh thu", "Ghi chú"],
+    ["Hà Nội", "120", ""],
+    ["Đà Nẵng", "80", "Kho,\nmới mở"],
+    ["Cần Thơ", "45", ""],
+    ["Cần Thơ", "45", ""],
+  ];
+
+  it("places a passage on the one row that holds its values in their columns", () => {
+    expect(placeCsvCitations(rows, ["Column 1: Hà Nội\nColumn 2: 120"])).toEqual([1]);
+    // A cell of several lines goes on until the next column.
+    expect(
+      placeCsvCitations(rows, ["Column 1: Đà Nẵng\nColumn 2: 80\nColumn 3: Kho,\nmới mở"]),
+    ).toEqual([2]);
+  });
+
+  it("places merged rows on the first of them", () => {
+    expect(
+      placeCsvCitations(rows, ["Column 1: Hà Nội\nColumn 2: 120\nColumn 1: Đà Nẵng\nColumn 2: 80"]),
+    ).toEqual([1]);
+  });
+
+  it("leaves out a passage two rows hold, one no row holds, the header and one without columns", () => {
+    expect(
+      placeCsvCitations(rows, [
+        "Column 1: Cần Thơ\nColumn 2: 45",
+        "Column 2: Hà Nội",
+        "Column 1: Khu vực\nColumn 2: Doanh thu",
+        "Hà Nội 120",
+        "",
       ]),
     ).toEqual([undefined, undefined, undefined, undefined, undefined]);
   });

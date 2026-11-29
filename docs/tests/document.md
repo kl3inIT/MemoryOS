@@ -75,5 +75,6 @@ These are behavior-evidence pointers, not a live Google E2E or IDE-clean claim. 
 | A step moves a PDF to the next passage's page and region, to a second region of the page already open and back; a reader who scrolled away is not moved when the dialog repaints around the same passage | `search.spec.ts` ("steps between the cited passages of a PDF original…") |
 | A workbook citation is placed on the recorded sheet row rather than searched for, and a row the preview did not render is left unplaced | `sheet-citations.test.ts` |
 | An absent sheet row keeps its own line, so a recorded row number addresses the same line of the preview | `SpreadsheetPreviewTest.anAbsentRowKeepsItsLineSoACitedRowNumberStillAddressesItsLine` |
-| The cited rows are marked in the rendered sheet and the one being read is stated | `csv-view.test.tsx` |
+| The cited rows are marked in the rendered sheet and the one being read is stated; the question is marked word by word in every cited row, whose fill it replaces, in cells that show their whole text, and a cited row without it keeps its fill | `csv-view.test.tsx`, `file-preview.test.tsx` |
+| A CSV citation is placed on the one row holding its values in their columns, wherever it is in the file; a passage two rows or none hold is left unplaced | `sheet-citations.test.ts`, `file-preview.test.tsx` |
 | A citation opens on the original for a laid-out file and on the passages for text whose original adds nothing | `evidence-order.test.ts` |

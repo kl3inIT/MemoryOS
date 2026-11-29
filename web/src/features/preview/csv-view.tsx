@@ -1,5 +1,5 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { memo, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Table,
   TableBody,
@@ -9,11 +9,21 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useAppTranslation } from "@/i18n/use-app-translation";
-import { clearCitations, paintCitations, placeQuery } from "./citation-highlight";
+import {
+  clearCitations,
+  nameMarkedCells,
+  paintCitations,
+  placeQuery,
+  wordsOnly,
+  type CitationPlacement,
+} from "./citation-highlight";
 import type { QueryTerms } from "./preview-highlight";
 import { MAX_TABLE_ROWS, parseCsv } from "./preview-kind";
 
-/** Every cell is one truncated line, so each row is the same height and none has to be measured. */
+/**
+ * Every cell is one truncated line but those that hold a marked word, which show their whole text, so a row is this
+ * high until it is measured.
+ */
 const ROW_HEIGHT = 37;
 
 /** Rows kept rendered beyond the visible ones, so a flick of the wheel never shows empty space. */
@@ -34,24 +44,28 @@ const WIDTH_SAMPLE = 200;
  * and building all of it at once costs seconds the reader spends staring at an empty panel.
  *
  * A cited row is marked by the row number the extraction recorded, not by searching for its text: the
- * extraction and this preview format numbers and dates differently, and the row number is exact. Inside the row
- * being read, the reader's question is marked in the cells that hold it, as a sentence is in a text original, and
- * the row is only outlined; a row holding none of it (a match by meaning) keeps its fill.
+ * extraction and this preview format numbers and dates differently, and the row number is exact. Inside the cited
+ * rows the reader's question is marked word by word, in cells that then show their whole text; neither the cell nor
+ * the row is filled, and the row being read is edged. A cited row holding none of it (a match by meaning) keeps its
+ * fill.
  */
 export function CsvView({
   csv,
   truncated = false,
-  cited = [],
+  cited,
   active,
   terms,
 }: {
   csv: string;
   truncated?: boolean;
-  /** Sheet row numbers of the cited rows, where row 0 is the header line. */
+  /**
+   * Sheet row numbers of the cited rows, where row 0 is the header line; absent for a file opened with a question
+   * and no citation, whose words are then marked in every row.
+   */
   cited?: readonly number[];
   /** Which of those rows the reader is on; it is scrolled into view and marked. */
   active?: number;
-  /** The reader's question, marked inside the row being read. */
+  /** The reader's question, marked inside the cited rows, or in every row when there is no citation. */
   terms?: QueryTerms;
 }) {
   const ui = useAppTranslation();
@@ -67,6 +81,25 @@ export function CsvView({
   useEffect(() => {
     if (opened >= 0) rows.scrollToIndex(opened, { align: "center" });
   }, [opened, rows]);
+
+  // The rows drawn paint one registry between them, so each tells the sheet what it found.
+  const placed = useRef(new Map<number, CitationPlacement>());
+  const onPlaced = useCallback((row: number, placement: CitationPlacement | undefined) => {
+    if (placement) placed.current.set(row, placement);
+    else placed.current.delete(row);
+    const found = [...placed.current.values()];
+    if (!found.length) return clearCitations();
+    paintCitations(
+      [
+        {
+          confidence: "exact",
+          marks: found.flatMap((one) => one.marks ?? []),
+          focus: found.flatMap((one) => one.focus ?? []),
+        },
+      ],
+      0,
+    );
+  }, []);
 
   if (!sheet.widths.length)
     return <p className="text-sm text-content-secondary">{ui("Trang tính trống")}</p>;
@@ -106,11 +139,14 @@ export function CsvView({
               return (
                 <SheetRow
                   key={item.index}
+                  index={item.index}
+                  measure={rows.measureElement}
                   row={sheet.rows[item.index] ?? []}
                   columns={sheet.widths.length}
                   cited={marked.has(sheetRow)}
                   current={active === sheetRow}
-                  terms={active === sheetRow ? terms : undefined}
+                  terms={!cited || active === sheetRow || marked.has(sheetRow) ? terms : undefined}
+                  onPlaced={onPlaced}
                 />
               );
             })}
@@ -137,52 +173,71 @@ function Spacer({ height, columns }: { height: number; columns: number }) {
 
 /** One rendered row. Its props are all plain values, so an unmarked row survives a citation step untouched. */
 const SheetRow = memo(function SheetRow({
+  index,
+  measure,
   row,
   columns,
   cited,
   current,
   terms,
+  onPlaced,
 }: {
+  index: number;
+  /** Measures the row: the cells of a marked one may take several lines. */
+  measure: (node: HTMLTableRowElement | null) => void;
   row: readonly string[];
   columns: number;
   cited: boolean;
   current: boolean;
   terms?: QueryTerms;
+  /** Where the question was found in this row, or nothing once it is no longer marked. */
+  onPlaced: (row: number, placement: CitationPlacement | undefined) => void;
 }) {
   const element = useRef<HTMLTableRowElement>(null);
   const [marked, setMarked] = useState(false);
+  const attach = useCallback(
+    (node: HTMLTableRowElement | null) => {
+      element.current = node;
+      measure(node);
+    },
+    [measure],
+  );
   // A virtualized row mounts again when it scrolls back into view, and is marked again with it.
   useEffect(() => {
     const node = element.current;
-    if (!node || !current || !terms?.phrase.trim()) {
+    if (!node || !terms?.phrase.trim()) {
       setMarked(false);
       return undefined;
     }
-    const placement = placeQuery(node, terms);
+    const placement = wordsOnly(placeQuery(node, terms));
     const found = Boolean(placement.marks?.length);
     setMarked(found);
-    if (found) paintCitations([placement], 0);
+    if (!found) return undefined;
+    onPlaced(index, placement);
+    const unname = nameMarkedCells(placement);
     return () => {
-      if (found) clearCitations();
+      unname();
+      onPlaced(index, undefined);
     };
-  }, [current, terms, row]);
+  }, [index, terms, row, onPlaced]);
   return (
     <TableRow
-      ref={element}
+      ref={attach}
+      data-index={index}
       data-cited={cited ? "true" : undefined}
       data-marked={marked ? "true" : undefined}
       aria-current={current ? "true" : undefined}
       style={{ height: ROW_HEIGHT }}
-      tone={current ? (marked ? "marked" : "current") : cited ? "cited" : "surface"}
+      tone={current ? (marked ? "marked" : "current") : cited && !marked ? "cited" : "surface"}
     >
-      {Array.from({ length: columns }, (_, index) => (
+      {Array.from({ length: columns }, (_, column) => (
         <TableCell
-          key={index}
-          title={row[index] || undefined}
-          pinned={index === 0}
-          className="truncate whitespace-nowrap"
+          key={column}
+          title={row[column] || undefined}
+          pinned={column === 0}
+          className="truncate whitespace-nowrap data-marked:overflow-visible data-marked:wrap-anywhere data-marked:whitespace-normal"
         >
-          {row[index] ?? ""}
+          {row[column] ?? ""}
         </TableCell>
       ))}
     </TableRow>
