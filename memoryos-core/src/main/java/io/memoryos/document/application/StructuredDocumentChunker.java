@@ -26,7 +26,7 @@ import tools.jackson.databind.node.ArrayNode;
 /** Preserves structural boundaries and table labels before applying token limits. */
 @Component
 public final class StructuredDocumentChunker {
-    public static final int MAX_TOKENS = 768;
+    public static final int MAX_TOKENS = DocumentChunk.MAX_TOKENS;
     private static final int MAX_CHUNKS = 10_000;
     private final ObjectMapper mapper;
     private final TokenCountEstimator tokens = Tokenizers.cl100k();

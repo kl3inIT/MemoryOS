@@ -15,6 +15,8 @@ public record DocumentChunk(int ordinal, String content, List<String> headings,
         int blockIndex, int part, String provenanceJson, String contentSha256, int tokenCount,
         @Nullable String linesJson) {
     public static final String CONVENTION = "structured-cl100k-768-v4";
+    /** The most cl100k tokens one passage holds. */
+    public static final int MAX_TOKENS = 768;
     /** The most characters a passage's lines take: some 300 lines, far more than 768 tokens hold. */
     public static final int MAX_LINES_JSON = 65_536;
 
@@ -41,7 +43,7 @@ public record DocumentChunk(int ordinal, String content, List<String> headings,
     }
 
     public DocumentChunk {
-        if (ordinal < 0 || blockIndex < 0 || part < 0 || tokenCount < 1 || tokenCount > 768) {
+        if (ordinal < 0 || blockIndex < 0 || part < 0 || tokenCount < 1 || tokenCount > MAX_TOKENS) {
             throw new IllegalArgumentException("invalid chunk bounds");
         }
         if (Objects.requireNonNull(content).isBlank()) throw new IllegalArgumentException("empty chunk");
