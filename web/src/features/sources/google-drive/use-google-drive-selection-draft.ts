@@ -26,12 +26,16 @@ import {
   parseGoogleDriveLinks,
   withFailedGoogleDriveLink,
 } from "./google-drive-selection";
+import { combinedLinks, type PickedItem } from "./google-drive-picker-selection";
 import { useGoogleDriveSelectionOperation } from "./google-drive-selection-operation";
 import type { GoogleDriveSelectionResults } from "./use-google-drive-selection-results";
 
 type Draft = {
   saved: GoogleDriveSelectionDraftResponse;
+  /** The pasted root links, as typed. */
   links: string;
+  /** Roots ticked in the Drive picker, submitted before the pasted links. */
+  picked: PickedItem[];
   approved: Set<string>;
   actorId: string;
   editingRoots: boolean;
@@ -114,7 +118,10 @@ export function useGoogleDriveSelectionDraft({
     Boolean(
       draft && (!sameRevisions(draft.saved, configuration) || draft.actorId !== session.actorId),
     );
-  const links = useMemo(() => parseGoogleDriveLinks(draft?.links ?? ""), [draft?.links]);
+  const links = useMemo(
+    () => combinedLinks(draft?.picked ?? [], parseGoogleDriveLinks(draft?.links ?? "")),
+    [draft?.links, draft?.picked],
+  );
   const rootChanges = Boolean(
     draft &&
     (links.length !== draft.saved.links.length ||
@@ -202,6 +209,7 @@ export function useGoogleDriveSelectionDraft({
               sourceStatusMessage(operation.errorCode ?? "SOURCE_GOOGLE_SELECTION_FAILED"),
               operation.errorItemId ?? null,
               links,
+              draft?.picked,
             ),
       );
       if (
@@ -299,6 +307,7 @@ export function useGoogleDriveSelectionDraft({
       setDraft({
         saved: data,
         links: data.links.join("\n"),
+        picked: [],
         approved,
         actorId: session.actorId,
         editingRoots: target ? false : (draft?.editingRoots ?? true),
@@ -356,6 +365,7 @@ export function useGoogleDriveSelectionDraft({
     setDraft({
       saved,
       links: draft?.links ?? saved.links.join("\n"),
+      picked: draft?.picked ?? [],
       approved,
       actorId: session.actorId,
       editingRoots: draft?.editingRoots ?? false,
@@ -464,10 +474,10 @@ export function useGoogleDriveSelectionDraft({
         setDraft({ ...draft, editingRoots: true });
       } else loadDraft();
     },
-    editLinks(value: string) {
+    editRootSelection(next: { picked: PickedItem[]; pastedText: string }) {
       if (!draft) return;
       if (tracking.terminal) tracking.forget();
-      setDraft({ ...draft, links: value });
+      setDraft({ ...draft, links: next.pastedText, picked: next.picked });
       setError(null);
     },
     cancel() {

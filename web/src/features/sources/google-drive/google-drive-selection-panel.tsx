@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { useApplicationSession } from "@/features/identity/application-session-context";
 import type { GetGoogleDriveConfigurationResponse } from "@/lib/hey-api/types.gen";
 import { SourceSectionIcon } from "@/features/sources/shared/source-section-icon";
-import { GoogleDriveLinks } from "./google-drive-links";
+import { GoogleDrivePicker } from "./google-drive-picker";
 import {
   DiscoveryErrors,
   SelectionDraftActions,
@@ -150,14 +150,15 @@ export function GoogleDriveSelectionPanel({
       ) : null}
       {specific && draft?.editingRoots ? (
         <div className="flex flex-col gap-3 rounded-lg border border-border-default p-4">
-          <GoogleDriveLinks
+          <GoogleDrivePicker
+            credentialId={configuration.credentialId}
             policy={selection.policy.data}
-            scopeMode={configuration.scopeMode}
-            value={draft.links}
+            picked={draft.picked}
+            pastedText={draft.links}
             inputRef={inputRef}
             disabled={selection.controlsDisabled || selection.conflicted}
             errorMessage=""
-            onChange={selection.editLinks}
+            onChange={selection.editRootSelection}
             onEscape={selection.escapeRoots}
           />
           {draftActions}

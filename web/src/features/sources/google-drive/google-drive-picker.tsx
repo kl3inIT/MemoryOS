@@ -1,6 +1,6 @@
 import { useInfiniteQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { ChevronDown, ChevronRight, HardDrive, X } from "lucide-react";
-import { useId, useState } from "react";
+import { useId, useState, type Ref } from "react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -32,7 +32,12 @@ type PickerProps = {
   picked: PickedItem[];
   pastedText: string;
   disabled: boolean;
+  /** The selection's problem, shown under the picker; empty when another surface reports it. */
+  errorMessage?: string | null;
+  inputRef?: Ref<HTMLTextAreaElement>;
   onChange: (next: Selection) => void;
+  /** Escape in the pasted links; returns whether it was taken. */
+  onEscape?: () => boolean;
 };
 type TreeContext = {
   credentialId: string;
@@ -82,7 +87,10 @@ export function GoogleDrivePicker({
   picked,
   pastedText,
   disabled,
+  errorMessage,
+  inputRef,
   onChange,
+  onEscape,
 }: PickerProps) {
   const ui = useAppTranslation();
   const client = useQueryClient();
@@ -121,9 +129,10 @@ export function GoogleDrivePicker({
           </ScrollArea>
         </section>
         <section className="flex min-w-0 flex-col gap-2 rounded-md border border-border-subtle p-3 md:col-span-2">
-          <h3 id={headingId} className="text-sm font-medium text-content-primary">
+          {/* A label, not a heading: the picker sits inside sections that own the heading. */}
+          <p id={headingId} className="text-sm font-medium text-content-primary">
             {ui("Selected ({{count}})", { count: count.toLocaleString(uiLocale()) })}
-          </h3>
+          </p>
           {picked.length ? (
             <ul aria-labelledby={headingId} className="flex flex-col gap-1 text-sm">
               {picked.map((item) => (
@@ -150,6 +159,11 @@ export function GoogleDrivePicker({
           )}
         </section>
       </div>
+      {errorMessage ? (
+        <p role="alert" className="text-sm text-status-danger-content">
+          {errorMessage}
+        </p>
+      ) : null}
       <Collapsible defaultOpen={pastedText.trim() !== ""}>
         <CollapsibleTrigger asChild>
           <Button prominence="tertiary" className="group w-fit">
@@ -165,8 +179,12 @@ export function GoogleDrivePicker({
             scopeMode="SPECIFIC"
             policy={policy}
             value={pastedText}
+            inputRef={inputRef}
             disabled={disabled}
+            // The picker reports the combined selection's problem once, above.
+            errorMessage=""
             onChange={(value) => onChange({ picked, pastedText: value })}
+            onEscape={onEscape}
           />
         </CollapsibleContent>
       </Collapsible>

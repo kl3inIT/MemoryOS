@@ -119,4 +119,13 @@ describe("Google Drive link problems", () => {
     expect(withFailedGoogleDriveLink(unavailable, "approved-file", links)).toBe(unavailable);
     expect(withFailedGoogleDriveLink(unavailable, null, links)).toBe(unavailable);
   });
+
+  it("names a ticked item that failed by its name", () => {
+    const unavailable = "This file is unavailable to the connected Google account.";
+    const picked = [{ id: "plans", name: "Plans", kind: "FOLDER" as const, mimeType: null }];
+    expect(withFailedGoogleDriveLink(unavailable, "plans", [], picked)).toEqual({
+      app: "{{message}} Link that failed: {{link}}",
+      values: { message: { app: unavailable, values: undefined }, link: "Plans" },
+    });
+  });
 });

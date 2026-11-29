@@ -30,6 +30,7 @@ import { googleDriveCredentialReady } from "./google-drive-credential";
 import { GoogleDriveCredentialDialog } from "./google-drive-credential-dialog";
 import { GoogleDriveCredentialStep } from "./google-drive-credential-step";
 import { GoogleDriveIcon } from "./google-drive-icon";
+import { combinedLinks } from "./google-drive-picker-selection";
 import {
   googleDriveSelectionError,
   parseGoogleDriveLinks,
@@ -92,6 +93,7 @@ function GoogleDriveSourceSetup() {
         sourceStatusMessage(code),
         itemId,
         parseGoogleDriveLinks(form.state.values.linksText),
+        form.state.values.picked,
       ),
   });
   const { tracking, error, setError, frozen } = creation;
@@ -113,7 +115,10 @@ function GoogleDriveSourceSetup() {
     name: draft.sourceName.trim(),
     credentialId: selected?.id ?? "",
     scopeMode: draft.scopeMode,
-    links: draft.scopeMode === "GENERAL" ? [] : parseGoogleDriveLinks(draft.linksText),
+    links:
+      draft.scopeMode === "GENERAL"
+        ? []
+        : combinedLinks(draft.picked, parseGoogleDriveLinks(draft.linksText)),
     groupIds:
       draft.access === "PRIVATE" && draft.groupIds.size > 0 ? [...draft.groupIds] : undefined,
     access: draft.access,

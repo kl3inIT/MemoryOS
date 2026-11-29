@@ -3,6 +3,7 @@ import type {
   GoogleDriveSelectionPolicyResponse,
 } from "@/lib/hey-api/types.gen";
 import { appText, type AppCopy } from "@/i18n/app-text";
+import type { PickedItem } from "./google-drive-picker-selection";
 
 const MAX_GOOGLE_DRIVE_LINK_LENGTH = 2048;
 /** Links a selection message quotes before counting the rest. */
@@ -64,19 +65,23 @@ function decodeQueryPart(value: string) {
 }
 
 /**
- * Adds to a failed selection verification's message the pasted link whose file the server reports
- * as the one that failed; a failure about no pasted link keeps its message alone.
+ * Adds to a failed selection verification's message the item the server reports as the one that
+ * failed: a ticked item by its name, otherwise the pasted link naming it. A failure about neither
+ * keeps its message alone.
  */
 export function withFailedGoogleDriveLink(
   message: AppCopy,
   itemId: string | null,
   links: string[],
+  picked: PickedItem[] = [],
 ): AppCopy {
+  const name = itemId ? picked.find((item) => item.id === itemId)?.name : undefined;
   const link = itemId ? links.find((candidate) => googleDriveFileId(candidate) === itemId) : null;
-  if (!link) return message;
+  const named = name ?? (link ? shortLink(link) : null);
+  if (!named) return message;
   return appText("{{message}} Link that failed: {{link}}", {
     message: typeof message === "string" ? appText(message) : message,
-    link: shortLink(link),
+    link: named,
   });
 }
 
