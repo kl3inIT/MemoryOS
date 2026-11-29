@@ -67,6 +67,42 @@ class DoclingSourceContentExtractorTest {
     }
 
     @Test
+    void leavesPageFurnitureOutAndKeepsSpeakerNotes() throws Exception {
+        // Docling's layout model files each page header and footer under the body with content_layer furniture
+        // (readingorder_model.py), and a Word header or footer the same way; a slide's speaker notes are notes.
+        var document = mapper.readTree("""
+                {"schema_name":"DoclingDocument","version":"1.10.0","name":"test",
+                 "body":{"self_ref":"#/body","children":[{"$ref":"#/texts/0"},{"$ref":"#/texts/1"},
+                   {"$ref":"#/texts/2"},{"$ref":"#/groups/0"},{"$ref":"#/texts/4"},{"$ref":"#/texts/5"},{"$ref":"#/texts/6"}]},
+                 "groups":[{"self_ref":"#/groups/0","label":"section","content_layer":"furniture",
+                   "children":[{"$ref":"#/texts/3"}]}],
+                 "texts":[
+                   {"self_ref":"#/texts/0","label":"page_header","content_layer":"furniture","text":"CÔNG TY CỔ PHẦN DỊCH VỤ TỔNG HỢP SÀI GÒN"},
+                   {"self_ref":"#/texts/1","label":"text","content_layer":"body","text":"Ban Kiểm soát đã tổ chức 04 phiên họp."},
+                   {"self_ref":"#/texts/2","label":"page_footer","content_layer":"furniture","text":"Saigon General Service Corporation A member of TASCO"},
+                   {"self_ref":"#/texts/3","label":"text","content_layer":"body","text":"Doanh thu hợp nhất 27.809 tỷ đồng."},
+                   {"self_ref":"#/texts/4","label":"text","content_layer":"background","text":"BẢN NHÁP"},
+                   {"self_ref":"#/texts/5","label":"text","content_layer":"notes","text":"Nhấn mạnh cổ tức 5%."},
+                   {"self_ref":"#/texts/6","label":"text","text":"Lưu Ban Kiểm soát."}],
+                 "pages":{}}
+                """);
+        when(client.convertDocument(any())).thenReturn(response(document, null, "success"));
+        try (var extractor = extractor()) {
+            var result = pdf(extractor);
+            assertEquals("""
+                    Ban Kiểm soát đã tổ chức 04 phiên họp.
+
+                    Doanh thu hợp nhất 27.809 tỷ đồng.
+
+                    Nhấn mạnh cổ tức 5%.
+
+                    Lưu Ban Kiểm soát.""", result.normalizedText());
+            assertEquals(4, mapper.readTree(result.structuredJson()).path("blocks").size());
+            assertTrue(result.metadata().get("parser_configuration").endsWith(";layers=body,notes"));
+        }
+    }
+
+    @Test
     void writesTheMemoryOsDocumentWithoutDoclingKeys() throws Exception {
         var document = mapper.readTree("""
                 {"schema_name":"DoclingDocument","version":"1.10.0","name":"test",
