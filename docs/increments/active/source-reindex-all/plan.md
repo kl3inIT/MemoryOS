@@ -127,9 +127,10 @@
 
 ### Task 4: Documents
 
-- [ ] **Step 1:** `docs/specs/connector.md`: beside the per-file Reindex, add the endpoint, its authority, eligibility, counts and idempotence. `docs/tests/connector.md`: the rows. `docs/roadmap.md`: an Active row.
+- [x] **Step 1:** `docs/specs/connector.md`: beside the per-file Reindex, add the endpoint, its authority, eligibility, counts and idempotence. `docs/tests/connector.md`: the rows. `docs/roadmap.md`: an Active row.
 - [ ] **Step 2: Commit** `docs(sources): reindex every file of a Source`.
 
 ## Status
 
 - 2026-11-30: plan written; branch `feat/source-reindex-all` created from `feat/google-drive-picker`.
+- 2026-11-30: Tasks 1–4 implemented and verified locally; awaiting the whole-branch review and the owner’s local review.
