@@ -1651,12 +1651,6 @@ export const zSourceSummary = z.object({
     permissions: zSourcePermissions
 });
 
-export const zSourceReindexResponse = z.object({
-    queued: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
-    alreadyQueued: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
-    skipped: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })
-});
-
 export const zRenameSourceRequest = z.object({
     name: z.string().min(0).max(120)
 });
@@ -1668,6 +1662,12 @@ export const zAssignSourceManagerRequest = z.object({
 export const zUpdateLarkPauseRequest = z.object({
     expectedRevision: z.coerce.bigint().gt(BigInt(0)).max(BigInt('9223372036854775807'), { error: 'Invalid value: Expected int64 to be <= 9223372036854775807' }),
     paused: z.boolean()
+});
+
+export const zSourceReindexResponse = z.object({
+    queued: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+    alreadyQueued: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+    skipped: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })
 });
 
 export const zUpdateSourceGroupsRequest = z.object({
@@ -5913,6 +5913,29 @@ export const zReindexSourceItemPath = z.object({
  */
 export const zReindexSourceItemResponse = zSourceOperation;
 
+export const zListSourceIndexAttemptsPath = z.object({
+    sourceId: z.uuid()
+});
+
+export const zListSourceIndexAttemptsQuery = z.object({
+    cursor: z.string().nullish(),
+    size: z.int().gte(1).lte(100).optional().default(50)
+});
+
+/**
+ * OK
+ */
+export const zListSourceIndexAttemptsResponse = zSourceOperationPage;
+
+export const zReindexSourcePath = z.object({
+    sourceId: z.uuid()
+});
+
+/**
+ * Accepted
+ */
+export const zReindexSourceResponse = zSourceReindexResponse;
+
 export const zListSourceGroupsPath = z.object({
     sourceId: z.uuid()
 });
@@ -7414,29 +7437,6 @@ export const zListSourceItemsQuery = z.object({
  * OK
  */
 export const zListSourceItemsResponse = zSourceItemPage;
-
-export const zListSourceIndexAttemptsPath = z.object({
-    sourceId: z.uuid()
-});
-
-export const zListSourceIndexAttemptsQuery = z.object({
-    cursor: z.string().nullish(),
-    size: z.int().gte(1).lte(100).optional().default(50)
-});
-
-/**
- * OK
- */
-export const zListSourceIndexAttemptsResponse = zSourceOperationPage;
-
-export const zReindexSourcePath = z.object({
-    sourceId: z.uuid()
-});
-
-/**
- * Accepted
- */
-export const zReindexSourceResponse = zSourceReindexResponse;
 
 export const zGetGoogleDriveConfigurationPath = z.object({
     sourceId: z.uuid()

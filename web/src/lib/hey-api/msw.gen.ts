@@ -4226,6 +4226,68 @@ export function handleReindexSourceItem(response?: HandleReindexSourceItemRespon
     }, options);
 }
 
+export type HandleListSourceIndexAttemptsResponse = {
+    body: ListSourceIndexAttemptsResponses[200];
+    status?: 200;
+};
+
+/**
+ * Handler for the `GET /api/sources/{sourceId}/index-attempts` operation.
+ */
+export function handleListSourceIndexAttempts(response?: HandleListSourceIndexAttemptsResponse | HttpResponseResolver<{
+    sourceId: string;
+}, never>, options?: RequestHandlerOptions): HttpHandler {
+    return http.get<{
+        sourceId: string;
+    }, never>(`${options?.baseUrl ?? '*'}/api/sources/:sourceId/index-attempts`, info => {
+        if (typeof response === 'function') {
+            return response(info);
+        }
+        const body = response?.body;
+        if (body !== undefined) {
+            return HttpResponse.json(body, { status: response?.status ?? 200 });
+        }
+        if (options?.responseFallback === 'passthrough') {
+            return;
+        }
+        return new Response('Not Implemented', {
+            status: 501,
+            statusText: 'Not Implemented'
+        });
+    }, options);
+}
+
+export type HandleReindexSourceResponse = {
+    body: ReindexSourceResponses[202];
+    status?: 202;
+};
+
+/**
+ * Handler for the `POST /api/sources/{sourceId}/index-attempts` operation.
+ */
+export function handleReindexSource(response?: HandleReindexSourceResponse | HttpResponseResolver<{
+    sourceId: string;
+}, never>, options?: RequestHandlerOptions): HttpHandler {
+    return http.post<{
+        sourceId: string;
+    }, never>(`${options?.baseUrl ?? '*'}/api/sources/:sourceId/index-attempts`, info => {
+        if (typeof response === 'function') {
+            return response(info);
+        }
+        const body = response?.body;
+        if (body !== undefined) {
+            return HttpResponse.json(body, { status: response?.status ?? 202 });
+        }
+        if (options?.responseFallback === 'passthrough') {
+            return;
+        }
+        return new Response('Not Implemented', {
+            status: 501,
+            statusText: 'Not Implemented'
+        });
+    }, options);
+}
+
 export type HandleListSourceGroupsResponse = {
     body: ListSourceGroupsResponses[200];
     status?: 200;
@@ -8784,68 +8846,6 @@ export function handleListSourceItems(response?: HandleListSourceItemsResponse |
     }, options);
 }
 
-export type HandleListSourceIndexAttemptsResponse = {
-    body: ListSourceIndexAttemptsResponses[200];
-    status?: 200;
-};
-
-/**
- * Handler for the `GET /api/sources/{sourceId}/index-attempts` operation.
- */
-export function handleListSourceIndexAttempts(response?: HandleListSourceIndexAttemptsResponse | HttpResponseResolver<{
-    sourceId: string;
-}, never>, options?: RequestHandlerOptions): HttpHandler {
-    return http.get<{
-        sourceId: string;
-    }, never>(`${options?.baseUrl ?? '*'}/api/sources/:sourceId/index-attempts`, info => {
-        if (typeof response === 'function') {
-            return response(info);
-        }
-        const body = response?.body;
-        if (body !== undefined) {
-            return HttpResponse.json(body, { status: response?.status ?? 200 });
-        }
-        if (options?.responseFallback === 'passthrough') {
-            return;
-        }
-        return new Response('Not Implemented', {
-            status: 501,
-            statusText: 'Not Implemented'
-        });
-    }, options);
-}
-
-export type HandleReindexSourceResponse = {
-    body: ReindexSourceResponses[202];
-    status?: 202;
-};
-
-/**
- * Handler for the `POST /api/sources/{sourceId}/index-attempts` operation.
- */
-export function handleReindexSource(response?: HandleReindexSourceResponse | HttpResponseResolver<{
-    sourceId: string;
-}, never>, options?: RequestHandlerOptions): HttpHandler {
-    return http.post<{
-        sourceId: string;
-    }, never>(`${options?.baseUrl ?? '*'}/api/sources/:sourceId/index-attempts`, info => {
-        if (typeof response === 'function') {
-            return response(info);
-        }
-        const body = response?.body;
-        if (body !== undefined) {
-            return HttpResponse.json(body, { status: response?.status ?? 202 });
-        }
-        if (options?.responseFallback === 'passthrough') {
-            return;
-        }
-        return new Response('Not Implemented', {
-            status: 501,
-            statusText: 'Not Implemented'
-        });
-    }, options);
-}
-
 export type HandleGetGoogleDriveConfigurationResponse = {
     body: GetGoogleDriveConfigurationResponses[200];
     status?: 200;
@@ -12947,6 +12947,14 @@ export type MswHandlerFactories = {
      */
     reindexSourceItem: typeof handleReindexSourceItem;
     /**
+     * Handler for the `GET /api/sources/{sourceId}/index-attempts` operation.
+     */
+    listSourceIndexAttempts: typeof handleListSourceIndexAttempts;
+    /**
+     * Handler for the `POST /api/sources/{sourceId}/index-attempts` operation.
+     */
+    reindexSource: typeof handleReindexSource;
+    /**
      * Handler for the `GET /api/sources/{sourceId}/groups` operation.
      */
     listSourceGroups: typeof handleListSourceGroups;
@@ -13562,14 +13570,6 @@ export type MswHandlerFactories = {
      * Handler for the `GET /api/sources/{sourceId}/items` operation.
      */
     listSourceItems: typeof handleListSourceItems;
-    /**
-     * Handler for the `GET /api/sources/{sourceId}/index-attempts` operation.
-     */
-    listSourceIndexAttempts: typeof handleListSourceIndexAttempts;
-    /**
-     * Handler for the `POST /api/sources/{sourceId}/index-attempts` operation.
-     */
-    reindexSource: typeof handleReindexSource;
     /**
      * Handler for the `GET /api/sources/{sourceId}/google-drive` operation.
      */
@@ -14214,6 +14214,8 @@ export function createMswHandlers(config: RequestHandlerOptions = {}): CreateMsw
         updateLarkPause: wrap(handleUpdateLarkPause),
         removeSourceItem: wrap(handleRemoveSourceItem),
         reindexSourceItem: wrap(handleReindexSourceItem),
+        listSourceIndexAttempts: wrap(handleListSourceIndexAttempts),
+        reindexSource: wrap(handleReindexSource),
         listSourceGroups: wrap(handleListSourceGroups),
         updateSourceGroups: wrap(handleUpdateSourceGroups),
         synchronizeGoogleDriveSource: wrap(handleSynchronizeGoogleDriveSource),
@@ -14368,8 +14370,6 @@ export function createMswHandlers(config: RequestHandlerOptions = {}): CreateMsw
         getLarkConfiguration: wrap(handleGetLarkConfiguration),
         getLarkRoots: wrap(handleGetLarkRoots),
         listSourceItems: wrap(handleListSourceItems),
-        listSourceIndexAttempts: wrap(handleListSourceIndexAttempts),
-        reindexSource: wrap(handleReindexSource),
         getGoogleDriveConfiguration: wrap(handleGetGoogleDriveConfiguration),
         getGoogleDriveSelection: wrap(handleGetGoogleDriveSelection),
         getGoogleDriveSelectionTree: wrap(handleGetGoogleDriveSelectionTree),
@@ -14784,6 +14784,8 @@ export function createMswHandlers(config: RequestHandlerOptions = {}): CreateMsw
             invoke(pick.renameSource, overrides.renameSource),
             invoke(pick.pauseSource, overrides.pauseSource),
             invoke(pick.assignSourceManager, overrides.assignSourceManager),
+            invoke(pick.listSourceIndexAttempts, overrides.listSourceIndexAttempts),
+            invoke(pick.reindexSource, overrides.reindexSource),
             invoke(pick.listSourceGroups, overrides.listSourceGroups),
             invoke(pick.updateSourceGroups, overrides.updateSourceGroups),
             invoke(pick.deleteSource, overrides.deleteSource),
@@ -14807,8 +14809,6 @@ export function createMswHandlers(config: RequestHandlerOptions = {}): CreateMsw
             invoke(pick.listSourceRuns, overrides.listSourceRuns),
             invoke(pick.getLarkConfiguration, overrides.getLarkConfiguration),
             invoke(pick.listSourceItems, overrides.listSourceItems),
-            invoke(pick.listSourceIndexAttempts, overrides.listSourceIndexAttempts),
-            invoke(pick.reindexSource, overrides.reindexSource),
             invoke(pick.getGoogleDriveConfiguration, overrides.getGoogleDriveConfiguration),
             invoke(pick.exportMeetingTranscript, overrides.exportMeetingTranscript),
             invoke(pick.listGroupSources, overrides.listGroupSources),

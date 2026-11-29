@@ -1760,21 +1760,6 @@ export type SourceSummary = {
     permissions: SourcePermissions;
 };
 
-export type SourceReindexResponse = {
-    /**
-     * Files queued for indexing again.
-     */
-    queued: number;
-    /**
-     * Files whose current version already had queued or running indexing.
-     */
-    alreadyQueued: number;
-    /**
-     * Files the per-file reindex would refuse: out of scope, excluded or read under another credential revision.
-     */
-    skipped: number;
-};
-
 export type RenameSourceRequest = {
     name: string;
 };
@@ -1789,6 +1774,21 @@ export type AssignSourceManagerRequest = {
 export type UpdateLarkPauseRequest = {
     expectedRevision: number;
     paused: boolean;
+};
+
+export type SourceReindexResponse = {
+    /**
+     * Files queued for indexing again.
+     */
+    queued: number;
+    /**
+     * Files whose current version already had queued or running indexing.
+     */
+    alreadyQueued: number;
+    /**
+     * Files the per-file reindex would refuse: out of scope, excluded or read under another credential revision.
+     */
+    skipped: number;
 };
 
 export type UpdateSourceGroupsRequest = {
@@ -10194,6 +10194,45 @@ export type ReindexSourceItemResponses = {
 
 export type ReindexSourceItemResponse = ReindexSourceItemResponses[keyof ReindexSourceItemResponses];
 
+export type ListSourceIndexAttemptsData = {
+    body?: never;
+    path: {
+        sourceId: string;
+    };
+    query?: {
+        cursor?: string | null;
+        size?: number;
+    };
+    url: '/api/sources/{sourceId}/index-attempts';
+};
+
+export type ListSourceIndexAttemptsResponses = {
+    /**
+     * OK
+     */
+    200: SourceOperationPage;
+};
+
+export type ListSourceIndexAttemptsResponse = ListSourceIndexAttemptsResponses[keyof ListSourceIndexAttemptsResponses];
+
+export type ReindexSourceData = {
+    body?: never;
+    path: {
+        sourceId: string;
+    };
+    query?: never;
+    url: '/api/sources/{sourceId}/index-attempts';
+};
+
+export type ReindexSourceResponses = {
+    /**
+     * Accepted
+     */
+    202: SourceReindexResponse;
+};
+
+export type ReindexSourceResponse = ReindexSourceResponses[keyof ReindexSourceResponses];
+
 export type ListSourceGroupsData = {
     body?: never;
     path: {
@@ -16049,45 +16088,6 @@ export type ListSourceItemsResponses = {
 };
 
 export type ListSourceItemsResponse = ListSourceItemsResponses[keyof ListSourceItemsResponses];
-
-export type ListSourceIndexAttemptsData = {
-    body?: never;
-    path: {
-        sourceId: string;
-    };
-    query?: {
-        cursor?: string | null;
-        size?: number;
-    };
-    url: '/api/sources/{sourceId}/index-attempts';
-};
-
-export type ListSourceIndexAttemptsResponses = {
-    /**
-     * OK
-     */
-    200: SourceOperationPage;
-};
-
-export type ListSourceIndexAttemptsResponse = ListSourceIndexAttemptsResponses[keyof ListSourceIndexAttemptsResponses];
-
-export type ReindexSourceData = {
-    body?: never;
-    path: {
-        sourceId: string;
-    };
-    query?: never;
-    url: '/api/sources/{sourceId}/index-attempts';
-};
-
-export type ReindexSourceResponses = {
-    /**
-     * Accepted
-     */
-    202: SourceReindexResponse;
-};
-
-export type ReindexSourceResponse = ReindexSourceResponses[keyof ReindexSourceResponses];
 
 export type GetGoogleDriveConfigurationData = {
     body?: never;

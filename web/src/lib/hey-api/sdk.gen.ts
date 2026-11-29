@@ -2154,6 +2154,32 @@ export const reindexSourceItem = <ThrowOnError extends boolean = true>(options: 
 });
 
 /**
+ * List source indexing attempts
+ */
+export const listSourceIndexAttempts = <ThrowOnError extends boolean = true>(options: Options<ListSourceIndexAttemptsData, ThrowOnError>): RequestResult<ListSourceIndexAttemptsResponses, unknown, ThrowOnError> => (options.client ?? client).get<ListSourceIndexAttemptsResponses, unknown, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }, {
+            in: 'cookie',
+            name: 'SESSION',
+            type: 'apiKey'
+        }],
+    url: '/api/sources/{sourceId}/index-attempts',
+    ...options
+});
+
+/**
+ * Reindex every current file of one source from stored content
+ */
+export const reindexSource = <ThrowOnError extends boolean = true>(options: Options<ReindexSourceData, ThrowOnError>): RequestResult<ReindexSourceResponses, unknown, ThrowOnError> => (options.client ?? client).post<ReindexSourceResponses, unknown, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }, {
+            in: 'cookie',
+            name: 'SESSION',
+            type: 'apiKey'
+        }],
+    url: '/api/sources/{sourceId}/index-attempts',
+    ...options
+});
+
+/**
  * List groups associated with one source
  */
 export const listSourceGroups = <ThrowOnError extends boolean = true>(options: Options<ListSourceGroupsData, ThrowOnError>): RequestResult<ListSourceGroupsResponses, unknown, ThrowOnError> => (options.client ?? client).get<ListSourceGroupsResponses, unknown, ThrowOnError>({
@@ -4438,32 +4464,6 @@ export const listSourceItems = <ThrowOnError extends boolean = true>(options: Op
             type: 'apiKey'
         }],
     url: '/api/sources/{sourceId}/items',
-    ...options
-});
-
-/**
- * List source indexing attempts
- */
-export const listSourceIndexAttempts = <ThrowOnError extends boolean = true>(options: Options<ListSourceIndexAttemptsData, ThrowOnError>): RequestResult<ListSourceIndexAttemptsResponses, unknown, ThrowOnError> => (options.client ?? client).get<ListSourceIndexAttemptsResponses, unknown, ThrowOnError>({
-    security: [{ scheme: 'bearer', type: 'http' }, {
-            in: 'cookie',
-            name: 'SESSION',
-            type: 'apiKey'
-        }],
-    url: '/api/sources/{sourceId}/index-attempts',
-    ...options
-});
-
-/**
- * Reindex every current file of one source from stored content
- */
-export const reindexSource = <ThrowOnError extends boolean = true>(options: Options<ReindexSourceData, ThrowOnError>): RequestResult<ReindexSourceResponses, unknown, ThrowOnError> => (options.client ?? client).post<ReindexSourceResponses, unknown, ThrowOnError>({
-    security: [{ scheme: 'bearer', type: 'http' }, {
-            in: 'cookie',
-            name: 'SESSION',
-            type: 'apiKey'
-        }],
-    url: '/api/sources/{sourceId}/index-attempts',
     ...options
 });
 

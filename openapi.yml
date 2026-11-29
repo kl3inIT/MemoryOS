@@ -8086,6 +8086,75 @@ paths:
       security:
       - bearerAuth: []
       - browserSession: []
+  /api/sources/{sourceId}/index-attempts:
+    get:
+      tags:
+      - Sources
+      summary: List source indexing attempts
+      operationId: listSourceIndexAttempts
+      parameters:
+      - name: sourceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type:
+          - string
+          - "null"
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 50
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/SourceOperationPage"
+      security:
+      - bearerAuth: []
+      - browserSession: []
+    post:
+      tags:
+      - Sources
+      summary: Reindex every current file of one source from stored content
+      operationId: reindexSource
+      parameters:
+      - name: X-MemoryOS-CSRF
+        in: header
+        description: Same-origin non-simple request guard for browser-session mutations.
+        required: true
+        schema:
+          type: string
+          enum:
+          - "1"
+      - name: sourceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "202":
+          description: Accepted
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/SourceReindexResponse"
+      security:
+      - bearerAuth: []
+      - browserSession: []
   /api/sources/{sourceId}/groups:
     get:
       tags:
@@ -16425,75 +16494,6 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/SourceItemPage"
-      security:
-      - bearerAuth: []
-      - browserSession: []
-  /api/sources/{sourceId}/index-attempts:
-    get:
-      tags:
-      - Sources
-      summary: List source indexing attempts
-      operationId: listSourceIndexAttempts
-      parameters:
-      - name: sourceId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      - name: cursor
-        in: query
-        required: false
-        schema:
-          type:
-          - string
-          - "null"
-      - name: size
-        in: query
-        required: false
-        schema:
-          type: integer
-          format: int32
-          default: 50
-          maximum: 100
-          minimum: 1
-      responses:
-        "200":
-          description: OK
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/SourceOperationPage"
-      security:
-      - bearerAuth: []
-      - browserSession: []
-    post:
-      tags:
-      - Sources
-      summary: Reindex every current file of one source from stored content
-      operationId: reindexSource
-      parameters:
-      - name: X-MemoryOS-CSRF
-        in: header
-        description: Same-origin non-simple request guard for browser-session mutations.
-        required: true
-        schema:
-          type: string
-          enum:
-          - "1"
-      - name: sourceId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      responses:
-        "202":
-          description: Accepted
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/SourceReindexResponse"
       security:
       - bearerAuth: []
       - browserSession: []
@@ -27318,26 +27318,6 @@ components:
       - permissions
       - status
       - type
-    SourceReindexResponse:
-      type: object
-      additionalProperties: false
-      properties:
-        queued:
-          type: integer
-          format: int32
-          description: Files queued for indexing again.
-        alreadyQueued:
-          type: integer
-          format: int32
-          description: Files whose current version already had queued or running indexing.
-        skipped:
-          type: integer
-          format: int32
-          description: "Files the per-file reindex would refuse: out of scope, excluded or read under another credential revision."
-      required:
-      - alreadyQueued
-      - queued
-      - skipped
     RenameSourceRequest:
       type: object
       additionalProperties: false
@@ -27374,6 +27354,27 @@ components:
       required:
       - expectedRevision
       - paused
+    SourceReindexResponse:
+      type: object
+      additionalProperties: false
+      properties:
+        queued:
+          type: integer
+          format: int32
+          description: Files queued for indexing again.
+        alreadyQueued:
+          type: integer
+          format: int32
+          description: Files whose current version already had queued or running indexing.
+        skipped:
+          type: integer
+          format: int32
+          description: "Files the per-file reindex would refuse: out of scope, excluded\
+            \ or read under another credential revision."
+      required:
+      - alreadyQueued
+      - queued
+      - skipped
     UpdateSourceGroupsRequest:
       type: object
       additionalProperties: false

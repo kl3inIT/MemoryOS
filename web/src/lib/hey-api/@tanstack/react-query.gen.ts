@@ -2424,6 +2424,100 @@ export const reindexSourceItemMutation = (options?: Partial<Options<ReindexSourc
     return mutationOptions;
 };
 
+export const listSourceIndexAttemptsQueryKey = (options: Options<ListSourceIndexAttemptsData>) => createQueryKey('listSourceIndexAttempts', options);
+
+/**
+ * List source indexing attempts
+ */
+export const listSourceIndexAttemptsOptions = (options: Options<ListSourceIndexAttemptsData>) => queryOptions<ListSourceIndexAttemptsResponse, DefaultError, ListSourceIndexAttemptsResponse, ReturnType<typeof listSourceIndexAttemptsQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await listSourceIndexAttempts({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: listSourceIndexAttemptsQueryKey(options)
+});
+
+const createInfiniteParams = <K extends Pick<QueryKey<Options>[0], 'body' | 'headers' | 'path' | 'query'>>(queryKey: QueryKey<Options>, page: K) => {
+    const params = { ...queryKey[0] };
+    if (page.body) {
+        params.body = {
+            ...queryKey[0].body as any,
+            ...page.body as any
+        };
+    }
+    if (page.headers) {
+        params.headers = {
+            ...queryKey[0].headers,
+            ...page.headers
+        };
+    }
+    if (page.path) {
+        params.path = {
+            ...queryKey[0].path as any,
+            ...page.path as any
+        };
+    }
+    if (page.query) {
+        params.query = {
+            ...queryKey[0].query as any,
+            ...page.query as any
+        };
+    }
+    return params as unknown as typeof page;
+};
+
+export const listSourceIndexAttemptsInfiniteQueryKey = (options: Options<ListSourceIndexAttemptsData>): QueryKey<Options<ListSourceIndexAttemptsData>> => createQueryKey('listSourceIndexAttempts', options, true);
+
+/**
+ * List source indexing attempts
+ */
+export const listSourceIndexAttemptsInfiniteOptions = (options: Options<ListSourceIndexAttemptsData>) => {
+    const opts = infiniteQueryOptions<ListSourceIndexAttemptsResponse, DefaultError, InfiniteData<ListSourceIndexAttemptsResponse>, QueryKey<Options<ListSourceIndexAttemptsData>>, string | null | Pick<QueryKey<Options<ListSourceIndexAttemptsData>>[0], 'body' | 'headers' | 'path' | 'query'>>(
+    // @ts-ignore
+    {
+        queryFn: async ({ pageParam, queryKey, signal }) => {
+            // @ts-ignore
+            const page: Pick<QueryKey<Options<ListSourceIndexAttemptsData>>[0], 'body' | 'headers' | 'path' | 'query'> = typeof pageParam === 'object' ? pageParam : {
+                query: {
+                    cursor: pageParam
+                }
+            };
+            const params = createInfiniteParams(queryKey, page);
+            const { data } = await listSourceIndexAttempts({
+                ...options,
+                ...params,
+                signal,
+                throwOnError: true
+            });
+            return data;
+        },
+        queryKey: listSourceIndexAttemptsInfiniteQueryKey(options)
+    });
+    return opts as Omit<typeof opts, 'initialData'>;
+};
+
+/**
+ * Reindex every current file of one source from stored content
+ */
+export const reindexSourceMutation = (options?: Partial<Options<ReindexSourceData>>): UseMutationOptions<ReindexSourceResponse, DefaultError, Options<ReindexSourceData>> => {
+    const mutationOptions: UseMutationOptions<ReindexSourceResponse, DefaultError, Options<ReindexSourceData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await reindexSource({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
 export const listSourceGroupsQueryKey = (options: Options<ListSourceGroupsData>) => createQueryKey('listSourceGroups', options);
 
 /**
@@ -2629,35 +2723,6 @@ export const searchDocumentsOptions = (options: Options<SearchDocumentsData>) =>
     },
     queryKey: searchDocumentsQueryKey(options)
 });
-
-const createInfiniteParams = <K extends Pick<QueryKey<Options>[0], 'body' | 'headers' | 'path' | 'query'>>(queryKey: QueryKey<Options>, page: K) => {
-    const params = { ...queryKey[0] };
-    if (page.body) {
-        params.body = {
-            ...queryKey[0].body as any,
-            ...page.body as any
-        };
-    }
-    if (page.headers) {
-        params.headers = {
-            ...queryKey[0].headers,
-            ...page.headers
-        };
-    }
-    if (page.path) {
-        params.path = {
-            ...queryKey[0].path as any,
-            ...page.path as any
-        };
-    }
-    if (page.query) {
-        params.query = {
-            ...queryKey[0].query as any,
-            ...page.query as any
-        };
-    }
-    return params as unknown as typeof page;
-};
 
 export const searchDocumentsInfiniteQueryKey = (options: Options<SearchDocumentsData>): QueryKey<Options<SearchDocumentsData>> => createQueryKey('searchDocuments', options, true);
 
@@ -5579,71 +5644,6 @@ export const listSourceItemsInfiniteOptions = (options: Options<ListSourceItemsD
         queryKey: listSourceItemsInfiniteQueryKey(options)
     });
     return opts as Omit<typeof opts, 'initialData'>;
-};
-
-export const listSourceIndexAttemptsQueryKey = (options: Options<ListSourceIndexAttemptsData>) => createQueryKey('listSourceIndexAttempts', options);
-
-/**
- * List source indexing attempts
- */
-export const listSourceIndexAttemptsOptions = (options: Options<ListSourceIndexAttemptsData>) => queryOptions<ListSourceIndexAttemptsResponse, DefaultError, ListSourceIndexAttemptsResponse, ReturnType<typeof listSourceIndexAttemptsQueryKey>>({
-    queryFn: async ({ queryKey, signal }) => {
-        const { data } = await listSourceIndexAttempts({
-            ...options,
-            ...queryKey[0],
-            signal,
-            throwOnError: true
-        });
-        return data;
-    },
-    queryKey: listSourceIndexAttemptsQueryKey(options)
-});
-
-export const listSourceIndexAttemptsInfiniteQueryKey = (options: Options<ListSourceIndexAttemptsData>): QueryKey<Options<ListSourceIndexAttemptsData>> => createQueryKey('listSourceIndexAttempts', options, true);
-
-/**
- * List source indexing attempts
- */
-export const listSourceIndexAttemptsInfiniteOptions = (options: Options<ListSourceIndexAttemptsData>) => {
-    const opts = infiniteQueryOptions<ListSourceIndexAttemptsResponse, DefaultError, InfiniteData<ListSourceIndexAttemptsResponse>, QueryKey<Options<ListSourceIndexAttemptsData>>, string | null | Pick<QueryKey<Options<ListSourceIndexAttemptsData>>[0], 'body' | 'headers' | 'path' | 'query'>>(
-    // @ts-ignore
-    {
-        queryFn: async ({ pageParam, queryKey, signal }) => {
-            // @ts-ignore
-            const page: Pick<QueryKey<Options<ListSourceIndexAttemptsData>>[0], 'body' | 'headers' | 'path' | 'query'> = typeof pageParam === 'object' ? pageParam : {
-                query: {
-                    cursor: pageParam
-                }
-            };
-            const params = createInfiniteParams(queryKey, page);
-            const { data } = await listSourceIndexAttempts({
-                ...options,
-                ...params,
-                signal,
-                throwOnError: true
-            });
-            return data;
-        },
-        queryKey: listSourceIndexAttemptsInfiniteQueryKey(options)
-    });
-    return opts as Omit<typeof opts, 'initialData'>;
-};
-
-/**
- * Reindex every current file of one source from stored content
- */
-export const reindexSourceMutation = (options?: Partial<Options<ReindexSourceData>>): UseMutationOptions<ReindexSourceResponse, DefaultError, Options<ReindexSourceData>> => {
-    const mutationOptions: UseMutationOptions<ReindexSourceResponse, DefaultError, Options<ReindexSourceData>> = {
-        mutationFn: async (fnOptions) => {
-            const { data } = await reindexSource({
-                ...options,
-                ...fnOptions,
-                throwOnError: true
-            });
-            return data;
-        }
-    };
-    return mutationOptions;
 };
 
 export const getGoogleDriveConfigurationQueryKey = (options: Options<GetGoogleDriveConfigurationData>) => createQueryKey('getGoogleDriveConfiguration', options);
