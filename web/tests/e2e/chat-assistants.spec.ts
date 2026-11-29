@@ -34,13 +34,15 @@ test("lists no assistants on the home sidebar, opens a topic in its assistant's 
   const projects = sidebar.getByRole("button", { name: "Dự án", exact: true });
   const recent = sidebar.locator("section[aria-labelledby=sidebar-recent]");
   await expect(recent).toBeVisible();
-  // "Chủ đề mới" opens the top block beside Tìm kiếm; Projects, then the recent topics, and no assistants list.
-  await expect(sidebar.getByRole("link", { name: "Chủ đề mới" })).toHaveAttribute(
-    "aria-current",
-    "page",
-  );
+  // Tìm kiếm, then "Chủ đề mới", then Tìm tài liệu; Projects, then the recent topics, and no assistants list.
+  const newTopic = sidebar.getByRole("link", { name: "Chủ đề mới" });
+  await expect(newTopic).toHaveAttribute("aria-current", "page");
   await expect(sidebar.locator("section[aria-labelledby=sidebar-assistants]")).toHaveCount(0);
   const top = async (locator: typeof projects) => (await locator.boundingBox())!.y;
+  const search = sidebar.getByRole("button", { name: "Tìm kiếm" });
+  const documents = sidebar.getByRole("link", { name: "Tìm tài liệu" });
+  expect(await top(search)).toBeLessThan(await top(newTopic));
+  expect(await top(newTopic)).toBeLessThan(await top(documents));
   expect(await top(projects)).toBeLessThan(await top(recent));
 
   // The fixture is shared by the specs, so the latest topic is whichever the assistants list names.

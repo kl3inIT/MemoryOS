@@ -38,7 +38,7 @@ const SIDEBAR_TOPICS = 20;
 const RECENT_TOPICS = 8;
 
 /**
- * The application sidebar. Its home lists "Chủ đề mới" and the tools, Projects and the recent topics; an
+ * The application sidebar. Its home lists Tìm kiếm, "Chủ đề mới", the other tools, Projects and the recent topics; an
  * open topic of an assistant, or a new one, turns it into that assistant's sidebar, as LobeHub's agent sidebar
  * replaces its home (`features/NavPanel`). Back returns to the home without leaving the page.
  */
@@ -130,6 +130,7 @@ function HomeSidebar({ collapsed, onNavigate, meetingsTab }: NavigationProps) {
   return (
     <div className="flex h-full min-h-0 flex-col gap-1">
       <SidebarMenu>
+        <ChatHistorySearch onNavigate={onNavigate} />
         <SidebarLink
           to="/"
           label={ui("Chủ đề mới")}
@@ -138,7 +139,6 @@ function HomeSidebar({ collapsed, onNavigate, meetingsTab }: NavigationProps) {
           strong
           onNavigate={onNavigate}
         />
-        <ChatHistorySearch onNavigate={onNavigate} />
         <SidebarLink
           to="/search"
           label={ui("Search documents")}
