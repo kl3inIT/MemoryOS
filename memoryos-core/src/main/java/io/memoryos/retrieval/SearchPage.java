@@ -43,8 +43,13 @@ public record SearchPage(List<Result> results, int page, boolean hasMore, int to
                     DocumentSourceMetadata.providerUrl(origins));
         }
     }
+    /**
+     * @param content the section's chunks joined, the first led by the chunker's header
+     * @param matchingContent the matching chunk alone, header included: what the result card says matched and
+     *        shows, so it describes the passage the opened original marks rather than another chunk of the section
+     */
     public record Section(int startOrdinal, int endOrdinal, int matchingOrdinal, double score,
-            String content, List<ChunkProvenance> provenance) { }
+            String content, String matchingContent, List<ChunkProvenance> provenance) { }
     public record ChunkProvenance(int ordinal, String provenanceJson) { }
     public record Passage(int ordinal, String content, String provenanceJson) { }
     /** {@code total} counts candidates before the connector filter; a Document mapped to two connectors counts in both types. */

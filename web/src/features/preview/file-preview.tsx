@@ -14,6 +14,7 @@ import {
   clearCitations,
   paintCitations,
   placeCitations,
+  placeQuery,
   type CitationPlacement,
 } from "./citation-highlight";
 import { CsvView } from "./csv-view";
@@ -41,8 +42,16 @@ export type PreviewCitations = {
   texts: readonly string[];
   /** The heading each citation was read under, which tells two identical passages apart. */
   sections?: readonly (string | undefined)[];
-  /** The reader's question, marked inside a located passage of a text original or a PDF's cited region. */
+  /**
+   * The reader's question, marked inside a located passage of a text original or a PDF's cited region. Without
+   * citations (a `/search?doc=…&q=…` link) it is marked wherever a text original holds it.
+   */
   terms?: QueryTerms;
+  /**
+   * The sentences of the active citation closest in meaning to the question, for a passage that holds none of
+   * its words; a text original paints them lightly instead of the whole passage.
+   */
+  meaning?: readonly string[];
   /** Pages and regions the extraction recorded; a PDF or a picture, empty when none were recorded. */
   pages?: readonly number[];
   boxes?: readonly PdfHighlight[];
@@ -110,6 +119,7 @@ export function FilePreview({
     texts,
     sections = NONE,
     terms,
+    meaning = NONE,
     pages = NONE,
     boxes = NONE,
     lines = NONE,
@@ -125,6 +135,7 @@ export function FilePreview({
       citations={texts}
       sections={sections}
       terms={terms}
+      meaning={meaning}
       active={active}
       onPlaced={citations.onPlaced}
       onActive={citations.onActive}
@@ -207,6 +218,7 @@ export function FilePreview({
             sheets={content.sheets}
             rows={rows}
             active={active}
+            terms={terms}
             onPlaced={citations.onPlaced}
           />
         </CitationSteps>
@@ -324,6 +336,7 @@ function HighlightedText({
   citations,
   sections,
   terms,
+  meaning,
   active,
   rendered = false,
   replaced = false,
@@ -334,6 +347,7 @@ function HighlightedText({
   citations: readonly string[];
   sections: readonly (string | undefined)[];
   terms?: QueryTerms;
+  meaning: readonly string[];
   active: number;
   /** A view that renders synchronously is ready as soon as it is in the tree. */
   rendered?: boolean;
@@ -356,8 +370,24 @@ function HighlightedText({
   }, [onPlaced]);
   useEffect(() => {
     const root = container.current;
-    if (!root || !ready || !citations.length) return undefined;
-    const placements = placeCitations(root, citations, sections, terms);
+    if (!root || !ready) return undefined;
+    if (!citations.length) {
+      // A link that carries the question and no citation: its words and their sentences, never the whole text.
+      if (!terms?.phrase.trim()) return undefined;
+      const { marks = [], focus = [] } = placeQuery(root, terms);
+      if (!marks.length) return undefined;
+      paintCitations([{ confidence: "exact", marks, focus }], 0);
+      const first = marks[0]?.range.startContainer;
+      (first?.nodeType === Node.ELEMENT_NODE
+        ? (first as Element)
+        : first?.parentElement
+      )?.scrollIntoView({ block: "center" });
+      return () => clearCitations();
+    }
+    const placements = placeCitations(root, citations, sections, terms, {
+      index: active,
+      sentences: meaning,
+    });
     // A range whose text left the document collapses onto where it was, and paints nothing.
     const swapped = replaced
       ? new MutationObserver(() => {
@@ -377,7 +407,7 @@ function HighlightedText({
       swapped?.disconnect();
       clearCitations();
     };
-  }, [citations, sections, terms, active, ready, replaced, placed]);
+  }, [citations, sections, terms, meaning, active, ready, replaced, placed]);
   return (
     <CitationSteps
       active={active}
@@ -397,19 +427,21 @@ function HighlightedText({
 }
 
 /**
- * A workbook shows its citations on the rows the extraction recorded. Nothing is searched for: the extraction
- * and this preview format numbers and dates differently, and a row number says exactly where the passage came
- * from.
+ * A workbook shows its citations on the rows the extraction recorded. The row is not searched for: the
+ * extraction and this preview format numbers and dates differently, and a row number says exactly where the
+ * passage came from. Inside the row being read, the question is marked in the cells that hold it.
  */
 function WorkbookOriginal({
   sheets,
   rows,
   active,
+  terms,
   onPlaced,
 }: {
   sheets: Sheets;
   rows: readonly (SheetCitation | undefined)[];
   active: number;
+  terms?: QueryTerms;
   onPlaced?: (confidence: readonly CitationConfidence[]) => void;
 }) {
   // Parsing the workbook is the expensive part, so it happens once per workbook rather than once per citation.
@@ -424,7 +456,7 @@ function WorkbookOriginal({
   });
   return (
     <PreviewCanvas>
-      <SheetView sheets={sheets} placements={placements} active={active} />
+      <SheetView sheets={sheets} placements={placements} active={active} terms={terms} />
     </PreviewCanvas>
   );
 }

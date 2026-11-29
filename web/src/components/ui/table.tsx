@@ -96,7 +96,8 @@ const tableRowVariants = cva(
     variants: {
       /**
        * `surface` gives the row an opaque background, which a pinned cell inherits; `cited` and `current` mark a
-       * row the reader came for, as a cited passage is marked inside a document, and keep the mark under the pointer.
+       * row the reader came for, as a cited passage is marked inside a document, and keep the mark under the pointer;
+       * `marked` is the row being read when the question is marked in its own cells, which keeps only a light fill.
        */
       tone: {
         none: "",
@@ -104,6 +105,9 @@ const tableRowVariants = cva(
         cited: "bg-evidence-highlight-surface/60 hover:bg-evidence-highlight-surface/60",
         current:
           "border-y border-evidence-highlight-border bg-evidence-highlight-surface hover:bg-evidence-highlight-surface",
+        // The row being read whose cells hold the question: the question is marked in them over the row's light fill.
+        marked:
+          "border-y border-evidence-highlight-border bg-evidence-highlight-surface/40 hover:bg-evidence-highlight-surface/40",
       },
     },
     defaultVariants: { tone: "none" },
