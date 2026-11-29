@@ -67,6 +67,12 @@ public final class DoclingSourceContentExtractor implements AutoCloseable {
     // density the native reader has read the scan's margins, not the document, and indexing that
     // would publish a document that answers no question while reporting success.
     static final int MIN_FALLBACK_CHARACTERS_PER_PDF_PAGE = 100;
+    // Docling files running page headers and footers, and a Word file's headers and footers, under the
+    // body with content_layer "furniture"; watermarks are "background" and spacers "invisible". Its own
+    // export and chunkers read the body alone (docling-core 2.97.0 content_layer.py:16), as LightRAG
+    // does. A slide's speaker notes are "notes": the author's words, kept as they were before.
+    // Children are judged each by their own layer, as docling-core's iterate_items does.
+    private static final Set<String> READ_LAYERS = Set.of("body", "notes");
     private final DoclingProperties properties;
     private final DoclingServeApi client;
     private final ObjectMapper mapper;
@@ -305,7 +311,8 @@ public final class DoclingSourceContentExtractor implements AutoCloseable {
             if (node.isMissingNode()) throw failure(ExtractionFailure.MALFORMED);
         }
         String label = node.path("label").asString("");
-        if (node.has("text") || node.has("data") || "picture".equals(label)) {
+        boolean read = READ_LAYERS.contains(node.path("content_layer").asString("body"));
+        if (read && (node.has("text") || node.has("data") || "picture".equals(label))) {
             Kind kind = switch (label) {
                 case "title", "section_header" -> Kind.HEADING;
                 case "table" -> Kind.TABLE;
