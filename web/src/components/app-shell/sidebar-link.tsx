@@ -11,6 +11,7 @@ export function SidebarLink({
   selected = false,
   activeOptions,
   variant,
+  strong = false,
   onNavigate,
 }: {
   to: LinkProps["to"];
@@ -21,6 +22,8 @@ export function SidebarLink({
   /** Router matching for the link's own active state, which otherwise marks a parent path current on every child route. */
   activeOptions?: LinkProps["activeOptions"];
   variant?: "default" | "light";
+  /** The label in the action weight, for the row that starts something rather than opens a list. */
+  strong?: boolean;
   onNavigate?: () => void;
 }) {
   return (
@@ -34,7 +37,7 @@ export function SidebarLink({
           onClick={onNavigate}
         >
           {icon}
-          <span>{label}</span>
+          <span className={strong ? "font-main-ui-action" : undefined}>{label}</span>
         </Link>
       </SidebarMenuButton>
     </SidebarMenuItem>

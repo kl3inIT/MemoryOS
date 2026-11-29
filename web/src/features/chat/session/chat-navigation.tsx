@@ -2,7 +2,7 @@ import { useAppTranslation } from "@/i18n/use-app-translation";
 import { useAuiState } from "@assistant-ui/react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useMatch, useParams, useRouterState } from "@tanstack/react-router";
-import { ChevronLeft, FileSearch, Folder, FolderOpen, Info, Plus, SquarePen } from "lucide-react";
+import { ChevronLeft, FileSearch, Folder, FolderOpen, Info, SquarePen } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
@@ -38,7 +38,7 @@ const SIDEBAR_TOPICS = 20;
 const RECENT_TOPICS = 8;
 
 /**
- * The application sidebar. Its home lists "Hội thoại mới" and the tools, Projects and the recent topics; an
+ * The application sidebar. Its home lists "Chủ đề mới" and the tools, Projects and the recent topics; an
  * open topic of an assistant, or a new one, turns it into that assistant's sidebar, as LobeHub's agent sidebar
  * replaces its home (`features/NavPanel`). Back returns to the home without leaving the page.
  */
@@ -132,9 +132,10 @@ function HomeSidebar({ collapsed, onNavigate, meetingsTab }: NavigationProps) {
       <SidebarMenu>
         <SidebarLink
           to="/"
-          label={ui("Hội thoại mới")}
-          icon={<Plus />}
+          label={ui("Chủ đề mới")}
+          icon={<SquarePen />}
           selected={pathname === "/"}
+          strong
           onNavigate={onNavigate}
         />
         <ChatHistorySearch onNavigate={onNavigate} />

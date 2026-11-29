@@ -34,8 +34,8 @@ test("lists no assistants on the home sidebar, opens a topic in its assistant's 
   const projects = sidebar.getByRole("button", { name: "Dự án", exact: true });
   const recent = sidebar.locator("section[aria-labelledby=sidebar-recent]");
   await expect(recent).toBeVisible();
-  // "Hội thoại mới" opens the top block beside Tìm kiếm; Projects, then the recent topics, and no assistants list.
-  await expect(sidebar.getByRole("link", { name: "Hội thoại mới" })).toHaveAttribute(
+  // "Chủ đề mới" opens the top block beside Tìm kiếm; Projects, then the recent topics, and no assistants list.
+  await expect(sidebar.getByRole("link", { name: "Chủ đề mới" })).toHaveAttribute(
     "aria-current",
     "page",
   );
