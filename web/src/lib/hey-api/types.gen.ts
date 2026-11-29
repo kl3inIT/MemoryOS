@@ -42,6 +42,10 @@ export type SourceOperation = {
     createdAt: string;
     completedAt: string | null;
     errorCode: string | null;
+    /**
+     * The provider item (a Google Drive file ID) whose verification failed a selection; null otherwise.
+     */
+    errorItemId: string | null;
 };
 
 export type UpdateSharePointScheduleRequest = {

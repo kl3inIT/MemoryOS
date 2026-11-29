@@ -32,7 +32,8 @@ export const zSourceOperation = z.object({
     ]),
     createdAt: z.iso.datetime(),
     completedAt: z.iso.datetime().nullable(),
-    errorCode: z.string().nullable()
+    errorCode: z.string().nullable(),
+    errorItemId: z.string().nullable()
 });
 
 export const zSharePointSelectionReceiptResponse = z.object({

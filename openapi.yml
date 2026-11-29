@@ -23108,10 +23108,16 @@ components:
           type:
           - string
           - "null"
+        errorItemId:
+          type:
+          - string
+          - "null"
+          description: The provider item (a Google Drive file ID) whose verification failed a selection; null otherwise.
       required:
       - completedAt
       - createdAt
       - errorCode
+      - errorItemId
       - id
       - status
       - type
