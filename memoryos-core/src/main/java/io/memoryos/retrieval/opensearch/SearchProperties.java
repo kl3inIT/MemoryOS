@@ -22,7 +22,7 @@ public record SearchProperties(
         @DefaultValue("2") int embeddingRetries,
         @DefaultValue("500") int candidateLimit,
         @DefaultValue("0.5") double keywordWeight,
-        @DefaultValue("0.70") double minimumSemanticScore,
+        @DefaultValue("0.72") double minimumSemanticScore,
         @DefaultValue("30s") Duration timeout,
         @DefaultValue("memoryos-chunks") String indexPrefix,
         @DefaultValue("1") int replicas,
