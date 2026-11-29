@@ -79,15 +79,23 @@ function serveSessions(byProject: Record<string, ChatSession[]>) {
   return requests;
 }
 
-/** `stored` is the conversation the runtime has put in the cache, which is where the open one's Project is read. */
-async function show(projects: ProjectView[], path = "/", stored?: ChatSession) {
+/**
+ * `stored` is the conversation the runtime has put in the cache, which is where the open one's Project is read;
+ * `listedProject` is its Project as the thread list holds it.
+ */
+async function show(
+  projects: ProjectView[],
+  path = "/",
+  stored?: ChatSession,
+  listedProject?: string,
+) {
   server.use(handleListChatProjects({ body: projects }));
   const rootRoute = createRootRoute({ component: Outlet });
   const page = (routePath: string) =>
     createRoute({
       getParentRoute: () => rootRoute,
       path: routePath,
-      component: () => <ChatProjectsSection />,
+      component: () => <ChatProjectsSection listedProject={listedProject} />,
     });
   const router = createRouter({
     routeTree: rootRoute.addChildren([
@@ -352,6 +360,54 @@ it("opens the project of the open conversation by itself", async () => {
     "true",
   );
   expect(screen.getByRole("button", { name: "Hội thoại trong Dự án 1" })).toHaveAttribute(
+    "aria-expanded",
+    "false",
+  );
+});
+
+it("opens the project of a conversation opened from a list, which the runtime does not read again", async () => {
+  serveSessions({ [id(2)]: [session(1, id(2))] });
+  await show([project(1), project(2)], `/chat/${id(101)}`, undefined, id(2));
+
+  expect(await screen.findByRole("link", { name: "Hội thoại 1" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Hội thoại trong Dự án 2" })).toHaveAttribute(
+    "aria-expanded",
+    "true",
+  );
+});
+
+it("keeps the projects a person opened and closed when the sidebar mounts again", async () => {
+  const user = userEvent.setup();
+  serveSessions({ [id(1)]: [session(1, id(1))], [id(2)]: [session(2, id(2))] });
+  await show([project(1), project(2)]);
+  await user.click(await screen.findByRole("button", { name: "Hội thoại trong Dự án 1" }));
+  expect(await screen.findByRole("link", { name: "Hội thoại 1" })).toBeInTheDocument();
+
+  // An assistant's sidebar, the rail or a reload unmounts the home sidebar.
+  cleanup();
+  await show([project(1), project(2)]);
+
+  expect(await screen.findByRole("link", { name: "Hội thoại 1" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Hội thoại trong Dự án 1" })).toHaveAttribute(
+    "aria-expanded",
+    "true",
+  );
+  const closed = screen.getByRole("button", { name: "Hội thoại trong Dự án 2" });
+  expect(closed).toHaveAttribute("aria-expanded", "false");
+
+  await user.click(screen.getByRole("button", { name: "Hội thoại trong Dự án 1" }));
+  cleanup();
+  await show([project(1), project(2)]);
+  expect(await screen.findByRole("button", { name: "Hội thoại trong Dự án 1" })).toHaveAttribute(
+    "aria-expanded",
+    "false",
+  );
+});
+
+it("ignores remembered open projects that are not a list of ids", async () => {
+  window.localStorage.setItem("memoryos:chat-open-projects", "{not json");
+  await show([project(1)]);
+  expect(await screen.findByRole("button", { name: "Hội thoại trong Dự án 1" })).toHaveAttribute(
     "aria-expanded",
     "false",
   );
