@@ -564,6 +564,8 @@ test("saves a conversation name on blur without action buttons or stealing focus
     await sidebar.getByRole("button", { name: `Thao tác hội thoại ${name}` }).click();
     await page.getByRole("menuitem", { name: "Đổi tên", exact: true }).click();
   }
+  // A row of Gần đây names its time after the title.
+  const named = (name: string) => sidebar.getByRole("link", { name: new RegExp(`^${name}( |$)`) });
   let writes = 0;
   await page.route(`**/api/chat/sessions/${session.id}/title`, async (route) => {
     writes++;
@@ -576,14 +578,14 @@ test("saves a conversation name on blur without action buttons or stealing focus
   await title.fill("   Saved outside   ");
   const composer = page.getByRole("textbox", { name: "Câu hỏi", exact: true });
   await composer.click();
-  await expect(sidebar.getByRole("link", { name: "Saved outside", exact: true })).toBeVisible();
+  await expect(named("Saved outside")).toBeVisible();
   await expect(composer).toBeFocused();
   expect(writes).toBe(1);
 
   await edit("Saved outside");
   await title.fill("Saved with Enter");
   await title.press("Enter");
-  await expect(sidebar.getByRole("link", { name: "Saved with Enter", exact: true })).toBeFocused();
+  await expect(named("Saved with Enter")).toBeFocused();
   expect(writes).toBe(2);
 
   await edit("Saved with Enter");
@@ -593,7 +595,7 @@ test("saves a conversation name on blur without action buttons or stealing focus
   await title.fill("   ");
   await composer.click();
   await expect(title).toHaveCount(0);
-  await expect(sidebar.getByRole("link", { name: "Saved with Enter", exact: true })).toBeVisible();
+  await expect(named("Saved with Enter")).toBeVisible();
   expect(writes).toBe(2);
 });
 
