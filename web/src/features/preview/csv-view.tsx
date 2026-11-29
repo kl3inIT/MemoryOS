@@ -1,5 +1,5 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { memo, useEffect, useMemo, useRef } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import {
   Table,
   TableBody,
@@ -9,6 +9,8 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useAppTranslation } from "@/i18n/use-app-translation";
+import { clearCitations, paintCitations, placeQuery } from "./citation-highlight";
+import type { QueryTerms } from "./preview-highlight";
 import { MAX_TABLE_ROWS, parseCsv } from "./preview-kind";
 
 /** Every cell is one truncated line, so each row is the same height and none has to be measured. */
@@ -32,13 +34,16 @@ const WIDTH_SAMPLE = 200;
  * and building all of it at once costs seconds the reader spends staring at an empty panel.
  *
  * A cited row is marked by the row number the extraction recorded, not by searching for its text: the
- * extraction and this preview format numbers and dates differently, and the row number is exact.
+ * extraction and this preview format numbers and dates differently, and the row number is exact. Inside the row
+ * being read, the reader's question is marked in the cells that hold it, as a sentence is in a text original, and
+ * the row is only outlined; a row holding none of it (a match by meaning) keeps its fill.
  */
 export function CsvView({
   csv,
   truncated = false,
   cited = [],
   active,
+  terms,
 }: {
   csv: string;
   truncated?: boolean;
@@ -46,6 +51,8 @@ export function CsvView({
   cited?: readonly number[];
   /** Which of those rows the reader is on; it is scrolled into view and marked. */
   active?: number;
+  /** The reader's question, marked inside the row being read. */
+  terms?: QueryTerms;
 }) {
   const ui = useAppTranslation();
   const scroller = useRef<HTMLDivElement>(null);
@@ -103,6 +110,7 @@ export function CsvView({
                   columns={sheet.widths.length}
                   cited={marked.has(sheetRow)}
                   current={active === sheetRow}
+                  terms={active === sheetRow ? terms : undefined}
                 />
               );
             })}
@@ -133,18 +141,39 @@ const SheetRow = memo(function SheetRow({
   columns,
   cited,
   current,
+  terms,
 }: {
   row: readonly string[];
   columns: number;
   cited: boolean;
   current: boolean;
+  terms?: QueryTerms;
 }) {
+  const element = useRef<HTMLTableRowElement>(null);
+  const [marked, setMarked] = useState(false);
+  // A virtualized row mounts again when it scrolls back into view, and is marked again with it.
+  useEffect(() => {
+    const node = element.current;
+    if (!node || !current || !terms?.phrase.trim()) {
+      setMarked(false);
+      return undefined;
+    }
+    const placement = placeQuery(node, terms);
+    const found = Boolean(placement.marks?.length);
+    setMarked(found);
+    if (found) paintCitations([placement], 0);
+    return () => {
+      if (found) clearCitations();
+    };
+  }, [current, terms, row]);
   return (
     <TableRow
+      ref={element}
       data-cited={cited ? "true" : undefined}
+      data-marked={marked ? "true" : undefined}
       aria-current={current ? "true" : undefined}
       style={{ height: ROW_HEIGHT }}
-      tone={current ? "current" : cited ? "cited" : "surface"}
+      tone={current ? (marked ? "marked" : "current") : cited ? "cited" : "surface"}
     >
       {Array.from({ length: columns }, (_, index) => (
         <TableCell

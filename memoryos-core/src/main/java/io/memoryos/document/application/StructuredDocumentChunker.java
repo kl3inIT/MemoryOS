@@ -98,7 +98,12 @@ public final class StructuredDocumentChunker {
                 String sheet = block.sheetName() == null ? text : block.sheetName();
                 String tablePrefix = block.table().hasColumnHeaders() || sheet.isBlank()
                         ? prefix : prefix(title, List.of(sheet));
-                appendTable(result, block.table(), tablePrefix, headings, blockIndex, provenance, 0);
+                // Rows of a table on a page are cited by the table's box, so one row per passage buys no precision;
+                // they are read together. A workbook or document row keeps its own passage: its row is its citation.
+                var table = new TableContext(tablePrefix, headings, blockIndex, provenance,
+                        block.locations().stream().anyMatch(at -> at.pageNo() != null),
+                        linesJson(List.of(blockIndex), lines));
+                appendTable(result, block.table(), table, 0);
             } else if (kind != Kind.HEADING && kind != Kind.IMAGE && !text.isEmpty()) {
                 if (pending.isEmpty()) {
                     pendingIndex = blockIndex;
@@ -171,18 +176,35 @@ public final class StructuredDocumentChunker {
     }
 
     /**
+     * What every passage of one table shares: its header, heading trail, block and provenance. {@code grouped}
+     * reads consecutive rows into one passage up to the token bound, for a table on a page; {@code lines} are the
+     * OCR lines located in the table, which every passage of it carries, as every part of a split block does.
+     */
+    private record TableContext(String prefix, List<String> headings, int blockIndex, String provenance,
+            boolean grouped, @Nullable String lines) {
+        TableContext nested(String provenance) {
+            return new TableContext(prefix, headings, blockIndex, provenance, grouped, lines);
+        }
+    }
+
+    /** Consecutive rows read as one passage, and the first and last of them. */
+    private static final class RowGroup {
+        private final StringBuilder text = new StringBuilder();
+        private int first = -1;
+        private int last = -1;
+    }
+
+    /**
      * One table branch for every provider. A table with explicit column headers reads as labelled
      * values under its row headers; any other table reads by cell address. Never guess that the
      * first row is a header.
      */
-    private void appendTable(List<DocumentChunk> result, Table table, String prefix,
-            List<String> headings, int blockIndex, String provenance, int depth) {
-        if (table.hasColumnHeaders()) appendLabelledTable(result, table, prefix, headings, blockIndex, provenance);
-        else appendAddressedTable(result, table, prefix, headings, blockIndex, provenance, depth);
+    private void appendTable(List<DocumentChunk> result, Table table, TableContext context, int depth) {
+        if (table.hasColumnHeaders()) appendLabelledTable(result, table, context);
+        else appendAddressedTable(result, table, context, depth);
     }
 
-    private void appendAddressedTable(List<DocumentChunk> result, Table table, String prefix,
-            List<String> headings, int blockIndex, String provenance, int depth) {
+    private void appendAddressedTable(List<DocumentChunk> result, Table table, TableContext context, int depth) {
         if (depth > 100 || table.cells().size() > 200000) throw new DocumentContentException("SEARCH_INDEX_CONTENT_LIMIT", "table exceeds bounds");
         var rows = new TreeMap<Integer, TreeMap<Integer, Cell>>();
         for (var cell : table.cells()) {
@@ -193,8 +215,9 @@ public final class StructuredDocumentChunker {
                 throw new DocumentContentException("SEARCH_INDEX_ARTIFACT_INVALID", "duplicate cell coordinates");
         }
         int part = 0;
+        var group = new RowGroup();
         for (var row : rows.entrySet()) {
-            var text = new StringBuilder();
+            var values = new ArrayList<String>();
             for (var entry : row.getValue().entrySet()) {
                 var cell = entry.getValue();
                 String address = columnName(entry.getKey()) + (row.getKey() + 1);
@@ -202,20 +225,19 @@ public final class StructuredDocumentChunker {
                 // Google Docs table cells contain nested blocks, not spreadsheet values.
                 for (var block : cell.blocks()) {
                     if (block.table() != null) {
-                        appendTable(result, block.table(), prefix, headings, blockIndex,
-                                mapper.writeValueAsString(provenance(block)), depth + 1);
+                        part = flush(result, context, group, part);
+                        appendTable(result, block.table(), context.nested(mapper.writeValueAsString(provenance(block))), depth + 1);
                     } else {
                         if (!value.isEmpty()) value.append('\n');
                         value.append(block.text());
                     }
                 }
                 if (value.toString().isBlank()) continue;
-                String located = "[" + address + "] " + value;
-                part = appendCell(result, text, located, prefix, headings, blockIndex, tableLocation(provenance, row.getKey()), part);
+                values.add("[" + address + "] " + value);
             }
-            if (!text.isEmpty()) part = append(result, text.toString(), prefix, headings, blockIndex,
-                    tableLocation(provenance, row.getKey()), part);
+            part = appendRow(result, context, group, row.getKey(), "", values, part);
         }
+        flush(result, context, group, part);
     }
 
     private static String columnName(int column) {
@@ -233,8 +255,7 @@ public final class StructuredDocumentChunker {
         return value + "\n";
     }
 
-    private void appendLabelledTable(List<DocumentChunk> result, Table table, String prefix,
-            List<String> headings, int blockIndex, String provenance) {
+    private void appendLabelledTable(List<DocumentChunk> result, Table table, TableContext context) {
         var cells = new ArrayList<>(table.cells());
         if (cells.size() > 100_000) throw new DocumentContentException("SEARCH_INDEX_CONTENT_LIMIT", "table exceeds cell limit");
         cells.sort(Comparator.comparingInt(Cell::row).thenComparingInt(Cell::column));
@@ -264,29 +285,73 @@ public final class StructuredDocumentChunker {
             for (int row = start; row < end; row++) rows.computeIfAbsent(row, _ -> new ArrayList<>()).add(cell);
         }
         int part = 0;
+        var group = new RowGroup();
         for (var entry : rows.entrySet()) {
             // Each value repeats its column label; wide rows split only between cells.
             String rowHeader = entry.getValue().stream().filter(Cell::rowHeader)
                     .map(Cell::text).reduce((a, b) -> a + " / " + b).orElse("");
-            String rowPrefix = prefix + (rowHeader.isBlank() ? "" : "Row: " + rowHeader + "\n");
-            var row = new StringBuilder();
+            var values = new ArrayList<String>();
             for (Cell cell : entry.getValue()) {
                 // As in addressed mode, an empty cell has no value to label.
                 if (cell.text().isBlank()) continue;
                 int column = cell.column();
                 String label = String.join(" / ", headers.getOrDefault(column, List.of("Column " + (column + 1))));
-                String value = label + ": " + cell.text();
-                part = appendCell(result, row, value, rowPrefix, headings, blockIndex, tableLocation(provenance, entry.getKey()), part);
+                values.add(label + ": " + cell.text());
             }
-            if (!row.isEmpty()) part = append(result, row.toString(), rowPrefix,
-                    headings, blockIndex, tableLocation(provenance, entry.getKey()), part);
+            part = appendRow(result, context, group, entry.getKey(), rowHeader, values, part);
         }
+        flush(result, context, group, part);
+    }
+
+    /**
+     * One row's values. A grouped table adds the row to the passage being read, its row header as a {@code Row:}
+     * line of its own; a row too large for one passage, or a row of a table that is not grouped, is its own
+     * passage, split between cells, with the row header in the header of every part.
+     */
+    private int appendRow(List<DocumentChunk> result, TableContext context, RowGroup group, int row,
+            String rowHeader, List<String> values, int part) {
+        if (values.isEmpty()) return part;
+        if (context.grouped()) {
+            String text = (rowHeader.isBlank() ? "" : "Row: " + rowHeader + "\n") + String.join("\n", values);
+            if (tokens.estimate(context.prefix() + text) <= MAX_TOKENS) {
+                if (!group.text.isEmpty() && tokens.estimate(context.prefix() + group.text + "\n\n" + text) > MAX_TOKENS) {
+                    part = flush(result, context, group, part);
+                }
+                if (!group.text.isEmpty()) group.text.append("\n\n");
+                if (group.first < 0) group.first = row;
+                group.text.append(text);
+                group.last = row;
+                return part;
+            }
+            part = flush(result, context, group, part);
+        }
+        String rowPrefix = context.prefix() + (rowHeader.isBlank() ? "" : "Row: " + rowHeader + "\n");
+        String location = tableLocation(context.provenance(), row, row);
+        var text = new StringBuilder();
+        for (String value : values) {
+            part = appendCell(result, text, value, rowPrefix, context, location, part);
+        }
+        if (!text.isEmpty()) part = append(result, text.toString(), rowPrefix, context.headings(), context.blockIndex(),
+                location, context.lines(), part);
+        return part;
+    }
+
+    /** Writes the rows read so far as one passage, which cites the first and the last of them. */
+    private int flush(List<DocumentChunk> result, TableContext context, RowGroup group, int part) {
+        if (group.text.isEmpty()) return part;
+        part = append(result, group.text.toString(), context.prefix(), context.headings(), context.blockIndex(),
+                tableLocation(context.provenance(), group.first, group.last), context.lines(), part);
+        group.text.setLength(0);
+        group.first = -1;
+        group.last = -1;
+        return part;
     }
 
     private int appendCell(List<DocumentChunk> result, StringBuilder row, String value, String prefix,
-            List<String> headings, int blockIndex, String provenance, int part) {
+            TableContext context, String provenance, int part) {
         if (!row.isEmpty() && tokens.estimate(prefix + row + "\n" + value) > MAX_TOKENS) {
-            part = append(result, row.toString(), prefix, headings, blockIndex, provenance, part);
+            part = append(result, row.toString(), prefix, context.headings(), context.blockIndex(), provenance,
+                    context.lines(), part);
             row.setLength(0);
         }
         if (!row.isEmpty()) row.append('\n');
@@ -294,10 +359,12 @@ public final class StructuredDocumentChunker {
         return part;
     }
 
-    private String tableLocation(String provenance, int row) {
+    /** A table passage wraps the table's location with the first row it reads, and its last when that differs. */
+    private String tableLocation(String provenance, int first, int last) {
         var location = mapper.createObjectNode();
         location.set("source", mapper.readTree(provenance));
-        location.put("tableRow", row);
+        location.put("tableRow", first);
+        if (last > first) location.put("tableRowEnd", last);
         return mapper.writeValueAsString(location);
     }
 

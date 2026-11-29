@@ -11,7 +11,10 @@ import io.memoryos.document.ExtractedDocument;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.IntStream;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.junit.jupiter.api.Test;
@@ -31,6 +34,9 @@ class ExtractionArtifactReaderTest {
     private static final String TITLE = "Tài liệu kiểm thử";
     /** The Docling table without column headers; its rendering changed on purpose, see below. */
     private static final int HEADERLESS_TABLE_BLOCK = 8;
+    /** The Docling table with column headers, on a page like the other. */
+    private static final int LABELLED_TABLE_BLOCK = 5;
+    private static final Set<Integer> PAGE_TABLE_BLOCKS = Set.of(LABELLED_TABLE_BLOCK, HEADERLESS_TABLE_BLOCK);
     private final ObjectMapper mapper = new ObjectMapper();
     private final StructuredDocumentChunker chunker = new StructuredDocumentChunker(mapper);
 
@@ -52,18 +58,32 @@ class ExtractionArtifactReaderTest {
         var expected = recordedWithoutHeadingChunks("docling");
         var actual = chunker.chunk(TITLE, resource("docling.json"));
 
-        assertEquals(expected.size(), actual.size());
-        int compared = 0;
-        for (int i = 0; i < actual.size(); i++) {
-            if (actual.get(i).blockIndex() == HEADERLESS_TABLE_BLOCK) continue;
-            assertSameChunk(expected.get(i), actual.get(i));
+        // Convention v5 reads the rows of a table on a page together, so only the other passages are as before.
+        var before = new ArrayList<JsonNode>();
+        expected.forEach(chunk -> { if (!PAGE_TABLE_BLOCKS.contains(chunk.path("blockIndex").asInt())) before.add(chunk); });
+        var after = actual.stream().filter(chunk -> !PAGE_TABLE_BLOCKS.contains(chunk.blockIndex())).toList();
+        assertEquals(before.size(), after.size());
+        for (int i = 0; i < after.size(); i++) {
+            assertSameChunk(before.get(i), after.get(i), false);
             // Docling `charspan` is dropped; one location is an object and none is null.
-            assertEquals(contractProvenance(mapper.readTree(expected.get(i).path("provenanceJson").asString())),
-                    mapper.readTree(actual.get(i).provenanceJson()));
-            compared++;
+            assertEquals(contractProvenance(mapper.readTree(before.get(i).path("provenanceJson").asString())),
+                    mapper.readTree(after.get(i).provenanceJson()));
         }
-        assertEquals(expected.size() - 2, compared);
+        assertEquals(IntStream.range(0, actual.size()).boxed().toList(), actual.stream().map(DocumentChunk::ordinal).toList());
+        assertEquals(expected.size() - 2, actual.size());
         assertTrue(actual.stream().noneMatch(chunk -> chunk.provenanceJson().contains("charspan")));
+    }
+
+    @Test
+    void theRowsOfALabelledTableOnAPageAreOnePassageCitingTheFirstAndLastRow() throws IOException {
+        var table = chunker.chunk(TITLE, resource("docling.json")).stream()
+                .filter(chunk -> chunk.blockIndex() == LABELLED_TABLE_BLOCK).toList();
+
+        assertEquals(1, table.size());
+        var location = mapper.readTree(table.getFirst().provenanceJson());
+        assertTrue(location.path("tableRowEnd").asInt() > location.path("tableRow").asInt(), location.toString());
+        // Each row keeps its labelled values; a blank line parts one row from the next.
+        assertTrue(table.getFirst().content().contains("\n\n"), table.getFirst().content());
     }
 
     @Test
@@ -71,13 +91,16 @@ class ExtractionArtifactReaderTest {
         var rows = chunker.chunk(TITLE, resource("docling.json")).stream()
                 .filter(chunk -> chunk.blockIndex() == HEADERLESS_TABLE_BLOCK).toList();
 
-        // Convention v2 read it as "Row: Phải thu khách hàng\nColumn 1: …\nColumn 2: 45.000".
+        // Convention v2 read it as "Row: Phải thu khách hàng\nColumn 1: …\nColumn 2: 45.000"; v4 read one passage a
+        // row. A table on a page is cited by its box, so v5 reads its rows as one passage.
         assertEquals(List.of(
-                "Title: Tài liệu kiểm thử\nSection: Báo cáo tài chính quý I > Thuyết minh\n[A1] Phải thu khách hàng\n[B1] 45.000",
-                "Title: Tài liệu kiểm thử\nSection: Báo cáo tài chính quý I > Thuyết minh\n[A2] Trả trước người bán\n[B2] 7.500"),
+                "Title: Tài liệu kiểm thử\nSection: Báo cáo tài chính quý I > Thuyết minh\n[A1] Phải thu khách hàng\n[B1] 45.000"
+                        + "\n\n[A2] Trả trước người bán\n[B2] 7.500"),
                 rows.stream().map(DocumentChunk::content).toList());
-        assertEquals(1, mapper.readTree(rows.get(1).provenanceJson()).path("tableRow").asInt());
-        assertEquals(3, mapper.readTree(rows.get(1).provenanceJson()).path("source").path("page_no").asInt());
+        var location = mapper.readTree(rows.getFirst().provenanceJson());
+        assertEquals(0, location.path("tableRow").asInt());
+        assertEquals(1, location.path("tableRowEnd").asInt());
+        assertEquals(3, location.path("source").path("page_no").asInt());
     }
 
     @Test
@@ -158,7 +181,11 @@ class ExtractionArtifactReaderTest {
     }
 
     private void assertSameChunk(JsonNode expected, DocumentChunk actual) {
-        assertEquals(expected.path("ordinal").asInt(), actual.ordinal());
+        assertSameChunk(expected, actual, true);
+    }
+
+    private void assertSameChunk(JsonNode expected, DocumentChunk actual, boolean sameOrdinal) {
+        if (sameOrdinal) assertEquals(expected.path("ordinal").asInt(), actual.ordinal());
         assertEquals(expected.path("content").asString(), actual.content());
         assertEquals(mapper.convertValue(expected.path("headings"), List.class), actual.headings());
         assertEquals(expected.path("blockIndex").asInt(), actual.blockIndex());
