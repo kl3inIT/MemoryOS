@@ -77,7 +77,7 @@ class SpringAiEmbeddingHttpTest {
             try {
                 exchange.getRequestBody().readAllBytes();
                 // The first attempt stalls like a dropped connection: no response until well after the attempt timeout.
-                if (calls.incrementAndGet() == 1) Thread.sleep(5_000);
+                if (calls.incrementAndGet() == 1) Thread.sleep(10_000);
                 float[] vector = new float[3072]; vector[0] = 1;
                 byte[] response = mapper.writeValueAsBytes(Map.of("object", "list", "model", "text-embedding-3-large",
                         "data", List.of(Map.of("object", "embedding", "index", 0, "embedding", vector)),
@@ -91,8 +91,9 @@ class SpringAiEmbeddingHttpTest {
         });
         server.start();
         try {
+            // The retry has to answer inside one attempt timeout too, on a loaded runner's cold client.
             var model = OpenAiCompatibleEmbeddings.model("http://127.0.0.1:" + server.getAddress().getPort() + "/v1",
-                    "test-only-credential", "text-embedding-3-large", 3072, 2, Duration.ofMillis(500), ObservationRegistry.NOOP);
+                    "test-only-credential", "text-embedding-3-large", 3072, 2, Duration.ofSeconds(2), ObservationRegistry.NOOP);
             var embeddings = new ValidatedEmbeddingService(model, "text-embedding-3-large", 3072, 32, 2);
 
             long started = System.nanoTime();
@@ -100,7 +101,7 @@ class SpringAiEmbeddingHttpTest {
 
             assertEquals(2, calls.get());
             // Answered by the retry, not by waiting out the stalled attempt.
-            assertTrue(Duration.ofNanos(System.nanoTime() - started).compareTo(Duration.ofSeconds(4)) < 0);
+            assertTrue(Duration.ofNanos(System.nanoTime() - started).compareTo(Duration.ofSeconds(8)) < 0);
         } finally { server.stop(0); }
     }
 }
