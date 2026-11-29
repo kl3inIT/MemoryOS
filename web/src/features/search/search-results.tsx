@@ -13,6 +13,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { TablePagination } from "@/components/ui/table-pagination";
 import type { Result as SearchResult, Section } from "@/lib/hey-api/types.gen";
 import { cn } from "@/lib/utils";
+import { SearchMarkLegend } from "./search-mark-legend";
 import { SearchResultCard } from "./search-result-card";
 import { PAGE_SIZE, type DocumentSearch } from "./use-document-search";
 
@@ -96,12 +97,15 @@ export function SearchResults({
                   query: request.query,
                 })}
           </h2>
-          {result.isFetching ? (
-            <span className="inline-flex items-center gap-1.5 font-secondary-action text-content-muted">
-              <Spinner className="size-3.5" />
-              {ui("Updating")}
-            </span>
-          ) : null}
+          <span className="flex items-center gap-3">
+            {result.isFetching ? (
+              <span className="inline-flex items-center gap-1.5 font-secondary-action text-content-muted">
+                <Spinner className="size-3.5" />
+                {ui("Updating")}
+              </span>
+            ) : null}
+            <SearchMarkLegend />
+          </span>
         </header>
         <ol className="divide-y divide-border-subtle">
           {data.results.map((item) => (

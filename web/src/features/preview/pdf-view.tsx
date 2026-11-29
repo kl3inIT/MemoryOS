@@ -17,6 +17,7 @@ import {
   type PlacedOutline,
 } from "./pdf-pages";
 import { CitationRegion } from "./citation-region";
+import { HighlightLegend } from "./highlight-legend";
 import { placedInkLines, placedWordSpans } from "./ink-outline";
 import {
   markPdfRegions,
@@ -158,7 +159,7 @@ export function PdfView({
   terms?: QueryTerms;
   /**
    * The text lines the OCR located in the cited blocks of a scanned page. With a question, a region of a page
-   * without a text layer is narrowed to the lines that hold it, the citation's other lines drawn faint.
+   * without a text layer has the question marked in the lines that hold it.
    */
   lines?: readonly ScanLine[];
   /** A page rail beside the document, for a reader wide enough to hold one. */
@@ -428,7 +429,7 @@ export function PdfView({
   const fallbackView = anchorView ?? Object.values(pageViews)[0];
 
   return (
-    <div className="relative flex min-h-0 flex-1 flex-col">
+    <div className="relative flex min-h-0 flex-1 flex-col" data-highlight-scope="">
       <Document
         key={wholeFile ? "whole" : "range"}
         file={worker ? file : undefined}
@@ -581,6 +582,11 @@ export function PdfView({
             outDisabled={zoom === 0}
             inDisabled={zoom === ZOOM_STEPS.length - 1}
           />
+          {boxes.length ? (
+            <ToolbarGroup>
+              <HighlightLegend searched={searching} surface="region" />
+            </ToolbarGroup>
+          ) : null}
         </PreviewToolbar>
       </div>
     </div>
@@ -606,9 +612,10 @@ type PlacedRegion = {
 };
 
 /**
- * One page's cited regions. Filled as recorded, unless the question was marked in their text: then the
- * sentences holding it are a light focus, its marks sit over them at full strength, and each region is a bar in
- * its margin, or a dashed outline when its text holds none of the question.
+ * One page's cited regions, in the three marks every viewer shares. Filled with the light mark as recorded,
+ * unless the question was marked in their text: then the sentences holding it take the light mark instead, the
+ * whole question (filled, underlined) and its lone words (underlined) sit over them, and each region is a bar in
+ * its margin so the citation's extent still shows. A region whose text holds none of the question stays filled.
  */
 function PageCitations({
   regions,
@@ -629,7 +636,7 @@ function PageCitations({
         ? "fill"
         : marked.marks.length
           ? "bar"
-          : "outline";
+          : "fill";
   const drawn = regions.map((region) => {
     if (!region) return null;
     const { outline, ...placed } = region.rect;
@@ -657,7 +664,7 @@ function PageCitations({
           <span
             key={`focus:${index}`}
             data-slot="pdf-citation-focus"
-            className="absolute rounded-sm bg-pdf-highlight opacity-60"
+            className="absolute rounded-sm bg-pdf-highlight"
             style={rect}
           />
         ))}
