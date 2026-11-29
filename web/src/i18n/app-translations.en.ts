@@ -910,9 +910,13 @@ export const vietnameseUi: Record<string, string> = {
   // MEM-273 assistants and their topics: the sidebar, the search palette and the history page
   "Tìm trợ lý, dự án, tiêu đề và nội dung mọi phiên bản đã lưu. Kết quả mở ở nhánh hiện tại của hội thoại.":
     "Search assistants, projects, titles and all saved message versions. Results open the conversation's currently selected branch.",
+  "Tìm dự án, tiêu đề và nội dung mọi phiên bản đã lưu. Kết quả mở ở nhánh hiện tại của hội thoại.":
+    "Search projects, titles and all saved message versions. Results open the conversation's currently selected branch.",
   "Tìm chủ đề": "Search topics",
   "Tìm chủ đề…": "Search topics…",
   "Tìm trợ lý, chủ đề và dự án": "Search assistants, topics and projects",
+  "Tìm chủ đề và dự án": "Search topics and projects",
+  "Tìm chủ đề và dự án…": "Search topics and projects…",
   "Tìm trợ lý, chủ đề và dự án…": "Search assistants, topics and projects…",
   "Trong: {{v1}}": "In: {{v1}}",
   "Tìm ở mọi trợ lý": "Search every assistant",

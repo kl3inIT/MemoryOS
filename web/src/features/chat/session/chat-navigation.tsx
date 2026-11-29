@@ -15,6 +15,7 @@ import {
   listChatSessionsOptions,
 } from "@/lib/hey-api/@tanstack/react-query.gen";
 import { AgentAvatar } from "@/features/agents/agent-avatar";
+import { ASSISTANTS_SHOWN } from "@/lib/assistants-shown";
 import { personasOptions } from "@/features/chat/chat-personas-api";
 import {
   useChatThreads,
@@ -40,11 +41,14 @@ const RECENT_TOPICS = 8;
 /**
  * The application sidebar. Its home lists Tìm kiếm, "Chủ đề mới", the other tools, Projects and the recent topics; an
  * open topic of an assistant, or a new one, turns it into that assistant's sidebar, as LobeHub's agent sidebar
- * replaces its home (`features/NavPanel`). Back returns to the home without leaving the page.
+ * replaces its home (`features/NavPanel`). Back returns to the home without leaving the page. With the assistants
+ * hidden every page keeps the home sidebar.
  */
 export function ChatNavigation(props: NavigationProps) {
+  const threads = useOptionalChatThreads();
+  if (!ASSISTANTS_SHOWN) return <HomeSidebar {...props} />;
   // Isolated shells have no thread list; the conversation is then read from the cache alone.
-  return useOptionalChatThreads() ? <ListedNavigation {...props} /> : <Navigation {...props} />;
+  return threads ? <ListedNavigation {...props} /> : <Navigation {...props} />;
 }
 
 type NavigationProps = {

@@ -42,6 +42,7 @@ import {
   meetingMinutes,
   type LibraryEntry,
 } from "./library-entries";
+import { ASSISTANTS_SHOWN } from "@/lib/assistants-shown";
 import { categoryLabels, entryIcon, entryKindLabels } from "./library-labels";
 import type { LibraryEntryView } from "./library-views";
 import { LibraryPicture, rowShortcutReveal } from "./library-rows";
@@ -428,7 +429,7 @@ function EntryMenuItems({
     return (
       <>
         {askItem}
-        {agent && (
+        {agent && ASSISTANTS_SHOWN && (
           <DropdownMenuItem asChild>
             <Link to="/agents" search={{ agent: agent.id }}>
               <Bot />
