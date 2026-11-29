@@ -11,6 +11,7 @@ import io.memoryos.document.ExtractedDocument;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -35,19 +36,20 @@ class ExtractionArtifactReaderTest {
     @ParameterizedTest
     @ValueSource(strings = {"spreadsheet", "google-docs", "plain"})
     void upgradedNativeArtifactsChunkExactlyAsBefore(String fixture) throws IOException {
-        var expected = (ArrayNode) mapper.readTree(resource(fixture + ".convention-v2.json"));
+        var expected = packed((ArrayNode) mapper.readTree(resource(fixture + ".convention-v2.json")));
         var actual = chunker.chunk(TITLE, resource(fixture + ".json"));
 
         assertEquals(expected.size(), actual.size());
         for (int i = 0; i < actual.size(); i++) {
             assertSameChunk(expected.get(i), actual.get(i));
-            assertEquals(expected.get(i).path("provenanceJson").asString(), actual.get(i).provenanceJson());
+            assertEquals(mapper.readTree(expected.get(i).path("provenanceJson").asString()),
+                    mapper.readTree(actual.get(i).provenanceJson()));
         }
     }
 
     @Test
     void upgradedDoclingArtifactChunksAsBeforeWithOnlyContractLocationKeys() throws IOException {
-        var expected = (ArrayNode) mapper.readTree(resource("docling.convention-v2.json"));
+        var expected = packed((ArrayNode) mapper.readTree(resource("docling.convention-v2.json")));
         var actual = chunker.chunk(TITLE, resource("docling.json"));
 
         assertEquals(expected.size(), actual.size());
@@ -60,7 +62,7 @@ class ExtractionArtifactReaderTest {
                     mapper.readTree(actual.get(i).provenanceJson()));
             compared++;
         }
-        assertEquals(expected.size() - 2, compared);
+        assertEquals(expected.size() - 1, compared);
         assertTrue(actual.stream().noneMatch(chunk -> chunk.provenanceJson().contains("charspan")));
     }
 
@@ -71,11 +73,12 @@ class ExtractionArtifactReaderTest {
 
         // Convention v2 read it as "Row: Phải thu khách hàng\nColumn 1: …\nColumn 2: 45.000".
         assertEquals(List.of(
-                "Title: Tài liệu kiểm thử\nSection: Báo cáo tài chính quý I > Thuyết minh\n[A1] Phải thu khách hàng\n[B1] 45.000",
-                "Title: Tài liệu kiểm thử\nSection: Báo cáo tài chính quý I > Thuyết minh\n[A2] Trả trước người bán\n[B2] 7.500"),
+                "Title: Tài liệu kiểm thử\nSection: Báo cáo tài chính quý I > Thuyết minh\n[A1] Phải thu khách hàng\n[B1] 45.000"
+                        + "\n\n[A2] Trả trước người bán\n[B2] 7.500"),
                 rows.stream().map(DocumentChunk::content).toList());
-        assertEquals(1, mapper.readTree(rows.get(1).provenanceJson()).path("tableRow").asInt());
-        assertEquals(3, mapper.readTree(rows.get(1).provenanceJson()).path("source").path("page_no").asInt());
+        var located = mapper.readTree(rows.getFirst().provenanceJson());
+        assertEquals(1, located.get(1).path("tableRow").asInt());
+        assertEquals(3, located.get(1).path("source").path("page_no").asInt());
     }
 
     @Test
@@ -98,8 +101,8 @@ class ExtractionArtifactReaderTest {
         assertEquals(List.of(
                 "Title: Tài liệu kiểm thử\nSection: Quy trình mua sắm\nQuy trình mua sắm",
                 "Title: Tài liệu kiểm thử\nSection: Quy trình mua sắm\nMọi đề nghị mua sắm phải được phê duyệt.\n\nLập phiếu đề nghị",
-                "Title: Tài liệu kiểm thử\nSection: Quy trình mua sắm\n[A1] Hạn mức\n[B1] Người duyệt",
-                "Title: Tài liệu kiểm thử\nSection: Quy trình mua sắm\n[A2] Dưới 50 triệu\n[B2] Trưởng phòng"),
+                "Title: Tài liệu kiểm thử\nSection: Quy trình mua sắm\n[A1] Hạn mức\n[B1] Người duyệt"
+                        + "\n\n[A2] Dưới 50 triệu\n[B2] Trưởng phòng"),
                 chunks.stream().map(DocumentChunk::content).toList());
     }
 
@@ -143,17 +146,54 @@ class ExtractionArtifactReaderTest {
     }
 
     private void assertSameChunk(JsonNode expected, DocumentChunk actual) {
-        assertEquals(expected.path("ordinal").asInt(), actual.ordinal());
         assertEquals(expected.path("content").asString(), actual.content());
         assertEquals(mapper.convertValue(expected.path("headings"), List.class), actual.headings());
         assertEquals(expected.path("blockIndex").asInt(), actual.blockIndex());
+        if (expected.has("packed")) return;
         assertEquals(expected.path("part").asInt(), actual.part());
         assertEquals(expected.path("contentSha256").asString(), actual.contentSha256());
         assertEquals(expected.path("tokenCount").asInt(), actual.tokenCount());
     }
 
+    /**
+     * The recorded chunks as the chunker writes them since #972: the rows of one table outside a workbook, each a
+     * chunk then, now share one (these tables are far under the bound), their bodies joined by a blank line under
+     * the first row's header and their locations listed in row order. A workbook row stays a chunk of its own, and
+     * the rows before and after a nested table stay apart.
+     */
+    private List<JsonNode> packed(ArrayNode recorded) {
+        var chunks = new ArrayList<ObjectNode>();
+        ObjectNode previous = null;
+        for (JsonNode chunk : recorded) {
+            var location = mapper.readTree(chunk.path("provenanceJson").asString());
+            boolean row = location.isObject() && location.has("tableRow")
+                    && !location.path("source").has("sheetIndex") && !location.path("source").has("sheetName");
+            // A nested table's rows name their own cell as source; they part the rows around them.
+            if (row && previous != null && previous.has("rows")
+                    && previous.path("blockIndex").asInt() == chunk.path("blockIndex").asInt()
+                    && previous.path("rows").get(0).path("source").equals(location.path("source"))) {
+                previous.put("content", previous.path("content").asString() + "\n\n"
+                        + DocumentChunk.body(chunk.path("content").asString()));
+                ((ArrayNode) previous.path("rows")).add(location);
+                previous.put("packed", true);
+                previous.put("provenanceJson", mapper.writeValueAsString(previous.path("rows")));
+                continue;
+            }
+            var copy = (ObjectNode) chunk.deepCopy();
+            if (row) copy.putArray("rows").add(location);
+            chunks.add(copy);
+            previous = copy;
+        }
+        return List.copyOf(chunks);
+    }
+
     /** Recorded Docling provenance reduced to the contract: a block's `prov` array, or merged arrays. */
     private JsonNode contractProvenance(JsonNode recorded) {
+        if (recorded.isArray() && !recorded.isEmpty() && recorded.get(0).has("tableRow")) {
+            var rows = mapper.createArrayNode();
+            recorded.forEach(row -> rows.add(contractProvenance(row)));
+            return rows;
+        }
         if (recorded.isObject() && recorded.has("tableRow")) {
             var table = (ObjectNode) recorded.deepCopy();
             table.set("source", blockProvenance(recorded.path("source")));

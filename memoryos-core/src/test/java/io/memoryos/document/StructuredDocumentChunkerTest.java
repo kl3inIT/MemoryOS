@@ -8,6 +8,7 @@ import io.memoryos.document.application.StructuredDocumentChunker;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.ObjectMapper;
 
@@ -203,14 +204,71 @@ class StructuredDocumentChunkerTest {
                   ]}}]}
                 """);
 
-        assertEquals(2, chunks.size());
-        assertTrue(chunks.getFirst().content().contains("Row: Miền Bắc"));
-        assertTrue(chunks.get(0).content().contains("Kết quả / Doanh thu: 120 tỷ"));
-        assertTrue(chunks.get(0).content().contains("Kết quả / Chi phí: 80 tỷ"));
-        assertTrue(chunks.get(1).content().contains("Row: Miền Bắc"));
-        assertTrue(chunks.get(1).content().contains("Kết quả / Doanh thu: 130 tỷ"));
-        assertEquals(2, mapper.readTree(chunks.get(0).provenanceJson()).path("tableRow").asInt());
-        assertEquals(3, mapper.readTree(chunks.get(1).provenanceJson()).path("tableRow").asInt());
+        assertEquals(1, chunks.size());
+        assertEquals("""
+                Title: Báo cáo tài chính
+                Row: Miền Bắc
+                Chỉ tiêu: Miền Bắc
+                Kết quả / Doanh thu: 120 tỷ
+                Kết quả / Chi phí: 80 tỷ
+
+                Row: Miền Bắc
+                Chỉ tiêu: Miền Bắc
+                Kết quả / Doanh thu: 130 tỷ
+                Kết quả / Chi phí: 75 tỷ""", chunks.getFirst().content());
+        var rows = mapper.readTree(chunks.getFirst().provenanceJson());
+        assertEquals(2, rows.get(0).path("tableRow").asInt());
+        assertEquals(3, rows.get(1).path("tableRow").asInt());
+    }
+
+    @Test
+    void aTableOverTheBoundPacksWholeRowsAndKeepsEachRowsLocation() {
+        var root = mapper.createObjectNode().put("schema", ExtractedDocument.SCHEMA);
+        var block = root.putArray("blocks").addObject().put("index", 3).put("kind", "TABLE");
+        block.putArray("locations").addObject().put("page_no", 12);
+        var cells = block.putObject("table").putArray("cells");
+        cells.addObject().put("text", "Chỉ tiêu").put("columnHeader", true).put("row", 0).put("column", 0);
+        cells.addObject().put("text", "Số cuối năm").put("columnHeader", true).put("row", 0).put("column", 1);
+        for (int row = 1; row <= 120; row++) {
+            cells.addObject().put("text", "Khoản mục số " + row).put("rowHeader", true).put("row", row).put("column", 0);
+            cells.addObject().put("text", row + ".000.000").put("row", row).put("column", 1);
+        }
+
+        var chunks = chunker.chunk("Bảng cân đối", mapper.writeValueAsString(root));
+
+        assertTrue(chunks.size() > 1 && chunks.size() < 120, "rows share chunks: " + chunks.size());
+        var seen = new ArrayList<Integer>();
+        for (var chunk : chunks) {
+            assertTrue(chunk.tokenCount() <= StructuredDocumentChunker.MAX_TOKENS);
+            var rows = mapper.readTree(chunk.provenanceJson());
+            var bodies = DocumentChunk.body(chunk.content()).split("\n\n");
+            assertEquals(bodies.length, rows.size(), "one location per row");
+            for (int i = 0; i < bodies.length; i++) {
+                int row = rows.get(i).path("tableRow").asInt();
+                // A row is never cut: each body is one whole row, and its location names that row on its page.
+                assertEquals("Row: Khoản mục số " + row + "\nChỉ tiêu: Khoản mục số " + row
+                        + "\nSố cuối năm: " + row + ".000.000", bodies[i]);
+                assertEquals(12, rows.get(i).path("source").path("page_no").asInt());
+                seen.add(row);
+            }
+        }
+        assertEquals(IntStream.rangeClosed(1, 120).boxed().toList(), seen);
+    }
+
+    @Test
+    void aWorkbookRowStaysAChunkOfItsOwn() {
+        var chunks = chunker.chunk("Doanh thu.xlsx", """
+                {"schema":"memoryos-extraction-v2","blocks":[{"index":0,"kind":"TABLE","text":"","sheetName":"Q1",
+                  "locations":[{"sheetIndex":0,"sheetName":"Q1"}],"table":{"cells":[
+                    {"text":"Miền Bắc","row":0,"column":0},{"text":"120","row":0,"column":1},
+                    {"text":"Miền Nam","row":1,"column":0},{"text":"98","row":1,"column":1}
+                  ]}}]}
+                """);
+
+        assertEquals(List.of("Title: Doanh thu.xlsx\nSection: Q1\n[A1] Miền Bắc\n[B1] 120",
+                "Title: Doanh thu.xlsx\nSection: Q1\n[A2] Miền Nam\n[B2] 98"),
+                chunks.stream().map(DocumentChunk::content).toList());
+        assertEquals(1, mapper.readTree(chunks.get(1).provenanceJson()).path("tableRow").asInt());
     }
 
     @Test
