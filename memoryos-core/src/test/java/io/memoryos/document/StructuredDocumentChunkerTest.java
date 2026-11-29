@@ -57,10 +57,9 @@ class StructuredDocumentChunkerTest {
                    "polygon":[[110,230],[800,230],[800,290],[110,290]]}}]}
                 """.formatted(box));
 
-        var heading = chunks.getFirst();
-        assertEquals(List.of("Quy định"), texts(heading.linesJson()));
+        // The heading is the passage's section, not a passage, so its line is cited by none.
         // The two paragraphs share one passage, so it carries both blocks' lines in block order.
-        var passage = chunks.get(1);
+        var passage = chunks.getFirst();
         assertEquals(List.of("Nghỉ phép năm được tính", "theo tháng.", "Nghỉ ốm cần giấy của bác sĩ."),
                 texts(passage.linesJson()));
         var first = mapper.readTree(passage.linesJson()).get(0);
@@ -114,8 +113,8 @@ class StructuredDocumentChunkerTest {
                   {"index":1,"kind":"PARAGRAPH","text":"Nộp hóa đơn trong vòng 07 ngày.",
                    "locations":[{"page_no":3,"bbox":{"l":12.5,"t":20.0,"r":300.0,"b":40.0,"coord_origin":"TOPLEFT"}}]}]}
                 """);
-        assertEquals(2, chunks.size());
-        var passage = chunks.get(1);
+        assertEquals(1, chunks.size());
+        var passage = chunks.getFirst();
         assertTrue(passage.content().contains("Chính sách công tác"));
         assertTrue(passage.content().contains("Thanh toán"));
         assertTrue(passage.content().contains("07 ngày"));
@@ -136,10 +135,11 @@ class StructuredDocumentChunkerTest {
     void aBoxKeepsTheFrameItIsMeasuredInAndAnUnframedBoxIsWrittenAsBefore() {
         var chunks = chunker.chunk("Hóa đơn", """
                 {"schema":"memoryos-extraction-v2","blocks":[
-                  {"index":0,"kind":"HEADING","headingLevel":1,"text":"Ảnh chụp",
+                  {"index":0,"kind":"PARAGRAPH","text":"Ảnh chụp",
                    "locations":[{"page_no":1,"bbox":{"l":158.0,"t":286.0,"r":1520.0,"b":876.0,"coord_origin":"TOPLEFT",
                      "frame_width":1685.0,"frame_height":1191.0}}]},
-                  {"index":1,"kind":"HEADING","headingLevel":1,"text":"Trang PDF",
+                  {"index":1,"kind":"TABLE","text":"","table":{"cells":[]}},
+                  {"index":2,"kind":"PARAGRAPH","text":"Trang PDF",
                    "locations":[{"page_no":2,"bbox":{"l":12.5,"t":20.0,"r":300.0,"b":40.0,"coord_origin":"BOTTOMLEFT"}}]}]}
                 """);
 
@@ -153,11 +153,12 @@ class StructuredDocumentChunkerTest {
     void aBoxKeepsItsOutlineAndABoxWithoutOneIsWrittenAsBefore() {
         var chunks = chunker.chunk("Ảnh nghiêng", """
                 {"schema":"memoryos-extraction-v2","blocks":[
-                  {"index":0,"kind":"HEADING","headingLevel":1,"text":"Dòng chéo",
+                  {"index":0,"kind":"PARAGRAPH","text":"Dòng chéo",
                    "locations":[{"page_no":1,"bbox":{"l":100.0,"t":100.0,"r":700.0,"b":400.0,"coord_origin":"TOPLEFT",
                      "frame_width":1000.0,"frame_height":800.0,
                      "polygon":[[100.0,340.0],[650.0,100.0],[700.0,160.0],[150.0,400.0]]}}]},
-                  {"index":1,"kind":"HEADING","headingLevel":1,"text":"Đoạn thẳng",
+                  {"index":1,"kind":"TABLE","text":"","table":{"cells":[]}},
+                  {"index":2,"kind":"PARAGRAPH","text":"Đoạn thẳng",
                    "locations":[{"page_no":1,"bbox":{"l":100.0,"t":720.0,"r":900.0,"b":790.0,"coord_origin":"TOPLEFT",
                      "frame_width":1000.0,"frame_height":800.0}}]}]}
                 """);
@@ -316,11 +317,118 @@ class StructuredDocumentChunkerTest {
                   {"index":1,"kind":"HEADING","headingLevel":1,"text":"Kết quả kinh doanh"},
                   {"index":2,"kind":"PARAGRAPH","text":"Doanh thu tăng."}]}
                 """);
-        assertEquals(3, chunks.size());
+        assertEquals(2, chunks.size());
         assertTrue(chunks.get(0).content().contains("Đoạn mở đầu"));
         assertTrue(chunks.get(0).content().contains("Section") == false);
-        assertTrue(chunks.get(2).content().contains("Kết quả kinh doanh"));
-        assertTrue(chunks.get(2).content().contains("Doanh thu tăng"));
+        assertEquals("Title: Báo cáo\nSection: Kết quả kinh doanh\nDoanh thu tăng.", chunks.get(1).content());
+    }
+
+    @Test
+    void aHeadingIsTheSectionOfTheChunksUnderItAndNeverAChunkOfItsOwn() {
+        var chunks = chunker.chunk("Báo cáo", """
+                {"schema":"memoryos-extraction-v2","blocks":[
+                  {"index":0,"kind":"HEADING","headingLevel":1,"text":"Hoạt động"},
+                  {"index":1,"kind":"PARAGRAPH","text":"Ban Kiểm soát họp bốn lần."},
+                  {"index":2,"kind":"HEADING","headingLevel":2,"text":"Kết quả"},
+                  {"index":3,"kind":"TABLE","text":"","table":{"cells":[{"row":0,"column":0,"text":"Doanh thu"}]}},
+                  {"index":4,"kind":"HEADING","headingLevel":1,"text":"Kiến nghị"},
+                  {"index":5,"kind":"PARAGRAPH","text":"Tối ưu tồn kho."}]}
+                """);
+
+        assertEquals(List.of(
+                "Title: Báo cáo\nSection: Hoạt động\nBan Kiểm soát họp bốn lần.",
+                "Title: Báo cáo\nSection: Hoạt động > Kết quả\n[A1] Doanh thu",
+                "Title: Báo cáo\nSection: Kiến nghị\nTối ưu tồn kho."),
+                chunks.stream().map(DocumentChunk::content).toList());
+        assertEquals(List.of(1, 3, 5), chunks.stream().map(DocumentChunk::blockIndex).toList());
+    }
+
+    @Test
+    void aBareHeadingIsGluedForwardIntoTheNextHeadingOfItsLevel() {
+        // svc-bc-bks-2025.pdf as Docling reads it: every section header at level 1, so "III." has no
+        // body before "1.", and only gluing keeps "III." in the Section: line of what follows it.
+        var chunks = chunker.chunk("svc-bc-bks-2025.pdf", """
+                {"schema":"memoryos-extraction-v2","blocks":[
+                  {"index":45,"kind":"HEADING","headingLevel":1,"text":"III. Ý KIẾN VỀ TÌNH HÌNH HOẠT ĐỘNG"},
+                  {"index":46,"kind":"HEADING","headingLevel":1,"text":"1. Kết quả kinh doanh hợp nhất"},
+                  {"index":47,"kind":"PARAGRAPH","text":"Doanh thu đạt 94% kế hoạch."},
+                  {"index":50,"kind":"IMAGE","text":""},
+                  {"index":51,"kind":"TABLE","text":"","table":{"cells":[{"row":0,"column":0,"text":"Cổ tức 5%"}]}},
+                  {"index":55,"kind":"HEADING","headingLevel":1,"text":"2. Tình hình tài chính"},
+                  {"index":56,"kind":"PARAGRAPH","text":"Báo cáo tài chính được kiểm toán."}]}
+                """);
+
+        String glued = "Section: III. Ý KIẾN VỀ TÌNH HÌNH HOẠT ĐỘNG > 1. Kết quả kinh doanh hợp nhất\n";
+        assertEquals(List.of(
+                "Title: svc-bc-bks-2025.pdf\n" + glued + "Doanh thu đạt 94% kế hoạch.",
+                "Title: svc-bc-bks-2025.pdf\n" + glued + "[A1] Cổ tức 5%",
+                // "1." had a body, so its sibling "2." takes its place and the trail it was glued to.
+                "Title: svc-bc-bks-2025.pdf\nSection: 2. Tình hình tài chính\nBáo cáo tài chính được kiểm toán."),
+                chunks.stream().map(DocumentChunk::content).toList());
+        assertEquals(List.of("III. Ý KIẾN VỀ TÌNH HÌNH HOẠT ĐỘNG", "1. Kết quả kinh doanh hợp nhất"),
+                chunks.getFirst().headings());
+    }
+
+    @Test
+    void aGluedHeadingKeepsItsDeeperChildrenAndAShallowerHeadingClosesABareOne() {
+        var chunks = chunker.chunk("Báo cáo", """
+                {"schema":"memoryos-extraction-v2","blocks":[
+                  {"index":0,"kind":"HEADING","headingLevel":1,"text":"Báo cáo tài chính"},
+                  {"index":1,"kind":"HEADING","headingLevel":1,"text":"Bảng cân đối"},
+                  {"index":2,"kind":"HEADING","headingLevel":2,"text":"Tiền"},
+                  {"index":3,"kind":"PARAGRAPH","text":"Tiền gửi ngân hàng."},
+                  {"index":4,"kind":"HEADING","headingLevel":3,"text":"Ghi chú trống"},
+                  {"index":5,"kind":"HEADING","headingLevel":2,"text":"Phải thu"},
+                  {"index":6,"kind":"PARAGRAPH","text":"Phải thu khách hàng."}]}
+                """);
+
+        assertEquals(List.of(
+                List.of("Báo cáo tài chính", "Bảng cân đối", "Tiền"),
+                List.of("Báo cáo tài chính", "Bảng cân đối", "Phải thu")),
+                chunks.stream().map(DocumentChunk::headings).toList());
+    }
+
+    @Test
+    void siblingHeadingsReplaceEachOtherAtWhateverLevelTheTrailStarts() {
+        var chunks = chunker.chunk("Ghi chú", """
+                {"schema":"memoryos-extraction-v2","blocks":[
+                  {"index":0,"kind":"HEADING","headingLevel":2,"text":"Thứ hai"},
+                  {"index":1,"kind":"PARAGRAPH","text":"Họp giao ban."},
+                  {"index":2,"kind":"HEADING","headingLevel":2,"text":"Thứ ba"},
+                  {"index":3,"kind":"PARAGRAPH","text":"Duyệt ngân sách."}]}
+                """);
+
+        assertEquals(List.of(List.of("Thứ hai"), List.of("Thứ ba")),
+                chunks.stream().map(DocumentChunk::headings).toList());
+    }
+
+    @Test
+    void aTrailOfBareHeadingsStopsAtEight() {
+        var blocks = new ArrayList<Map<String, Object>>();
+        for (int i = 0; i < 12; i++) blocks.add(Map.of("kind", "HEADING", "index", i, "headingLevel", 1, "text", "Mục " + i));
+        blocks.add(Map.of("kind", "PARAGRAPH", "index", 12, "text", "Nội dung."));
+        var chunks = chunker.chunk("Báo cáo", mapper.writeValueAsString(
+                Map.of("schema", ExtractedDocument.SCHEMA, "blocks", blocks)));
+
+        assertEquals(List.of("Mục 0", "Mục 1", "Mục 2", "Mục 3", "Mục 4", "Mục 5", "Mục 6", "Mục 11"),
+                chunks.getFirst().headings());
+    }
+
+    @Test
+    void aDocumentOfHeadingsAloneStaysSearchableByItsLastHeading() {
+        var chunks = chunker.chunk("Bìa", """
+                {"schema":"memoryos-extraction-v2","blocks":[
+                  {"index":0,"kind":"HEADING","headingLevel":1,"text":"Savico"},
+                  {"index":1,"kind":"IMAGE","text":""},
+                  {"index":2,"kind":"HEADING","headingLevel":1,"text":"Báo cáo thường niên 2025",
+                   "locations":[{"page_no":1,"bbox":{"l":10.0,"t":20.0,"r":300.0,"b":60.0,"coord_origin":"TOPLEFT"}}]}]}
+                """);
+
+        assertEquals(1, chunks.size());
+        var chunk = chunks.getFirst();
+        assertEquals("Title: Bìa\nSection: Savico > Báo cáo thường niên 2025\nBáo cáo thường niên 2025", chunk.content());
+        assertEquals(2, chunk.blockIndex());
+        assertEquals(1, mapper.readTree(chunk.provenanceJson()).path("page_no").asInt());
     }
 
     @Test
