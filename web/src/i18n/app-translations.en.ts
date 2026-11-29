@@ -884,6 +884,7 @@ export const vietnameseUi: Record<string, string> = {
   "Đã đánh dấu": "Highlighted",
   "Gần đúng": "Approximate",
   "Không tìm thấy": "Not found",
+  "Chưa xem": "Not viewed yet",
   "Không có lớp văn bản": "No text layer",
   "Đoạn trước": "Previous passage",
   "Đoạn sau": "Next passage",

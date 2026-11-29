@@ -35,7 +35,8 @@ import { placeSheetCitations, renderedRows, type SheetCitation } from "./sheet-c
 import { SheetView } from "./sheet-view";
 import { TextView } from "./text-view";
 
-export type CitationConfidence = CitationPlacement["confidence"];
+/** Where a citation ended up; `unread` when the view draws only the one being read and it has not been read yet. */
+export type CitationConfidence = CitationPlacement["confidence"] | "unread";
 
 /** The cited passages to show in the file, in the order the citation rail lists them. */
 export type PreviewCitations = {
@@ -282,9 +283,9 @@ type PdfFound = {
 
 /**
  * A PDF and where its citations ended up. The view draws only the citation being read, so each citation keeps what
- * its drawing was found to be when it was read; one not read yet reports its recorded regions, which the opened
- * original draws once it is read. Nothing is reported until the original has opened or failed to, and an original
- * that cannot be opened has none of its citations marked.
+ * its drawing was found to be when it was read, and one not read yet is `unread`: its region has been neither drawn
+ * nor placed on its page. Nothing is reported until the citation being read is drawn or could not be, and an
+ * original that cannot be opened has none of its citations marked.
  */
 function PdfOriginal({
   file,
@@ -325,7 +326,7 @@ function PdfOriginal({
     if (found?.file !== file) return;
     report.current?.(
       Array.from({ length: total }, (_, index) =>
-        found.opened ? (found.read.get(index) ?? "exact") : "none",
+        found.opened ? (found.read.get(index) ?? "unread") : "none",
       ),
     );
   }, [found, file, total]);

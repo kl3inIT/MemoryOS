@@ -1,4 +1,4 @@
-import { render, waitFor } from "@testing-library/react";
+import { act, render, waitFor } from "@testing-library/react";
 import { useEffect, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { i18n } from "@/i18n/index";
@@ -7,7 +7,12 @@ import type { PdfHighlight } from "./pdf-pages";
 
 // jsdom runs neither pdf.js nor its worker, so the document and its pages stand in for them: the document opens with
 // two pages, or fails to open however it is read, and each page loads at 600 × 800 and is drawn at once.
-const pdf = vi.hoisted(() => ({ opens: true, items: [] as unknown[] }));
+const pdf = vi.hoisted(() => ({
+  opens: true,
+  items: [] as unknown[],
+  // Pages that are loaded but not drawn yet, by page: called to draw one.
+  held: undefined as Map<number, () => void> | undefined,
+}));
 vi.mock("react-pdf", () => ({
   Document: ({
     children,
@@ -27,9 +32,11 @@ vi.mock("react-pdf", () => ({
     return pdf.opens ? children : error;
   },
   Page: ({
+    pageNumber,
     onLoadSuccess,
     onRenderSuccess,
   }: {
+    pageNumber: number;
     onLoadSuccess?: (page: unknown) => void;
     onRenderSuccess?: () => void;
   }) => {
@@ -40,8 +47,9 @@ vi.mock("react-pdf", () => ({
         getTextContent: () => Promise.resolve({ items: pdf.items, styles: {} }),
         getViewport: () => ({ transform: [1, 0, 0, -1, 0, 800], width: 600 }),
       });
-      onRenderSuccess?.();
-    }, [onLoadSuccess, onRenderSuccess]);
+      if (pdf.held) pdf.held.set(pageNumber, () => onRenderSuccess?.());
+      else onRenderSuccess?.();
+    }, [pageNumber, onLoadSuccess, onRenderSuccess]);
     return <canvas />;
   },
   pdfjs: { version: "0", PDFDataRangeTransport: class {} },
@@ -61,6 +69,7 @@ beforeEach(async () => {
   await i18n.changeLanguage("vi");
   pdf.opens = true;
   pdf.items = [];
+  pdf.held = undefined;
   vi.stubGlobal(
     "IntersectionObserver",
     class {
@@ -75,10 +84,12 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+const file = new Blob(["%PDF-"], { type: "application/pdf" });
+
 function preview(onPlaced: (found: readonly string[]) => void, active = 0) {
   return (
     <FilePreview
-      content={{ kind: "pdf", file: new Blob(["%PDF-"], { type: "application/pdf" }) }}
+      content={{ kind: "pdf", file }}
       filename="bao-cao.pdf"
       download="/api/search/documents/1/original"
       citations={{
@@ -92,13 +103,44 @@ function preview(onPlaced: (found: readonly string[]) => void, active = 0) {
   );
 }
 
-it("reports the citations of a PDF as marked only once their region is drawn on the opened original", async () => {
+it("reports a PDF citation as marked only once its region is drawn, and one not read yet as not viewed", async () => {
+  pdf.held = new Map();
   const onPlaced = vi.fn();
-  render(preview(onPlaced));
+  const view = render(preview(onPlaced));
 
+  // The page has loaded and is not drawn: nothing is said of either citation.
+  await waitFor(() => expect(pdf.held?.has(1)).toBe(true));
+  expect(onPlaced).not.toHaveBeenCalled();
+
+  act(() => pdf.held?.get(1)?.());
+  await waitFor(() => expect(onPlaced).toHaveBeenLastCalledWith(["exact", "unread"]));
+  expect(onPlaced).not.toHaveBeenCalledWith(["exact", "exact"]);
+
+  // Reading the second draws it; the first keeps what its own drawing was found to be.
+  view.rerender(preview(onPlaced, 1));
   await waitFor(() => expect(onPlaced).toHaveBeenLastCalledWith(["exact", "exact"]));
-  // Nothing is claimed before the page is drawn: every report says what was drawn.
-  expect(onPlaced.mock.calls.every(([found]) => found.length === 2)).toBe(true);
+});
+
+it("waits for the first page that holds a region when the first cited page holds none", async () => {
+  const onPlaced = vi.fn();
+  render(
+    <FilePreview
+      content={{ kind: "pdf", file: new Blob(["%PDF-"], { type: "application/pdf" }) }}
+      filename="bao-cao.pdf"
+      download="/api/search/documents/1/original"
+      citations={{
+        texts: ["Một đoạn nối sang trang sau."],
+        pages: [1, 2],
+        boxes: [{ ...region, page: 2 }],
+        onPlaced,
+      }}
+    />,
+  );
+
+  // Page 1 is drawn and holds no region of the citation; page 2 has not been reached, so it is not "not found".
+  await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+  expect(onPlaced).not.toHaveBeenCalledWith(["none"]);
+  expect(onPlaced).not.toHaveBeenCalledWith(["exact"]);
 });
 
 it("marks none of the citations of a PDF whose original cannot be opened", async () => {

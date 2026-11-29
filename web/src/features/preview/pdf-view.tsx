@@ -182,9 +182,9 @@ export function PdfView({
   onReady?: () => void;
   /**
    * What became of the citation being read, once it is known, and whether the original opened at all: `exact` when
-   * its regions were drawn on its first cited page, `approximate` when they were only outlined because the page's
-   * text holds none of the question, and `none` when the original or that page could not be drawn or none of its
-   * regions could be placed on it. Not called while the original or the page is still being read.
+   * a region of it was drawn on the first page that holds one, `approximate` when it was only outlined because the
+   * page's text holds none of the question, and `none` when the original or that page could not be drawn, or no region
+   * could be placed on it. Not called while the original is being read or that page has not been drawn.
    */
   onMarked?: (found: CitationPlacement["confidence"], opened: boolean) => void;
 }) {
@@ -464,22 +464,30 @@ export function PdfView({
   const rendered = new Set(opened ? near : near.filter((page) => page === anchor));
   const idle = opened && near.every((page) => drawn.has(page));
   const fallbackView = anchorView ?? Object.values(pageViews)[0];
-  // The citation is drawn once a region of it is placed on its drawn first page; the rail says only what was drawn.
-  const anchorPlaced =
-    anchorView !== undefined &&
-    boxes.some((box) => box.page === anchor && pdfBoxRect(box, anchorView, renderedWidth));
-  const anchorMarking = markings[anchor]?.kind;
+  // The citation is drawn once a region of it is placed on a drawn page: the page it opens at, or, when that page
+  // holds no region, the first that does, which is drawn when the reader reaches it.
+  const regionPages = boxes.map((box) => box.page).filter((page) => page <= (pageCount ?? 0));
+  const regionPage = regionPages.includes(anchor) ? anchor : Math.min(...regionPages);
+  const regionView = pageViews[regionPage];
+  const regionPlaced =
+    regionView !== undefined &&
+    boxes.some((box) => box.page === regionPage && pdfBoxRect(box, regionView, renderedWidth));
+  const regionMarking = markings[regionPage]?.kind;
   const found: CitationPlacement["confidence"] | undefined = unopened
     ? "none"
-    : !pageCount || !drawn.has(anchor)
+    : !pageCount
       ? undefined
-      : broken.has(anchor) || !anchorPlaced
+      : !regionPages.length
         ? "none"
-        : anchorMarking === "pending"
+        : !drawn.has(regionPage)
           ? undefined
-          : anchorMarking === "outline"
-            ? "approximate"
-            : "exact";
+          : broken.has(regionPage) || !regionPlaced
+            ? "none"
+            : regionMarking === "pending"
+              ? undefined
+              : regionMarking === "outline"
+                ? "approximate"
+                : "exact";
   // Told again for every new callback, which a caller makes for each citation it reads.
   useEffect(() => {
     if (found) onMarked?.(found, !unopened);
