@@ -7,6 +7,7 @@ import {
   markedLinesOf,
   markShares,
   narrowRegion,
+  passageRows,
   slab,
   wordCount,
   type ScanLine,
@@ -264,5 +265,38 @@ describe("narrowRegion", () => {
   it("makes a region holding none of the question faint", () => {
     expect(narrowRegion(undefined, [], 4)).toEqual({ tone: "faint" });
     expect(narrowRegion([band], [], 4)).toEqual({ lines: [band], tones: ["faint"] });
+  });
+});
+
+describe("passageRows", () => {
+  // A scanned balance sheet: the passage packs two of its rows, and carries every line the OCR found in the table.
+  const table = [
+    line("TÀI SẢN", 110),
+    line("Nguyên giá 228 799.759.838", 160),
+    line("Giá trị hao mòn lũy kế 229 (120.000.000)", 210),
+    line("Tiền gửi ngân hàng 112 5.000.000", 260),
+  ];
+  const passage = [
+    "Row: Nguyên giá",
+    "TÀI SẢN: Nguyên giá",
+    "Mã số: 228",
+    "Số cuối năm: 799.759.838",
+    "",
+    "TÀI SẢN: Giá trị hao mòn lũy kế",
+    "Mã số: 229",
+    "Số cuối năm: (120.000.000)",
+  ].join("\n");
+
+  it("keeps the lines of the rows the passage holds, whatever accents the OCR gave them", () => {
+    expect(passageRows(table, passage).map((one) => one.text)).toEqual([
+      "TÀI SẢN",
+      "Nguyên giá 228 799.759.838",
+      "Giá trị hao mòn lũy kế 229 (120.000.000)",
+    ]);
+  });
+
+  it("keeps every line when none can be told apart, or the passage is not read yet", () => {
+    expect(passageRows(table, "Báo cáo lưu chuyển tiền tệ")).toBe(table);
+    expect(passageRows(table, "")).toBe(table);
   });
 });
