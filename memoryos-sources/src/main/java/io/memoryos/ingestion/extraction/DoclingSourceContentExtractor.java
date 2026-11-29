@@ -20,6 +20,7 @@ import io.memoryos.document.ExtractionFailure;
 import io.memoryos.objectstorage.ObjectUploadSpecification;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.ConnectException;
@@ -119,22 +120,26 @@ public final class DoclingSourceContentExtractor implements AutoCloseable {
                     ObjectUploadSpecification.MAX_SIZE_BYTES, true);
         }
         int pages = layout == null ? 0 : layout.pages();
+        if (ocr != null && layout != null && layout.mixed()) {
+            var docling = bounded();
+            var scans = new ByteArrayOutputStream();
+            try (var pdf = Loader.loadPDF(bytes)) {
+                ScannedPages.write(pdf, layout.scans(), scans);
+            } catch (IOException e) { throw failure(ExtractionFailure.MALFORMED); }
+            return mixed(layout, ocr, PaddleOcrVlClient.Input.of(scans.toByteArray()), filename, mediaType,
+                    ObjectUploadSpecification.MAX_SIZE_BYTES, true,
+                    () -> doclingRequest(docling, bytes, mediaType, false));
+        }
         if (!usesDocling(mediaType)) {
             if (!Set.of("text/plain", "text/markdown", "text/x-markdown").contains(mediaType)) {
                 throw failure(ExtractionFailure.UNSUPPORTED);
             }
             return nativeReader.extract(new ByteArrayInputStream(bytes), bytes.length, filename, input);
         }
-        if (!(client instanceof BoundedDoclingClient bounded)) throw failure(ExtractionFailure.UNSUPPORTED);
-        // FileSource sends bounded bytes, never an arbitrary URL or provider credential.
-        var request = ConvertDocumentRequest.builder()
-                .source(FileSource.builder().filename("document" + FORMATS.get(mediaType))
-                        .base64String(Base64.getEncoder().encodeToString(bytes)).build())
-                .options(properties.options(ocr == null))
-                .target(InBodyTarget.builder().build()).build();
+        var bounded = bounded();
         ExtractionException serviceFailure;
         try {
-            var result = bounded.convertDocument(request);
+            var result = doclingRequest(bounded, bytes, mediaType, ocr == null);
             return canonical(result, filename, mediaType, ObjectUploadSpecification.MAX_SIZE_BYTES, ocr == null);
         } catch (ExtractionException e) {
             serviceFailure = e;
@@ -143,6 +148,58 @@ public final class DoclingSourceContentExtractor implements AutoCloseable {
         }
         return fallBack(serviceFailure, mediaType, pages,
                 () -> nativeReader.extract(new ByteArrayInputStream(bytes), bytes.length, filename, input));
+    }
+
+    private BoundedDoclingClient bounded() throws ExtractionException {
+        if (!(client instanceof BoundedDoclingClient bounded)) throw failure(ExtractionFailure.UNSUPPORTED);
+        return bounded;
+    }
+
+    private BoundedDoclingClient.CanonicalResponse doclingRequest(BoundedDoclingClient bounded, byte[] bytes,
+            String mediaType, boolean doclingOcr) {
+        // FileSource sends bounded bytes, never an arbitrary URL or provider credential.
+        var request = ConvertDocumentRequest.builder()
+                .source(FileSource.builder().filename("document" + FORMATS.get(mediaType))
+                        .base64String(Base64.getEncoder().encodeToString(bytes)).build())
+                .options(properties.options(doclingOcr))
+                .target(InBodyTarget.builder().build()).build();
+        return bounded.convertDocument(request);
+    }
+
+    @FunctionalInterface
+    private interface DoclingRead { BoundedDoclingClient.CanonicalResponse read() throws IOException; }
+
+    /**
+     * A PDF with text pages and scanned pages: Docling reads the whole document from its text layer, without OCR, and
+     * the OCR reader reads the scanned pages alone, given as a PDF of their own. The scanned pages' blocks take the
+     * place of whatever the text layer held there. Either reader's failure stands: a native read would publish the
+     * document without its scanned pages, and an OCR read of the text pages is what this route exists to avoid.
+     */
+    private DocumentContent mixed(PdfLayout layout, OcrReader ocr, PaddleOcrVlClient.Input scans, String filename,
+            String mediaType, long maxInput, boolean lines, DoclingRead docling) throws ExtractionException {
+        DoclingDocument text;
+        try {
+            text = read(docling.read());
+        } catch (IOException transport) {
+            throw failure(ExtractionFailure.MALFORMED);
+        } catch (RuntimeException e) {
+            throw requestFailure(e);
+        }
+        var scanned = ocr.readPages(scans, layout.ofScans(), maxInput, lines);
+        var combined = ScannedPages.combine(text.blocks(), layout.scans(), scanned);
+        var metadata = new HashMap<String, String>();
+        metadata.put("parser", "docling");
+        metadata.put("parser_configuration", properties.parserConfiguration(maxInput, false));
+        if (scanned != null) {
+            metadata.put("ocr_parser", scanned.metadata().get("parser"));
+            metadata.put("ocr_parser_configuration", scanned.metadata().get("parser_configuration"));
+        }
+        metadata.put("ocr_pages", String.join(",", layout.scans().stream().map(String::valueOf).toList()));
+        LOG.atInfo().addKeyValue("event", "extraction.pages.routed").addKeyValue("page_count", layout.pages())
+                .addKeyValue("scan_page_count", layout.scans().size())
+                .log("Text pages read from their text layer and scanned pages by OCR");
+        return DocumentAssembly.publish(mapper, combined.blocks(), text.pages().isEmpty() ? layout.sizes() : text.pages(),
+                combined.lines(), text.orientation(), mediaType, filename, Map.copyOf(metadata), "docling");
     }
 
     /**
@@ -173,6 +230,24 @@ public final class DoclingSourceContentExtractor implements AutoCloseable {
         catch (IOException invalid) { throw failure(ExtractionFailure.MALFORMED); }
         if (ocr != null && layout != null && layout.scanned()) {
             return ocr.extract(PaddleOcrVlClient.Input.of(file), layout, filename, mediaType, 262_144_000, false);
+        }
+        if (ocr != null && layout != null && layout.mixed()) {
+            Path scans = null;
+            try {
+                // Beside the spool, so the scanned pages of a 250 MiB file never sit on the heap.
+                scans = Files.createTempFile(file.toAbsolutePath().getParent(), "scanned-pages-", ".pdf");
+                try (var pdf = Loader.loadPDF(file.toFile()); var out = Files.newOutputStream(scans)) {
+                    ScannedPages.write(pdf, layout.scans(), out);
+                }
+                return mixed(layout, ocr, PaddleOcrVlClient.Input.of(scans), filename, mediaType, 262_144_000, false,
+                        () -> bounded.convertFile(file, FORMATS.get(mediaType), properties, false));
+            } catch (IOException e) {
+                throw failure(ExtractionFailure.MALFORMED);
+            } finally {
+                if (scans != null) {
+                    try { Files.deleteIfExists(scans); } catch (IOException ignored) { /* the spool directory is removed with it */ }
+                }
+            }
         }
         int pages = layout == null ? 0 : layout.pages();
         ExtractionException serviceFailure;
@@ -241,18 +316,25 @@ public final class DoclingSourceContentExtractor implements AutoCloseable {
 
     private DocumentContent canonical(BoundedDoclingClient.CanonicalResponse result, String filename, String mediaType,
             long maxInput, boolean doclingOcr) throws ExtractionException {
-            if (result == null || !"success".equals(result.status()) || result.errors() == null
-                    || !result.errors().isEmpty() || result.document() == null
-                    || !result.document().path("json_content").isObject()) throw failure(ExtractionFailure.MALFORMED);
-            JsonNode document = result.document().path("json_content");
-            if (document.path("pages").size() > properties.maxPages()) throw failure(ExtractionFailure.WRITE_LIMIT);
-            var blocks = new ArrayList<Block>();
-            visit(document, document.path("body"), blocks, new HashSet<>(), 0);
-            JsonNode orientation = document.path("body").path("meta").path("memoryos__orientation");
-            return DocumentAssembly.publish(mapper, blocks, pages(document.path("pages")),
-                    orientation.isObject() ? orientation : null, mediaType, filename,
-                    Map.of("parser", "docling", "parser_configuration", properties.parserConfiguration(maxInput, doclingOcr)),
-                    "docling");
+        var document = read(result);
+        return DocumentAssembly.publish(mapper, document.blocks(), document.pages(), document.orientation(), mediaType,
+                filename, Map.of("parser", "docling", "parser_configuration", properties.parserConfiguration(maxInput, doclingOcr)),
+                "docling");
+    }
+
+    /** Docling's answer as MemoryOS blocks, before it is published. */
+    private record DoclingDocument(List<Block> blocks, List<Page> pages, @Nullable JsonNode orientation) {}
+
+    private DoclingDocument read(BoundedDoclingClient.@Nullable CanonicalResponse result) throws ExtractionException {
+        if (result == null || !"success".equals(result.status()) || result.errors() == null
+                || !result.errors().isEmpty() || result.document() == null
+                || !result.document().path("json_content").isObject()) throw failure(ExtractionFailure.MALFORMED);
+        JsonNode document = result.document().path("json_content");
+        if (document.path("pages").size() > properties.maxPages()) throw failure(ExtractionFailure.WRITE_LIMIT);
+        var blocks = new ArrayList<Block>();
+        visit(document, document.path("body"), blocks, new HashSet<>(), 0);
+        JsonNode orientation = document.path("body").path("meta").path("memoryos__orientation");
+        return new DoclingDocument(blocks, pages(document.path("pages")), orientation.isObject() ? orientation : null);
     }
 
     private static ExtractionException requestFailure(RuntimeException e) {

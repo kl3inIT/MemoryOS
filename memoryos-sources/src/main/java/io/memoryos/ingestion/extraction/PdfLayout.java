@@ -15,12 +15,14 @@ import org.apache.pdfbox.text.PDFTextStripper;
  *
  * @param pages the page count
  * @param frames each page's CropBox in user space and its {@code /Rotate}, one per page
- * @param scanned the text layer holds fewer than {@link DoclingSourceContentExtractor#MIN_FALLBACK_CHARACTERS_PER_PDF_PAGE}
- *                non-whitespace characters a page; false when the density was not measured
+ * @param scans the numbers, from 1 and ascending, of the pages whose text layer holds fewer than
+ *              {@link DoclingSourceContentExtractor#MIN_FALLBACK_CHARACTERS_PER_PDF_PAGE} non-whitespace
+ *              characters; empty when the density was not measured
  */
-record PdfLayout(int pages, List<Frame> frames, boolean scanned) {
+record PdfLayout(int pages, List<Frame> frames, List<Integer> scans) {
     PdfLayout {
         frames = List.copyOf(frames);
+        scans = List.copyOf(scans);
     }
 
     /**
@@ -39,7 +41,24 @@ record PdfLayout(int pages, List<Frame> frames, boolean scanned) {
             frames.add(new Frame(box.getLowerLeftX(), box.getLowerLeftY(), box.getWidth(), box.getHeight(),
                     Math.floorMod(page.getRotation(), 360)));
         }
-        return new PdfLayout(pages, frames, measureTextLayer && scanned(pdf, pages));
+        return new PdfLayout(pages, frames, measureTextLayer ? scans(pdf, pages) : List.of());
+    }
+
+    /** Every page is a scan: the OCR reader reads the document whole. */
+    boolean scanned() { return pages > 0 && scans.size() == pages; }
+
+    /** Some pages carry a text layer and some do not: each is read by the reader of its kind. */
+    boolean mixed() { return !scans.isEmpty() && scans.size() < pages; }
+
+    /** The scanned pages alone, renumbered from 1 in their order, as a document of their own is laid out. */
+    PdfLayout ofScans() {
+        var kept = new ArrayList<Frame>(scans.size());
+        var numbers = new ArrayList<Integer>(scans.size());
+        for (int page : scans) {
+            kept.add(frames.get(page - 1));
+            numbers.add(numbers.size() + 1);
+        }
+        return new PdfLayout(scans.size(), kept, numbers);
     }
 
     /**
@@ -58,21 +77,22 @@ record PdfLayout(int pages, List<Frame> frames, boolean scanned) {
     }
 
     /**
-     * A document is read as a scan when any one page has too little text layer to be anything else.
-     * Docling reads text layers only once PaddleOCR-VL exists, so a report whose narrative pages carry
-     * text and whose statements are scanned would otherwise lose those statements while succeeding.
-     * A text document with a blank or picture page goes to PaddleOCR-VL as well; that costs GPU time,
-     * not content. Reads page by page and stops at the first such page.
+     * The pages with too little text layer to be anything but a scan, a blank page or a picture. Each is read by
+     * the OCR reader and every other page from its text layer, as Docling routes OCR to the parts of a page its text
+     * layer does not cover and MinerU fills only the regions that have no characters. Routing the whole document by
+     * its thinnest page sent a 33-page statement with one signed cover to OCR, which then replaced the text layer's
+     * exact figures with its own reading (#976). Reads every page.
      */
-    private static boolean scanned(PDDocument pdf, int pages) throws IOException {
+    private static List<Integer> scans(PDDocument pdf, int pages) throws IOException {
         var stripper = new PDFTextStripper();
+        var scans = new ArrayList<Integer>();
         for (int page = 1; page <= pages; page++) {
             if (Thread.currentThread().isInterrupted()) throw new InterruptedIOException("text layer measurement interrupted");
             stripper.setStartPage(page);
             stripper.setEndPage(page);
             long characters = stripper.getText(pdf).codePoints().filter(c -> !Character.isWhitespace(c)).count();
-            if (characters < DoclingSourceContentExtractor.MIN_FALLBACK_CHARACTERS_PER_PDF_PAGE) return true;
+            if (characters < DoclingSourceContentExtractor.MIN_FALLBACK_CHARACTERS_PER_PDF_PAGE) scans.add(page);
         }
-        return false;
+        return scans;
     }
 }
