@@ -107,9 +107,10 @@ test("keeps a project open when one of its conversations opens after an assistan
   const topic = await (
     await page.request.post("/api/chat/sessions", { data: { title: "Assistant topic" } })
   ).json();
-  // An assistant's conversation shows its sidebar; Back returns to the home sidebar on the same page.
+  // An assistant's conversation shows its sidebar, unless assistants are hidden; Back returns to the home sidebar on
+  // the same page.
   await page.goto(`/chat/${topic.id}`);
-  await page.getByRole("button", { name: "Về danh sách trợ lý" }).click();
+  if (ASSISTANTS_SHOWN) await page.getByRole("button", { name: "Về danh sách trợ lý" }).click();
   const sidebar = page.getByRole("complementary");
   const folder = sidebar.locator(`[data-project-id="${id}"]`);
   const opener = folder.getByRole("button", { name: "Hội thoại trong Kept open project" });

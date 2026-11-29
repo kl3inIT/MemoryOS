@@ -45,10 +45,8 @@ const RECENT_TOPICS = 8;
  * hidden every page keeps the home sidebar.
  */
 export function ChatNavigation(props: NavigationProps) {
-  const threads = useOptionalChatThreads();
-  if (!ASSISTANTS_SHOWN) return <HomeSidebar {...props} />;
   // Isolated shells have no thread list; the conversation is then read from the cache alone.
-  return threads ? <ListedNavigation {...props} /> : <Navigation {...props} />;
+  return useOptionalChatThreads() ? <ListedNavigation {...props} /> : <Navigation {...props} />;
 }
 
 type NavigationProps = {
@@ -76,18 +74,34 @@ function ListedNavigation(props: NavigationProps) {
   return <Navigation {...props} listed={listed} listedProject={listedProject} />;
 }
 
-function Navigation({
+type ListedProps = NavigationProps & {
+  /** The open conversation's assistant as the thread list holds it; empty in a Project. */
+  listed?: string;
+  /** The open conversation's Project as the thread list holds it. */
+  listedProject?: string;
+};
+
+function Navigation(props: ListedProps) {
+  if (ASSISTANTS_SHOWN) return <AssistantAwareNavigation {...props} />;
+  const { collapsed, onNavigate, meetingsTab, listedProject } = props;
+  return (
+    <HomeSidebar
+      collapsed={collapsed}
+      onNavigate={onNavigate}
+      meetingsTab={meetingsTab}
+      listedProject={listedProject}
+    />
+  );
+}
+
+/** The home sidebar, or the assistant's sidebar on an assistant's topic until Back. */
+function AssistantAwareNavigation({
   collapsed,
   onNavigate,
   meetingsTab,
   listed,
   listedProject,
-}: NavigationProps & {
-  /** The open conversation's assistant as the thread list holds it; empty in a Project. */
-  listed?: string;
-  /** The open conversation's Project as the thread list holds it. */
-  listedProject?: string;
-}) {
+}: ListedProps) {
   // The page of the matched routes, which change together with the parameters the assistant is read from. The
   // location changes first, so keying Back by it showed the previous conversation's assistant for one render on
   // every navigation after Back, and that remounted the home sidebar and closed its open projects.
