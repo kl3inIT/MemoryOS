@@ -133,10 +133,8 @@ class AutomaticRebuildRetryTest {
 
     @Test
     void aStartAnotherProcessWonIsNotAFailureAndIsNotTriedAgain() {
-        var running = new SearchGeneration(UUID.randomUUID(), tenant, provider, "embedding-model", 768, "", "", 0.5,
-                DocumentChunk.CONVENTION, "memoryos-test-future", SearchGeneration.Status.FUTURE, true, now.get(), null, null);
         // The check finds no FUTURE; by the time this process holds the Tenant lock the other process inserted it.
-        when(repository.future(tenant)).thenReturn(Optional.empty(), Optional.of(running));
+        when(repository.future(tenant)).thenReturn(Optional.empty(), Optional.of(automaticFuture()));
 
         settings.rebuildForChunkConvention();
         assertTrue(warnings().isEmpty());
@@ -148,10 +146,49 @@ class AutomaticRebuildRetryTest {
     }
 
     @Test
+    void aRebuildCancelledWhileThisProcessStillOwesATryIsStartedAgain() {
+        doThrow(new SearchUnavailableException(new IOException("refused"))).when(index).createIndex(any());
+        settings.rebuildForChunkConvention();
+
+        // Another process starts the rebuild and an administrator cancels it before this process's wait has passed, so
+        // this process never sees the FUTURE.
+        doNothing().when(index).createIndex(any());
+        now.set(now.get().plusSeconds(30));
+        assertTrue(settings.retryAutomaticRebuild());
+        verify(index, times(2)).createIndex(any());
+        assertEquals(1, warnings().size());
+    }
+
+    @Test
+    void aTryThatFindsTheRebuildRunningIsTheLastSoCancellingItLaterHoldsUntilARestart() {
+        doThrow(new SearchUnavailableException(new IOException("refused"))).when(index).createIndex(any());
+        settings.rebuildForChunkConvention();
+
+        when(repository.future(tenant)).thenReturn(Optional.of(automaticFuture()));
+        now.set(now.get().plusSeconds(30));
+        assertTrue(settings.retryAutomaticRebuild(), "The try that finds another process's rebuild running");
+
+        when(repository.future(tenant)).thenReturn(Optional.empty());
+        now.set(now.get().plus(Duration.ofHours(1)));
+        assertFalse(settings.retryAutomaticRebuild());
+        verify(index, times(1)).createIndex(any());
+
+        // A restarted process starts it again.
+        doNothing().when(index).createIndex(any());
+        settings.rebuildForChunkConvention();
+        verify(index, times(2)).createIndex(any());
+    }
+
+    @Test
     void theWaitDoublesFromThirtySecondsAndNeverExceedsFifteenMinutes() {
         assertEquals(List.of(30L, 60L, 120L, 240L, 480L, 900L, 900L, 900L),
                 List.of(1, 2, 3, 4, 5, 6, 7, 1000).stream()
                         .map(failures -> SearchSettingsService.automaticRetryWait(failures).toSeconds()).toList());
+    }
+
+    private SearchGeneration automaticFuture() {
+        return new SearchGeneration(UUID.randomUUID(), tenant, provider, "embedding-model", 768, "", "", 0.5,
+                DocumentChunk.CONVENTION, "memoryos-test-future", SearchGeneration.Status.FUTURE, true, now.get(), null, null);
     }
 
     private List<Map<String, String>> warnings() {

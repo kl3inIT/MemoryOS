@@ -426,8 +426,9 @@ public class SearchSettingsService {
     /**
      * Tries again to start the automatic rebuild this process could not start, once its wait has passed: 30 seconds
      * after the first failure, twice as long after each next one, at most {@link #AUTOMATIC_RETRY_LONGEST}. Nothing
-     * is owed once a start succeeds, another process started the rebuild, or PRESENT has the release's convention.
-     * The worker calls it on every rebuild tick; returns whether a start was tried.
+     * is owed once this process's start succeeds, or a try finds a FUTURE or PRESENT with the release's convention.
+     * Until that try the start stays owed, so a FUTURE another process started and an administrator cancelled in the
+     * meantime is started again. The worker calls it on every rebuild tick; returns whether a start was tried.
      */
     public boolean retryAutomaticRebuild() {
         var retry = automaticRetry.get();
@@ -437,14 +438,13 @@ public class SearchSettingsService {
     }
 
     private void startAutomaticRebuild(int failures) {
-        @Nullable UUID tenant = null;
         try {
             var operating = tenants.operatingTenant();
             if (operating.isEmpty()) {
                 automaticRetry.set(null);
                 return;
             }
-            tenant = operating.orElseThrow().value();
+            UUID tenant = operating.orElseThrow().value();
             var present = settings.present(tenant);
             if (present.isEmpty() || DocumentChunk.CONVENTION.equals(present.orElseThrow().chunkConvention())
                     || settings.future(tenant).isPresent()) {
@@ -464,12 +464,10 @@ public class SearchSettingsService {
                     .addKeyValue("automatic", true).addKeyValue("previous_convention", current.chunkConvention())
                     .addKeyValue("release_convention", DocumentChunk.CONVENTION).addKeyValue("attempt", failures + 1)
                     .log("The chunk convention changed; rebuilding the search index in the background");
+        } catch (SearchSettingsException alreadyStarted) {
+            automaticRetry.set(null);
+            LOGGER.atDebug().addKeyValue("event", "search.generation.rebuild_exists").log("Another process started the rebuild");
         } catch (RuntimeException failure) {
-            if (tenant != null && futureStarted(tenant)) {
-                automaticRetry.set(null);
-                LOGGER.atDebug().addKeyValue("event", "search.generation.rebuild_exists").log("Another process started the rebuild");
-                return;
-            }
             int failed = failures + 1;
             var wait = automaticRetryWait(failed);
             automaticRetry.set(new AutomaticRetry(clock.instant().plus(wait), failed));
@@ -478,15 +476,6 @@ public class SearchSettingsService {
                     .addKeyValue("attempt", failed).addKeyValue("retry_in_seconds", wait.toSeconds());
             if (failure instanceof BusinessException business) event = event.addKeyValue("error_code", business.code());
             event.log("Could not start the rebuild for the new chunk convention; PRESENT keeps serving and the start is retried");
-        }
-    }
-
-    /** Whether a FUTURE exists now, which is another process having started the rebuild this one could not. */
-    private boolean futureStarted(UUID tenant) {
-        try {
-            return settings.future(tenant).isPresent();
-        } catch (RuntimeException unreadable) {
-            return false;
         }
     }
 
