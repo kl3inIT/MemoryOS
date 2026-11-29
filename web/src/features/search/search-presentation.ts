@@ -92,9 +92,15 @@ export function createSearchSnippet(
   return { text, parts: highlightParts(text, terms) };
 }
 
-/** How a section answers the question: the whole question, some of its words, or only its meaning. */
+/**
+ * How a section answers the question: the whole question, some of its words, only through its document's title,
+ * or only its meaning.
+ */
 export function sectionMatchKind(content: string, title: string, query: string): MatchKind {
-  return matchKind(normalizeForMatch(passageText(content, title)), queryTerms(query));
+  const terms = queryTerms(query);
+  const kind = matchKind(normalizeForMatch(passageText(content, title)), terms);
+  if (kind !== "none" || !title.trim()) return kind;
+  return matchKind(normalizeForMatch(title), terms) === "none" ? "none" : "title";
 }
 
 /** Where a section's matching chunk sits in its document, as far as the extraction recorded it. */

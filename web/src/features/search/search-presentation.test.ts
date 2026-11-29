@@ -111,6 +111,17 @@ describe("sectionMatchKind", () => {
     expect(sectionMatchKind("Vắng mặt có lý do.", "a.pdf", "nghỉ phép")).toBe("none");
     expect(sectionMatchKind("Được nghỉ phép.", "a.pdf", "nghỉ phép")).toBe("exact");
   });
+
+  it("says a passage holding none of the question was found by its title when the title holds it", () => {
+    expect(sectionMatchKind("Vắng mặt có lý do.", "Quy chế nghỉ phép.pdf", "nghỉ phép")).toBe(
+      "title",
+    );
+    expect(sectionMatchKind("Vắng mặt có lý do.", "Quy chế lương.pdf", "nghỉ phép")).toBe("none");
+    // A passage that holds a word keeps saying so, whatever its title holds.
+    expect(sectionMatchKind("Số ngày phép còn lại.", "Quy chế nghỉ phép.pdf", "nghỉ phép")).toBe(
+      "partial",
+    );
+  });
 });
 
 describe("sectionPlace", () => {

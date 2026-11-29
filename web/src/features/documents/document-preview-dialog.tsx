@@ -23,6 +23,7 @@ import { DocumentSourceIcon } from "./document-source-icon";
 import type { DocumentSourceType } from "./document-source-presentation";
 import type { EvidenceView } from "./evidence-order";
 import { usePassageLines } from "./passage-lines";
+import { usePassageSentences } from "./passage-sentences";
 import { DocumentMeta } from "./provider-link";
 import { readSourceLocation, type SourceLocation } from "./source-provenance";
 
@@ -127,6 +128,17 @@ export function DocumentPreviewDialog({
       cited.boxes.length > 0 &&
       Boolean(selection.terms?.phrase.trim()),
   });
+  // A passage that holds none of the question is pointed at by its sentences closest in meaning, when some are.
+  const meaning = usePassageSentences({
+    documentId: selection.documentId,
+    generation: selection.generation,
+    ordinal: reading.activeMatch?.matchingOrdinal,
+    query: selection.terms?.phrase ?? "",
+    enabled:
+      variant === "search" &&
+      !fileId &&
+      (reading.activeMatch?.kind === "none" || reading.activeMatch?.kind === "title"),
+  });
   const located =
     kind === "pdf"
       ? cited.boxes.length > 0
@@ -183,6 +195,7 @@ export function DocumentPreviewDialog({
                 texts={reading.citations}
                 sections={reading.sections}
                 terms={selection.terms}
+                meaning={meaning}
                 active={reading.activeMatchIndex}
                 onPlaced={onPlaced}
                 onActive={reading.select}
@@ -193,6 +206,7 @@ export function DocumentPreviewDialog({
                 selection={selection}
                 variant={variant}
                 reading={reading}
+                meaning={meaning}
                 hideMatches={Boolean(reader)}
               />
             )}

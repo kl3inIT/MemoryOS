@@ -899,6 +899,7 @@ export const vietnameseUi: Record<string, string> = {
   "Khớp chính xác": "Exact match",
   "Khớp một phần": "Partial match",
   "Liên quan về nghĩa": "Related in meaning",
+  "Khớp tiêu đề": "Title match",
   "Trang {{pages}} / {{total}}": "Page {{pages}} / {{total}}",
   "Đang tải tài liệu…": "Loading the document…",
   "Điều khiển tài liệu": "Document controls",
