@@ -84,6 +84,8 @@ def context_precision(output: dict, context: dict) -> dict:
 # Retrieval stage (MEM-230 P9b). Like context recall, these measure and always pass; the score carries
 # the measure. Relevance is binary: a gold document, or a section holding an evidence quote.
 GRAM = 6
+# The depth `retrieval_provider.py` searches to.
+RETRIEVAL_DEPTH = 50
 
 
 def _compact(text: str) -> str:
@@ -176,3 +178,15 @@ def tempting_first(output: dict, context: dict) -> dict:
     return _measure(
         1 if first else 0, f"tempting at {tempting or 'none'}, gold at {gold or 'none'}"
     )
+
+
+def documents_returned(output: dict, context: dict) -> dict:
+    """Share of the search depth (50) filled with documents."""
+    ranked = output.get("ranked") or []
+    return _measure(len(ranked) / RETRIEVAL_DEPTH, f"{len(ranked)} documents returned")
+
+
+def no_result(output: dict, context: dict) -> dict:
+    """1 when the search returns no document: what Chat reads as nothing found."""
+    ranked = output.get("ranked") or []
+    return _measure(0 if ranked else 1, "no document" if not ranked else f"{len(ranked)} documents")

@@ -143,6 +143,22 @@ def test_tempting_first_only_when_the_tempting_document_outranks_every_gold_one(
 
 
 def test_retrieval_tests_cover_the_questions_exec_must_answer_or_follow() -> None:
-    tests = build_config.retrieval_tests(None)
+    tests = [t for t in build_config.retrieval_tests(None) if t["metadata"]["expect"] != "abstain"]
     assert len(tests) == 97
     assert all(json.loads(t["vars"]["gold"]) for t in tests)
+
+
+def test_retrieval_tests_search_unanswerable_questions_without_ranking_them() -> None:
+    tests = [t for t in build_config.retrieval_tests(None) if t["metadata"]["expect"] == "abstain"]
+    assert len(tests) == 23
+    categories = {t["metadata"]["category"] for t in tests}
+    assert categories == {"absent", "general_knowledge", "sensitive"}
+    for test in tests:
+        assert json.loads(test["vars"]["gold"]) == [] and json.loads(test["vars"]["quotes"]) == []
+        assert [a["metric"] for a in test["assert"]] == ["documents_returned", "no_result"]
+
+
+def test_breadth_measures_read_how_much_the_search_returned() -> None:
+    assert assertions.documents_returned(_ranked(*"abcde"), {})["score"] == 0.1
+    assert assertions.no_result(_ranked(*"abcde"), {})["score"] == 0
+    assert assertions.no_result({"ranked": []}, {})["score"] == 1
