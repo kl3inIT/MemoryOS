@@ -63,10 +63,14 @@ public class OpenSearchIndexService implements SearchIndex {
     private final SourceSearchService sourceSearch;
     private final SearchTimings timings;
     private static final int ACCESS_UPDATE_BATCH = 128;
-    /** The weights of {@link #lexicalQuery}, those Onyx uses for the same fields (its {@code search.py}). */
-    private static final double BODY_PHRASE_BOOST = 1.5;
+    /**
+     * The title weights of {@link #lexicalQuery}, those Onyx uses for the same fields (its {@code search.py}); the
+     * passage's words and phrase keep the default boost 1.
+     */
     private static final double TITLE_BOOST = 0.1;
     private static final double TITLE_PHRASE_BOOST = 0.2;
+    /** The boost of an accent-folded field when the question carries a Vietnamese diacritic. */
+    private static final String ACCENTED_FOLDED_BOOST = "^0.5";
     /**
      * The most chunks written before a batch waits for a refresh. One refresh builds the vector graph of everything
      * written since the last, and the request that waits for it waits for all of that: without a bound the last
@@ -585,21 +589,27 @@ public class OpenSearchIndexService implements SearchIndex {
      * The words of the question in the passage itself, and only slightly in the title. Every passage of a document
      * repeats its title and heading trail in {@code content}, so matching there gives each passage the question's
      * words when the question names the document, and the shortest passage, a table row or a signature, the best
-     * score. The passage's own text is matched as words and, a little higher, as a phrase; the title adds a small
+     * score. The passage's own text is matched as words and as a phrase (slop 1), both at the default boost, so a
+     * passage holding the question as one phrase scores above one holding its words apart; the title adds a small
      * boost, as words and as a phrase, so a document named by the question still ranks above one that is not,
-     * without its title deciding which passage is shown. An index without {@code body} matches as before.
+     * without its title deciding which passage is shown. A question typed with Vietnamese diacritics halves every
+     * accent-folded field, so "bán" ranks a passage holding "bán" above one holding "bạn"; a question typed without
+     * them keeps the folded fields whole, because the reader may have meant any accented word. The clauses are all
+     * {@code should}, so any one of them matches a passage (the default of a bool without {@code must}) and none
+     * requires a share of the question's words. An index without {@code body} matches as before.
      */
-    private static Object lexicalQuery(String query, boolean bodied) {
+    static Object lexicalQuery(String query, boolean bodied) {
         if (!bodied) return Map.of("multi_match", Map.of(
                 "query", query, "fields", List.of("title^2", "title.folded^2", "content", "content.folded")));
-        return Map.of("bool", Map.of("minimum_should_match", 1, "should", List.of(
-                Map.of("multi_match", Map.of("query", query, "fields", List.of("body", "body.folded"))),
+        String folded = hasVietnameseDiacritic(query) ? ACCENTED_FOLDED_BOOST : "";
+        List<String> body = List.of("body", "body.folded" + folded);
+        List<String> title = List.of("title", "title.folded" + folded);
+        return Map.of("bool", Map.of("should", List.of(
+                Map.of("multi_match", Map.of("query", query, "fields", body)),
+                Map.of("multi_match", Map.of("query", query, "type", "phrase", "slop", 1, "fields", body)),
+                Map.of("multi_match", Map.of("query", query, "fields", title, "boost", TITLE_BOOST)),
                 Map.of("multi_match", Map.of("query", query, "type", "phrase", "slop", 1,
-                        "fields", List.of("body", "body.folded"), "boost", BODY_PHRASE_BOOST)),
-                Map.of("multi_match", Map.of("query", query, "fields", List.of("title", "title.folded"),
-                        "boost", TITLE_BOOST)),
-                Map.of("multi_match", Map.of("query", query, "type", "phrase", "slop", 1,
-                        "fields", List.of("title", "title.folded"), "boost", TITLE_PHRASE_BOOST)))));
+                        "fields", title, "boost", TITLE_PHRASE_BOOST)))));
     }
 
     /** Whether the index maps {@code body}: read once from its mapping; a missing index answers nothing either way. */
@@ -611,24 +621,6 @@ public class OpenSearchIndexService implements SearchIndex {
         boolean found = response.path(identity).path("mappings").path("properties").has("body");
         bodied.put(identity, found);
         return found;
-    }
-
-    /**
-     * The BM25 branch. The title counts only a little more than the body, so a title that holds the question's
-     * words does not outrank a passage that answers it. A chunk holding the question as one phrase scores above
-     * one holding its words apart, by the phrase's own BM25 score at the default boost; the phrase clause is a {@code should} beside the {@code must}, so it adds score
-     * and never removes a match. A question typed with Vietnamese diacritics halves the accent-folded fields, so
-     * "bán" ranks a chunk holding "bán" above one holding "bạn"; a question typed without them keeps the folded
-     * fields whole, because the reader may have meant any accented word.
-     */
-    static Object keywordQuery(String query, List<Object> filters) {
-        boolean accented = hasVietnameseDiacritic(query);
-        List<String> fields = accented
-                ? List.of("title^1.1", "title.folded^0.55", "content", "content.folded^0.5")
-                : List.of("title^1.1", "title.folded^1.1", "content", "content.folded");
-        return Map.of("bool", Map.of("filter", filters,
-                "must", List.of(Map.of("multi_match", Map.of("query", query, "fields", fields))),
-                "should", List.of(Map.of("match_phrase", Map.of("content", query)))));
     }
 
     /** Whether the text carries a diacritic: a combining mark once decomposed, or the letter đ, which has none. */
