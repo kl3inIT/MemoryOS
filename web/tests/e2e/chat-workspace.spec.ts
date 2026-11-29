@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { ASSISTANTS_SHOWN } from "../../src/lib/assistants-shown";
 import { fixtureModels } from "../fixtures/chat-data.ts";
 
 test.beforeEach(async ({ page }) => {
@@ -65,6 +66,7 @@ test("keeps the project dialog and draft when the creation response is malformed
 });
 
 test("does not mark an assistant unavailable while its settings are loading", async ({ page }) => {
+  test.skip(!ASSISTANTS_SHOWN, "the web app hides its assistants, and with them this field");
   const session = await (
     await page.request.post("/api/chat/test-fixture", { data: { title: "Loading settings" } })
   ).json();
@@ -523,16 +525,19 @@ test("moves and removes a conversation with keyboard menus and desktop drag and 
         (await (await page.request.get(`/api/chat/sessions/${session.id}`)).json()).projectId,
     )
     .toBeNull();
-  // Out of the Project the sidebar shows the assistant's topics; its home holds the Projects and the recent topics.
-  await page
-    .getByRole("complementary")
-    .getByRole("button", { name: "Về danh sách trợ lý" })
-    .click();
+  // Out of the Project the sidebar shows the assistant's topics, unless the assistants are hidden; its home holds the
+  // Projects and the recent topics.
+  if (ASSISTANTS_SHOWN)
+    await page
+      .getByRole("complementary")
+      .getByRole("button", { name: "Về danh sách trợ lý" })
+      .click();
   // The sidebar project row stays a drop target for a dragged conversation next to its drag handle.
   const folder = page.locator(`[data-project-id="${project.id}"]`);
+  // The row is dragged from Gần đây; the Project's own list may still be dropping it.
   const row = page
     .getByRole("complementary")
-    .locator('[data-slot="thread-list-row"]')
+    .locator('section[aria-labelledby=sidebar-recent] [data-slot="thread-list-row"]')
     // A recent topic's link also holds its time.
     .filter({ has: page.getByRole("link", { name: /^Movable conversation/ }) });
   await row.dragTo(folder.getByRole("button", { name: "Hội thoại trong Move destination" }));

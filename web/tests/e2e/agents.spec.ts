@@ -1,4 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
+import { ASSISTANTS_SHOWN } from "../../src/lib/assistants-shown";
+
+/** The gallery and editor are off while the web app hides its assistants; the administration page stays. */
+const ASSISTANTS_HIDDEN = "the web app hides its assistants";
 
 const me = "e62a621f-41d2-4853-aa76-b600dafd8e34";
 const hr = "70000000-0000-4000-8000-000000000001";
@@ -383,6 +387,7 @@ const moreAgents = () => [
 test("browses, filters and pins agents with visibility and owners at desktop and mobile widths", async ({
   page,
 }) => {
+  test.skip(!ASSISTANTS_SHOWN, ASSISTANTS_HIDDEN);
   await mockAgents(page, ["AGENTS_CREATE"], [...sampleAgents(), ...moreAgents()]);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/assistants");
@@ -470,6 +475,7 @@ const memoryosAgents = (manage: boolean) => [
 test("lists MemoryOS's templates by their maker, copies one into an own assistant and hides another", async ({
   page,
 }) => {
+  test.skip(!ASSISTANTS_SHOWN, ASSISTANTS_HIDDEN);
   const state = await mockAgents(
     page,
     ["AGENTS_CREATE"],
@@ -524,6 +530,7 @@ test("lists MemoryOS's templates by their maker, copies one into an own assistan
 });
 
 test("offers a member only a private copy of a template", async ({ page }) => {
+  test.skip(!ASSISTANTS_SHOWN, ASSISTANTS_HIDDEN);
   await mockAgents(page, ["AGENTS_CREATE"], memoryosAgents(false));
   await page.goto("/agents");
   const email = page.getByRole("article").filter({ hasText: "Soạn email công việc" });
@@ -534,6 +541,7 @@ test("offers a member only a private copy of a template", async ({ page }) => {
 test("shows the full snapshot to a use-only reader without edit or share controls", async ({
   page,
 }) => {
+  test.skip(!ASSISTANTS_SHOWN, ASSISTANTS_HIDDEN);
   await mockAgents(page, [], sampleAgents());
   await page.goto("/agents");
   await expect(page.getByRole("button", { name: "Tạo trợ lý" })).toBeDisabled();
@@ -555,6 +563,7 @@ test("shows the full snapshot to a use-only reader without edit or share control
 test("creates an agent from the short dialog, configures it in place and shares from its tab", async ({
   page,
 }) => {
+  test.skip(!ASSISTANTS_SHOWN, ASSISTANTS_HIDDEN);
   const state = await mockAgents(page, ["AGENTS_CREATE"], sampleAgents());
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/agents");
@@ -645,6 +654,7 @@ test("creates an agent from the short dialog, configures it in place and shares 
 test("edits an agent in place, saving only changes and guarding unsaved edits", async ({
   page,
 }) => {
+  test.skip(!ASSISTANTS_SHOWN, ASSISTANTS_HIDDEN);
   const state = await mockAgents(page, ["AGENTS_CREATE"], sampleAgents());
   await page.goto(`/agents/${hr}/edit`);
   const save = page.getByRole("button", { name: "Lưu", exact: true });
@@ -702,6 +712,7 @@ test("edits an agent in place, saving only changes and guarding unsaved edits", 
 });
 
 test("tests the unsaved assistant beside the editor without saving it", async ({ page }) => {
+  test.skip(!ASSISTANTS_SHOWN, ASSISTANTS_HIDDEN);
   const state = await mockAgents(page, ["AGENTS_CREATE"], sampleAgents());
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`/agents/${hr}/edit`);
@@ -744,6 +755,7 @@ test("tests the unsaved assistant beside the editor without saving it", async ({
 test("builds a new assistant from its description with the Agent Builder, then undoes a change", async ({
   page,
 }) => {
+  test.skip(!ASSISTANTS_SHOWN, ASSISTANTS_HIDDEN);
   const state = await mockAgents(page, ["AGENTS_CREATE"], sampleAgents());
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/agents");
@@ -896,6 +908,7 @@ test("features agents and creates labels from administration", async ({ page }) 
 });
 
 test("sends a starter prompt from the agent's detail view into a new topic", async ({ page }) => {
+  test.skip(!ASSISTANTS_SHOWN, ASSISTANTS_HIDDEN);
   await mockAgents(page, [], sampleAgents());
   await page.goto(`/agents?agent=${kpi}`);
   const viewer = page.getByRole("dialog", { name: "OKR/KPI hằng tháng" });
@@ -910,6 +923,7 @@ test.describe("on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
   test("keeps a card's actions clear of its name and description", async ({ page }) => {
+    test.skip(!ASSISTANTS_SHOWN, ASSISTANTS_HIDDEN);
     await mockAgents(page, ["AGENTS_CREATE"], sampleAgents());
     await page.goto("/agents");
     const card = page.getByRole("article").filter({ hasText: "Chính sách nhân sự" });
@@ -929,6 +943,7 @@ test.describe("on a phone", () => {
 });
 
 test("the editor keeps the shell header in view and Lưu says why it is off", async ({ page }) => {
+  test.skip(!ASSISTANTS_SHOWN, ASSISTANTS_HIDDEN);
   await mockAgents(page, ["AGENTS_CREATE"], sampleAgents());
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`/agents/${hr}/edit`);
@@ -959,6 +974,7 @@ test("the editor keeps the shell header in view and Lưu says why it is off", as
 });
 
 test("opens the test chat's sources over it instead of beside it", async ({ page }) => {
+  test.skip(!ASSISTANTS_SHOWN, ASSISTANTS_HIDDEN);
   await mockAgents(page, ["AGENTS_CREATE"], sampleAgents());
   await page.setViewportSize({ width: 1440, height: 900 });
   // The fixture server answers a "grounded" conversation with one cited source.
@@ -988,6 +1004,7 @@ test("opens the test chat's sources over it instead of beside it", async ({ page
 test("uploads a file from the editor, attaches it once ready and says where the assistant searches", async ({
   page,
 }) => {
+  test.skip(!ASSISTANTS_SHOWN, ASSISTANTS_HIDDEN);
   const state = await mockAgents(page, ["AGENTS_CREATE"], sampleAgents());
   const uploaded = {
     id: "70000000-0000-4000-8000-000000000060",
