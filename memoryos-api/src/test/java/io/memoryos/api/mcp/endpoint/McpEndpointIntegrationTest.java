@@ -291,13 +291,15 @@ class McpEndpointIntegrationTest {
                 List.of(new SearchPage.Section(0, 0, 0, 1.0, "Annual leave is 12 days.", "Annual leave is 12 days.", List.of()))))
                 , 0, false, 1, 50, new SearchPage.SourceFacets(1, List.of())));
 
-        var result = json(post(endpointToken(), call("search", Map.of("query", "leave")), "2025-11-25").body())
+        var result = json(post(endpointToken(), call("search", Map.of("query", "nghỉ phép năm")), "2025-11-25").body())
                 .path("result");
         var first = result.path("structuredContent").path("results").get(0);
         assertEquals(document.toString(), first.path("id").asText());
         assertEquals(1, first.path("sourceNumber").asInt());
         assertEquals("Annual leave is 12 days.", first.path("text").asText());
-        assertEquals("http://localhost/search?doc=" + document, first.path("url").asText());
+        // The question travels with the link, so the document view marks its words.
+        assertEquals("http://localhost/search?doc=" + document + "&q=ngh%E1%BB%89%20ph%C3%A9p%20n%C4%83m",
+                first.path("url").asText());
         assertTrue(first.path("sources").isArray(), first.toString());
         assertFalse(result.path("content").isEmpty(), "the same result also travels as text");
     }
