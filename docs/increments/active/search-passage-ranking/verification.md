@@ -26,3 +26,10 @@ Run on 2026-11-30 on a Windows workstation without Docker, before rebasing on `m
   and compares it.
 - Staging: the automatic v5 rebuild, a reindex of the three financial statements, the searches *Báo cáo tài chính*
   and *Nguyên giá*, and the MEM-230 rerun ([plan](plan.md), step 7).
+
+## After rebasing on main (highlight-legend)
+
+- `pnpm --dir web check`: 1,214 unit tests pass.
+- `pnpm exec playwright test tests/e2e/search.spec.ts --workers=1`: 14 passed.
+- The core and sources tests above pass again. `CitationFixtureChunksTest` fails on Windows only because Jackson
+  writes CRLF; the regenerated `chunks.json`, with LF line endings, equals the committed file.
