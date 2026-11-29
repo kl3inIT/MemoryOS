@@ -338,6 +338,7 @@ public class GoogleDriveSelectionOperationTest {
         public final CredentialId credential;
         public final Map<String,GoogleDriveGateway.FileMetadata> files=new HashMap<>();
         public final Map<String,GoogleDriveGateway.FilePage> pages=new HashMap<>();
+        public final Map<String,GoogleDriveGateway.SharedDrivePage> drives=new HashMap<>();
         public final List<String> listedParents=new ArrayList<>();
         public Runnable afterProviderRead=() -> {};
         public GoogleDriveSelectionAdapter processor;
@@ -379,6 +380,20 @@ public class GoogleDriveSelectionOperationTest {
                     listedParents.add(parent);
                     var page=pages.get(parent+"|"+(cursor==null?"":cursor));
                     if (page==null) throw new AssertionError("Unexpected folder enumeration: "+parent);
+                    afterProviderRead.run();
+                    return page;
+                }
+                @Override public GoogleDriveGateway.FilePage listDriveRoot(String driveId,String cursor) {
+                    if (TransactionSynchronizationManager.isActualTransactionActive()) throw new AssertionError("Provider call held a transaction");
+                    var page=pages.get("drive:"+driveId+"|"+(cursor==null?"":cursor));
+                    if (page==null) throw new AssertionError("Unexpected drive enumeration: "+driveId);
+                    afterProviderRead.run();
+                    return page;
+                }
+                @Override public GoogleDriveGateway.SharedDrivePage sharedDrives(String cursor) {
+                    if (TransactionSynchronizationManager.isActualTransactionActive()) throw new AssertionError("Provider call held a transaction");
+                    var page=drives.get(cursor==null?"":cursor);
+                    if (page==null) throw new AssertionError("Unexpected Shared drive listing");
                     afterProviderRead.run();
                     return page;
                 }

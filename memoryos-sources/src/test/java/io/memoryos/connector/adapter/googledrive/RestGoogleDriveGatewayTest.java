@@ -64,6 +64,54 @@ class RestGoogleDriveGatewayTest {
     }
 
     @Test
+    void sharedDrivesPageWithoutDomainAdminAccess() throws Exception {
+        try (var fixture = new Fixture(exchange -> {
+            assertEquals("/drives", exchange.getRequestURI().getPath());
+            String query = decodedQuery(exchange);
+            assertFalse(query.contains("useDomainAdminAccess"));
+            assertTrue(query.contains("fields=nextPageToken,drives(id,name)"));
+            if (query.contains("pageToken=repeat")) return ok("{\"nextPageToken\":\"repeat\",\"drives\":[]}");
+            if (query.contains("pageToken=bad")) return ok("{\"drives\":[{\"id\":\"bad/id\",\"name\":\"Bad\"}]}");
+            return query.contains("pageToken=drives-next") ? ok("{\"drives\":[]}")
+                    : ok("{\"nextPageToken\":\"drives-next\",\"drives\":[{\"id\":\"drive-1\",\"name\":\"Finance\"},"
+                            + "{\"id\":\"drive-2\",\"name\":\"Handbook\"}]}");
+        }); var provider = provider(fixture, 0, 0); var credential = credential(); var session = provider.open(credential)) {
+            var first = session.sharedDrives(null);
+            assertEquals(List.of(new GoogleDriveGateway.SharedDrive("drive-1", "Finance"),
+                    new GoogleDriveGateway.SharedDrive("drive-2", "Handbook")), first.drives());
+            assertEquals("drives-next", first.nextPageToken());
+            var last = session.sharedDrives("drives-next");
+            assertTrue(last.drives().isEmpty());
+            assertNull(last.nextPageToken());
+            assertEquals(Failure.MALFORMED, assertThrows(GoogleDriveProviderException.class,
+                    () -> session.sharedDrives("repeat")).failure());
+            assertEquals(Failure.MALFORMED, assertThrows(GoogleDriveProviderException.class,
+                    () -> session.sharedDrives("bad")).failure());
+        }
+    }
+
+    @Test
+    void aSharedDriveTopLevelListsWithTheDriveCorpus() throws Exception {
+        try (var fixture = new Fixture(exchange -> {
+            assertEquals("/files", exchange.getRequestURI().getPath());
+            String query = decodedQuery(exchange);
+            assertTrue(query.contains("corpora=drive"));
+            assertTrue(query.contains("driveId=drive-1"));
+            assertTrue(query.contains("'drive-1' in parents"));
+            assertTrue(query.contains("supportsAllDrives=true"));
+            assertTrue(query.contains("includeItemsFromAllDrives=true"));
+            return query.contains("pageToken=incomplete") ? ok("{\"incompleteSearch\":true,\"files\":[]}")
+                    : ok("{\"files\":[" + metadata("text/plain", "1") + "]}");
+        }); var provider = provider(fixture, 0, 0); var credential = credential(); var session = provider.open(credential)) {
+            assertEquals("file1", session.listDriveRoot("drive-1", null).files().getFirst().id());
+            assertEquals(Failure.INCONSISTENT, assertThrows(GoogleDriveProviderException.class,
+                    () -> session.listDriveRoot("drive-1", "incomplete")).failure());
+            assertEquals(Failure.MALFORMED, assertThrows(GoogleDriveProviderException.class,
+                    () -> session.listDriveRoot("root", null)).failure());
+        }
+    }
+
+    @Test
     void permissionsTraverseEveryPageAndPreserveSharingPrincipalsWithoutExpandingGroups() throws Exception {
         try (var fixture = new Fixture(exchange -> {
             assertEquals("/files/shared-file/permissions", exchange.getRequestURI().getPath());
