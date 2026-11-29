@@ -67,13 +67,15 @@ class DoclingSourceContentExtractorTest {
     }
 
     @Test
-    void leavesPageFurnitureOutAndKeepsSpeakerNotes() throws Exception {
+    void leavesPageFurnitureOutAndKeepsSpeakerNotesAndFootnotes() throws Exception {
         // Docling's layout model files each page header and footer under the body with content_layer furniture
-        // (readingorder_model.py), and a Word header or footer the same way; a slide's speaker notes are notes.
+        // (readingorder_model.py), and a Word header or footer the same way; a slide's speaker notes are notes;
+        // a Word footnote is furniture too (msword_backend.py), where a PDF footnote is body.
         var document = mapper.readTree("""
                 {"schema_name":"DoclingDocument","version":"1.10.0","name":"test",
                  "body":{"self_ref":"#/body","children":[{"$ref":"#/texts/0"},{"$ref":"#/texts/1"},
-                   {"$ref":"#/texts/2"},{"$ref":"#/groups/0"},{"$ref":"#/texts/4"},{"$ref":"#/texts/5"},{"$ref":"#/texts/6"}]},
+                   {"$ref":"#/texts/2"},{"$ref":"#/groups/0"},{"$ref":"#/texts/4"},{"$ref":"#/texts/5"},{"$ref":"#/texts/6"},
+                   {"$ref":"#/texts/7"}]},
                  "groups":[{"self_ref":"#/groups/0","label":"section","content_layer":"furniture",
                    "children":[{"$ref":"#/texts/3"}]}],
                  "texts":[
@@ -83,7 +85,8 @@ class DoclingSourceContentExtractorTest {
                    {"self_ref":"#/texts/3","label":"text","content_layer":"body","text":"Doanh thu hợp nhất 27.809 tỷ đồng."},
                    {"self_ref":"#/texts/4","label":"text","content_layer":"background","text":"BẢN NHÁP"},
                    {"self_ref":"#/texts/5","label":"text","content_layer":"notes","text":"Nhấn mạnh cổ tức 5%."},
-                   {"self_ref":"#/texts/6","label":"text","text":"Lưu Ban Kiểm soát."}],
+                   {"self_ref":"#/texts/6","label":"text","text":"Lưu Ban Kiểm soát."},
+                   {"self_ref":"#/texts/7","label":"footnote","content_layer":"furniture","text":"Theo Nghị quyết số 01/2025."}],
                  "pages":{}}
                 """);
         when(client.convertDocument(any())).thenReturn(response(document, null, "success"));
@@ -96,9 +99,11 @@ class DoclingSourceContentExtractorTest {
 
                     Nhấn mạnh cổ tức 5%.
 
-                    Lưu Ban Kiểm soát.""", result.normalizedText());
-            assertEquals(4, mapper.readTree(result.structuredJson()).path("blocks").size());
-            assertTrue(result.metadata().get("parser_configuration").endsWith(";layers=body,notes"));
+                    Lưu Ban Kiểm soát.
+
+                    Theo Nghị quyết số 01/2025.""", result.normalizedText());
+            assertEquals(5, mapper.readTree(result.structuredJson()).path("blocks").size());
+            assertTrue(result.metadata().get("parser_configuration").endsWith(";layers=body,notes;furniture=footnotes"));
         }
     }
 
