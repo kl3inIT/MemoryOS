@@ -1,4 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
+import { ASSISTANTS_SHOWN } from "../../src/lib/assistants-shown";
+
+// A conversation out of a Project is listed among its assistant's topics, or under Gần đây while assistants are hidden.
+const TOPICS = ASSISTANTS_SHOWN ? "Chủ đề của MemoryOS" : "Gần đây";
 
 // The sidebar lists only the first three projects, so the projects a parallel test creates would push this file's out
 // of it; the tests share one fixture server and run in order.
@@ -91,6 +95,55 @@ test("opens the project of the conversation a page address names", async ({ page
   await page.request.delete(`/api/chat/projects/${id}?revision=0`);
 });
 
+test("keeps a project open when one of its conversations opens after an assistant's sidebar, a reload and the rail", async ({
+  page,
+}) => {
+  const id = await createProject(page, "Kept open project");
+  const conversation = await (
+    await page.request.post(`/api/chat/projects/${id}/sessions`, {
+      data: { title: "Kept open conversation" },
+    })
+  ).json();
+  const topic = await (
+    await page.request.post("/api/chat/sessions", { data: { title: "Assistant topic" } })
+  ).json();
+  // An assistant's conversation shows its sidebar, unless assistants are hidden; Back returns to the home sidebar on
+  // the same page.
+  await page.goto(`/chat/${topic.id}`);
+  if (ASSISTANTS_SHOWN) await page.getByRole("button", { name: "Về danh sách trợ lý" }).click();
+  const sidebar = page.getByRole("complementary");
+  const folder = sidebar.locator(`[data-project-id="${id}"]`);
+  const opener = folder.getByRole("button", { name: "Hội thoại trong Kept open project" });
+  await opener.click();
+  await expect(opener).toHaveAttribute("aria-expanded", "true");
+
+  await folder.getByRole("link", { name: /^Kept open conversation/ }).click();
+
+  await expect(page).toHaveURL(new RegExp(`/chat/${conversation.id}$`));
+  await expect(page.getByRole("button", { name: "Về danh sách trợ lý" })).toHaveCount(0);
+  await expect(opener).toHaveAttribute("aria-expanded", "true");
+  const row = folder.getByRole("link", { name: /^Kept open conversation/ });
+  await expect(row).toHaveAttribute("aria-current", "page");
+
+  await page.reload();
+  await expect(opener).toHaveAttribute("aria-expanded", "true");
+  await expect(row).toHaveAttribute("aria-current", "page");
+
+  await sidebar.getByRole("button", { name: "Thu gọn thanh bên" }).click();
+  await expect(folder).toHaveCount(0);
+  await page.getByRole("button", { name: "Mở rộng thanh bên" }).first().click();
+  await expect(opener).toHaveAttribute("aria-expanded", "true");
+
+  // Away from its conversations, a project the person closes stays closed after a reload.
+  await page.goto("/");
+  await expect(opener).toHaveAttribute("aria-expanded", "true");
+  await opener.click();
+  await expect(opener).toHaveAttribute("aria-expanded", "false");
+  await page.reload();
+  await expect(opener).toHaveAttribute("aria-expanded", "false");
+  await page.request.delete(`/api/chat/projects/${id}?revision=0`);
+});
+
 test("removing a conversation from a sidebar project keeps it among its assistant's topics", async ({
   page,
 }) => {
@@ -103,7 +156,7 @@ test("removing a conversation from a sidebar project keeps it among its assistan
   await page.goto(`/chat/${session.id}`);
   const sidebar = page.getByRole("complementary");
   const folder = sidebar.locator(`[data-project-id="${id}"]`);
-  const recent = sidebar.getByRole("group", { name: "Chủ đề của MemoryOS", exact: true });
+  const recent = sidebar.getByRole("group", { name: TOPICS, exact: true });
   await expect(folder.locator(`a[href="/chat/${session.id}"]`)).toBeVisible();
   await folder.getByRole("button", { name: `Thao tác hội thoại ${session.title}` }).click();
   // The topics list loads from its own query; holding its reads makes it show the conversation after the Project
@@ -118,7 +171,7 @@ test("removing a conversation from a sidebar project keeps it among its assistan
   await expect(folder.locator(`a[href="/chat/${session.id}"]`)).toHaveCount(0);
   await expect(recent.locator(`a[href="/chat/${session.id}"]`)).toBeVisible({ timeout: 10_000 });
   holdReads = false;
-  // Out of the Project, the sidebar is the conversation's assistant's; focus continues at its topic, not the page.
+  // Out of the Project, focus continues at the conversation's other row, not the page.
   await expect(recent.locator(`a[href="/chat/${session.id}"]`)).toBeFocused();
   await page
     .getByRole("banner")
@@ -180,7 +233,7 @@ test("starts a conversation from the project menu without creating a session unt
   await folder.getByRole("button", { name: `Thao tác hội thoại ${created!.title}` }).click();
   await page.getByRole("menuitem", { name: "Gỡ khỏi dự án", exact: true }).click();
   await expect(folder.locator(`a[href="/chat/${sessionId}"]`)).toHaveCount(0);
-  const recent = sidebar.getByRole("group", { name: "Chủ đề của MemoryOS", exact: true });
+  const recent = sidebar.getByRole("group", { name: TOPICS, exact: true });
   await expect(recent.locator(`a[href="/chat/${sessionId}"]`)).toBeVisible();
   await expect(page.getByText("Hello 👋", { exact: true })).toBeVisible();
   await page.reload();
@@ -206,7 +259,7 @@ test("retains a newly sent project conversation and its transcript after removal
   await folder.getByRole("button", { name: /^Thao tác hội thoại/ }).click();
   await page.getByRole("menuitem", { name: "Gỡ khỏi dự án", exact: true }).click();
   await expect(folder.getByRole("link")).toHaveCount(0);
-  const recent = sidebar.getByRole("group", { name: "Chủ đề của MemoryOS", exact: true });
+  const recent = sidebar.getByRole("group", { name: TOPICS, exact: true });
   await expect(recent.locator(`a[href="/chat/${sessionId}"]`)).toBeVisible();
   await expect(page.getByText("Hello 👋", { exact: true })).toBeVisible();
   await page.reload();

@@ -22,20 +22,10 @@ export type CitationPlacement = {
 const UNPLACED: CitationPlacement = { confidence: "none" };
 
 /** The highlight names the stylesheet paints; see `::highlight()` in `styles/base.css`. */
-const CITATION_HIGHLIGHT = "memoryos-citation";
-const ACTIVE_CITATION_HIGHLIGHT = "memoryos-citation-active";
-const FOCUS_HIGHLIGHT = "memoryos-citation-focus";
+const RELATED_HIGHLIGHT = "memoryos-citation";
 const TERM_HIGHLIGHT = "memoryos-citation-term";
 const WORD_HIGHLIGHT = "memoryos-citation-word";
-const HINT_HIGHLIGHT = "memoryos-citation-hint";
-const HIGHLIGHTS = [
-  CITATION_HIGHLIGHT,
-  ACTIVE_CITATION_HIGHLIGHT,
-  FOCUS_HIGHLIGHT,
-  TERM_HIGHLIGHT,
-  WORD_HIGHLIGHT,
-  HINT_HIGHLIGHT,
-];
+const HIGHLIGHTS = [RELATED_HIGHLIGHT, TERM_HIGHLIGHT, WORD_HIGHLIGHT];
 
 /** Elements that start a line of their own: a sentence never runs from one into the next. */
 const BLOCK =
@@ -102,11 +92,11 @@ export function placeCitations(
 }
 
 /**
- * Paints the placed citations, with `active` drawn in its own colour so the rail's choice is visible. Without a
- * question every placed passage is filled, the active one at full strength. With one, the active passage's
- * sentences that hold the question are the focus, the whole question is marked over them and a lone word is
- * underlined; the other passages carry only a faint underline under their marks. A passage that holds nothing
- * of the question (a semantic match) keeps the passage fill, the only place there is to point at.
+ * Paints the citation being read, `active`, in the three marks every viewer shares. Without a question the
+ * passage is the related mark. With one, the sentences that hold the question are, with the whole question in
+ * the darker step and a lone word underlined over them; a passage that holds nothing of the question (a
+ * semantic match) keeps the passage, the only place there is to point at. The other citations are not drawn:
+ * a second strength of the light mark would be one more level to tell apart, and the steps reach them.
  */
 export function paintCitations(placements: readonly CitationPlacement[], active?: number): void {
   const highlights = globalThis.CSS?.highlights;
@@ -122,23 +112,9 @@ export function paintCitations(placements: readonly CitationPlacement[], active?
     highlights.set(name, highlight);
   };
   const chosen = active === undefined ? undefined : placements[active];
-  const others = placements.filter((_, index) => index !== active);
-  const searched = placements.some((placement) => placement.marks !== undefined);
-  if (!searched) {
-    paint(
-      CITATION_HIGHLIGHT,
-      others.map((placement) => placement.range),
-    );
-    paint(ACTIVE_CITATION_HIGHLIGHT, [chosen?.range]);
-    for (const name of [FOCUS_HIGHLIGHT, TERM_HIGHLIGHT, WORD_HIGHLIGHT, HINT_HIGHLIGHT])
-      highlights.delete(name);
-    return;
-  }
   const marks = chosen?.marks ?? [];
-  highlights.delete(CITATION_HIGHLIGHT);
-  paint(ACTIVE_CITATION_HIGHLIGHT, marks.length ? [] : [chosen?.range]);
-  paint(FOCUS_HIGHLIGHT, marks.length ? (chosen?.focus ?? []) : []);
-  // The marks sit on top of the focus, whichever was registered last.
+  paint(RELATED_HIGHLIGHT, marks.length ? (chosen?.focus ?? []) : [chosen?.range]);
+  // The marks sit on top of the related mark, whichever was registered last.
   paint(
     TERM_HIGHLIGHT,
     marks.filter((mark) => mark.whole).map((mark) => mark.range),
@@ -148,11 +124,6 @@ export function paintCitations(placements: readonly CitationPlacement[], active?
     WORD_HIGHLIGHT,
     marks.filter((mark) => !mark.whole).map((mark) => mark.range),
     2,
-  );
-  paint(
-    HINT_HIGHLIGHT,
-    others.flatMap((placement) => (placement.marks ?? []).map((mark) => mark.range)),
-    1,
   );
 }
 

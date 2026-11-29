@@ -15,6 +15,7 @@ import {
   sectionPlace,
   type SectionPlace,
 } from "./search-presentation";
+import { PHRASE_MARK, WORD_MARK } from "./search-mark-legend";
 
 type SearchResultCardProps = {
   item: SearchResult;
@@ -210,19 +211,11 @@ function Snippet({
       {snippet.parts.length === 0 ? ui("No preview text available.") : null}
       {snippet.parts.map((part, partIndex) =>
         part.mark === "phrase" ? (
-          <mark
-            key={`${partIndex}:${part.text}`}
-            data-mark="phrase"
-            className="rounded-sm bg-pdf-highlight box-decoration-clone px-0.5 font-semibold text-content-document"
-          >
+          <mark key={`${partIndex}:${part.text}`} data-mark="phrase" className={PHRASE_MARK}>
             {part.text}
           </mark>
         ) : part.mark === "word" ? (
-          <mark
-            key={`${partIndex}:${part.text}`}
-            data-mark="word"
-            className="bg-transparent font-medium text-content-primary underline decoration-evidence-highlight-border decoration-2 underline-offset-3"
-          >
+          <mark key={`${partIndex}:${part.text}`} data-mark="word" className={WORD_MARK}>
             {part.text}
           </mark>
         ) : (

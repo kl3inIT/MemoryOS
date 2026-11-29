@@ -94,10 +94,11 @@ it("draws the question over its line's stroke, the line lighter and the citation
   );
   const region = screen.getByRole("img", { name: "Vùng" });
   const [focus, faint] = region.querySelectorAll("polygon[data-band]");
+  // Every stroke is the one light mark, whether its line holds the question or not.
   expect(focus).toHaveAttribute("data-tone", "focus");
-  expect(focus?.getAttribute("class")).toContain("opacity-50");
+  expect(focus?.getAttribute("class")).toBe("fill-pdf-highlight");
   expect(faint).toHaveAttribute("data-tone", "faint");
-  expect(faint?.getAttribute("class")).toContain("opacity-30");
+  expect(faint?.getAttribute("class")).toBe("fill-pdf-highlight");
   // The whole question follows its line's stroke, cut to its slab, in the highlighter's darker step, at full strength.
   const [whole, word] = region.querySelectorAll("[data-mark]");
   expect(whole).toHaveAttribute("data-mark", "whole");
@@ -109,15 +110,44 @@ it("draws the question over its line's stroke, the line lighter and the citation
     "0.2,0.08 0.5,0.08 0.5,0.32 0.2,0.32",
   );
   expect(whole!.querySelector("polyline")).toBeNull();
-  // A lone word without a stroke is its slab in the highlighter, underlined along the slab's straight foot.
+  // A lone word is only underlined, along the slab's straight foot, as the Search card underlines it.
   expect(word).toHaveAttribute("data-mark", "word");
-  expect(word!.querySelector("polygon")?.getAttribute("class")).toBe("fill-pdf-highlight");
+  expect(word!.querySelector("polygon")).toBeNull();
   expect(word!.querySelector("polyline")?.getAttribute("points")).toBe("0,0.8 0.7,0.8");
 });
 
-it("draws a region that holds none of the question faint", () => {
+it("draws a region that holds none of the question in the same light mark", () => {
   render(<CitationRegion slot="pdf-citation-box" label="Vùng" style={{}} tone="faint" />);
   const region = screen.getByRole("img", { name: "Vùng" });
   expect(region).toHaveAttribute("data-tone", "faint");
-  expect(region.getAttribute("class")).toContain("opacity-30");
+  expect(region.getAttribute("class")).not.toContain("opacity");
+});
+
+it("draws a lone word along a stroke as an underline, never as a fill", () => {
+  const line: [number, number][] = [
+    [0, 0.1],
+    [1, 0.1],
+    [1, 0.3],
+    [0, 0.3],
+  ];
+  const slab: [number, number][] = [
+    [0.2, 0.08],
+    [0.5, 0.08],
+    [0.5, 0.32],
+    [0.2, 0.32],
+  ];
+  render(
+    <CitationRegion
+      slot="image-citation-box"
+      label="Vùng"
+      style={{}}
+      outline={line}
+      lines={[line]}
+      tones={["focus"]}
+      marks={[{ slab, band: line, whole: false }]}
+    />,
+  );
+  const word = screen.getByRole("img", { name: "Vùng" }).querySelector('[data-mark="word"]')!;
+  expect(word.querySelector("polygon")).toBeNull();
+  expect(word.querySelector("polyline")?.getAttribute("points")).toBe("0.2,0.32 0.5,0.32");
 });

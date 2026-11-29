@@ -115,45 +115,25 @@
 
   /*
    * A cited passage located in a rendered original, painted through the CSS Custom Highlight API so no
-   * element is inserted into the renderer's output. The page beneath is `--surface-document`, white in both
-   * themes, so the highlighter reads the same either way — as the PDF reader's box overlay does. The one
-   * the citation rail has selected is drawn at full strength.
+   * element is inserted into the renderer's output. Three marks, the same in every viewer and on the Search
+   * card: the whole question in the highlighter's darker step, a word of it found alone underlined, and what is
+   * related to it (the sentences holding the question, or the passage when nothing of it is there) in one light
+   * step of the highlighter. The page beneath is `--surface-document`, white in both themes, so the highlighter
+   * reads the same either way, as the PDF reader's box overlay does.
    */
   ::highlight(memoryos-citation) {
-    background-color: color-mix(in srgb, var(--pdf-highlight) 45%, transparent);
+    background-color: color-mix(in srgb, var(--pdf-highlight) 55%, transparent);
   }
 
-  ::highlight(memoryos-citation-active) {
-    background-color: var(--pdf-highlight);
-  }
-
-  /*
-   * The reader's own words inside a located passage, a darker step of the same highlighter laid over it and
-   * underlined, so they are told from the passage by more than a shade. The ink is the document's, so a
-   * word stays legible where the view beneath follows the theme.
-   */
+  /* The whole question; the ink is the document's, so it stays legible where the view follows the theme. */
   ::highlight(memoryos-citation-term) {
     background-color: var(--pdf-highlight-border);
     color: var(--content-document);
     text-decoration: underline;
   }
 
-  /*
-   * A searched passage points the reader at the sentences holding the question rather than at the whole
-   * passage: a light step of the highlighter, with the question's marks laid over it. A word of the question
-   * found alone is underlined, not filled, so it reads as weaker than the whole question.
-   */
-  ::highlight(memoryos-citation-focus) {
-    background-color: color-mix(in srgb, var(--pdf-highlight) 40%, transparent);
-  }
-
   ::highlight(memoryos-citation-word) {
     color: var(--content-document);
     text-decoration: underline 2px var(--pdf-highlight-border);
-  }
-
-  /* The question's marks in a passage other than the one being read: a hint of where to step next. */
-  ::highlight(memoryos-citation-hint) {
-    text-decoration: underline dotted var(--pdf-highlight-border);
   }
 }
