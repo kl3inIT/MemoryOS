@@ -112,13 +112,25 @@ describe("sectionMatchKind", () => {
     expect(sectionMatchKind("Được nghỉ phép.", "a.pdf", "nghỉ phép")).toBe("exact");
   });
 
-  it("finds no match in a table row whose header alone repeats a question that names the document", () => {
+  it("says only the title matches a table row whose header alone repeats a question that names the document", () => {
     // The 2023 statements on staging: every chunk led by the title and an auditor's heading trail, the matching
     // one a balance-sheet row. Read with its header the row matched the whole question and was labelled exact.
     const row =
       "Title: Báo cáo tài chính năm 2023.pdf\nSection: BÁO CÁO KIỂM TOÁN ĐỘC LẬP\nChỉ tiêu: Nguyên giá\nMã số: 228";
+    // Its header no longer makes it exact: only the title holds the question, and the card says so.
     expect(sectionMatchKind(row, "Báo cáo tài chính năm 2023.pdf", "Báo cáo tài chính")).toBe(
-      "none",
+      "title",
+    );
+  });
+
+  it("says a passage holding none of the question was found by its title when the title holds it", () => {
+    expect(sectionMatchKind("Vắng mặt có lý do.", "Quy chế nghỉ phép.pdf", "nghỉ phép")).toBe(
+      "title",
+    );
+    expect(sectionMatchKind("Vắng mặt có lý do.", "Quy chế lương.pdf", "nghỉ phép")).toBe("none");
+    // A passage that holds a word keeps saying so, whatever its title holds.
+    expect(sectionMatchKind("Số ngày phép còn lại.", "Quy chế nghỉ phép.pdf", "nghỉ phép")).toBe(
+      "partial",
     );
   });
 });

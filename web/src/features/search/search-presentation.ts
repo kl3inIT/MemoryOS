@@ -93,12 +93,16 @@ export function createSearchSnippet(
 }
 
 /**
- * How the matching chunk answers the question: the whole question, some of its words, or only its meaning. It is
- * judged on that chunk alone, the one the opened original marks, never on the section around it: a section can
- * join a hundred chunks, and the question found in one of them says nothing of the one the reader is shown.
+ * How the matching chunk answers the question: the whole question, some of its words, only through its document's
+ * title, or only its meaning. It is judged on that chunk alone, the one the opened original marks, never on the
+ * section around it: a section can join a hundred chunks, and the question found in one of them says nothing of the
+ * one the reader is shown.
  */
 export function sectionMatchKind(content: string, title: string, query: string): MatchKind {
-  return matchKind(normalizeForMatch(passageText(content, title)), queryTerms(query));
+  const terms = queryTerms(query);
+  const kind = matchKind(normalizeForMatch(passageText(content, title)), terms);
+  if (kind !== "none" || !title.trim()) return kind;
+  return matchKind(normalizeForMatch(title), terms) === "none" ? "none" : "title";
 }
 
 /** Where a section's matching chunk sits in its document, as far as the extraction recorded it. */
