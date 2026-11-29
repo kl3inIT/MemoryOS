@@ -19,6 +19,7 @@ import {
 import { CsvView } from "./csv-view";
 import { DocxView } from "./docx-view";
 import { DownloadView } from "./download-view";
+import { HighlightLegend } from "./highlight-legend";
 import { ImageControls, ImageView } from "./image-view";
 import { LazyPdfView } from "./lazy-pdf-view";
 import { MarkdownView } from "./markdown-view";
@@ -282,7 +283,10 @@ function ControlledImage({
   const [zoom, setZoom] = useState(100);
   const [rotation, setRotation] = useState(0);
   return (
-    <div className="relative flex min-h-0 flex-1 flex-col bg-surface-sunken">
+    <div
+      className="relative flex min-h-0 flex-1 flex-col bg-surface-sunken"
+      data-highlight-scope=""
+    >
       <ImageView
         blob={blob}
         alt={alt}
@@ -293,13 +297,19 @@ function ControlledImage({
         terms={terms}
         onMarked={onMarked}
       />
-      <div className="pointer-events-none absolute inset-x-0 bottom-4 flex justify-center">
-        <div className="pointer-events-auto">
+      <div className="pointer-events-none absolute inset-x-0 bottom-4 flex justify-center px-4">
+        <div className="pointer-events-auto flex items-center gap-1 rounded-xl border border-border-subtle bg-surface-base p-1 shadow-lg">
           <ImageControls
+            bare
             zoom={zoom}
             onZoom={setZoom}
             onRotate={(degrees) => setRotation((turn) => (turn + degrees + 360) % 360)}
           />
+          {boxes.length ? (
+            <div className="border-l border-border-subtle pl-1">
+              <HighlightLegend searched={Boolean(terms?.phrase.trim())} surface="region" />
+            </div>
+          ) : null}
         </div>
       </div>
     </div>
@@ -369,7 +379,16 @@ function HighlightedText({
     };
   }, [citations, sections, terms, active, ready, replaced, placed]);
   return (
-    <CitationSteps active={active} total={citations.length} onActive={onActive}>
+    <CitationSteps
+      active={active}
+      total={citations.length}
+      onActive={onActive}
+      legend={
+        citations.length ? (
+          <HighlightLegend searched={Boolean(terms?.phrase.trim())} surface="text" />
+        ) : null
+      }
+    >
       <div ref={container} className="flex min-h-0 flex-1 flex-col">
         {children(onRendered)}
       </div>
@@ -410,25 +429,31 @@ function WorkbookOriginal({
   );
 }
 
-/** The floating previous/next control a reader steps through the citations with, over any original. */
+/**
+ * The floating toolbar over an original drawn with citations: previous/next to step through them, and the
+ * legend of its marks when the original has one.
+ */
 function CitationSteps({
   active,
   total,
   onActive,
+  legend,
   children,
 }: {
   active: number;
   total: number;
   onActive?: (index: number) => void;
+  legend?: ReactNode;
   children: ReactNode;
 }) {
   return (
-    <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+    <div className="relative flex min-h-0 min-w-0 flex-1 flex-col" data-highlight-scope="">
       {children}
-      {onActive && total > 1 ? (
+      {(onActive && total > 1) || legend ? (
         <div className="pointer-events-none absolute inset-x-0 bottom-3 z-10 flex justify-center px-4">
           <PreviewToolbar>
             <CitationStepControls active={active} total={total} onActive={onActive} />
+            {legend ? <ToolbarGroup>{legend}</ToolbarGroup> : null}
           </PreviewToolbar>
         </div>
       ) : null}

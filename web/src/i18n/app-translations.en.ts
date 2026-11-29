@@ -2209,4 +2209,29 @@ Object.assign(vietnameseUi, {
   "Luôn bật": "Always on",
   "Chỉ qua trợ lý được chọn": "Only through chosen assistants",
   "Chưa có trợ lý nào.": "No assistants yet.",
+  // Highlight legend: the three marks of an opened original and how to read a Search result
+  "Chú thích": "Legend",
+  "Ý nghĩa các màu tô vàng": "What the highlight colours mean",
+  "Màu tô nghĩa là gì": "What the highlights mean",
+  "chữ mẫu": "sample",
+  "Khớp đúng câu gõ": "Matches your exact words",
+  "Có nguyên câu bạn tìm.": "Holds your whole question.",
+  "Khớp vài từ": "Matches some words",
+  "Chỉ có một số từ của câu tìm.": "Holds only some words of your question.",
+  "Vùng liên quan": "Related text",
+  "Nên đọc vùng này, kể cả khi chỉ giống về nghĩa.":
+    "Worth reading, even when it only shares the meaning.",
+  "Đoạn được trích dẫn": "Cited passage",
+  "Đoạn mà câu trả lời dẫn tới.": "The passage the answer points to.",
+  "Đoạn đang xem": "Passage you are reading",
+  "Vạch bên lề chỉ đoạn bạn chọn trong danh sách trích dẫn.":
+    "The bar in the margin marks the passage you picked in the citation list.",
+  "Tìm theo cả từ khóa và nghĩa, nên có đoạn được tô dù không trùng chữ nào.":
+    "Search matches both words and meaning, so a passage may be marked without sharing a word.",
+  "Cách đọc kết quả": "How to read the results",
+  "Tài liệu có nguyên câu bạn tìm.": "The document holds your whole question.",
+  "Chỉ có một số từ, được gạch chân.": "Only some words appear, underlined.",
+  "Không trùng chữ nhưng cùng ý, nên không tô.":
+    "No shared words but the same meaning, so nothing is marked.",
+  "Kết quả chỉ gồm tài liệu bạn được phép xem.": "Results include only documents you may read.",
 });

@@ -34,7 +34,7 @@ const regionKey = (rect: { left: number; top: number; width: number; height: num
  * to another size or orientation is not known to be the one the box was measured in.
  *
  * Given the text lines the OCR located in the cited blocks and the reader's question, the question is marked
- * where it lies in its line, its line is the focus and the citation's other lines are faint. Where the question's
+ * where it lies in its line, over the citation's lines in the one light mark. Where the question's
  * words lie along the line is read from the picture's ink once it has loaded.
  */
 export function ImageView({

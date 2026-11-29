@@ -997,7 +997,7 @@ test("draws a tilted line and an arched heading of a picture around their letter
   await expectMarks();
 });
 
-test("marks the question in its line on a picture, the line lighter and the citation's other line faint", async ({
+test("marks the question in its line on a picture, over the citation's lines in the light mark", async ({
   page,
 }) => {
   // The picture and the OCR's outlines of the case above; the lines the OCR located in each block, as Search's
@@ -1127,7 +1127,7 @@ test("marks the question in its line on a picture, the line lighter and the cita
   );
 
   // The tilted line holds the question: its stroke is the focus and the question is laid over its start, cut to
-  // the slab "Doanh thu" takes. The heading's stroke stays, faint, so the reader still sees the whole citation.
+  // the slab "Doanh thu" takes. The heading's stroke stays, in the same light mark, so the whole citation shows.
   const tones = (index: number) =>
     regions
       .nth(index)
@@ -1168,7 +1168,7 @@ test("marks the question in its line on a picture, the line lighter and the cita
   expect(inSlab([654, 281]), "the line's last letters").toBe(false);
 });
 
-test("marks the question in its line on a scanned PDF page, the line lighter and the other block faint", async ({
+test("marks the question in its line on a scanned PDF page, the other block in the light mark", async ({
   page,
 }) => {
   // Two cited blocks on a page without a text layer, in user space; the OCR located two lines in the first and
@@ -1254,7 +1254,7 @@ test("marks the question in its line on a scanned PDF page, the line lighter and
 
   const regions = page.getByRole("dialog").locator('[data-slot="pdf-citation-box"]');
   await expect(regions).toHaveCount(2);
-  // The page has no text to mark, so the marked line is drawn in the first block and the second block is faint.
+  // The page has no text to mark, so the marked line is drawn in the first block; the second holds none of it.
   await expect(regions.nth(0)).toHaveAttribute("data-shape", "lines");
   await expect(regions.nth(0).locator("polygon[data-band]")).toHaveCount(1);
   await expect(regions.nth(0).locator("polygon[data-band]")).toHaveAttribute("data-tone", "focus");
@@ -1488,22 +1488,18 @@ test("marks the words of the question inside the located passages of a text orig
   // The passage being read points at its sentence with the question marked over it, not at the whole
   // passage. The heading holds the question too, but it is no cited passage, so it carries no mark.
   await expect.poll(() => painted("memoryos-citation-term")).toEqual(["nghỉ phép"]);
-  expect(await painted("memoryos-citation-focus")).toEqual([lines[1]]);
+  // The other passage, which holds only "nghỉ", is not drawn: only the passage being read is.
+  expect(await painted("memoryos-citation")).toEqual([lines[1]]);
   expect(await painted("memoryos-citation-word")).toEqual([]);
-  expect(await painted("memoryos-citation-active")).toEqual([]);
-  // The other passage holds only "nghỉ": a faint hint under that word, and no fill.
-  expect(await painted("memoryos-citation")).toEqual([]);
-  expect(await painted("memoryos-citation-hint")).toEqual(["nghỉ"]);
 
-  // Stepping to it underlines its lone word, and the first passage keeps only its hint.
+  // Stepping to it underlines its lone word over its sentence, and the first passage is no longer drawn.
   await dialog.getByRole("button", { name: "Next passage" }).click();
-  await expect.poll(() => painted("memoryos-citation-focus")).toEqual([lines[2]]);
+  await expect.poll(() => painted("memoryos-citation")).toEqual([lines[2]]);
   expect(await painted("memoryos-citation-word")).toEqual(["nghỉ"]);
   expect(await painted("memoryos-citation-term")).toEqual([]);
-  expect(await painted("memoryos-citation-hint")).toEqual(["nghỉ phép"]);
 });
 
-test("marks the question and its sentence inside a PDF's cited region, and outlines a match by meaning", async ({
+test("marks the question and its sentence inside a PDF's cited region, and fills a match by meaning", async ({
   page,
 }) => {
   const title = "Leave handbook.pdf";
@@ -1570,10 +1566,10 @@ test("marks the question and its sentence inside a PDF's cited region, and outli
   expect(markBox.width).toBeLessThan(regionBox.width * 0.5);
   expect(markBox.height).toBeLessThan(regionBox.height + 8);
 
-  // A match found by meaning holds none of the words: its region is outlined, and nothing is marked.
+  // A match found by meaning holds none of the words: its whole region takes the light mark, nothing is marked.
   await dialog.getByRole("button", { name: "Next passage" }).click();
   await expect(dialog.getByRole("spinbutton", { name: "Page number" })).toHaveValue("5");
-  await expect(box).toHaveAttribute("data-variant", "outline");
+  await expect(box).not.toHaveAttribute("data-variant");
   await expect(box).toBeInViewport();
   await expect(mark).toHaveCount(0);
   const rail = dialog.getByRole("complementary");
