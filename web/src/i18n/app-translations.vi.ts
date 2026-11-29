@@ -2881,4 +2881,16 @@ Object.assign(englishUi, {
     "Quyền đọc tài liệu theo các nhóm MemoryOS của Nguồn này, không theo chia sẻ trên Lark.",
   "Whoever the document is shared with in Lark can read it.":
     "Ai được chia sẻ tài liệu trên Lark thì đọc được.",
+  "Choose from Drive": "Chọn từ Drive",
+  "Selected ({{count}})": "Đã chọn ({{count}})",
+  "Remove {{name}}": "Bỏ {{name}}",
+  "Only pasted links are selected.": "Chỉ có các liên kết đã dán.",
+  "Tick folders or files in Drive.": "Đánh dấu thư mục hoặc tệp trong Drive.",
+  "Paste links instead": "Dán liên kết thay vì chọn",
+  "Loading Drive…": "Đang tải Drive…",
+  "Contents of {{name}}": "Nội dung của {{name}}",
+  Drives: "Các ổ",
+  "This folder is empty.": "Thư mục này trống.",
+  "Load more drives": "Tải thêm ổ",
+  "Choose {{name}}": "Chọn {{name}}",
 });
