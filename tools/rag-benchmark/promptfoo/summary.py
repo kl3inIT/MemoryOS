@@ -72,6 +72,7 @@ def load(path: Path, layers: dict[str, str]) -> list[Row]:
                 "category": meta.get("category"),
                 "split": meta.get("split"),
                 "mode": meta.get("mode"),
+                "expect": meta.get("expect"),
                 "layer": layers.get(str(meta.get("id")), "none"),
                 "scores": scores,
                 "passes": passes,
