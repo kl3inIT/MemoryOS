@@ -31,4 +31,15 @@ public record ChatSearchProperties(@DefaultValue("50") int candidates, @DefaultV
             throw new IllegalArgumentException("Invalid Chat search limits");
     }
 
+    /**
+     * These limits for a model whose requests hold at most {@code inputLimit} tokens. Search helpers run on the
+     * answering model, whose guard fails the turn on an oversized request, so, as Onyx {@code SearchPromptBudget} holds
+     * a selection model's prompt within its window, the selection budget is held within the model's input limit:
+     * Onyx's 32,000-token fallback window leaves 29,427 tokens, less than the 38,400 the formula gives.
+     */
+    public ChatSearchProperties within(int inputLimit) {
+        int bounded = Math.clamp(inputLimit, 512, selectionTokens);
+        return bounded == selectionTokens ? this
+                : new ChatSearchProperties(candidates, sections, bounded, helperTimeout, autoDetectFilters, cleanupTimeout);
+    }
 }
