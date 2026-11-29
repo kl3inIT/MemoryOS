@@ -104,13 +104,14 @@ export function DocumentPreviewDialog({
     if (originalUrl) warmOriginal(selection.title, selection.mediaType, originalUrl);
   }, [originalUrl, selection.title, selection.mediaType]);
 
-  // A PDF citation is drawn from its recorded region, so its rail entry reports what provenance recorded.
+  // A PDF citation is drawn from its recorded region, so its rail entry reports what the view drew of it: marked
+  // only once the original opened and the region was placed on its page, never for an original that failed.
   // A picture's is too, once the view has said whether the picture is the one the regions were measured
   // in; until the citation being read has a region to check, the others report what was recorded.
   const framed = (place: SourceLocation) => place.boxes.some((box) => box.frame);
   const confidence: readonly (CitationConfidence | undefined)[] =
     kind === "pdf"
-      ? places.map((place) => (place.boxes.length ? "exact" : "none"))
+      ? places.map((place, index) => (place.boxes.length ? placed[index] : "none"))
       : kind === "image"
         ? places.map((place, index) =>
             !framed(place) ? "none" : framed(cited) ? placed[index] : "exact",

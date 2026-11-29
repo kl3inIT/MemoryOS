@@ -150,20 +150,17 @@ export function FilePreview({
     case "pdf":
       // PDF citations are drawn from the regions provenance recorded; the question is marked in their text.
       return (
-        <LazyPdfView
-          url={content.file}
+        <PdfOriginal
+          file={content.file}
           pages={pages}
           boxes={boxes}
           terms={terms}
           lines={lines}
           thumbnails={thumbnails}
-          steps={
-            <CitationStepControls
-              active={active}
-              total={texts.length}
-              onActive={citations.onActive}
-            />
-          }
+          total={texts.length}
+          active={active}
+          onActive={citations.onActive}
+          onPlaced={citations.onPlaced}
         />
       );
     case "image": {
@@ -274,6 +271,72 @@ export function FilePreview({
         />
       );
   }
+}
+
+/** What each citation of a PDF was found to be, and whether the original opened at all. */
+type PdfFound = {
+  file: string | Blob;
+  opened: boolean;
+  read: ReadonlyMap<number, CitationConfidence>;
+};
+
+/**
+ * A PDF and where its citations ended up. The view draws only the citation being read, so each citation keeps what
+ * its drawing was found to be when it was read; one not read yet reports its recorded regions, which the opened
+ * original draws once it is read. Nothing is reported until the original has opened or failed to, and an original
+ * that cannot be opened has none of its citations marked.
+ */
+function PdfOriginal({
+  file,
+  total,
+  active,
+  onActive,
+  onPlaced,
+  ...view
+}: {
+  file: string | Blob;
+  pages: readonly number[];
+  boxes: readonly PdfHighlight[];
+  terms?: QueryTerms;
+  lines: readonly ScanLine[];
+  thumbnails: boolean;
+  total: number;
+  active: number;
+  onActive?: (index: number) => void;
+  onPlaced?: (confidence: readonly CitationConfidence[]) => void;
+}) {
+  const [found, setFound] = useState<PdfFound>();
+  // A new callback for each citation read, so the view tells what it drew of this one even when it drew the same.
+  const onMarked = useCallback(
+    (marked: CitationConfidence, opened: boolean) =>
+      setFound((known) => {
+        const read = known?.file === file ? known.read : new Map<number, CitationConfidence>();
+        if (known?.file === file && known.opened === opened && read.get(active) === marked)
+          return known;
+        return { file, opened, read: new Map(read).set(active, marked) };
+      }),
+    [file, active],
+  );
+  const report = useRef(onPlaced);
+  useEffect(() => {
+    report.current = onPlaced;
+  }, [onPlaced]);
+  useEffect(() => {
+    if (found?.file !== file) return;
+    report.current?.(
+      Array.from({ length: total }, (_, index) =>
+        found.opened ? (found.read.get(index) ?? "exact") : "none",
+      ),
+    );
+  }, [found, file, total]);
+  return (
+    <LazyPdfView
+      url={file}
+      {...view}
+      onMarked={onMarked}
+      steps={<CitationStepControls active={active} total={total} onActive={onActive} />}
+    />
+  );
 }
 
 /** An image with its own zoom and turn, for a surface that has no tools of its own for it. */

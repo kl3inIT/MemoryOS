@@ -27,6 +27,7 @@ import {
   type PdfMarks,
   type Rect,
 } from "./pdf-text-marks";
+import type { CitationPlacement } from "./citation-highlight";
 import type { QueryTerms } from "./preview-highlight";
 import {
   lineMarks,
@@ -157,6 +158,7 @@ export function PdfView({
   thumbnails = false,
   steps,
   onReady,
+  onMarked,
 }: {
   /** A same-origin URL, or the file itself: the CSP (connect-src 'self') does not let pdf.js fetch blob: URLs. */
   url: string | Blob;
@@ -178,6 +180,13 @@ export function PdfView({
   steps?: ReactNode;
   /** Called once the page it opens at is drawn, so a caller can swap it in without a blank frame. */
   onReady?: () => void;
+  /**
+   * What became of the citation being read, once it is known, and whether the original opened at all: `exact` when
+   * its regions were drawn on its first cited page, `approximate` when they were only outlined because the page's
+   * text holds none of the question, and `none` when the original or that page could not be drawn or none of its
+   * regions could be placed on it. Not called while the original or the page is still being read.
+   */
+  onMarked?: (found: CitationPlacement["confidence"], opened: boolean) => void;
 }) {
   const ui = useAppTranslation();
   const container = useRef<HTMLDivElement>(null);
@@ -193,6 +202,9 @@ export function PdfView({
   const [visiblePage, setVisiblePage] = useState<number>();
   // Pages whose canvas has been drawn, or could not be: what the reader is no longer waiting for.
   const [drawn, setDrawn] = useState<ReadonlySet<number>>(() => new Set());
+  // Pages that could not be loaded or drawn, and whether the original could not be opened even when read whole.
+  const [broken, setBroken] = useState<ReadonlySet<number>>(() => new Set());
+  const [unopened, setUnopened] = useState(false);
   // The reader scrolled, typed or picked a page, so the cited page no longer goes first.
   const [moved, setMoved] = useState(false);
   // The whole read mounts the document again, pages and canvas with it: what was counted and drawn starts over,
@@ -201,6 +213,7 @@ export function PdfView({
     setWholeFile(true);
     setPageCount(undefined);
     setDrawn((known) => (known.size ? new Set() : known));
+    setBroken((known) => (known.size ? new Set() : known));
   }, []);
   const file = useOriginal(url, wholeFile, readWhole);
   const worker = useReaderWorker();
@@ -420,6 +433,10 @@ export function PdfView({
   };
   const settle = (page: number) =>
     setDrawn((known) => (known.has(page) ? known : new Set(known).add(page)));
+  const fail = (page: number) => {
+    setBroken((known) => (known.has(page) ? known : new Set(known).add(page)));
+    settle(page);
+  };
 
   const returnToCitation = () => {
     const target = firstBox.current ?? figures.current.get(anchor);
@@ -447,6 +464,26 @@ export function PdfView({
   const rendered = new Set(opened ? near : near.filter((page) => page === anchor));
   const idle = opened && near.every((page) => drawn.has(page));
   const fallbackView = anchorView ?? Object.values(pageViews)[0];
+  // The citation is drawn once a region of it is placed on its drawn first page; the rail says only what was drawn.
+  const anchorPlaced =
+    anchorView !== undefined &&
+    boxes.some((box) => box.page === anchor && pdfBoxRect(box, anchorView, renderedWidth));
+  const anchorMarking = markings[anchor]?.kind;
+  const found: CitationPlacement["confidence"] | undefined = unopened
+    ? "none"
+    : !pageCount || !drawn.has(anchor)
+      ? undefined
+      : broken.has(anchor) || !anchorPlaced
+        ? "none"
+        : anchorMarking === "pending"
+          ? undefined
+          : anchorMarking === "outline"
+            ? "approximate"
+            : "exact";
+  // Told again for every new callback, which a caller makes for each citation it reads.
+  useEffect(() => {
+    if (found) onMarked?.(found, !unopened);
+  }, [found, unopened, onMarked]);
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col" data-highlight-scope="">
@@ -458,7 +495,7 @@ export function PdfView({
         loading={loadingPages}
         noData={loadingPages}
         error={wholeFile ? failed : loadingPages}
-        onLoadError={readWhole}
+        onLoadError={wholeFile ? () => setUnopened(true) : readWhole}
         onLoadSuccess={(document) => setPageCount(document.numPages)}
         className="flex min-h-0 flex-1"
       >
@@ -504,8 +541,8 @@ export function PdfView({
                           readInk(pageNumber, renderedWidth);
                           if (pageNumber === anchor) onReady?.();
                         }}
-                        onRenderError={() => settle(pageNumber)}
-                        onLoadError={() => settle(pageNumber)}
+                        onRenderError={() => fail(pageNumber)}
+                        onLoadError={() => fail(pageNumber)}
                         onLoadSuccess={(page) => {
                           loadedPages.current.set(pageNumber, page);
                           if (searching && boxes.some((box) => box.page === pageNumber))
