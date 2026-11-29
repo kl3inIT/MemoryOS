@@ -2995,22 +2995,6 @@ export type GoogleDriveSelectionTreeItemResponse = {
     expandable: boolean;
 };
 
-export type GoogleDriveBrowseItemResponse = {
-    id: string;
-    name: string;
-    mimeType: string | null;
-    kind: 'MY_DRIVE' | 'SHARED_DRIVE' | 'FOLDER' | 'FILE';
-    selectable: boolean;
-    supported: boolean;
-    expandable: boolean;
-};
-
-export type GoogleDriveBrowseResponse = {
-    credentialRevision: number;
-    items: Array<GoogleDriveBrowseItemResponse>;
-    nextCursor: string | null;
-};
-
 export type GoogleDriveSelectionTreeResponse = {
     revision: number;
     discoveryRevision: number;
@@ -3376,6 +3360,22 @@ export type GroupCapability = {
     description: string;
     editable: boolean;
     implies: Array<'SYSTEM_ADMIN' | 'SYSTEM_BASIC' | 'SEARCH_READ' | 'CHAT_READ' | 'CHAT_WRITE' | 'IMAGE_GENERATE' | 'LLM_GATEWAY_USE' | 'USERS_MANAGE' | 'GROUPS_READ' | 'GROUPS_MANAGE' | 'SOURCES_READ' | 'SOURCES_MANAGE' | 'SOURCES_DELETE' | 'MODELS_MANAGE' | 'MCP_MANAGE' | 'AGENTS_CREATE' | 'AGENTS_MANAGE' | 'AUDIT_READ' | 'CHAT_HISTORY_READ'>;
+};
+
+export type GoogleDriveBrowseItemResponse = {
+    id: string;
+    name: string;
+    mimeType: string | null;
+    kind: 'MY_DRIVE' | 'SHARED_DRIVE' | 'FOLDER' | 'FILE';
+    selectable: boolean;
+    supported: boolean;
+    expandable: boolean;
+};
+
+export type GoogleDriveBrowseResponse = {
+    credentialRevision: number;
+    items: Array<GoogleDriveBrowseItemResponse>;
+    nextCursor: string | null;
 };
 
 export type WebAvailabilityResponse = {
@@ -16097,27 +16097,6 @@ export type GetGoogleDriveSelectionResponses = {
 
 export type GetGoogleDriveSelectionResponse = GetGoogleDriveSelectionResponses[keyof GetGoogleDriveSelectionResponses];
 
-export type BrowseGoogleDriveCredentialData = {
-    body?: never;
-    path: {
-        credentialId: string;
-    };
-    query?: {
-        parentId?: string | null;
-        cursor?: string | null;
-    };
-    url: '/api/credentials/google-drive/{credentialId}/browse';
-};
-
-export type BrowseGoogleDriveCredentialResponses = {
-    /**
-     * OK
-     */
-    200: GoogleDriveBrowseResponse;
-};
-
-export type BrowseGoogleDriveCredentialResponse = BrowseGoogleDriveCredentialResponses[keyof BrowseGoogleDriveCredentialResponses];
-
 export type GetGoogleDriveSelectionTreeData = {
     body?: never;
     path: {
@@ -17295,6 +17274,27 @@ export type ListGoogleDriveCredentialsResponses = {
 };
 
 export type ListGoogleDriveCredentialsResponse = ListGoogleDriveCredentialsResponses[keyof ListGoogleDriveCredentialsResponses];
+
+export type BrowseGoogleDriveCredentialData = {
+    body?: never;
+    path: {
+        credentialId: string;
+    };
+    query?: {
+        parentId?: string | null;
+        cursor?: string | null;
+    };
+    url: '/api/credentials/google-drive/{credentialId}/browse';
+};
+
+export type BrowseGoogleDriveCredentialResponses = {
+    /**
+     * OK
+     */
+    200: GoogleDriveBrowseResponse;
+};
+
+export type BrowseGoogleDriveCredentialResponse = BrowseGoogleDriveCredentialResponses[keyof BrowseGoogleDriveCredentialResponses];
 
 export type GetChatWebAvailabilityData = {
     body?: never;

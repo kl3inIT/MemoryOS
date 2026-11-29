@@ -5695,54 +5695,6 @@ export const getGoogleDriveSelectionInfiniteOptions = (options: Options<GetGoogl
     return opts as Omit<typeof opts, 'initialData'>;
 };
 
-export const browseGoogleDriveCredentialQueryKey = (options: Options<BrowseGoogleDriveCredentialData>) => createQueryKey('browseGoogleDriveCredential', options);
-
-/**
- * List one level of a credential's My Drive and Shared drives for choosing a Source selection
- */
-export const browseGoogleDriveCredentialOptions = (options: Options<BrowseGoogleDriveCredentialData>) => queryOptions<BrowseGoogleDriveCredentialResponse, DefaultError, BrowseGoogleDriveCredentialResponse, ReturnType<typeof browseGoogleDriveCredentialQueryKey>>({
-    queryFn: async ({ queryKey, signal }) => {
-        const { data } = await browseGoogleDriveCredential({
-            ...options,
-            ...queryKey[0],
-            signal,
-            throwOnError: true
-        });
-        return data;
-    },
-    queryKey: browseGoogleDriveCredentialQueryKey(options)
-});
-
-export const browseGoogleDriveCredentialInfiniteQueryKey = (options: Options<BrowseGoogleDriveCredentialData>): QueryKey<Options<BrowseGoogleDriveCredentialData>> => createQueryKey('browseGoogleDriveCredential', options, true);
-
-/**
- * List one level of a credential's My Drive and Shared drives for choosing a Source selection
- */
-export const browseGoogleDriveCredentialInfiniteOptions = (options: Options<BrowseGoogleDriveCredentialData>) => {
-    const opts = infiniteQueryOptions<BrowseGoogleDriveCredentialResponse, DefaultError, InfiniteData<BrowseGoogleDriveCredentialResponse>, QueryKey<Options<BrowseGoogleDriveCredentialData>>, string | null | Pick<QueryKey<Options<BrowseGoogleDriveCredentialData>>[0], 'body' | 'headers' | 'path' | 'query'>>(
-    // @ts-ignore
-    {
-        queryFn: async ({ pageParam, queryKey, signal }) => {
-            // @ts-ignore
-            const page: Pick<QueryKey<Options<BrowseGoogleDriveCredentialData>>[0], 'body' | 'headers' | 'path' | 'query'> = typeof pageParam === 'object' ? pageParam : {
-                query: {
-                    cursor: pageParam
-                }
-            };
-            const params = createInfiniteParams(queryKey, page);
-            const { data } = await browseGoogleDriveCredential({
-                ...options,
-                ...params,
-                signal,
-                throwOnError: true
-            });
-            return data;
-        },
-        queryKey: browseGoogleDriveCredentialInfiniteQueryKey(options)
-    });
-    return opts as Omit<typeof opts, 'initialData'>;
-};
-
 export const getGoogleDriveSelectionTreeQueryKey = (options: Options<GetGoogleDriveSelectionTreeData>) => createQueryKey('getGoogleDriveSelectionTree', options);
 
 /**
@@ -6543,6 +6495,54 @@ export const listGoogleDriveCredentialsOptions = (options?: Options<ListGoogleDr
     },
     queryKey: listGoogleDriveCredentialsQueryKey(options)
 });
+
+export const browseGoogleDriveCredentialQueryKey = (options: Options<BrowseGoogleDriveCredentialData>) => createQueryKey('browseGoogleDriveCredential', options);
+
+/**
+ * List one level of a credential's My Drive and Shared drives for choosing a Source selection
+ */
+export const browseGoogleDriveCredentialOptions = (options: Options<BrowseGoogleDriveCredentialData>) => queryOptions<BrowseGoogleDriveCredentialResponse, DefaultError, BrowseGoogleDriveCredentialResponse, ReturnType<typeof browseGoogleDriveCredentialQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await browseGoogleDriveCredential({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: browseGoogleDriveCredentialQueryKey(options)
+});
+
+export const browseGoogleDriveCredentialInfiniteQueryKey = (options: Options<BrowseGoogleDriveCredentialData>): QueryKey<Options<BrowseGoogleDriveCredentialData>> => createQueryKey('browseGoogleDriveCredential', options, true);
+
+/**
+ * List one level of a credential's My Drive and Shared drives for choosing a Source selection
+ */
+export const browseGoogleDriveCredentialInfiniteOptions = (options: Options<BrowseGoogleDriveCredentialData>) => {
+    const opts = infiniteQueryOptions<BrowseGoogleDriveCredentialResponse, DefaultError, InfiniteData<BrowseGoogleDriveCredentialResponse>, QueryKey<Options<BrowseGoogleDriveCredentialData>>, string | null | Pick<QueryKey<Options<BrowseGoogleDriveCredentialData>>[0], 'body' | 'headers' | 'path' | 'query'>>(
+    // @ts-ignore
+    {
+        queryFn: async ({ pageParam, queryKey, signal }) => {
+            // @ts-ignore
+            const page: Pick<QueryKey<Options<BrowseGoogleDriveCredentialData>>[0], 'body' | 'headers' | 'path' | 'query'> = typeof pageParam === 'object' ? pageParam : {
+                query: {
+                    cursor: pageParam
+                }
+            };
+            const params = createInfiniteParams(queryKey, page);
+            const { data } = await browseGoogleDriveCredential({
+                ...options,
+                ...params,
+                signal,
+                throwOnError: true
+            });
+            return data;
+        },
+        queryKey: browseGoogleDriveCredentialInfiniteQueryKey(options)
+    });
+    return opts as Omit<typeof opts, 'initialData'>;
+};
 
 export const getChatWebAvailabilityQueryKey = (options?: Options<GetChatWebAvailabilityData>) => createQueryKey('getChatWebAvailability', options);
 

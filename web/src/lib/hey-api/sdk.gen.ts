@@ -4481,19 +4481,6 @@ export const getGoogleDriveSelection = <ThrowOnError extends boolean = true>(opt
 });
 
 /**
- * List one level of a credential's My Drive and Shared drives for choosing a Source selection
- */
-export const browseGoogleDriveCredential = <ThrowOnError extends boolean = true>(options: Options<BrowseGoogleDriveCredentialData, ThrowOnError>): RequestResult<BrowseGoogleDriveCredentialResponses, unknown, ThrowOnError> => (options.client ?? client).get<BrowseGoogleDriveCredentialResponses, unknown, ThrowOnError>({
-    security: [{ scheme: 'bearer', type: 'http' }, {
-            in: 'cookie',
-            name: 'SESSION',
-            type: 'apiKey'
-        }],
-    url: '/api/credentials/google-drive/{credentialId}/browse',
-    ...options
-});
-
-/**
  * Expand selected Google Drive folders, files, and discovered links within the Source scope
  */
 export const getGoogleDriveSelectionTree = <ThrowOnError extends boolean = true>(options: Options<GetGoogleDriveSelectionTreeData, ThrowOnError>): RequestResult<GetGoogleDriveSelectionTreeResponses, unknown, ThrowOnError> => (options.client ?? client).get<GetGoogleDriveSelectionTreeResponses, unknown, ThrowOnError>({
@@ -4954,6 +4941,19 @@ export const listGoogleDriveCredentials = <ThrowOnError extends boolean = true>(
             type: 'apiKey'
         }],
     url: '/api/credentials/google-drive',
+    ...options
+});
+
+/**
+ * List one level of a credential's My Drive and Shared drives for choosing a Source selection
+ */
+export const browseGoogleDriveCredential = <ThrowOnError extends boolean = true>(options: Options<BrowseGoogleDriveCredentialData, ThrowOnError>): RequestResult<BrowseGoogleDriveCredentialResponses, unknown, ThrowOnError> => (options.client ?? client).get<BrowseGoogleDriveCredentialResponses, unknown, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }, {
+            in: 'cookie',
+            name: 'SESSION',
+            type: 'apiKey'
+        }],
+    url: '/api/credentials/google-drive/{credentialId}/browse',
     ...options
 });
 

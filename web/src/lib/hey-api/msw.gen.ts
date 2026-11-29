@@ -8877,37 +8877,6 @@ export function handleGetGoogleDriveSelection(response?: HandleGetGoogleDriveSel
     }, options);
 }
 
-export type HandleBrowseGoogleDriveCredentialResponse = {
-    body: BrowseGoogleDriveCredentialResponses[200];
-    status?: 200;
-};
-
-/**
- * Handler for the `GET /api/credentials/google-drive/{credentialId}/browse` operation.
- */
-export function handleBrowseGoogleDriveCredential(response?: HandleBrowseGoogleDriveCredentialResponse | HttpResponseResolver<{
-    credentialId: string;
-}, never>, options?: RequestHandlerOptions): HttpHandler {
-    return http.get<{
-        credentialId: string;
-    }, never>(`${options?.baseUrl ?? '*'}/api/credentials/google-drive/:credentialId/browse`, info => {
-        if (typeof response === 'function') {
-            return response(info);
-        }
-        const body = response?.body;
-        if (body !== undefined) {
-            return HttpResponse.json(body, { status: response?.status ?? 200 });
-        }
-        if (options?.responseFallback === 'passthrough') {
-            return;
-        }
-        return new Response('Not Implemented', {
-            status: 501,
-            statusText: 'Not Implemented'
-        });
-    }, options);
-}
-
 export type HandleGetGoogleDriveSelectionTreeResponse = {
     body: GetGoogleDriveSelectionTreeResponses[200];
     status?: 200;
@@ -9936,6 +9905,37 @@ export type HandleListGoogleDriveCredentialsResponse = {
  */
 export function handleListGoogleDriveCredentials(response?: HandleListGoogleDriveCredentialsResponse | HttpResponseResolver<never, never>, options?: RequestHandlerOptions): HttpHandler {
     return http.get<never, never>(`${options?.baseUrl ?? '*'}/api/credentials/google-drive`, info => {
+        if (typeof response === 'function') {
+            return response(info);
+        }
+        const body = response?.body;
+        if (body !== undefined) {
+            return HttpResponse.json(body, { status: response?.status ?? 200 });
+        }
+        if (options?.responseFallback === 'passthrough') {
+            return;
+        }
+        return new Response('Not Implemented', {
+            status: 501,
+            statusText: 'Not Implemented'
+        });
+    }, options);
+}
+
+export type HandleBrowseGoogleDriveCredentialResponse = {
+    body: BrowseGoogleDriveCredentialResponses[200];
+    status?: 200;
+};
+
+/**
+ * Handler for the `GET /api/credentials/google-drive/{credentialId}/browse` operation.
+ */
+export function handleBrowseGoogleDriveCredential(response?: HandleBrowseGoogleDriveCredentialResponse | HttpResponseResolver<{
+    credentialId: string;
+}, never>, options?: RequestHandlerOptions): HttpHandler {
+    return http.get<{
+        credentialId: string;
+    }, never>(`${options?.baseUrl ?? '*'}/api/credentials/google-drive/:credentialId/browse`, info => {
         if (typeof response === 'function') {
             return response(info);
         }
@@ -13544,10 +13544,6 @@ export type MswHandlerFactories = {
      */
     getGoogleDriveSelection: typeof handleGetGoogleDriveSelection;
     /**
-     * Handler for the `GET /api/credentials/google-drive/{credentialId}/browse` operation.
-     */
-    browseGoogleDriveCredential: typeof handleBrowseGoogleDriveCredential;
-    /**
      * Handler for the `GET /api/sources/{sourceId}/google-drive/selection-tree` operation.
      */
     getGoogleDriveSelectionTree: typeof handleGetGoogleDriveSelectionTree;
@@ -13691,6 +13687,10 @@ export type MswHandlerFactories = {
      * Handler for the `GET /api/credentials/google-drive` operation.
      */
     listGoogleDriveCredentials: typeof handleListGoogleDriveCredentials;
+    /**
+     * Handler for the `GET /api/credentials/google-drive/{credentialId}/browse` operation.
+     */
+    browseGoogleDriveCredential: typeof handleBrowseGoogleDriveCredential;
     /**
      * Handler for the `GET /api/chat/web` operation.
      */
@@ -14336,7 +14336,6 @@ export function createMswHandlers(config: RequestHandlerOptions = {}): CreateMsw
         listSourceIndexAttempts: wrap(handleListSourceIndexAttempts),
         getGoogleDriveConfiguration: wrap(handleGetGoogleDriveConfiguration),
         getGoogleDriveSelection: wrap(handleGetGoogleDriveSelection),
-        browseGoogleDriveCredential: wrap(handleBrowseGoogleDriveCredential),
         getGoogleDriveSelectionTree: wrap(handleGetGoogleDriveSelectionTree),
         getGoogleDriveSelectionDraft: wrap(handleGetGoogleDriveSelectionDraft),
         getSharePointSelectionRequest: wrap(handleGetSharePointSelectionRequest),
@@ -14373,6 +14372,7 @@ export function createMswHandlers(config: RequestHandlerOptions = {}): CreateMsw
         listGroupCandidates: wrap(handleListGroupCandidates),
         listGroupCapabilities: wrap(handleListGroupCapabilities),
         listGoogleDriveCredentials: wrap(handleListGoogleDriveCredentials),
+        browseGoogleDriveCredential: wrap(handleBrowseGoogleDriveCredential),
         getChatWebAvailability: wrap(handleGetChatWebAvailability),
         listChatWebConnections: wrap(handleListChatWebConnections),
         getChatVoiceAvailability: wrap(handleGetChatVoiceAvailability),
@@ -14582,10 +14582,10 @@ export function createMswHandlers(config: RequestHandlerOptions = {}): CreateMsw
             invoke(pick.validateChatModel, overrides.validateChatModel),
             invoke(pick.retryChatFile, overrides.retryChatFile),
             invoke(pick.finalizeChatFileUpload, overrides.finalizeChatFileUpload),
-            invoke(pick.browseGoogleDriveCredential, overrides.browseGoogleDriveCredential),
             invoke(pick.readSearchDocumentSpreadsheet, overrides.readSearchDocumentSpreadsheet),
             invoke(pick.readSearchDocumentOriginal, overrides.readSearchDocumentOriginal),
             invoke(pick.listMcpServerTools, overrides.listMcpServerTools),
+            invoke(pick.browseGoogleDriveCredential, overrides.browseGoogleDriveCredential),
             invoke(pick.getSharedChatHistory, overrides.getSharedChatHistory),
             invoke(pick.getChatFeedback, overrides.getChatFeedback),
             invoke(pick.getChatBranches, overrides.getChatBranches),
