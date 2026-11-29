@@ -33,3 +33,17 @@ Run on 2026-11-30 on a Windows workstation without Docker, before rebasing on `m
 - `pnpm exec playwright test tests/e2e/search.spec.ts --workers=1`: 14 passed.
 - The core and sources tests above pass again. `CitationFixtureChunksTest` fails on Windows only because Jackson
   writes CRLF; the regenerated `chunks.json`, with LF line endings, equals the committed file.
+
+## Combined with #980
+
+Run on 2026-11-30 on the combined branch, with Docker.
+
+- `./gradlew :memoryos-core:test` and `:memoryos-sources:test` for `KeywordQueryTest`, `PassageSentencesTest`,
+  `StructuredDocumentChunkerTest`, `DocumentSearchServiceTest`, `ExtractionArtifactReaderTest`,
+  `SemanticFloorMigrationTest` (Testcontainers PostgreSQL), `PaddleOcrVlDocumentTest` and `PaddleOcrVlRoutingTest`:
+  129 tests pass. `:memoryos-api:test --tests '*OpenApiContractTest'` passes, so the `openapi.yml` both pull requests
+  changed equals what the controllers generate; the regenerated web client is unchanged.
+- Web: oxlint, oxfmt, `tsc -b`, the i18n audit and Vitest of `src/features/preview`, `documents` and `search`
+  (44 files, 337 tests) pass.
+- Left to CI and staging: the full Gradle check, `OpenSearchRetrievalIntegrationTest`, the Playwright suite, and
+  step 7 of the plan.

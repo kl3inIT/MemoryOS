@@ -64,19 +64,21 @@ The fix is applied at each cause. Nothing here is a temporary mode.
 ### Lexical matching reads the passage, not its header (cause 1)
 
 The index maps `body`, the chunk without its header (`DocumentChunk.body`), with the same `folded` subfield as
-`content`. In an index that maps it, the lexical clause is a `bool` of four `should` clauses with
-`minimum_should_match: 1`:
+`content`. In an index that maps it, the lexical clause is a `bool` of four `should` clauses, any one of which
+matches a passage (the default of a `bool` without `must`; no `minimum_should_match` is set):
 
 | Clause | Fields | Boost |
 | --- | --- | --- |
 | `multi_match` | `body`, `body.folded` | 1 |
-| `multi_match` `phrase`, `slop: 1` | `body`, `body.folded` | 1.5 |
+| `multi_match` `phrase`, `slop: 1` | `body`, `body.folded` | 1 |
 | `multi_match` | `title`, `title.folded` | 0.1 |
 | `multi_match` `phrase`, `slop: 1` | `title`, `title.folded` | 0.2 |
 
-The weights are Onyx's. A document that the question names still outranks one it does not name, but its title no
-longer decides which of its passages is shown, and a passage whose body holds the question outranks a short one
-that only repeats the title. `content` keeps the header and stays what is embedded, returned and shown: the title
+The title weights are Onyx's; the body phrase stays at 1, the owner's decision, rather than Onyx's 1.5. A question
+typed with a Vietnamese diacritic halves every folded field (`body.folded^0.5`, `title.folded^0.5`), carried over
+from the accent-aware weights of #980, so an accented word outranks a different word that folds to it. A document
+that the question names still outranks one it does not name, but its title no longer decides which of its passages
+is shown, and a passage whose body holds the question outranks a short one that only repeats the title. `content` keeps the header and stays what is embedded, returned and shown: the title
 in the vector is the context Contextual Retrieval recommends. The heading trail is not matched on its own: each
 heading is a chunk of its own, so a question naming a heading still finds it.
 
@@ -101,8 +103,10 @@ complete. PRESENT keeps serving meanwhile. Every chunk is embedded again, since 
 
 `PaddleOcrVlDocument` gives a line to the smallest text or table block whose outline holds its centre, so a table
 keeps the lines the spotting answer located inside it (`parser_configuration` `lines=spotting-v2`). Every passage of
-a table carries all of the table's lines, as every part of a split block does. A document read before this keeps no
-table lines until it is reindexed ([runbook](../../../runbooks/docling-extraction.md)).
+a table carries all of the table's lines, as every part of a split block does; the Search reader keeps only the lines
+of the rows the passage holds (`tableRow` to `tableRowEnd`), a line whose every word, compared without case or
+diacritics, is in the passage's text, and every line when none is. A document read before this keeps no table lines
+until it is reindexed ([runbook](../../../runbooks/docling-extraction.md)).
 
 ### The card describes the chunk the original draws (cause 3)
 

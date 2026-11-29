@@ -18,3 +18,7 @@ Design: [design.md](design.md). Verification: [verification.md](verification.md)
 7. Staging, after merge: the v5 rebuild completes (`search.generation.rebuild_started`, then the switch); reindex the
    three financial statements so their tables gain lines; search *Báo cáo tài chính* and *Nguyên giá*; rerun the
    MEM-230 baseline and compare. Open.
+8. Combined with #980 in one pull request: the body phrase at boost 1 instead of 1.5; every folded field halved for a
+   question with a Vietnamese diacritic; no `minimum_should_match`; floor 0.72 with V204; the question marked in every
+   reader, the `title` match kind (*Khớp tiêu đề*) read from `matchingContent`, the sentences-by-meaning API and
+   `/search?doc=&q=`; a scanned table's lines kept to the rows its passage holds (`passageRows`). Done.
