@@ -1867,6 +1867,21 @@ export const zEmbeddingProviderTestResponse = z.object({
     error: z.string().nullable()
 });
 
+export const zSearchPassageSentencesRequest = z.object({
+    generation: z.uuid(),
+    query: z.string().max(1000)
+});
+
+export const zSearchPassageSentence = z.object({
+    start: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+    end: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+    text: z.string()
+});
+
+export const zSearchPassageSentences = z.object({
+    sentences: z.array(zSearchPassageSentence)
+});
+
 export const zOcrConnectionTestRequest = z.object({
     endpoint: z.string().min(0).max(2048),
     credentialValue: z.string().min(0).max(8192).optional(),
@@ -6037,6 +6052,18 @@ export const zTestEmbeddingProviderBody = zEmbeddingProviderTestRequest;
  * The outcome of one embedding call
  */
 export const zTestEmbeddingProviderResponse = zEmbeddingProviderTestResponse;
+
+export const zReadSearchPassageSentencesBody = zSearchPassageSentencesRequest;
+
+export const zReadSearchPassageSentencesPath = z.object({
+    documentId: z.uuid(),
+    ordinal: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })
+});
+
+/**
+ * OK
+ */
+export const zReadSearchPassageSentencesResponse = zSearchPassageSentences;
 
 export const zTestOcrConnectionBody = zOcrConnectionTestRequest;
 

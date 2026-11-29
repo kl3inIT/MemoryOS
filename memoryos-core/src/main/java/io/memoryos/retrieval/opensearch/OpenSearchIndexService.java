@@ -14,6 +14,7 @@ import io.memoryos.document.DocumentId;
 import io.memoryos.document.DocumentIndexState;
 import io.memoryos.shared.Sha256;
 import io.memoryos.shared.TenantId;
+import io.memoryos.retrieval.PassageSentences;
 import io.memoryos.retrieval.SearchHit;
 import io.memoryos.retrieval.SearchDocument;
 import io.memoryos.retrieval.SearchDocumentUnavailableException;
@@ -476,6 +477,24 @@ public class OpenSearchIndexService implements SearchIndex {
         var vector = active.embeddings().query(text, caller);
         queryVectors.put(key, vector);
         return vector;
+    }
+
+    /**
+     * The cosine similarity of each sentence to the question under the PRESENT generation's model: the question's
+     * vector is the one this reader's search kept, or a new one kept for the next request; the sentences are embedded
+     * as documents are, in batches of the model's size. The caller has authorized the passage they come from.
+     */
+    public List<Double> similarities(TenantId tenant, ActorId actor, String query, List<String> sentences) {
+        var active = generations.present();
+        var caller = queryCaller(tenant, actor);
+        float[] question = queryVector(active, tenant, actor, query, caller);
+        var embeddings = active.embeddings();
+        var scores = new ArrayList<Double>(sentences.size());
+        for (int offset = 0; offset < sentences.size(); offset += embeddings.batchSize()) {
+            var inputs = sentences.subList(offset, Math.min(offset + embeddings.batchSize(), sentences.size()));
+            for (float[] vector : embeddings.documents(inputs, caller)) scores.add(PassageSentences.cosine(question, vector));
+        }
+        return List.copyOf(scores);
     }
 
     private static ValidatedEmbeddingService.@Nullable Caller queryCaller(TenantId tenant, @Nullable ActorId actor) {
