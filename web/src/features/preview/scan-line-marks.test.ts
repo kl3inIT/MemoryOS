@@ -66,7 +66,8 @@ describe("lineMarks", () => {
   });
 
   it("marks a question typed with diacritics in lines the OCR read without them", () => {
-    // A scanned balance sheet whose OCR dropped every diacritic, as a staging scan was read.
+    // Lines of a balance sheet with every diacritic dropped, made up for this test. Only "Cac khoan no phai tra" and
+    // "nguoi ban" are words a staging report gave; no OCR output was read.
     const scanned = [
       line("Cac khoan no phai tra", 110),
       line("Phai tra nguoi ban ngan han 311", 160),
