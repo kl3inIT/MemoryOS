@@ -22,7 +22,10 @@ public record SourceOperationResponse(
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED, nullable = true)
         @Nullable Instant completedAt,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED, nullable = true)
-        @Nullable String errorCode
+        @Nullable String errorCode,
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED, nullable = true,
+                description = "The provider item (a Google Drive file ID) whose verification failed a selection; null otherwise.")
+        @Nullable String errorItemId
 ) {
     public static SourceOperationResponse from(SourceOperationView operation) {
         return new SourceOperationResponse(
@@ -31,7 +34,8 @@ public record SourceOperationResponse(
                 operation.status(),
                 operation.createdAt(),
                 operation.completedAt(),
-                operation.errorCode()
+                operation.errorCode(),
+                operation.errorItemId()
         );
     }
 }

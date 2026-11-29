@@ -676,7 +676,8 @@ public class JdbcIndexAttemptRepository implements ConnectorIndexingPort {
                 JdbcSourceRepository.operationStatus(resultSet.getString("status")),
                 resultSet.getTimestamp("created_at").toInstant(),
                 JdbcSourceRepository.instant(resultSet, "completed_at"),
-                resultSet.getString("error_code")
+                resultSet.getString("error_code"),
+                null
         );
     }
 }
