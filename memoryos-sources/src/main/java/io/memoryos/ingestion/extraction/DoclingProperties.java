@@ -82,7 +82,7 @@ public record DoclingProperties(URI endpoint, String engineRevision, Duration ti
                 + ";tables=accurate;images=embedded;maxPages=" + maxPages
                 + ";timeoutSeconds=" + timeout.toSeconds() + ";maxInput=" + maxInput
                 + ";maxOutput=33554432;native=tika-4.0.0"
-                + ";tableText=sparse-offsets-v1;financialChecks=cash-flow-income-v2;layers=body,notes";
+                + ";tableText=sparse-offsets-v1;financialChecks=cash-flow-income-v2;layers=body,notes;furniture=footnotes";
     }
 
     @Override public @NonNull String toString() { return "DoclingProperties[redacted]"; }
