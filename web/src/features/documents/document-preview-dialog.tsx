@@ -116,7 +116,8 @@ export function DocumentPreviewDialog({
             !framed(place) ? "none" : framed(cited) ? placed[index] : "exact",
           )
         : placed;
-  // A scan's regions are narrowed to the lines that hold the question, which only the Search reader asks.
+  // A scan's regions are narrowed to the lines that hold the question, which only the Search reader asks; a table's
+  // to the lines of the rows its passage holds.
   const lines = usePassageLines({
     documentId: selection.documentId,
     generation: selection.generation,
@@ -127,6 +128,7 @@ export function DocumentPreviewDialog({
       (kind === "pdf" || kind === "image") &&
       cited.boxes.length > 0 &&
       Boolean(selection.terms?.phrase.trim()),
+    rows: cited.table ? (reading.citations[reading.activeMatchIndex] ?? "") : undefined,
   });
   // A passage that holds none of the question is pointed at by its sentences closest in meaning, when some are.
   const meaning = usePassageSentences({

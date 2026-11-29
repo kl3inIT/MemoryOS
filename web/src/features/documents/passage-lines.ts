@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
-import type { ScanLine } from "@/features/preview/scan-line-marks";
+import { useMemo } from "react";
+import { passageRows, type ScanLine } from "@/features/preview/scan-line-marks";
 import { readSearchPassageLinesOptions } from "@/lib/hey-api/@tanstack/react-query.gen";
 import type { SearchPassageLines } from "@/lib/hey-api/types.gen";
 
@@ -9,18 +10,22 @@ const MAX_LINES = 600;
 /**
  * The text lines the OCR located in the blocks a Search citation's matching passage cites. Asked for only where
  * they can narrow a mark — the Search reader, a PDF or a picture with cited regions, and a question — and read
- * once per passage of a generation, which never changes. Anything the reader cannot place is left out.
+ * once per passage of a generation, which never changes. Anything the reader cannot place is left out. A passage of
+ * a table holds some of its rows but carries all of its lines, so given that passage's text (`rows`) only the lines
+ * of the rows it holds are kept.
  */
 export function usePassageLines({
   documentId,
   generation,
   ordinal,
   enabled,
+  rows,
 }: {
   documentId: string;
   generation: string;
   ordinal: number | undefined;
   enabled: boolean;
+  rows?: string;
 }): readonly ScanLine[] {
   const asked = enabled && ordinal !== undefined;
   const query = useQuery({
@@ -33,7 +38,8 @@ export function usePassageLines({
     staleTime: Infinity,
     select: scanLines,
   });
-  return asked && query.data ? query.data : NONE;
+  const lines = asked && query.data ? query.data : NONE;
+  return useMemo(() => (rows === undefined ? lines : passageRows(lines, rows)), [lines, rows]);
 }
 
 /** The answer as lines the viewers draw: a page, text, a known origin, a frame with a size, and finite corners. */
