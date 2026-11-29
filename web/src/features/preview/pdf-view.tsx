@@ -20,6 +20,7 @@ import { CitationRegion } from "./citation-region";
 import { HighlightLegend } from "./highlight-legend";
 import { placedInkLines, placedWordSpans } from "./ink-outline";
 import {
+  locatePdfPassage,
   markPdfRegions,
   placeTextItems,
   type PageText,
@@ -60,12 +61,45 @@ const WHOLE_OPTIONS = { disableRange: true, wasmUrl };
 const ZOOM_STEPS = [1, 1.5, 2, 3] as const;
 /** Shared so a document without located lines does not mark its regions again on every render. */
 const NO_LINES: readonly ScanLine[] = [];
+const NONE: readonly never[] = [];
 
 /** What the reader needs of a pdf.js page to place its text; react-pdf hands it over once the page loads. */
 type TextPage = {
   getTextContent: () => Promise<{ items: unknown[]; styles: Record<string, object> }>;
-  getViewport: (parameters: { scale: number }) => { transform: number[]; width: number };
+  getViewport: (parameters: { scale: number }) => {
+    transform: number[];
+    width: number;
+    height: number;
+  };
 };
+
+/** What the reader needs of a pdf.js document to read the text of a page it has not drawn. */
+type TextDocument = { numPages: number; getPage: (pageNumber: number) => Promise<TextPage> };
+
+/**
+ * The cited passages, for those whose provenance recorded their pages but no region: each such passage is
+ * located in the text of its pages and drawn from what is found there.
+ */
+export type PdfPassages = {
+  texts: readonly string[];
+  sections?: readonly (string | undefined)[];
+  /**
+   * Per citation, the pages of a passage recorded without a region; undefined, or empty, for a passage drawn
+   * from its regions or recorded on no page.
+   */
+  pages: readonly (readonly number[] | undefined)[];
+  /** The citation being read, which is drawn. */
+  active: number;
+  /**
+   * Called once every such passage has been looked for, in citation order: `approximate` for one found in its
+   * pages' text, `none` for one that was not, or was not looked for; what a recorded region says is the
+   * caller's to know.
+   */
+  onPlaced?: (found: readonly ("approximate" | "none")[]) => void;
+};
+
+/** A passage's place in its pages' text: still being read, not found, or the regions found. */
+type TextPlace = "pending" | null | readonly PdfHighlight[];
 
 let measuring: CanvasRenderingContext2D | null | undefined;
 /** A run's characters measured in its font family, so a mark covers its letters rather than a share of them. */
@@ -141,12 +175,13 @@ function useOriginal(url: string | Blob, whole: boolean, onFailure: () => void) 
 export function PdfView({
   url,
   pages,
-  boxes,
+  boxes: recorded,
   terms,
   lines = NO_LINES,
   thumbnails = false,
   steps,
   onReady,
+  passages,
 }: {
   /** A same-origin URL, or the file itself: the CSP (connect-src 'self') does not let pdf.js fetch blob: URLs. */
   url: string | Blob;
@@ -168,6 +203,11 @@ export function PdfView({
   steps?: ReactNode;
   /** Called once the page it opens at is drawn, so a caller can swap it in without a blank frame. */
   onReady?: () => void;
+  /**
+   * The cited passages. One recorded with its pages and no region is found in those pages' own text, and the
+   * citation being read is drawn there in place of `boxes`, which are then empty.
+   */
+  passages?: PdfPassages;
 }) {
   const ui = useAppTranslation();
   const container = useRef<HTMLDivElement>(null);
@@ -202,6 +242,85 @@ export function PdfView({
   const [firstCited = 1] = cited;
   const anchor = Math.min(firstCited, pageCount ?? firstCited);
   const currentPage = visiblePage ?? anchor;
+  // The text of each page a citation needs it of, read once its page has loaded or, for a passage found in its
+  // pages' text, from the document: `null` when it could not be read.
+  const searching = Boolean(terms?.phrase.trim());
+  const [pageTexts, setPageTexts] = useState<Record<number, PageText | null>>({});
+  const loadedDocument = useRef<TextDocument>(undefined);
+  const loadedPages = useRef(new Map<number, TextPage>());
+  const readingText = useRef(new Set<number>());
+  const readText = useCallback((pageNumber: number, fromDocument = false) => {
+    if (readingText.current.has(pageNumber)) return;
+    const loaded = loadedPages.current.get(pageNumber);
+    const page = loaded
+      ? Promise.resolve(loaded)
+      : fromDocument
+        ? loadedDocument.current?.getPage(pageNumber)
+        : undefined;
+    if (!page) return;
+    readingText.current.add(pageNumber);
+    page
+      .then(async (read): Promise<PageText> => {
+        const viewport = read.getViewport({ scale: 1 });
+        const content = await read.getTextContent();
+        return {
+          items: placeTextItems(content.items, content.styles, viewport.transform),
+          width: viewport.width,
+          height: viewport.height,
+        };
+      })
+      .then(
+        (text) => setPageTexts((known) => ({ ...known, [pageNumber]: text })),
+        () => setPageTexts((known) => ({ ...known, [pageNumber]: null })),
+      );
+  }, []);
+  // A passage recorded with its pages and no region is looked for in their text; the pages are compared by
+  // value, because the caller lists them afresh on every render.
+  const {
+    texts: passageTexts = NONE,
+    sections: passageSections = NONE,
+    active: activePassage = 0,
+    onPlaced,
+  } = passages ?? {};
+  const textPagesKey = JSON.stringify(passages?.pages ?? NONE);
+  const textPages = useMemo(() => JSON.parse(textPagesKey) as (number[] | null)[], [textPagesKey]);
+  const textPlaces = useMemo(
+    () =>
+      textPages.map((wanted, index): TextPlace | undefined => {
+        if (!wanted?.length) return undefined;
+        const passage = passageTexts[index];
+        // The passage's own text may still be on its way.
+        if (!pageCount || !passage) return "pending";
+        const read = wanted
+          .filter((page) => page <= pageCount)
+          .map((page) => ({ page, text: pageTexts[page] }));
+        if (read.some(({ text }) => text === undefined)) return "pending";
+        const found = locatePdfPassage(
+          read.flatMap(({ page, text }) => (text ? [{ ...text, page }] : [])),
+          passage,
+          passageSections[index],
+          measureText,
+        );
+        return found ?? null;
+      }),
+    [textPages, passageTexts, passageSections, pageCount, pageTexts],
+  );
+  const locatedPlace = textPlaces[activePassage];
+  const boxes = useMemo(
+    () =>
+      recorded.length ? recorded : locatedPlace && locatedPlace !== "pending" ? locatedPlace : NONE,
+    [recorded, locatedPlace],
+  );
+  const report = useRef(onPlaced);
+  useEffect(() => {
+    report.current = onPlaced;
+  });
+  useEffect(() => {
+    if (textPlaces.every((place) => place === undefined) || textPlaces.includes("pending")) return;
+    report.current?.(
+      textPlaces.map((place) => (place && place !== "pending" ? "approximate" : "none")),
+    );
+  }, [textPlaces]);
   const figures = useRef(new Map<number, HTMLElement>());
   // A box with an outline is drawn around the ink of its lines once its page's canvas has been drawn and read.
   const [inked, setInked] = useState<Record<string, PlacedOutline[]>>({});
@@ -229,33 +348,20 @@ export function PdfView({
       if (Object.keys(found).length) setInked((current) => ({ ...current, ...found }));
     }, 0);
   };
-  // The text of each cited page, read once its page has loaded: `null` when it could not be read.
-  const searching = Boolean(terms?.phrase.trim());
-  const [pageTexts, setPageTexts] = useState<Record<number, PageText | null>>({});
-  const loadedPages = useRef(new Map<number, TextPage>());
-  const readingText = useRef(new Set<number>());
-  const readText = useCallback((pageNumber: number) => {
-    const page = loadedPages.current.get(pageNumber);
-    if (!page || readingText.current.has(pageNumber)) return;
-    readingText.current.add(pageNumber);
-    const viewport = page.getViewport({ scale: 1 });
-    page.getTextContent().then(
-      (content) =>
-        setPageTexts((known) => ({
-          ...known,
-          [pageNumber]: {
-            items: placeTextItems(content.items, content.styles, viewport.transform),
-            width: viewport.width,
-          },
-        })),
-      () => setPageTexts((known) => ({ ...known, [pageNumber]: null })),
-    );
-  }, []);
   // Another cited passage may be on a page already loaded, whose text has not been read yet.
   useEffect(() => {
     if (!searching) return;
     for (const box of boxes) readText(box.page);
   }, [searching, boxes, readText]);
+  // The pages of the passage being read are read with the page it opens at; the other passages' once that
+  // page is drawn, so they do not hold it up.
+  const anchorDrawn = drawn.has(anchor);
+  useEffect(() => {
+    if (!pageCount) return;
+    const wanted = anchorDrawn ? textPages : [textPages[activePassage]];
+    for (const pagesOf of wanted)
+      for (const page of pagesOf ?? []) if (page <= pageCount) readText(page, true);
+  }, [pageCount, anchorDrawn, textPages, activePassage, readText]);
   const markings = useMemo(() => {
     const found: Record<number, PageMarking> = {};
     if (!searching || !terms) return found;
@@ -439,7 +545,10 @@ export function PdfView({
         noData={loadingPages}
         error={wholeFile ? failed : loadingPages}
         onLoadError={readWhole}
-        onLoadSuccess={(document) => setPageCount(document.numPages)}
+        onLoadSuccess={(document) => {
+          loadedDocument.current = document;
+          setPageCount(document.numPages);
+        }}
         className="flex min-h-0 flex-1"
       >
         {thumbnails && pageCount ? (

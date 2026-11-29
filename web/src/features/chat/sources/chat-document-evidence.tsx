@@ -3,7 +3,7 @@ import { documentOriginalReader } from "@/features/documents/document-original-r
 import { useDocumentReading } from "@/features/documents/document-reading";
 import type { EvidenceView } from "@/features/documents/evidence-order";
 import { EvidenceViewSwitch } from "@/features/documents/evidence-view-switch";
-import { readSourceLocation } from "@/features/documents/source-provenance";
+import { readSourceLocation, textPagesOf } from "@/features/documents/source-provenance";
 import { citationSelection } from "./chat-citation-selection";
 import type { ChatSource } from "./chat-evidence";
 
@@ -31,6 +31,9 @@ export function ChatDocumentEvidence({
           mediaType: source.mediaType,
           pages: location.pages,
           boxes: location.boxes,
+          textPages: selection.matches.map((match) =>
+            textPagesOf(readSourceLocation(match.provenance ?? [])),
+          ),
           citations: reading.citations,
           sections: reading.sections,
         }

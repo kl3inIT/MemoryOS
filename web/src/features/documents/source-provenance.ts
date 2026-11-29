@@ -82,6 +82,14 @@ export function readSourceLocation(provenanceJson: readonly string[]): SourceLoc
   }
 }
 
+/**
+ * The pages a PDF reader looks for a passage's own text on: the pages it recorded, when it recorded no region
+ * to draw. A passage with a region is drawn from it, and one recorded on no page has nowhere to be looked for.
+ */
+export function textPagesOf(place: SourceLocation): number[] | undefined {
+  return place.boxes.length || !place.pages.length ? undefined : place.pages;
+}
+
 function readBox(page: number, value: unknown): ProvenanceBox | undefined {
   if (!value || typeof value !== "object") return undefined;
   const {

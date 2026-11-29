@@ -47,6 +47,12 @@ export type PreviewCitations = {
   pages?: readonly number[];
   boxes?: readonly PdfHighlight[];
   /**
+   * Per citation, the pages of a PDF passage whose provenance recorded pages but no region: the reader finds it
+   * in those pages' own text instead, and reports where through `onPlaced`. Undefined for a passage drawn from
+   * its regions or recorded on no page.
+   */
+  textPages?: readonly (readonly number[] | undefined)[];
+  /**
    * The text lines the OCR located in the active citation's blocks of a scan or a picture; with `terms`, its
    * regions are narrowed to the lines that hold the question.
    */
@@ -114,6 +120,7 @@ export function FilePreview({
     boxes = NONE,
     lines = NONE,
     rows = NONE,
+    textPages,
     active = 0,
   } = citations;
   const highlighted = (
@@ -137,7 +144,8 @@ export function FilePreview({
 
   switch (content.kind) {
     case "pdf":
-      // PDF citations are drawn from the regions provenance recorded; the question is marked in their text.
+      // PDF citations are drawn from the regions provenance recorded, or found in their pages' text when it
+      // recorded none; the question is marked in their text.
       return (
         <LazyPdfView
           url={content.file}
@@ -146,6 +154,11 @@ export function FilePreview({
           terms={terms}
           lines={lines}
           thumbnails={thumbnails}
+          passages={
+            textPages
+              ? { texts, sections, pages: textPages, active, onPlaced: citations.onPlaced }
+              : undefined
+          }
           steps={
             <CitationStepControls
               active={active}

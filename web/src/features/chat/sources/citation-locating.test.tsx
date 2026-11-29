@@ -6,7 +6,7 @@ import type { ReactNode } from "react";
 import { cleanup, render, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { passageBody, passageSection } from "@/features/documents/passage";
-import { readSourceLocation } from "@/features/documents/source-provenance";
+import { readSourceLocation, textPagesOf } from "@/features/documents/source-provenance";
 import { placeCitations } from "@/features/preview/citation-highlight";
 import { FilePreview, type CitationConfidence } from "@/features/preview/file-preview";
 import type { PreviewContent } from "@/features/preview/preview-content";
@@ -314,7 +314,7 @@ async function placedInPdfReader(cited: Citations) {
         sections: cited.sections,
         pages: places[0]?.pages,
         boxes: places[0]?.boxes,
-        textPages: places.map((place) => (place.boxes.length ? undefined : place.pages)),
+        textPages: places.map(textPagesOf),
         onPlaced,
       }}
     />,

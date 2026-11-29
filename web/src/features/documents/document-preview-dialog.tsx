@@ -24,7 +24,7 @@ import type { DocumentSourceType } from "./document-source-presentation";
 import type { EvidenceView } from "./evidence-order";
 import { usePassageLines } from "./passage-lines";
 import { DocumentMeta } from "./provider-link";
-import { readSourceLocation, type SourceLocation } from "./source-provenance";
+import { readSourceLocation, textPagesOf, type SourceLocation } from "./source-provenance";
 
 export type DocumentSelection = {
   documentId: string;
@@ -103,13 +103,16 @@ export function DocumentPreviewDialog({
     if (originalUrl) warmOriginal(selection.title, selection.mediaType, originalUrl);
   }, [originalUrl, selection.title, selection.mediaType]);
 
-  // A PDF citation is drawn from its recorded region, so its rail entry reports what provenance recorded.
-  // A picture's is too, once the view has said whether the picture is the one the regions were measured
-  // in; until the citation being read has a region to check, the others report what was recorded.
+  // A PDF citation is drawn from its recorded region, so its rail entry reports what provenance recorded; one
+  // that recorded its pages and no region reports what the reader found in their text. A picture's is drawn
+  // from its region too, once the view has said whether the picture is the one the regions were measured in;
+  // until the citation being read has a region to check, the others report what was recorded.
   const framed = (place: SourceLocation) => place.boxes.some((box) => box.frame);
   const confidence: readonly (CitationConfidence | undefined)[] =
     kind === "pdf"
-      ? places.map((place) => (place.boxes.length ? "exact" : "none"))
+      ? places.map((place, index) =>
+          place.boxes.length ? "exact" : place.pages.length ? placed[index] : "none",
+        )
       : kind === "image"
         ? places.map((place, index) =>
             !framed(place) ? "none" : framed(cited) ? placed[index] : "exact",
@@ -129,7 +132,7 @@ export function DocumentPreviewDialog({
   });
   const located =
     kind === "pdf"
-      ? cited.boxes.length > 0
+      ? cited.boxes.length > 0 || cited.pages.length > 0
       : kind === "image"
         ? places.some(framed)
         : SEARCHABLE.has(kind);
@@ -176,6 +179,7 @@ export function DocumentPreviewDialog({
                 mediaType={selection.mediaType}
                 pages={cited.pages}
                 boxes={cited.boxes}
+                textPages={places.map(textPagesOf)}
                 lines={lines}
                 rows={places.map((place) =>
                   place.row === undefined ? undefined : { sheet: place.sheet, row: place.row },
