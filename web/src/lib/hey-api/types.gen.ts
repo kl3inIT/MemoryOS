@@ -2995,6 +2995,22 @@ export type GoogleDriveSelectionTreeItemResponse = {
     expandable: boolean;
 };
 
+export type GoogleDriveBrowseItemResponse = {
+    id: string;
+    name: string;
+    mimeType: string | null;
+    kind: 'MY_DRIVE' | 'SHARED_DRIVE' | 'FOLDER' | 'FILE';
+    selectable: boolean;
+    supported: boolean;
+    expandable: boolean;
+};
+
+export type GoogleDriveBrowseResponse = {
+    credentialRevision: number;
+    items: Array<GoogleDriveBrowseItemResponse>;
+    nextCursor: string | null;
+};
+
 export type GoogleDriveSelectionTreeResponse = {
     revision: number;
     discoveryRevision: number;
@@ -16080,6 +16096,27 @@ export type GetGoogleDriveSelectionResponses = {
 };
 
 export type GetGoogleDriveSelectionResponse = GetGoogleDriveSelectionResponses[keyof GetGoogleDriveSelectionResponses];
+
+export type BrowseGoogleDriveCredentialData = {
+    body?: never;
+    path: {
+        credentialId: string;
+    };
+    query?: {
+        parentId?: string | null;
+        cursor?: string | null;
+    };
+    url: '/api/credentials/google-drive/{credentialId}/browse';
+};
+
+export type BrowseGoogleDriveCredentialResponses = {
+    /**
+     * OK
+     */
+    200: GoogleDriveBrowseResponse;
+};
+
+export type BrowseGoogleDriveCredentialResponse = BrowseGoogleDriveCredentialResponses[keyof BrowseGoogleDriveCredentialResponses];
 
 export type GetGoogleDriveSelectionTreeData = {
     body?: never;

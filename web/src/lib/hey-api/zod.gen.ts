@@ -2913,6 +2913,27 @@ export const zGoogleDriveSelectionTreeItemResponse = z.object({
     expandable: z.boolean()
 });
 
+export const zGoogleDriveBrowseItemResponse = z.object({
+    id: z.string(),
+    name: z.string(),
+    mimeType: z.string().nullable(),
+    kind: z.enum([
+        'MY_DRIVE',
+        'SHARED_DRIVE',
+        'FOLDER',
+        'FILE'
+    ]),
+    selectable: z.boolean(),
+    supported: z.boolean(),
+    expandable: z.boolean()
+});
+
+export const zGoogleDriveBrowseResponse = z.object({
+    credentialRevision: z.coerce.bigint().min(BigInt('-9223372036854775808'), { error: 'Invalid value: Expected int64 to be >= -9223372036854775808' }).max(BigInt('9223372036854775807'), { error: 'Invalid value: Expected int64 to be <= 9223372036854775807' }),
+    items: z.array(zGoogleDriveBrowseItemResponse),
+    nextCursor: z.string().nullable()
+});
+
 export const zGoogleDriveSelectionTreeResponse = z.object({
     revision: z.coerce.bigint().min(BigInt('-9223372036854775808'), { error: 'Invalid value: Expected int64 to be >= -9223372036854775808' }).max(BigInt('9223372036854775807'), { error: 'Invalid value: Expected int64 to be <= 9223372036854775807' }),
     discoveryRevision: z.coerce.bigint().min(BigInt('-9223372036854775808'), { error: 'Invalid value: Expected int64 to be >= -9223372036854775808' }).max(BigInt('9223372036854775807'), { error: 'Invalid value: Expected int64 to be <= 9223372036854775807' }),
@@ -7430,6 +7451,20 @@ export const zGetGoogleDriveSelectionQuery = z.object({
  * OK
  */
 export const zGetGoogleDriveSelectionResponse = zGoogleDriveSelectionResponse;
+
+export const zBrowseGoogleDriveCredentialPath = z.object({
+    credentialId: z.uuid()
+});
+
+export const zBrowseGoogleDriveCredentialQuery = z.object({
+    parentId: z.string().nullish(),
+    cursor: z.string().nullish()
+});
+
+/**
+ * OK
+ */
+export const zBrowseGoogleDriveCredentialResponse = zGoogleDriveBrowseResponse;
 
 export const zGetGoogleDriveSelectionTreePath = z.object({
     sourceId: z.uuid()
