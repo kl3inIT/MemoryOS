@@ -223,6 +223,24 @@ public class DocumentSearchService {
     }
 
     /**
+     * Search reader for the sentences of one passage closest in meaning to the question, for a passage matched by
+     * meaning that holds none of its words. Same authority as {@link #passageLines}: SEARCH_READ, a readable
+     * Document and the generation it serves. Offsets are into the passage body, its title and section lines
+     * removed; a passage with no sentence close enough answers none.
+     */
+    public List<PassageSentences.Sentence> passageSentences(ActorId actor, UUID id, UUID generation, int ordinal, String query) {
+        String question = query.strip();
+        if (ordinal < 0 || ordinal > 9999 || question.isEmpty() || question.length() > 1000) throw new SearchRequestException();
+        var tenant = tenants.findActiveTenant(actor).orElseThrow(SearchDocumentUnavailableException::new);
+        authorization.require(actor, IamCapability.SEARCH_READ, false);
+        requireDocumentAccess(actor, tenant, id, generation);
+        var passages = search.document(tenant, id, generation, ordinal, 1).passages();
+        if (passages.isEmpty()) throw new SearchDocumentUnavailableException();
+        String body = DocumentChunk.body(passages.getFirst().content());
+        return PassageSentences.closest(body, sentences -> search.similarities(tenant, actor, question, sentences));
+    }
+
+    /**
      * MEM-114 reader for a caller that holds only a Document id: the Document's current generation, under the same
      * checks as {@link #document}. A Document without a ready generation is as unavailable as one the actor may not read.
      */
