@@ -21,7 +21,11 @@ import {
   sourceMutationError,
   sourceStatusMessage,
 } from "@/features/sources/shared/source-errors";
-import { googleDriveSelectionError, parseGoogleDriveLinks } from "./google-drive-selection";
+import {
+  googleDriveSelectionError,
+  parseGoogleDriveLinks,
+  withFailedGoogleDriveLink,
+} from "./google-drive-selection";
 import { useGoogleDriveSelectionOperation } from "./google-drive-selection-operation";
 import type { GoogleDriveSelectionResults } from "./use-google-drive-selection-results";
 
@@ -194,7 +198,11 @@ export function useGoogleDriveSelectionDraft({
       setError(
         operation.status === "SUPERSEDED"
           ? "This proposal was superseded or cancelled. The active selection was not replaced by this proposal. Reload the saved selection before editing."
-          : sourceStatusMessage(operation.errorCode ?? "SOURCE_GOOGLE_SELECTION_FAILED"),
+          : withFailedGoogleDriveLink(
+              sourceStatusMessage(operation.errorCode ?? "SOURCE_GOOGLE_SELECTION_FAILED"),
+              operation.errorItemId ?? null,
+              links,
+            ),
       );
       if (
         operation.errorCode === "SOURCE_GOOGLE_REVISION_CONFLICT" ||

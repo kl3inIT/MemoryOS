@@ -1785,6 +1785,12 @@ Object.assign(englishUi, {
   "Supply at least one file or folder link.": "Cung cấp ít nhất một liên kết tệp hoặc thư mục.",
   "Each link must be no longer than 2,048 characters.":
     "Mỗi liên kết không được dài quá 2.048 ký tự.",
+  "These links are not Google Drive file or folder links: {{links}}. Paste HTTPS links to a specific file or folder.":
+    "Các liên kết sau không phải liên kết tệp hoặc thư mục Google Drive: {{links}}. Hãy dán liên kết HTTPS tới một tệp hoặc thư mục cụ thể.",
+  "These links name a file or folder already listed: {{links}}. Remove the repeated links.":
+    "Các liên kết sau trỏ tới tệp hoặc thư mục đã có trong danh sách: {{links}}. Hãy xóa các liên kết bị lặp.",
+  "{{links}} and {{count}} more": "{{links}} và {{count}} liên kết khác",
+  "{{message}} Link that failed: {{link}}": "{{message}} Liên kết bị lỗi: {{link}}",
   "Source refreshed": "Đã làm mới nguồn",
   "Source refresh failed": "Làm mới nguồn thất bại",
   "Finalization failed": "Xác nhận hoàn tất thất bại",

@@ -278,6 +278,7 @@ function setup(
           createdAt: "2026-09-08T10:00:00Z",
           completedAt: null,
           errorCode: null,
+          errorItemId: null,
         };
         configuration = { ...configuration, pendingSelectionOperation: operation };
       }
@@ -341,6 +342,7 @@ function setup(
         createdAt: "2026-09-08T10:00:00Z",
         completedAt: "2026-09-08T10:00:01Z",
         errorCode: null,
+        errorItemId: null,
       });
     }),
     handleListSourceGroups({ body: { items: [] } }),
@@ -402,9 +404,19 @@ function setup(
         );
       });
     },
-    async finish(status: SourceOperation["status"] = "SUCCEEDED", errorCode: string | null = null) {
+    async finish(
+      status: SourceOperation["status"] = "SUCCEEDED",
+      errorCode: string | null = null,
+      errorItemId: string | null = null,
+    ) {
       if (!operation) throw new Error("No accepted operation");
-      operation = { ...operation, status, errorCode, completedAt: "2026-09-08T10:01:00Z" };
+      operation = {
+        ...operation,
+        status,
+        errorCode,
+        errorItemId,
+        completedAt: "2026-09-08T10:01:00Z",
+      };
       if (status === "SUCCEEDED" && proposed) {
         links = proposed.links;
         approved = proposed.linkedDocumentIds;
@@ -552,8 +564,10 @@ describe("Google Drive enterprise selection", () => {
     );
     expect(bodies).toHaveLength(2);
     expect(bodies[0]).toEqual(bodies[1]);
-    await server.finish("FAILED", "SOURCE_GOOGLE_ROOTS_OVERLAP");
-    expect(await screen.findByRole("alert")).not.toHaveTextContent("private provider secret");
+    await server.finish("FAILED", "SOURCE_GOOGLE_ROOTS_OVERLAP", "file-b");
+    const alert = await screen.findByRole("alert");
+    expect(alert).not.toHaveTextContent("private provider secret");
+    expect(alert).toHaveTextContent(`Link that failed: ${secondLink}`);
     await waitFor(() => expect(input).toBeEnabled());
     expect(input).toHaveValue(secondLink);
   });
