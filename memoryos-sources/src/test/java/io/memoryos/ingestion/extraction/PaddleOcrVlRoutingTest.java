@@ -118,7 +118,7 @@ class PaddleOcrVlRoutingTest {
             assertEquals("docling", result.metadata().get("parser"));
             assertTrue(result.metadata().get("parser_configuration").contains(";ocr=none;"));
             assertEquals("paddleocr-vl", result.metadata().get("ocr_parser"));
-            assertTrue(result.metadata().get("ocr_parser_configuration").endsWith(";lines=spotting-v1;linesTimeoutSeconds=600"));
+            assertTrue(result.metadata().get("ocr_parser_configuration").endsWith(";lines=spotting-v2;linesTimeoutSeconds=600"));
             assertEquals("2", result.metadata().get("ocr_pages"));
             assertFalse(submittedOptions().path("do_ocr").asBoolean(true));
             assertEquals(List.of("", "spotting"), prompts);
