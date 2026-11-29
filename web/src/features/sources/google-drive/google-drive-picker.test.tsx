@@ -3,7 +3,7 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse } from "msw";
 import { useState } from "react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { GoogleDriveBrowseItemResponse } from "@/lib/hey-api/types.gen";
 import { handleBrowseGoogleDriveCredential } from "@/lib/hey-api/msw.gen";
 import { server } from "@/test/msw";
@@ -72,7 +72,10 @@ afterEach(() => {
   requests.length = 0;
 });
 
-function setup(initial: { picked?: PickedItem[]; pastedText?: string } = {}) {
+function setup(
+  initial: { picked?: PickedItem[]; pastedText?: string } = {},
+  onCredentialProblem?: () => void,
+) {
   server.use(
     handleBrowseGoogleDriveCredential(({ request }) => {
       const url = new URL(request.url);
@@ -98,6 +101,7 @@ function setup(initial: { picked?: PickedItem[]; pastedText?: string } = {}) {
         picked={value.picked}
         pastedText={value.pastedText}
         disabled={false}
+        onCredentialProblem={onCredentialProblem}
         onChange={(next) => {
           latest = next;
           setValue(next);
@@ -176,6 +180,28 @@ describe("GoogleDrivePicker", () => {
     expect(notes).toBeChecked();
     await user.click(notes);
     expect(value().pastedText).toBe("https://drive.google.com/drive/folders/elsewhere");
+  });
+
+  it("reports a credential that needs reconnecting once and does not retry on its own", async () => {
+    const onCredentialProblem = vi.fn();
+    setup({}, onCredentialProblem);
+    server.use(
+      handleBrowseGoogleDriveCredential(() => {
+        requests.push("refused");
+        return HttpResponse.json(
+          {
+            type: "about:blank",
+            title: "Conflict",
+            status: 409,
+            code: "SOURCE_GOOGLE_AUTHENTICATION",
+          },
+          { status: 409 },
+        );
+      }),
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent("Reconnect the Google account");
+    expect(onCredentialProblem).toHaveBeenCalledTimes(1);
+    expect(requests).toEqual(["refused"]);
   });
 
   it("removes a selected item from the selected list", async () => {

@@ -9,6 +9,7 @@ import io.memoryos.connector.GoogleDriveGateway.FileMetadata;
 import io.memoryos.connector.GoogleDriveGateway.FilePage;
 import io.memoryos.connector.GoogleDriveGateway.SharedDrive;
 import io.memoryos.connector.GoogleDriveGateway.SharedDrivePage;
+import io.memoryos.connector.GoogleDriveProviderException;
 import io.memoryos.connector.GoogleDriveSourceService.BrowseItem;
 import io.memoryos.connector.GoogleDriveSourceService.BrowseKind;
 import io.memoryos.connector.SourceException;
@@ -139,6 +140,26 @@ class GoogleDriveBrowseTest {
         fixture.afterProviderRead = () -> fixture.jdbc.sql("UPDATE credentials SET credential_revision = credential_revision + 1 WHERE id = :id")
                 .param("id", fixture.credential.value()).update();
         assertThrows(SourceException.class, () -> fixture.service.browse(fixture.owner, fixture.credential, null, null));
+    }
+
+    @Test
+    void anAuthenticationFailureMarksTheCredentialAndLaterBrowsingIsRefusedWithoutGoogle() throws Exception {
+        var fixture = fixture();
+        fixture.drives.put("", new SharedDrivePage(List.of(), null));
+        fixture.afterProviderRead = () -> {
+            throw new GoogleDriveProviderException(GoogleDriveProviderException.Failure.AUTHENTICATION);
+        };
+        assertThrows(GoogleDriveProviderException.class,
+                () -> fixture.service.browse(fixture.owner, fixture.credential, null, null));
+        assertEquals("NEEDS_REAUTHORIZATION", fixture.jdbc.sql(
+                "SELECT connection_status FROM google_drive_credentials WHERE credential_id = :id")
+                .param("id", fixture.credential.value()).query(String.class).single());
+
+        int calls = fixture.calls;
+        fixture.afterProviderRead = () -> { };
+        assertEquals("SOURCE_CONFLICT", assertThrows(SourceException.class,
+                () -> fixture.service.browse(fixture.owner, fixture.credential, null, null)).code());
+        assertEquals(calls, fixture.calls);
     }
 
     @Test

@@ -30,6 +30,7 @@ export function GoogleDriveSourceForm({
   submitDisabled,
   creation,
   onBack,
+  onCredentialProblem,
 }: {
   form: GoogleDriveSourceFormApi;
   selected: GoogleDriveCredentialResponse | undefined;
@@ -55,6 +56,8 @@ export function GoogleDriveSourceForm({
     };
   };
   onBack: () => void;
+  /** Browsing found the credential unusable or changed, so the credential list is read again. */
+  onCredentialProblem: () => void;
 }) {
   const ui = useAppTranslation();
   const { tracking, createdSourceId, frozen } = creation;
@@ -172,6 +175,7 @@ export function GoogleDriveSourceForm({
                                 picked.handleChange(next.picked);
                                 links.handleChange(next.pastedText);
                               }}
+                              onCredentialProblem={onCredentialProblem}
                             />
                           ) : undefined
                         }

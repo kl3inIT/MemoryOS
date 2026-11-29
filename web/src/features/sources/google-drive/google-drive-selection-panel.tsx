@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { useApplicationSession } from "@/features/identity/application-session-context";
 import type { GetGoogleDriveConfigurationResponse } from "@/lib/hey-api/types.gen";
 import { SourceSectionIcon } from "@/features/sources/shared/source-section-icon";
+import { GoogleDriveLinks } from "./google-drive-links";
 import { GoogleDrivePicker } from "./google-drive-picker";
 import {
   DiscoveryErrors,
@@ -150,17 +151,34 @@ export function GoogleDriveSelectionPanel({
       ) : null}
       {specific && draft?.editingRoots ? (
         <div className="flex flex-col gap-3 rounded-lg border border-border-default p-4">
-          <GoogleDrivePicker
-            credentialId={configuration.credentialId}
-            policy={selection.policy.data}
-            picked={draft.picked}
-            pastedText={draft.links}
-            inputRef={inputRef}
-            disabled={selection.controlsDisabled || selection.conflicted}
-            errorMessage=""
-            onChange={selection.editRootSelection}
-            onEscape={selection.escapeRoots}
-          />
+          {/* Drive is browsed only through a usable credential; otherwise links are pasted. */}
+          {configuration.credentialStatus === "ACTIVE" ? (
+            <GoogleDrivePicker
+              credentialId={configuration.credentialId}
+              policy={selection.policy.data}
+              picked={draft.picked}
+              pastedText={draft.links}
+              inputRef={inputRef}
+              disabled={selection.controlsDisabled || selection.conflicted}
+              errorMessage=""
+              onChange={selection.editRootSelection}
+              onCredentialProblem={() => void refreshContent()}
+              onEscape={selection.escapeRoots}
+            />
+          ) : (
+            <GoogleDriveLinks
+              policy={selection.policy.data}
+              scopeMode={configuration.scopeMode}
+              value={draft.links}
+              inputRef={inputRef}
+              disabled={selection.controlsDisabled || selection.conflicted}
+              errorMessage=""
+              onChange={(pastedText) =>
+                selection.editRootSelection({ picked: draft.picked, pastedText })
+              }
+              onEscape={selection.escapeRoots}
+            />
+          )}
           {draftActions}
         </div>
       ) : null}

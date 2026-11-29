@@ -1,6 +1,6 @@
 import { useInfiniteQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { ChevronDown, ChevronRight, HardDrive, X } from "lucide-react";
-import { useId, useState, type Ref } from "react";
+import { useEffect, useId, useState, type Ref } from "react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -9,6 +9,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { uiLocale } from "@/i18n/format";
 import { useAppTranslation } from "@/i18n/use-app-translation";
+import { ApiError } from "@/lib/api";
 import { browseGoogleDriveCredentialInfiniteOptions } from "@/lib/hey-api/@tanstack/react-query.gen";
 import type {
   GoogleDriveBrowseItemResponse,
@@ -36,6 +37,11 @@ type PickerProps = {
   errorMessage?: string | null;
   inputRef?: Ref<HTMLTextAreaElement>;
   onChange: (next: Selection) => void;
+  /**
+   * The credential could not be used to browse (it needs reconnecting, was revoked or changed), so
+   * the owner reloads its state; the picker never retries such a failure on its own.
+   */
+  onCredentialProblem?: () => void;
   /** Escape in the pasted links; returns whether it was taken. */
   onEscape?: () => boolean;
 };
@@ -44,6 +50,7 @@ type TreeContext = {
   ids: ReadonlySet<string>;
   disabled: boolean;
   onToggle: (item: GoogleDriveBrowseItemResponse, checked: boolean) => void;
+  onCredentialProblem?: () => void;
 };
 
 function levelQuery(credentialId: string, parentId?: string) {
@@ -90,6 +97,7 @@ export function GoogleDrivePicker({
   errorMessage,
   inputRef,
   onChange,
+  onCredentialProblem,
   onEscape,
 }: PickerProps) {
   const ui = useAppTranslation();
@@ -124,7 +132,10 @@ export function GoogleDrivePicker({
         >
           <ScrollArea className="h-80">
             <div className="p-1">
-              <Level context={{ credentialId, ids, disabled, onToggle }} covered={false} />
+              <Level
+                context={{ credentialId, ids, disabled, onToggle, onCredentialProblem }}
+                covered={false}
+              />
             </div>
           </ScrollArea>
         </section>
@@ -203,7 +214,19 @@ function Level({
   covered: boolean;
 }) {
   const ui = useAppTranslation();
+  const client = useQueryClient();
   const level = useInfiniteQuery(levelQuery(context.credentialId, parent?.id));
+  const { credentialId, onCredentialProblem } = context;
+  // A conflict means the credential changed under the picker: levels read under it are stale, so
+  // they are read again on the next mount, and the owner reloads the credential's state.
+  useEffect(() => {
+    if (!(level.error instanceof ApiError) || level.error.status !== 409) return;
+    void client.invalidateQueries({
+      queryKey: [{ _id: "browseGoogleDriveCredential", path: { credentialId } }],
+      refetchType: "none",
+    });
+    onCredentialProblem?.();
+  }, [client, credentialId, level.error, onCredentialProblem]);
   const items = level.data?.pages.flatMap((page) => page.items) ?? [];
   return (
     <div className="flex min-w-0 flex-col gap-1">

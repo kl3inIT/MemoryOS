@@ -242,6 +242,7 @@ function GoogleDriveSourceSetup() {
           submitDisabled={submitDisabled}
           creation={creation}
           onBack={() => void navigate({ search: { credentialId } })}
+          onCredentialProblem={() => void credentials.refetch()}
         />
       ) : (
         <GoogleDriveCredentialStep
