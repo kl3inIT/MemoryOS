@@ -44,9 +44,10 @@ export function CitationRegion({
    * How the region is drawn. `fill` marks the whole region, as recorded or because its text holds none of the
    * question (a match by meaning). A searched region whose own text holds the question is a `bar` in its left
    * margin, which shows where the citation being read runs while only its sentences are lit; `pending` takes the
-   * region's place unseen while its text is read, so the reader is still scrolled to it.
+   * region's place unseen while its text is read, so the reader is still scrolled to it; `outline` is a thin edge
+   * without a fill, for a region whose page has text but holds none of the question anywhere.
    */
-  variant?: "fill" | "bar" | "pending";
+  variant?: "fill" | "bar" | "pending" | "outline";
 }) {
   // An id the clip path can be named by: useId's own may hold characters a url() reference does not.
   const clip = `citation-clip-${useId().replace(/[^\w-]/g, "")}`;
@@ -68,6 +69,8 @@ export function CitationRegion({
       >
         {variant === "bar" ? (
           <span className="absolute inset-y-0.5 -left-2 w-0.75 rounded-full bg-pdf-highlight-border" />
+        ) : variant === "outline" ? (
+          <span className="absolute inset-0 rounded-sm ring-1 ring-pdf-highlight-border" />
         ) : null}
       </span>
     );

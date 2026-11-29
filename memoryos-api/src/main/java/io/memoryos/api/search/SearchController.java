@@ -6,6 +6,8 @@ import io.memoryos.api.search.contract.DocumentSpreadsheetResponse;
 import io.memoryos.api.search.contract.SearchDocumentResponse;
 import io.memoryos.api.search.contract.SearchPageResponse;
 import io.memoryos.api.search.contract.SearchPassageLinesResponse;
+import io.memoryos.api.search.contract.SearchPassageSentencesRequest;
+import io.memoryos.api.search.contract.SearchPassageSentencesResponse;
 import io.memoryos.retrieval.DocumentOriginalService;
 import io.memoryos.retrieval.SearchRequest;
 import io.memoryos.retrieval.DocumentSearchService;
@@ -80,6 +82,15 @@ class SearchController {
     SearchPassageLinesResponse passageLines(@CurrentActor IdentityContext identity, @PathVariable UUID documentId,
             @PathVariable int ordinal, @RequestParam UUID generation) {
         return SearchPassageLinesResponse.from(service.passageLines(identity.actorId(), documentId, generation, ordinal));
+    }
+
+    @PostMapping("/documents/{documentId}/passages/{ordinal}/sentences")
+    @Operation(operationId = "readSearchPassageSentences",
+            summary = "Read the sentences of one passage of a search result closest in meaning to the question, to mark them in a passage matched by meaning")
+    SearchPassageSentencesResponse passageSentences(@CurrentActor IdentityContext identity, @PathVariable UUID documentId,
+            @PathVariable int ordinal, @RequestBody SearchPassageSentencesRequest request) {
+        return SearchPassageSentencesResponse.from(
+                service.passageSentences(identity.actorId(), documentId, request.generation(), ordinal, request.query()));
     }
 
     @PostMapping

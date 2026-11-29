@@ -20,6 +20,7 @@ import { CitationRegion } from "./citation-region";
 import { HighlightLegend } from "./highlight-legend";
 import { placedInkLines, placedWordSpans } from "./ink-outline";
 import {
+  markPdfPage,
   markPdfRegions,
   placeTextItems,
   type PageText,
@@ -80,7 +81,16 @@ function measureText(text: string, fontFamily: string): number {
  * How a page's cited regions are drawn for a search: filled as recorded when the question was not given or
  * the page has no text in them (a scan), not yet while the page's text is read, and otherwise by its marks.
  */
-type PageMarking = { kind: "fill" } | { kind: "pending" } | { kind: "marked"; marks: PdfMarks };
+/**
+ * How a page's cited regions are drawn: as recorded (`fill`), unseen while the text is read, with the question
+ * marked in their text, or `outline` when neither the regions nor the rest of the page hold any of it although the
+ * page has text, so a thin edge shows where the citation is without painting a passage that may not be it.
+ */
+type PageMarking =
+  | { kind: "fill" }
+  | { kind: "pending" }
+  | { kind: "outline" }
+  | { kind: "marked"; marks: PdfMarks };
 
 /** Hands pdf.js the bytes a `PdfReading` fetched, in the blocks pdf.js asked for. */
 class OriginalTransport extends pdfjs.PDFDataRangeTransport {
@@ -272,9 +282,19 @@ export function PdfView({
           const rect = pdfBoxRect(box, view, renderedWidth);
           return rect ? [rect] : [];
         });
-      const marks =
-        text && markPdfRegions(text, regions, renderedWidth / text.width, terms, measureText);
-      found[pageNumber] = marks ? { kind: "marked", marks } : { kind: "fill" };
+      const scale = text ? renderedWidth / text.width : 1;
+      const marks = text && markPdfRegions(text, regions, scale, terms, measureText);
+      if (marks) {
+        found[pageNumber] = { kind: "marked", marks };
+        continue;
+      }
+      // The regions hold no text of the page: the question is looked for on the whole page before giving up.
+      const page = text && markPdfPage(text, scale, terms, measureText);
+      found[pageNumber] = !page
+        ? { kind: "fill" }
+        : page.marks.length
+          ? { kind: "marked", marks: page }
+          : { kind: "outline" };
     }
     return found;
   }, [searching, terms, boxes, pageViews, pageTexts, renderedWidth]);
@@ -632,11 +652,13 @@ function PageCitations({
   const variant =
     marking.kind === "pending"
       ? "pending"
-      : !marked
-        ? "fill"
-        : marked.marks.length
-          ? "bar"
-          : "fill";
+      : marking.kind === "outline"
+        ? "outline"
+        : !marked
+          ? "fill"
+          : marked.marks.length
+            ? "bar"
+            : "fill";
   const drawn = regions.map((region) => {
     if (!region) return null;
     const { outline, ...placed } = region.rect;

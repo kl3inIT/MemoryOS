@@ -97,7 +97,7 @@ class PaddleOcrVlRoutingTest {
             assertTrue(document.path("financial_checks").isArray());
             // A Source scan is read twice: its layout, then its text lines for Search's reader.
             assertEquals(List.of("", "spotting"), prompts);
-            assertTrue(result.metadata().get("parser_configuration").endsWith(";lines=spotting-v1;linesTimeoutSeconds=600"));
+            assertTrue(result.metadata().get("parser_configuration").endsWith(";lines=spotting-v2;linesTimeoutSeconds=600"));
             verifyNoInteractions(docling);
         }
     }

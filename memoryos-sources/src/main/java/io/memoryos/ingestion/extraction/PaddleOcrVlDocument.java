@@ -77,8 +77,11 @@ final class PaddleOcrVlDocument {
      * up to a pixel, a fraction of a percent at twice the page's points.
      */
     private static final double SAME_PROPORTIONS = 0.01;
-    /** The blocks a located line can belong to: text a viewer marks, not a table's cells or a picture. */
-    private static final Set<Kind> LINED = Set.of(Kind.PARAGRAPH, Kind.HEADING, Kind.LIST_ITEM);
+    /**
+     * The blocks a located line can belong to: text a viewer marks, a table included, whose passages are cited by
+     * the table's box and so are narrowed only by the lines that hold the question. A picture keeps none.
+     */
+    private static final Set<Kind> LINED = Set.of(Kind.PARAGRAPH, Kind.HEADING, Kind.LIST_ITEM, Kind.TABLE);
     /** The most lines kept on one page; a dense A4 statement has about a hundred. */
     static final int MAX_PAGE_LINES = 500;
 
@@ -152,9 +155,9 @@ final class PaddleOcrVlDocument {
     /**
      * The text lines of a spotting answer ({@code prunedResult.spotting_res}: {@code rec_polys}, a quadrilateral of
      * four {@code [x, y]} pixels for each line, and {@code rec_texts}), each kept in the space of the boxes of its
-     * page and given to the smallest text block of that page whose outline, or box, holds the line's centre. A page
-     * whose boxes are not kept keeps no line, and a line in no text block (a running header, a page number, a
-     * table's cell, a picture) is left out. So is a line without text, longer than {@link Line#MAX_TEXT}, with a
+     * page and given to the smallest text or table block of that page whose outline, or box, holds the line's centre.
+     * A page whose boxes are not kept keeps no line, and a line in no such block (a running header, a page number,
+     * a picture) is left out. So is a line without text, longer than {@link Line#MAX_TEXT}, with a
      * corner that is not a number or lies more than a pixel outside the page, or without area; a page keeps at
      * most {@link #MAX_PAGE_LINES}. Nothing here fails the document: the lines only narrow what a viewer marks
      * inside the blocks already read.
