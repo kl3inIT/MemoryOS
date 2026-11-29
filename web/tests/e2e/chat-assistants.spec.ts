@@ -25,27 +25,27 @@ async function sessionIds(page: Page) {
   return sessions.map((session) => session.id);
 }
 
-test("opens an assistant at its latest topic in its own sidebar and returns to the home", async ({
+test("lists no assistants on the home sidebar, opens a topic in its assistant's sidebar and returns home", async ({
   page,
 }) => {
   await page.request.post("/api/chat/test-fixture", { data: { title: "Quy trình mua sắm 2026" } });
   await page.goto("/");
   const sidebar = page.getByRole("complementary");
   const projects = sidebar.getByRole("button", { name: "Dự án", exact: true });
-  const assistants = sidebar.locator("section[aria-labelledby=sidebar-assistants]");
   const recent = sidebar.locator("section[aria-labelledby=sidebar-recent]");
   await expect(recent).toBeVisible();
-  // Projects, then the assistants with MemoryOS first, then the recent topics.
+  // "Hội thoại mới" opens the top block beside Tìm kiếm; Projects, then the recent topics, and no assistants list.
+  await expect(sidebar.getByRole("link", { name: "Hội thoại mới" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await expect(sidebar.locator("section[aria-labelledby=sidebar-assistants]")).toHaveCount(0);
   const top = async (locator: typeof projects) => (await locator.boundingBox())!.y;
-  expect(await top(projects)).toBeLessThan(await top(assistants));
-  expect(await top(assistants)).toBeLessThan(await top(recent));
-  const memoryos = assistants.locator('a[href^="/chat/"], a[href^="/assistants/"]').first();
-  await expect(memoryos).toContainText("MemoryOS");
+  expect(await top(projects)).toBeLessThan(await top(recent));
 
   // The fixture is shared by the specs, so the latest topic is whichever the assistants list names.
   const latest = (await (await page.request.get("/api/chat/assistants")).json())[0].latestTopic;
-  await memoryos.click();
-  await expect(page).toHaveURL(`/chat/${latest.sessionId}`);
+  await page.goto(`/chat/${latest.sessionId}`);
   const back = sidebar.getByRole("button", { name: "Về danh sách trợ lý" });
   await expect(back).toBeVisible();
   const topics = sidebar.getByRole("group", { name: "Chủ đề của MemoryOS", exact: true });
@@ -56,7 +56,7 @@ test("opens an assistant at its latest topic in its own sidebar and returns to t
 
   await back.click();
   await expect(page).toHaveURL(`/chat/${latest.sessionId}`);
-  await expect(assistants).toBeVisible();
+  await expect(recent).toBeVisible();
 });
 
 test("writes a new topic down only with its first question", async ({ page }) => {
@@ -82,7 +82,7 @@ test("writes a new topic down only with its first question", async ({ page }) =>
   expect(await sessionIds(page)).toContain(page.url().split("/").at(-1));
 });
 
-test("keeps a gone assistant's pin and opens its topic without a composer", async ({ page }) => {
+test("opens a gone assistant's topic without a composer", async ({ page }) => {
   const topic = await (
     await page.request.post("/api/chat/test-fixture", { data: { title: "Điều khoản phạt" } })
   ).json();
@@ -121,13 +121,7 @@ test("keeps a gone assistant's pin and opens its topic without a composer", asyn
   await page.route("**/api/chat/sessions?*", async (route) => {
     await route.fulfill({ json: (await (await route.fetch()).json()).map(owned) });
   });
-  await page.goto("/");
-  const row = page
-    .locator("section[aria-labelledby=sidebar-assistants]")
-    .getByRole("link", { name: /Pháp chế hợp đồng/ });
-  await expect(row).toContainText("Không còn dùng được");
-  await row.click();
-  await expect(page).toHaveURL(`/chat/${topic.id}`);
+  await page.goto(`/chat/${topic.id}`);
   await expect(page.getByRole("complementary").getByText("Không còn dùng được")).toBeVisible();
   await expect(page.getByRole("textbox", { name: "Câu hỏi", exact: true })).toHaveCount(0);
 });
@@ -141,7 +135,7 @@ test("a new topic with an assistant the person cannot use says so and leads back
   await expect(main.getByText("Trợ lý không còn dùng được.")).toBeVisible();
   await expect(page.getByRole("textbox", { name: "Câu hỏi", exact: true })).toHaveCount(0);
   await expect(
-    page.getByRole("complementary").locator("section[aria-labelledby=sidebar-assistants]"),
+    page.getByRole("complementary").locator("section[aria-labelledby=sidebar-recent]"),
   ).toBeVisible();
   await main.getByRole("link", { name: "Về danh sách trợ lý" }).click();
   await expect(page).toHaveURL(/\/agents$/);
@@ -164,20 +158,20 @@ test("filters the history by assistant", async ({ page }) => {
 test("folds a sidebar section from its heading and keeps it folded after a reload", async ({
   page,
 }) => {
+  await page.request.post("/api/chat/test-fixture", { data: { title: "Lịch họp quý" } });
   await page.goto("/");
   const sidebar = page.getByRole("complementary");
-  const assistants = sidebar.locator("section[aria-labelledby=sidebar-assistants]");
-  const memoryos = assistants.locator('a[href^="/chat/"], a[href^="/assistants/"]').first();
-  const heading = sidebar.getByRole("button", { name: "Trợ lý", exact: true });
-  await expect(memoryos).toBeVisible();
+  const recent = sidebar.getByRole("group", { name: "Gần đây", exact: true });
+  const heading = sidebar.getByRole("button", { name: "Gần đây", exact: true });
+  await expect(recent).toBeVisible();
 
   await heading.click();
   await expect(heading).toHaveAttribute("aria-expanded", "false");
-  await expect(memoryos).toBeHidden();
+  await expect(recent).toBeHidden();
   await page.reload();
   await expect(heading).toHaveAttribute("aria-expanded", "false");
-  await expect(memoryos).toBeHidden();
+  await expect(recent).toBeHidden();
 
   await heading.click();
-  await expect(memoryos).toBeVisible();
+  await expect(recent).toBeVisible();
 });

@@ -2,7 +2,7 @@ import { useAppTranslation } from "@/i18n/use-app-translation";
 import { useAuiState } from "@assistant-ui/react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useMatch, useParams, useRouterState } from "@tanstack/react-router";
-import { ChevronLeft, FileSearch, Folder, FolderOpen, Info, SquarePen } from "lucide-react";
+import { ChevronLeft, FileSearch, Folder, FolderOpen, Info, Plus, SquarePen } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
@@ -24,10 +24,8 @@ import { sessionFromThread } from "@/features/chat/runtime/chat-thread-list-adap
 import { ChatHistorySearch } from "./chat-history-search";
 import { ChatProjectsSection } from "./chat-projects-section";
 import { ChatSessionRow } from "./chat-session-row";
-import { AssistantsSection } from "./chat-assistants-section";
 import { SidebarSection } from "./sidebar-section";
 import {
-  assistantLink,
   useAssistantFaces,
   useSidebarAssistants,
   useThreadGroupLabel,
@@ -40,7 +38,7 @@ const SIDEBAR_TOPICS = 20;
 const RECENT_TOPICS = 8;
 
 /**
- * The application sidebar. Its home lists the tools, Projects, the person's assistants and their recent topics; an
+ * The application sidebar. Its home lists "Hội thoại mới" and the tools, Projects and the recent topics; an
  * open topic of an assistant, or a new one, turns it into that assistant's sidebar, as LobeHub's agent sidebar
  * replaces its home (`features/NavPanel`). Back returns to the home without leaving the page.
  */
@@ -91,14 +89,7 @@ function Navigation({
         onNavigate={onNavigate}
       />
     );
-  return (
-    <HomeSidebar
-      collapsed={collapsed}
-      openAssistant={assistantId}
-      onNavigate={onNavigate}
-      meetingsTab={meetingsTab}
-    />
-  );
+  return <HomeSidebar collapsed={collapsed} onNavigate={onNavigate} meetingsTab={meetingsTab} />;
 }
 
 /**
@@ -132,18 +123,20 @@ function useOpenAssistant(listed?: string) {
   return listed || undefined;
 }
 
-function HomeSidebar({
-  collapsed,
-  openAssistant,
-  onNavigate,
-  meetingsTab,
-}: NavigationProps & { openAssistant?: string }) {
+function HomeSidebar({ collapsed, onNavigate, meetingsTab }: NavigationProps) {
   const ui = useAppTranslation();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const threads = useOptionalChatThreads();
   return (
     <div className="flex h-full min-h-0 flex-col gap-1">
       <SidebarMenu>
+        <SidebarLink
+          to="/"
+          label={ui("Hội thoại mới")}
+          icon={<Plus />}
+          selected={pathname === "/"}
+          onNavigate={onNavigate}
+        />
         <ChatHistorySearch onNavigate={onNavigate} />
         <SidebarLink
           to="/search"
@@ -161,42 +154,23 @@ function HomeSidebar({
           onNavigate={onNavigate}
         />
         {collapsed ? (
-          <>
-            <SidebarLink
-              to="/projects"
-              label={ui("Dự án")}
-              icon={<Folder />}
-              selected={pathname.startsWith("/projects")}
-              onNavigate={onNavigate}
-            />
-            <RailAssistants onNavigate={onNavigate} />
-          </>
+          <SidebarLink
+            to="/projects"
+            label={ui("Dự án")}
+            icon={<Folder />}
+            selected={pathname.startsWith("/projects")}
+            onNavigate={onNavigate}
+          />
         ) : null}
       </SidebarMenu>
       {collapsed ? null : (
         <div className="min-h-0 flex-1 overflow-y-auto pt-3">
           <ChatProjectsSection onNavigate={onNavigate} />
-          <AssistantsSection openAssistant={openAssistant} onNavigate={onNavigate} />
           {threads && <RecentTopics onNavigate={onNavigate} />}
         </div>
       )}
     </div>
   );
-}
-
-/** The assistants as faces on the folded rail; each opens its latest topic. */
-function RailAssistants({ onNavigate }: { onNavigate?: () => void }) {
-  const assistants = useSidebarAssistants();
-  return (assistants.data ?? []).map((assistant) => (
-    <SidebarMenuItem key={assistant.id}>
-      <SidebarMenuButton asChild tooltip={assistant.name}>
-        <Link {...assistantLink(assistant)} onClick={onNavigate}>
-          <AgentAvatar agent={assistant} size="sm" className="-m-1" />
-          <span>{assistant.name}</span>
-        </Link>
-      </SidebarMenuButton>
-    </SidebarMenuItem>
-  ));
 }
 
 /**

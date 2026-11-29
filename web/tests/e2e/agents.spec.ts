@@ -870,29 +870,10 @@ test("manages prompt shortcuts inline and inserts them from /", async ({ page })
   );
 });
 
-test("reorders and unpins sidebar agents and features agents from administration", async ({
-  page,
-}) => {
+test("features agents and creates labels from administration", async ({ page }) => {
   const pinned = sampleAgents().map((item) => ({ ...item, pinned: true }));
   const state = await mockAgents(page, ["AGENTS_CREATE", "AGENTS_MANAGE"], pinned);
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto("/agents");
-  const pins = page.locator("section[aria-labelledby=sidebar-assistants]");
-  await expect(pins.getByRole("button", { name: /^Kéo để sắp xếp/ })).toHaveCount(3);
-
-  const handle = pins.getByRole("button", { name: "Kéo để sắp xếp OKR/KPI hằng tháng" });
-  await handle.focus();
-  await page.keyboard.press("Space");
-  await page.waitForTimeout(150);
-  await page.keyboard.press("ArrowDown");
-  await page.waitForTimeout(300);
-  await page.keyboard.press("Space");
-  await expect.poll(() => state.pins).toEqual([finance, kpi, hr]);
-
-  await pins.getByRole("link", { name: /Báo cáo tài chính/ }).hover();
-  await pins.getByRole("button", { name: "Bỏ ghim Báo cáo tài chính" }).click();
-  await expect.poll(() => state.pins).toEqual([kpi, hr]);
-
   await page.goto("/admin/agents");
   const row = page.getByRole("listitem").filter({ hasText: "Chính sách nhân sự" });
   await row.hover();
