@@ -2220,8 +2220,8 @@ Object.assign(vietnameseUi, {
   "Khớp vài từ": "Matches some words",
   "Chỉ có một số từ của câu tìm.": "Holds only some words of your question.",
   "Vùng liên quan": "Related text",
-  "Nên đọc vùng này, kể cả khi chỉ giống về nghĩa.":
-    "Worth reading, even when it only shares the meaning.",
+  "Câu chứa từ bạn tìm; khi đoạn không trùng chữ nào, câu gần nghĩa nhất hoặc cả đoạn.":
+    "The sentence holding your words; when the passage shares none, its closest sentence in meaning or the whole passage.",
   "Đoạn được trích dẫn": "Cited passage",
   "Đoạn mà câu trả lời dẫn tới.": "The passage the answer points to.",
   "Đoạn đang xem": "Passage you are reading",
@@ -2232,7 +2232,7 @@ Object.assign(vietnameseUi, {
   "Cách đọc kết quả": "How to read the results",
   "Tài liệu có nguyên câu bạn tìm.": "The document holds your whole question.",
   "Chỉ có một số từ, được gạch chân.": "Only some words appear, underlined.",
-  "Không trùng chữ nhưng cùng ý, nên không tô.":
-    "No shared words but the same meaning, so nothing is marked.",
+  "Không trùng chữ nhưng cùng ý; khi mở tài liệu, câu gần nghĩa nhất được tô nhạt.":
+    "No shared words but the same meaning; the opened document lightly marks the closest sentence.",
   "Kết quả chỉ gồm tài liệu bạn được phép xem.": "Results include only documents you may read.",
 });
