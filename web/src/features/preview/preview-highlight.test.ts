@@ -102,7 +102,46 @@ describe("locatePassage", () => {
     });
   });
 
-  it("does not read a passage as table cells when a line has no label or its values are too short", () => {
+  it("finds a table's rows merged with the prose around them", () => {
+    // Adjacent passages merged, abridged from the committed Word fixture.
+    const raw =
+      "Chuyến công tác dưới nửa ngày được phụ cấp một nửa mức lưu trú.\n" +
+      "Khoản chi Mức tối đa Chứng từ\n" +
+      "Vé máy bay Hạng phổ thông Thẻ lên máy bay\n" +
+      "Đi lại nội thành 300.000 đồng/ngày Hóa đơn taxi\n" +
+      "3. Thanh toán\nHồ sơ thanh toán nộp cho phòng Kế toán.";
+    expect(
+      highlighted(
+        raw,
+        "Khoản chi: Đi lại nội thành\nMức tối đa: 300.000 đồng/ngày\nChứng từ: Hóa đơn taxi\n3. Thanh toán",
+      ),
+    ).toEqual({
+      confidence: "exact",
+      text: "Đi lại nội thành 300.000 đồng/ngày Hóa đơn taxi\n3. Thanh toán",
+    });
+    // The header row stands between the prose and the first row, so the ends are what is found.
+    const found = highlighted(
+      raw,
+      "Chuyến công tác dưới nửa ngày được phụ cấp một nửa mức lưu trú.\n" +
+        "Khoản chi: Vé máy bay\nMức tối đa: Hạng phổ thông\nChứng từ: Thẻ lên máy bay\n" +
+        "Khoản chi: Đi lại nội thành\nMức tối đa: 300.000 đồng/ngày\nChứng từ: Hóa đơn taxi",
+    );
+    expect(found.confidence).toBe("approximate");
+    expect(found.text?.startsWith("Chuyến công tác")).toBe(true);
+    expect(found.text?.endsWith("Hóa đơn taxi")).toBe(true);
+  });
+
+  it("keeps a labelled line the document holds, which is prose and not a cell", () => {
+    const raw = "Địa điểm: Hà Nội\nVé máy bay Hạng phổ thông Thẻ lên máy bay";
+    expect(
+      highlighted(
+        raw,
+        "Địa điểm: Hà Nội\nKhoản chi: Vé máy bay\nMức tối đa: Hạng phổ thông\nChứng từ: Thẻ lên máy bay",
+      ),
+    ).toEqual({ confidence: "exact", text: raw });
+  });
+
+  it("does not read a passage as table cells when no line is labelled or its values are too short", () => {
     const raw = "Mã số 25 VI.8 Doanh thu thuần 1.234.567";
     expect(highlighted(raw, "Mã số: 25")).toEqual({ confidence: "none" });
     expect(highlighted(raw, "Mã số: 25\nDoanh thu thuần 1.234.567 tăng")).toEqual({

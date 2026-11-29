@@ -89,9 +89,9 @@ export function normalizeForMatch(raw: string): NormalizedText {
 
 /**
  * Where `passage` sits in `document`, as offsets into the source `document` was normalized from, or `none`
- * when it cannot be placed with confidence. A table passage the chunker wrote as labelled cells, which the
- * original shows as the bare cell values under a header row, is looked for by its cells' values when its own
- * text is not found.
+ * when it cannot be placed with confidence. Table rows the chunker wrote as labelled cells, which the original
+ * shows as the bare cell values under a header row, are looked for by their cells' values when the passage's own
+ * text is not found, alone or merged with the prose around them.
  */
 export function locatePassage(
   document: NormalizedText,
@@ -100,28 +100,34 @@ export function locatePassage(
 ): CitationLocation {
   const found = locateText(document, passage, section);
   if (found.confidence !== "none") return found;
-  const cells = tableCells(passage);
+  const cells = tableCells(document, passage);
   return cells === undefined ? found : locateText(document, cells, section);
 }
 
 /**
- * A table passage read as its original renders it: the values of its cells in order, without the `Row:` line and
- * the column labels the chunker writes before each value ([StructuredDocumentChunker]), since the original shows a
- * header once above its rows (and nothing for a `Column N`). `undefined` unless every line of the passage is a
- * labelled cell or a row header, and the values hold enough words to identify one place in a document.
+ * A passage holding table rows, read as its original renders it: the values of their cells in order, without the
+ * `Row:` line and the column labels the chunker writes before each value ([StructuredDocumentChunker]), since the
+ * original shows a header once above its rows (and nothing for a `Column N`). The other lines of a passage merged
+ * from rows and the prose around them are kept, and so is a labelled line the document holds as it is written, which
+ * is prose. `undefined` when nothing is left out, or what is left is too short to identify one place in a document.
  */
-function tableCells(passage: string): string | undefined {
-  const values: string[] = [];
+function tableCells(document: NormalizedText, passage: string): string | undefined {
+  const kept: string[] = [];
+  let cells = false;
   for (const raw of passage.split("\n")) {
     const line = raw.trim();
-    if (!line || ROW_HEADER_LINE.test(line)) continue;
-    const cell = LABELLED_CELL.exec(line);
-    if (!cell?.[1]) return undefined;
-    values.push(cell[1]);
+    if (!line) continue;
+    const cell = LABELLED_CELL.exec(line)?.[1];
+    if (!cell || document.text.includes(normalizeForMatch(line).text)) {
+      kept.push(line);
+      continue;
+    }
+    cells = true;
+    if (!ROW_HEADER_LINE.test(line)) kept.push(cell);
   }
-  const joined = values.join("\n");
+  const joined = kept.join("\n");
   const words = normalizeForMatch(joined).text.split(" ").filter(Boolean);
-  return words.length >= MIN_ANCHOR_WORDS ? joined : undefined;
+  return cells && words.length >= MIN_ANCHOR_WORDS ? joined : undefined;
 }
 
 function locateText(
