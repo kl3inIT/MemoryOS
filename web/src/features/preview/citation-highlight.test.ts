@@ -32,6 +32,25 @@ describe("placeCitations", () => {
     );
   });
 
+  it("places a Word table's row passage, written as labelled cells, on the row's cells", () => {
+    // docx-preview renders each cell as a paragraph in a table cell.
+    const cell = (text: string) => `<td><p><span>${text}</span></p></td>`;
+    const container = render(
+      `<table><tr>${["CHỈ TIÊU", "Mã số", "Năm nay"].map(cell).join("")}</tr>` +
+        `<tr>${["7. Chi phí tài chính", "22", "1.020.000"].map(cell).join("")}</tr>` +
+        `<tr>${["8. Chi phí bán hàng", "25", "1.234.567"].map(cell).join("")}</tr></table>`,
+    );
+    const [placed] = placeCitations(
+      container,
+      ["CHỈ TIÊU: 8. Chi phí bán hàng\nMã số: 25\nNăm nay: 1.234.567"],
+      [],
+      { phrase: "chi phí bán hàng", words: ["chi", "phí", "bán", "hàng"] },
+    );
+    expect(placed?.confidence).toBe("exact");
+    expect(placed?.range?.toString()).toBe("8. Chi phí bán hàng251.234.567");
+    expect(placed?.marks?.map((mark) => mark.range.toString())).toEqual(["Chi phí bán hàng"]);
+  });
+
   it("places a passage that stops inside a styled run", () => {
     const container = render("<p>Doanh thu <strong>412 tỷ</strong> đồng, tăng 6,2%.</p>");
     const [placed] = placeCitations(container, ["Doanh thu 412 tỷ"]);

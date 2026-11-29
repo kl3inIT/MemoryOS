@@ -62,6 +62,54 @@ describe("locatePassage", () => {
     });
   });
 
+  it("finds a table row the chunker wrote as labelled cells by its cells' values", () => {
+    // An income statement as a Word table renders it: the header once, then each row's values.
+    const raw =
+      "CHỈ TIÊU Mã số Thuyết minh Năm nay Năm trước\n" +
+      "7. Chi phí tài chính 22 VI.7 1.020.000 980.000\n" +
+      "8. Chi phí bán hàng 25 VI.8 1.234.567 1.111.111\n" +
+      "9. Chi phí quản lý doanh nghiệp 26 VI.9 2.000.000 1.800.000";
+    const passage = [
+      "CHỈ TIÊU: 8. Chi phí bán hàng",
+      "Mã số: 25",
+      "Thuyết minh: VI.8",
+      "Năm nay: 1.234.567",
+      "Năm trước: 1.111.111",
+    ].join("\n");
+    expect(highlighted(raw, passage)).toEqual({
+      confidence: "exact",
+      text: "8. Chi phí bán hàng 25 VI.8 1.234.567 1.111.111",
+    });
+    // A row header line repeats a cell, and a column without a header cell reads `Column N`; neither is rendered.
+    const unlabelled = [
+      "Row: 8. Chi phí bán hàng",
+      "Column 1: 8. Chi phí bán hàng",
+      "Column 2: 25",
+      "Column 3: VI.8",
+      "",
+      "Row: 9. Chi phí quản lý doanh nghiệp",
+      "Column 1: 9. Chi phí quản lý doanh nghiệp",
+      "Column 2: 26",
+    ].join("\n");
+    expect(
+      highlighted(
+        "8. Chi phí bán hàng 25 VI.8\n9. Chi phí quản lý doanh nghiệp 26 VI.9",
+        unlabelled,
+      ),
+    ).toEqual({
+      confidence: "exact",
+      text: "8. Chi phí bán hàng 25 VI.8\n9. Chi phí quản lý doanh nghiệp 26",
+    });
+  });
+
+  it("does not read a passage as table cells when a line has no label or its values are too short", () => {
+    const raw = "Mã số 25 VI.8 Doanh thu thuần 1.234.567";
+    expect(highlighted(raw, "Mã số: 25")).toEqual({ confidence: "none" });
+    expect(highlighted(raw, "Mã số: 25\nDoanh thu thuần 1.234.567 tăng")).toEqual({
+      confidence: "none",
+    });
+  });
+
   it("anchors on the ends when the rendered text carries words the extraction dropped", () => {
     const raw =
       "Doanh thu hợp nhất quý 3 năm 2026 của công ty mẹ và các công ty con đạt 412 tỷ đồng, " +

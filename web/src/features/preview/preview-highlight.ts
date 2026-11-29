@@ -37,6 +37,12 @@ const HEADING_SEPARATOR = " > ";
 /** How far an anchored span may differ in length from the passage before it is not the passage. */
 const LENGTH_TOLERANCE = 0.4;
 
+/** The line the chunker writes for a table row's header cells, which it writes again as labelled cells. */
+const ROW_HEADER_LINE = /^Row: /;
+
+/** A line the chunker writes for a table cell: its column's header (or `Column N`), a colon, then the cell's value. */
+const LABELLED_CELL = /^[^:\n]{1,200}: (.+)$/;
+
 /**
  * Case-folded, NFC-composed text with runs of whitespace collapsed to one space and layout characters
  * dropped, so the extraction's text and the renderer's text can be compared directly.
@@ -83,12 +89,45 @@ export function normalizeForMatch(raw: string): NormalizedText {
 
 /**
  * Where `passage` sits in `document`, as offsets into the source `document` was normalized from, or `none`
- * when it cannot be placed with confidence.
+ * when it cannot be placed with confidence. A table passage the chunker wrote as labelled cells, which the
+ * original shows as the bare cell values under a header row, is looked for by its cells' values when its own
+ * text is not found.
  */
 export function locatePassage(
   document: NormalizedText,
   passage: string,
   section?: string,
+): CitationLocation {
+  const found = locateText(document, passage, section);
+  if (found.confidence !== "none") return found;
+  const cells = tableCells(passage);
+  return cells === undefined ? found : locateText(document, cells, section);
+}
+
+/**
+ * A table passage read as its original renders it: the values of its cells in order, without the `Row:` line and
+ * the column labels the chunker writes before each value ([StructuredDocumentChunker]), since the original shows a
+ * header once above its rows (and nothing for a `Column N`). `undefined` unless every line of the passage is a
+ * labelled cell or a row header, and the values hold enough words to identify one place in a document.
+ */
+function tableCells(passage: string): string | undefined {
+  const values: string[] = [];
+  for (const raw of passage.split("\n")) {
+    const line = raw.trim();
+    if (!line || ROW_HEADER_LINE.test(line)) continue;
+    const cell = LABELLED_CELL.exec(line);
+    if (!cell?.[1]) return undefined;
+    values.push(cell[1]);
+  }
+  const joined = values.join("\n");
+  const words = normalizeForMatch(joined).text.split(" ").filter(Boolean);
+  return words.length >= MIN_ANCHOR_WORDS ? joined : undefined;
+}
+
+function locateText(
+  document: NormalizedText,
+  passage: string,
+  section: string | undefined,
 ): CitationLocation {
   const needle = normalizeForMatch(passage).text;
   if (!needle || !document.text) return NOT_FOUND;
