@@ -21,6 +21,7 @@ import { useManualRefresh } from "@/lib/use-manual-refresh";
 import { FileTypeIcon } from "@/features/sources/shared/file-type-icon";
 import { sourceMutationError, sourceStatusMessage } from "@/features/sources/shared/source-errors";
 import { SourceSectionIcon } from "@/features/sources/shared/source-section-icon";
+import { SourceReindexAllAction } from "./source-reindex-all-action";
 import { cursorTablePaging } from "@/components/data-table/use-cursor-paging";
 import { HistoryTime, ItemStatus } from "@/features/sources/history/source-history-presentation";
 import { SourceFileActions } from "./source-file-actions";
@@ -164,6 +165,7 @@ export function SourceFilesPanel({
   working,
   onReindex,
   onRemove,
+  onReindexAllRequested,
 }: {
   source: SourceSummary;
   files: SourceFiles;
@@ -173,6 +175,8 @@ export function SourceFilesPanel({
   working: (itemId: string) => boolean;
   onReindex?: (item: SourceItem) => void;
   onRemove?: (item: SourceItem) => Promise<void>;
+  /** Offers reindexing every file; runs once such a request is accepted. */
+  onReindexAllRequested?: () => void;
 }) {
   const ui = useAppTranslation();
   const { items, paging } = files;
@@ -218,6 +222,14 @@ export function SourceFilesPanel({
           <CardAction>
             <div className="flex items-center gap-2">
               {source.pendingWork ? <LoadingLabel label={ui("Work pending")} /> : null}
+              {onReindexAllRequested && (items.data?.totalItems ?? 0) > 0 ? (
+                <SourceReindexAllAction
+                  sourceId={source.id}
+                  sourceName={source.name}
+                  disabled={disabled || items.isError}
+                  onRequested={onReindexAllRequested}
+                />
+              ) : null}
               <Button
                 prominence="tertiary"
                 pending={filesRefresh.pending}

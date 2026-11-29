@@ -45,6 +45,7 @@ export function SourceDetailSections({
       working={itemActions.working}
       onReindex={permissions.reindex ? (item) => void itemActions.reindex(item) : undefined}
       onRemove={permissions.removeItems ? itemActions.remove : undefined}
+      onReindexAllRequested={permissions.reindex ? () => void detail.refresh() : undefined}
     />
   );
   const settings = (

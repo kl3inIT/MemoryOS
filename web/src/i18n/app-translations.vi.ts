@@ -2893,4 +2893,17 @@ Object.assign(englishUi, {
   "This folder is empty.": "Thư mục này trống.",
   "Load more drives": "Tải thêm ổ",
   "Choose {{name}}": "Chọn {{name}}",
+  "{{queued}} files queued for reindexing. {{skipped}} skipped. {{alreadyQueued}} already in progress.":
+    "Đã xếp {{queued}} tệp để lập chỉ mục lại. Bỏ qua {{skipped}} tệp. {{alreadyQueued}} tệp đang được xử lý.",
+  "{{queued}} files queued for reindexing. {{skipped}} skipped.":
+    "Đã xếp {{queued}} tệp để lập chỉ mục lại. Bỏ qua {{skipped}} tệp.",
+  "{{queued}} files queued for reindexing. {{alreadyQueued}} already in progress.":
+    "Đã xếp {{queued}} tệp để lập chỉ mục lại. {{alreadyQueued}} tệp đang được xử lý.",
+  "{{queued}} files queued for reindexing.": "Đã xếp {{queued}} tệp để lập chỉ mục lại.",
+  "Reindex all": "Lập chỉ mục lại tất cả",
+  "Reindex all files?": "Lập chỉ mục lại tất cả tệp?",
+  "Every file in {{source}} is indexed again from its stored content. Search keeps using the current index until each file is ready.":
+    "Mọi tệp trong {{source}} sẽ được lập chỉ mục lại từ nội dung đã lưu. Tìm kiếm vẫn dùng chỉ mục hiện tại cho tới khi từng tệp xong.",
+  "Requesting reindex": "Đang yêu cầu lập chỉ mục lại",
+  "Reindexed every file of a source": "Đã lập chỉ mục lại mọi tệp của nguồn dữ liệu",
 });
