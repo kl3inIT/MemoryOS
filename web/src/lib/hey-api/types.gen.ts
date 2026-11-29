@@ -1896,6 +1896,10 @@ export type Section = {
     matchingOrdinal: number;
     score: number;
     content: string;
+    /**
+     * The matching chunk alone, header included
+     */
+    matchingContent: string;
     provenance: Array<ChunkProvenance>;
 };
 
