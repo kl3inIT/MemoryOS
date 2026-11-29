@@ -1651,6 +1651,12 @@ export const zSourceSummary = z.object({
     permissions: zSourcePermissions
 });
 
+export const zSourceReindexResponse = z.object({
+    queued: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+    alreadyQueued: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+    skipped: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })
+});
+
 export const zRenameSourceRequest = z.object({
     name: z.string().min(0).max(120)
 });
@@ -7422,6 +7428,15 @@ export const zListSourceIndexAttemptsQuery = z.object({
  * OK
  */
 export const zListSourceIndexAttemptsResponse = zSourceOperationPage;
+
+export const zReindexSourcePath = z.object({
+    sourceId: z.uuid()
+});
+
+/**
+ * Accepted
+ */
+export const zReindexSourceResponse = zSourceReindexResponse;
 
 export const zGetGoogleDriveConfigurationPath = z.object({
     sourceId: z.uuid()

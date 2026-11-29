@@ -1760,6 +1760,21 @@ export type SourceSummary = {
     permissions: SourcePermissions;
 };
 
+export type SourceReindexResponse = {
+    /**
+     * Files queued for indexing again.
+     */
+    queued: number;
+    /**
+     * Files whose current version already had queued or running indexing.
+     */
+    alreadyQueued: number;
+    /**
+     * Files the per-file reindex would refuse: out of scope, excluded or read under another credential revision.
+     */
+    skipped: number;
+};
+
 export type RenameSourceRequest = {
     name: string;
 };
@@ -16055,6 +16070,24 @@ export type ListSourceIndexAttemptsResponses = {
 };
 
 export type ListSourceIndexAttemptsResponse = ListSourceIndexAttemptsResponses[keyof ListSourceIndexAttemptsResponses];
+
+export type ReindexSourceData = {
+    body?: never;
+    path: {
+        sourceId: string;
+    };
+    query?: never;
+    url: '/api/sources/{sourceId}/index-attempts';
+};
+
+export type ReindexSourceResponses = {
+    /**
+     * Accepted
+     */
+    202: SourceReindexResponse;
+};
+
+export type ReindexSourceResponse = ReindexSourceResponses[keyof ReindexSourceResponses];
 
 export type GetGoogleDriveConfigurationData = {
     body?: never;

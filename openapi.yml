@@ -16467,6 +16467,36 @@ paths:
       security:
       - bearerAuth: []
       - browserSession: []
+    post:
+      tags:
+      - Sources
+      summary: Reindex every current file of one source from stored content
+      operationId: reindexSource
+      parameters:
+      - name: X-MemoryOS-CSRF
+        in: header
+        description: Same-origin non-simple request guard for browser-session mutations.
+        required: true
+        schema:
+          type: string
+          enum:
+          - "1"
+      - name: sourceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "202":
+          description: Accepted
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/SourceReindexResponse"
+      security:
+      - bearerAuth: []
+      - browserSession: []
   /api/sources/{sourceId}/google-drive:
     get:
       tags:
@@ -27288,6 +27318,26 @@ components:
       - permissions
       - status
       - type
+    SourceReindexResponse:
+      type: object
+      additionalProperties: false
+      properties:
+        queued:
+          type: integer
+          format: int32
+          description: Files queued for indexing again.
+        alreadyQueued:
+          type: integer
+          format: int32
+          description: Files whose current version already had queued or running indexing.
+        skipped:
+          type: integer
+          format: int32
+          description: "Files the per-file reindex would refuse: out of scope, excluded or read under another credential revision."
+      required:
+      - alreadyQueued
+      - queued
+      - skipped
     RenameSourceRequest:
       type: object
       additionalProperties: false
