@@ -183,12 +183,19 @@ function fold(text: string): string {
  * starts and ends at a word boundary. The comparison is the passage locator's (capitals, combining marks, soft
  * hyphens and line breaks do not hide a word), and a question typed without any diacritic is compared with the
  * text's diacritics removed, as the index's folded analyzer matched it. `within` limits the search to a span of
- * the source, such as a located passage.
+ * the source, such as a located passage. A text whose own diacritics cannot be trusted, such as the OCR's reading
+ * of a scanned line, which may drop or misread them, is compared without diacritics whatever the question's
+ * (`foldAccents`); a text layer or a rendered Word file keeps the strict comparison.
  */
-export function markQuery(document: NormalizedText, terms: QueryTerms, within?: Span): QueryMark[] {
+export function markQuery(
+  document: NormalizedText,
+  terms: QueryTerms,
+  within?: Span,
+  { foldAccents = false }: { foldAccents?: boolean } = {},
+): QueryMark[] {
   const phrase = normalizeForMatch(terms.phrase).text;
   if (!phrase || !document.text) return [];
-  const loose = fold(phrase) === phrase;
+  const loose = foldAccents || fold(phrase) === phrase;
   const prepare = (value: string) => {
     const normalized = normalizeForMatch(value).text;
     return loose ? fold(normalized) : normalized;

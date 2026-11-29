@@ -65,6 +65,25 @@ describe("lineMarks", () => {
     expect([...lineMarks(lines, terms("nghi om"))].map(([index]) => index)).toEqual([3]);
   });
 
+  it("marks a question typed with diacritics in lines the OCR read without them", () => {
+    // A scanned balance sheet whose OCR dropped every diacritic, as a staging scan was read.
+    const scanned = [
+      line("Cac khoan no phai tra", 110),
+      line("Phai tra nguoi ban ngan han 311", 160),
+      line("Nguoi mua tra tien truoc ngan han 312", 210),
+    ];
+    expect([...lineMarks(scanned, terms("phải trả người bán"))]).toEqual([
+      [1, [{ start: 0, end: 18, whole: true }]],
+    ]);
+    // A word the OCR read with another accent still marks it: "bán" in "ban", "nợ" in "no".
+    expect([...lineMarks(scanned, terms("bán"))]).toEqual([
+      [1, [{ start: 15, end: 18, whole: true }]],
+    ]);
+    expect([...lineMarks(scanned, terms("khoản nợ"))]).toEqual([
+      [0, [{ start: 4, end: 12, whole: true }]],
+    ]);
+  });
+
   it("marks nothing without a question or a line", () => {
     expect(lineMarks(lines, undefined).size).toBe(0);
     expect(lineMarks(lines, terms("  ")).size).toBe(0);

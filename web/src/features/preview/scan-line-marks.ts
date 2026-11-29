@@ -55,7 +55,9 @@ export type NarrowedRegion = {
 /**
  * Where the question lies in each line, by line index: offsets into the line's text, under its phrase wherever it
  * occurs, or under its words when the phrase occurs nowhere, with the passage marker's own comparison. The lines
- * are read as one text in their order, so a phrase broken across two lines marks its part in each.
+ * are read as one text in their order, so a phrase broken across two lines marks its part in each. A line's text
+ * is the OCR's reading, which may drop or misread a word's diacritics ("nguoi ban" for "người bán"), so it is
+ * compared without diacritics whatever the question's, as `passageRows` compares it.
  */
 export function lineMarks(
   lines: readonly ScanLine[],
@@ -70,7 +72,9 @@ export function lineMarks(
     starts.push(joined.length);
     joined += line.text;
   }
-  for (const { start, end, whole } of markQuery(normalizeForMatch(joined), terms)) {
+  for (const { start, end, whole } of markQuery(normalizeForMatch(joined), terms, undefined, {
+    foldAccents: true,
+  })) {
     for (let index = 0; index < lines.length; index += 1) {
       const from = starts[index]!;
       const to = from + lines[index]!.text.length;
