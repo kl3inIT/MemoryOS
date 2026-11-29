@@ -42,7 +42,7 @@ The [connector spec](../../../specs/connector.md#browser-product-model) currentl
 
 ### Server: browse one level of a credential's Drive
 
-`GET /api/credentials/google-drive/{credentialId}/browse` reads one page of one level. The parameters are `parentId` (optional), `cursor` (optional) and `size` (default 50, maximum 100).
+`GET /api/credentials/google-drive/{credentialId}/browse` reads one page of one level. The parameters are `parentId` (optional) and `cursor` (optional). A page is one provider page; there is no `size` parameter, since Drive is read in one call whatever the page size (builder's call during Task 2).
 
 - **Without `parentId` (top level):**
   - The first entry is **My Drive**, which is the account's real root ID, resolved through `metadata("root")`.
@@ -54,7 +54,7 @@ The [connector spec](../../../specs/connector.md#browser-product-model) currentl
 - **With `parentId`:**
   - Returns the children of that folder or Shared drive, through the existing `GoogleDriveGateway.Session.listFiles`. It already sets `supportsAllDrives` and `includeItemsFromAllDrives`, and it already serves explicit folders inside Shared drives during synchronization.
   - The parent's metadata is read first: a trashed or non-folder parent is `404`.
-  - A Shared drive's top level (its metadata has `id == driveId`) is listed by a new gateway method with `corpora=drive` and `driveId`, the form Google documents for a drive's contents. Synchronization has never listed that level, since whole drives are refused as roots. It should still be observed against a real Workspace account with a Shared drive.
+  - A Shared drive's top level (its metadata has `id == driveId`) is listed by the new gateway method `Session.listDriveRoot` with `corpora=drive` and `driveId`, the form Google documents for a drive's contents. Synchronization has never listed that level, since whole drives are refused as roots. It should still be observed against a real Workspace account with a Shared drive.
   - The order is folders first, then files, each by name, as `listFiles` already orders them.
   - Trashed items and shortcuts are dropped.
 - **Each item carries:**
