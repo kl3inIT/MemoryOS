@@ -95,6 +95,54 @@ test("opens the project of the conversation a page address names", async ({ page
   await page.request.delete(`/api/chat/projects/${id}?revision=0`);
 });
 
+test("keeps a project open when one of its conversations opens after an assistant's sidebar, a reload and the rail", async ({
+  page,
+}) => {
+  const id = await createProject(page, "Kept open project");
+  const conversation = await (
+    await page.request.post(`/api/chat/projects/${id}/sessions`, {
+      data: { title: "Kept open conversation" },
+    })
+  ).json();
+  const topic = await (
+    await page.request.post("/api/chat/sessions", { data: { title: "Assistant topic" } })
+  ).json();
+  // An assistant's conversation shows its sidebar; Back returns to the home sidebar on the same page.
+  await page.goto(`/chat/${topic.id}`);
+  await page.getByRole("button", { name: "Về danh sách trợ lý" }).click();
+  const sidebar = page.getByRole("complementary");
+  const folder = sidebar.locator(`[data-project-id="${id}"]`);
+  const opener = folder.getByRole("button", { name: "Hội thoại trong Kept open project" });
+  await opener.click();
+  await expect(opener).toHaveAttribute("aria-expanded", "true");
+
+  await folder.getByRole("link", { name: /^Kept open conversation/ }).click();
+
+  await expect(page).toHaveURL(new RegExp(`/chat/${conversation.id}$`));
+  await expect(page.getByRole("button", { name: "Về danh sách trợ lý" })).toHaveCount(0);
+  await expect(opener).toHaveAttribute("aria-expanded", "true");
+  const row = folder.getByRole("link", { name: /^Kept open conversation/ });
+  await expect(row).toHaveAttribute("aria-current", "page");
+
+  await page.reload();
+  await expect(opener).toHaveAttribute("aria-expanded", "true");
+  await expect(row).toHaveAttribute("aria-current", "page");
+
+  await sidebar.getByRole("button", { name: "Thu gọn thanh bên" }).click();
+  await expect(folder).toHaveCount(0);
+  await page.getByRole("button", { name: "Mở rộng thanh bên" }).first().click();
+  await expect(opener).toHaveAttribute("aria-expanded", "true");
+
+  // Away from its conversations, a project the person closes stays closed after a reload.
+  await page.goto("/");
+  await expect(opener).toHaveAttribute("aria-expanded", "true");
+  await opener.click();
+  await expect(opener).toHaveAttribute("aria-expanded", "false");
+  await page.reload();
+  await expect(opener).toHaveAttribute("aria-expanded", "false");
+  await page.request.delete(`/api/chat/projects/${id}?revision=0`);
+});
+
 test("removing a conversation from a sidebar project keeps it among its assistant's topics", async ({
   page,
 }) => {

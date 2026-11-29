@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 /**
  * One of a few choices, remembered per browser as LobeHub keeps its sidebar's state. Storage may be blocked or
@@ -48,4 +48,32 @@ export function useAssistantRowLimit(storageKey: string) {
     Number(limit) as AssistantRowLimit,
     (next: AssistantRowLimit) => setLimit(`${next}` as const),
   ] as const;
+}
+
+const OPEN_PROJECTS_KEY = "memoryos:chat-open-projects";
+
+/** Reads the remembered open projects; anything but a list of ids is ignored. */
+function readOpenProjects(): ReadonlySet<string> {
+  try {
+    const stored: unknown = JSON.parse(window.localStorage.getItem(OPEN_PROJECTS_KEY) ?? "[]");
+    return new Set(Array.isArray(stored) ? stored.filter((each) => typeof each === "string") : []);
+  } catch {
+    return new Set();
+  }
+}
+
+/**
+ * The projects open in the home sidebar, remembered per browser as the sections are. The home sidebar unmounts when
+ * an assistant's sidebar or the rail replaces it and on a reload, and a person's open projects stay open across them.
+ */
+export function useOpenProjects() {
+  const [open, setOpen] = useState(readOpenProjects);
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(OPEN_PROJECTS_KEY, JSON.stringify([...open]));
+    } catch {
+      // Storage may be blocked; the choice still holds for this page.
+    }
+  }, [open]);
+  return [open, setOpen] as const;
 }

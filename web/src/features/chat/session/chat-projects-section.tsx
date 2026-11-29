@@ -46,7 +46,7 @@ import {
 } from "@/lib/hey-api/@tanstack/react-query.gen";
 import { cn } from "@/lib/utils";
 import { CHAT_DRAG_TYPE, ChatSessionRow } from "./chat-session-row";
-import { useSidebarSectionOpen } from "./sidebar-preferences";
+import { useOpenProjects, useSidebarSectionOpen } from "./sidebar-preferences";
 
 /** The sidebar lists this many projects, and this many conversations of an open project. */
 const SECTION_PROJECTS = 3;
@@ -86,9 +86,10 @@ function LoadingRows({ label, rows = skeletonRows }: { label: string; rows?: num
 
 /**
  * The project being viewed: the Projects page of that project, or the project of the open conversation.
- * Both reach the list even when the project sits beyond its first rows.
+ * Both reach the list even when the project sits beyond its first rows. `listedProject` is the open conversation's
+ * Project as the thread list holds it, for a conversation opened from a list, which the runtime does not read again.
  */
-function useViewedProject() {
+function useViewedProject(listedProject?: string) {
   const { sessionId, projectId } = useParams({ strict: false });
   // Reads the conversation the runtime stored when it created or loaded it. It requests nothing itself: a request
   // here would add a read to every promotion and every invalidation of the open conversation.
@@ -98,18 +99,25 @@ function useViewedProject() {
   });
   return {
     sessionId,
-    projectId: sessionId ? session.data?.projectId : projectId,
+    projectId: sessionId ? (session.data ? session.data.projectId : listedProject) : projectId,
   };
 }
 
 /** Projects of the chat sidebar: they open and close, and each one opens to its recent conversations. */
-export function ChatProjectsSection({ onNavigate }: { onNavigate?: () => void }) {
+export function ChatProjectsSection({
+  onNavigate,
+  listedProject,
+}: {
+  onNavigate?: () => void;
+  /** The open conversation's Project as the thread list holds it. */
+  listedProject?: string;
+}) {
   const ui = useAppTranslation();
   const projects = useQuery(projectsOptions());
   const [creating, setCreating] = useState(false);
   const [open, setOpen] = useSidebarSectionOpen(SECTION_STORAGE_KEY);
-  const [openProjects, setOpenProjects] = useState<ReadonlySet<string>>(new Set());
-  const viewed = useViewedProject();
+  const [openProjects, setOpenProjects] = useOpenProjects();
+  const viewed = useViewedProject(listedProject);
   const reorderProjects = useReorderProjects();
 
   // The project of the open conversation opens once per conversation and project, so a person can close it again.
@@ -121,14 +129,17 @@ export function ChatProjectsSection({ onNavigate }: { onNavigate?: () => void })
     setOpenProjects((current) => new Set(current).add(projectId));
   }
 
-  const toggleProject = useCallback((projectId: string, next: boolean) => {
-    setOpenProjects((current) => {
-      const projectsOpen = new Set(current);
-      if (next) projectsOpen.add(projectId);
-      else projectsOpen.delete(projectId);
-      return projectsOpen;
-    });
-  }, []);
+  const toggleProject = useCallback(
+    (projectId: string, next: boolean) => {
+      setOpenProjects((current) => {
+        const projectsOpen = new Set(current);
+        if (next) projectsOpen.add(projectId);
+        else projectsOpen.delete(projectId);
+        return projectsOpen;
+      });
+    },
+    [setOpenProjects],
+  );
 
   const all = projects.data ?? [];
   const shown = all.slice(0, SECTION_PROJECTS);
