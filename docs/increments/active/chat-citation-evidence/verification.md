@@ -123,3 +123,23 @@ and one after. Unverified citations keep #1005's single check (`chat-document-ci
 ran in Chromium with one worker: 188 passed, and the one #1005 assertion above failed before this change and passed
 after it. `OpenApiContractTest` passed against local PostgreSQL. `ChatCitationApiIntegrationTest` needs Docker for Redis
 and was left to CI.
+
+## Merge of main and the final measurement (2026-12-01)
+
+#1005 merged into main as `d981c4ac1`. The pull request's base moved to main, and main was merged in `aa33dae05`
+without conflicts or content changes. [Measurement results](measurement/README.md#final-measurement-owners-approval-of-2026-12-01)
+are in the README.
+
+The reads in `chat.spec.ts` "grounds prose citations…". The occurrence has verified evidence at passage 3 of the saved
+generation. Before the reload, the test makes exactly these reads naming a passage (`ordinal=3`, `from=1`, with the
+fingerprint):
+
+1. The hover card quotes the evidence from a window the server answers `CITED`, and asserts one read at that point.
+2. The opening reads it again, because the reader takes evidence only from a confirmed window and `passageWindow`
+   (`staleTime: 0`, `gcTime: 0`) reads again on each opening.
+3. *Về đoạn trích dẫn*, after *Phần trước* paged to `from=0`, reads it once more: the window was dropped while paging,
+   and drawing evidence needs it confirmed again.
+
+Switching between *Tệp gốc* and *Đoạn trích* adds no read. The assertion compares the exact list, so a fourth read
+fails it. Checked by adding one `fetch` of the same URL before the reload: the test failed with
+`Expected - 0, Received + 4` (one extra `["3","1"]`). After the reload, the opening makes exactly one read.

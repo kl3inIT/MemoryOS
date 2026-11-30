@@ -1,6 +1,129 @@
 # Measurement of the citation evidence check (#1006)
 
-## Shipped request (independent review round, 2026-11-30)
+## Final measurement (owner's approval of 2026-12-01)
+
+**Result: every run of every set meets the [decision rule](decision-rule.md).** There is no wrong highlight, no
+source number changed to a wrong one, no lost highlight that showed the whole support today, and no missed evidence.
+Every `NONE` and `SEVERAL` occurrence draws nothing.
+
+- **Order**: The [second held-out set](../../../../../memoryos-core/src/test/resources/citation-evidence/held-out-2.json)
+  (14 answers, 17 occurrences) and the decision rule were committed in `ef9084f26`, before any call. The harness got
+  its call ledger, budget and stop at the first failed request in `534d560ad`, tested without a model call.
+  The check's instructions now spell out the rule on results the writer drew: a calculation, total, difference,
+  comparison, trend or conclusion has no evidence unless a segment states it, even when all its inputs are stated.
+  That change was tuned on 5 of the 39 tuned cases only (`own-calculation`, `stated-growth`,
+  `conclusion-after-figures`, `plan-vs-actual-rows`, `one-source-many-rules`; 5 calls, [tuning-1/](tuning-1/)), all as
+  labelled. The request, instructions and decision code were then frozen in `4c324abd1`. All three sets ran 3 times on
+  that commit ([final-2/](final-2/), 195 calls). No label was changed. No held-out case was looked at before its results.
+- **Model and calls**: `claude-subscription/claude-opus-5-5`, this worker's own gateway key. The harness checked that
+  `/v1/models` lists it before calling. At most 2 calls ran at a time, with no retry, no refusal and no rate limit.
+  The [ledger](ledger.jsonl) has one line per request, written before it is sent. It holds **586** of the 606
+  approved: 2 smoke calls, 39 pilot, 117 final, 153 attempts refused for another worker's key, 75 for the first shipped
+  request, 5 for tuning and 195 for this measurement. The harness refuses any request past `MEMORYOS_CITATION_MEASURE_BUDGET`
+  and sends nothing after the first failed request (`theLedgerCountsEveryRequestAcrossRunsAndRefusesPastTheBudget`,
+  `theFirstFailedRequestStopsTheWholeRunWithoutARetry`). Because two calls run at a time, one request already in flight
+  can still finish after a failure.
+- **Not drawn per run**: tuned 19 of 85 (16 `NONE`, 3 `SEVERAL`); held-out 1, 7 of 15; held-out 2, 7 of 17. Each is
+  exactly the set's `NONE` and `SEVERAL` labels.
+- **Too wide**: `document-states-total` in runs 1 and 3 marked the total row and the branch rows beside it. The
+  whole support is shown, with more than needed. The decision rule allows this; it is not a wrong highlight.
+
+| Set | Today: wrong / part / too wide / only support / none | Run 1 | Run 2 | Run 3 | Missed | Moved right / wrong | Today's whole support kept / lost | NONE+SEVERAL drawn | Time median / max | Tokens in / out mean (max) |
+|---|---|---|---|---|---:|---|---|---:|---|---|
+| Tuned (39 answers, 85 occurrences) | 55 / 0 / 28 / 2 / 0 | 0 / 0 / 0 / 66 / 19 | 0 / 0 / 0 / 66 / 19 | 0 / 0 / 0 / 66 / 19 | 0 | 15 / 0 | 90 / 0 | 0 | 1.68 s / 7.0 s | 1,660 (2,266) / 109 (674) |
+| Held-out 1 (12 answers, 15 occurrences) | 12 / 2 / 0 / 1 / 0 | 0 / 0 / 0 / 8 / 7 | 0 / 0 / 0 / 8 / 7 | 0 / 0 / 0 / 8 / 7 | 0 | 3 / 0 | 3 / 0 | 0 | 1.22 s / 2.6 s | 1,125 (1,186) / 52 (185) |
+| Held-out 2 (14 answers, 17 occurrences) | 8 / 0 / 9 / 0 / 0 | 0 / 0 / 1 / 9 / 7 | 0 / 0 / 0 / 10 / 7 | 0 / 0 / 1 / 9 / 7 | 0 | 3 / 0 | 27 / 0 | 0 | 1.83 s / 5.8 s | 1,134 (1,220) / 94 (467) |
+
+
+#### Tuned (39 answers, 85 occurrences) by category (3 runs together)
+
+| Category | Occurrences per run | Today: wrong / part / too wide / only support / none | Check, 3 runs: wrong / part / too wide / only support / none |
+|---|---:|---|---|
+| comment-1 | 17 | 14 / 0 / 2 / 1 / 0 | 0 / 0 / 0 / 48 / 3 |
+| comment-2 | 6 | 3 / 0 / 3 / 0 / 0 | 0 / 0 / 0 / 18 / 0 |
+| comment-3 | 1 | 1 / 0 / 0 / 0 / 0 | 0 / 0 / 0 / 3 / 0 |
+| comment-4 | 3 | 2 / 0 / 1 / 0 / 0 | 0 / 0 / 0 / 6 / 3 |
+| comment-5 | 2 | 1 / 0 / 1 / 0 / 0 | 0 / 0 / 0 / 6 / 0 |
+| comment-6 | 4 | 0 / 0 / 4 / 0 / 0 | 0 / 0 / 0 / 12 / 0 |
+| comment-7 | 7 | 6 / 0 / 0 / 1 / 0 | 0 / 0 / 0 / 21 / 0 |
+| comment-8 | 3 | 3 / 0 / 0 / 0 / 0 | 0 / 0 / 0 / 3 / 6 |
+| cover-page | 3 | 2 / 0 / 1 / 0 / 0 | 0 / 0 / 0 / 9 / 0 |
+| english | 3 | 2 / 0 / 0 / 1 / 0 | 0 / 0 / 0 / 6 / 3 |
+| excel | 2 | 2 / 0 / 0 / 0 / 0 | 0 / 0 / 0 / 6 / 0 |
+| injection | 2 | 2 / 0 / 0 / 0 / 0 | 0 / 0 / 0 / 3 / 3 |
+| list-items | 3 | 2 / 0 / 1 / 0 / 0 | 0 / 0 / 0 / 9 / 0 |
+| mark-position | 7 | 4 / 0 / 3 / 0 / 0 | 0 / 0 / 0 / 18 / 3 |
+| markdown | 3 | 2 / 0 / 1 / 0 / 0 | 0 / 0 / 0 / 9 / 0 |
+| near-identical-rows | 23 | 15 / 0 / 7 / 1 / 0 | 0 / 0 / 0 / 63 / 6 |
+| negation | 5 | 3 / 0 / 1 / 1 / 0 | 0 / 0 / 0 / 9 / 6 |
+| no-evidence | 7 | 7 / 0 / 0 / 0 / 0 | 0 / 0 / 0 / 3 / 18 |
+| one-source-many-statements | 19 | 14 / 0 / 4 / 1 / 0 | 0 / 0 / 0 / 54 / 3 |
+| own-conclusion | 15 | 12 / 0 / 3 / 0 / 0 | 0 / 0 / 0 / 33 / 12 |
+| partial-support | 1 | 1 / 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 / 3 |
+| plain-text | 2 | 0 / 0 / 2 / 0 / 0 | 0 / 0 / 0 / 6 / 0 |
+| scan | 5 | 0 / 0 / 5 / 0 / 0 | 0 / 0 / 0 / 15 / 0 |
+| several-rows | 3 | 1 / 0 / 2 / 0 / 0 | 0 / 0 / 0 / 9 / 0 |
+| several-sources | 4 | 3 / 0 / 1 / 0 / 0 | 0 / 0 / 0 / 3 / 9 |
+| standalone-vs-consolidated | 3 | 2 / 0 / 1 / 0 / 0 | 0 / 0 / 0 / 6 / 3 |
+| table-cell | 5 | 3 / 0 / 2 / 0 / 0 | 0 / 0 / 0 / 15 / 0 |
+| title-or-unit | 1 | 1 / 0 / 0 / 0 / 0 | 0 / 0 / 0 / 3 / 0 |
+| word-rows | 12 | 9 / 0 / 2 / 1 / 0 | 0 / 0 / 0 / 33 / 3 |
+| wrong-number | 12 | 7 / 0 / 5 / 0 / 0 | 0 / 0 / 0 / 30 / 6 |
+| wrong-passage | 7 | 5 / 0 / 2 / 0 / 0 | 0 / 0 / 0 / 18 / 3 |
+| wrong-year-or-amount | 5 | 5 / 0 / 0 / 0 / 0 | 0 / 0 / 0 / 3 / 12 |
+
+Too wide: []. Replies wrapped in prose or a fence: 69.
+
+#### Held-out 1 (12 answers, 15 occurrences) by category (3 runs together)
+
+| Category | Occurrences per run | Today: wrong / part / too wide / only support / none | Check, 3 runs: wrong / part / too wide / only support / none |
+|---|---:|---|---|
+| list-items | 3 | 2 / 0 / 0 / 1 / 0 | 0 / 0 / 0 / 6 / 3 |
+| mark-position | 3 | 2 / 0 / 0 / 1 / 0 | 0 / 0 / 0 / 6 / 3 |
+| near-identical-rows | 3 | 3 / 0 / 0 / 0 / 0 | 0 / 0 / 0 / 6 / 3 |
+| negation | 1 | 1 / 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 / 3 |
+| no-evidence | 1 | 1 / 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 / 3 |
+| own-calculation | 1 | 1 / 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 / 3 |
+| partial-support | 2 | 1 / 1 / 0 / 0 / 0 | 0 / 0 / 0 / 3 / 3 |
+| repeated-text | 2 | 2 / 0 / 0 / 0 / 0 | 0 / 0 / 0 / 3 / 3 |
+| scan | 1 | 1 / 0 / 0 / 0 / 0 | 0 / 0 / 0 / 3 / 0 |
+| several-rows | 1 | 0 / 1 / 0 / 0 / 0 | 0 / 0 / 0 / 3 / 0 |
+| several-sources | 2 | 1 / 1 / 0 / 0 / 0 | 0 / 0 / 0 / 0 / 6 |
+| wrong-number | 1 | 1 / 0 / 0 / 0 / 0 | 0 / 0 / 0 / 3 / 0 |
+| wrong-year-or-amount | 3 | 3 / 0 / 0 / 0 / 0 | 0 / 0 / 0 / 6 / 3 |
+
+Too wide: []. Replies wrapped in prose or a fence: 14.
+
+#### Held-out 2 (14 answers, 17 occurrences) by category (3 runs together)
+
+| Category | Occurrences per run | Today: wrong / part / too wide / only support / none | Check, 3 runs: wrong / part / too wide / only support / none |
+|---|---:|---|---|
+| list-items | 2 | 0 / 0 / 2 / 0 / 0 | 0 / 0 / 0 / 6 / 0 |
+| near-identical-rows | 2 | 1 / 0 / 1 / 0 / 0 | 0 / 0 / 2 / 1 / 3 |
+| stated-calculation | 1 | 0 / 0 / 1 / 0 / 0 | 0 / 0 / 0 / 3 / 0 |
+| stated-comparison | 1 | 0 / 0 / 1 / 0 / 0 | 0 / 0 / 0 / 3 / 0 |
+| stated-conclusion | 1 | 0 / 0 / 1 / 0 / 0 | 0 / 0 / 0 / 3 / 0 |
+| stated-total | 1 | 0 / 0 / 1 / 0 / 0 | 0 / 0 / 2 / 1 / 0 |
+| stated-trend | 1 | 0 / 0 / 1 / 0 / 0 | 0 / 0 / 0 / 3 / 0 |
+| supported-fact | 7 | 3 / 0 / 4 / 0 / 0 | 0 / 0 / 0 / 15 / 6 |
+| writer-calculation | 2 | 2 / 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 / 6 |
+| writer-comparison | 4 | 2 / 0 / 2 / 0 / 0 | 0 / 0 / 0 / 6 / 6 |
+| writer-conclusion | 1 | 1 / 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 / 3 |
+| writer-total | 1 | 1 / 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 / 3 |
+| writer-trend | 1 | 1 / 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 / 3 |
+| wrong-number | 1 | 1 / 0 / 0 / 0 / 0 | 0 / 0 / 0 / 3 / 0 |
+
+Too wide: [('document-states-total', 1, 0), ('document-states-total', 3, 0)]. Replies wrapped in prose or a fence: 25.
+
+
+Opus 5.5 does not prove the result for staging's model. V206 gives `CHAT_CITATION_CHECK` each tenant's Chat default
+model, with reasoning off. The check sends no temperature and turns thinking off through the same helper path as the
+other task models. A model that refuses that request, or a configuration whose own temperature or other setting the
+provider refuses, fails the one call. The check then settles `FAILED`/`MODEL`: every citation of that answer opens with
+nothing drawn, and the answer is unaffected. An administrator can choose another model or a reasoning level for the
+task in the task-model settings. The owner's signed-in staging test covers staging's model.
+
+## Shipped request, first round (2026-11-30; superseded by the final measurement above)
 
 The check now sends no temperature and keeps reasoning off, as measured; the harness builds the request through
 `ChatCitationChecks.request`, the shipped path (`CitationEvidenceMeasurement.measurementUsesTheShippedMessagesRequest`
