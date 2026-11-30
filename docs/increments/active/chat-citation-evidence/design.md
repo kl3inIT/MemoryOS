@@ -248,3 +248,13 @@ numbers (right and wrong), added time and tokens, and the comment's categories. 
 
 Search, the chunk convention, retrieval, the citation prompt and `CitationGate`. How many citations an answer contains.
 A check of Web or conversation-file citations.
+
+### The labelled set's format
+
+`cases.json` holds `cases`, each with `sources` (`citationId`, `title`, `mediaType`, `format` — `pdf`, `scan`,
+`docx`, `xlsx`, `markdown`, `text` — `matchingOrdinal`, the passage search matched, and `passages` with `ordinal`,
+`section` and `body`), the `answer` with its marks, and one entry per occurrence in order: the `citationId` written,
+the gold outcome `expect` (`SUPPORTED`, `MOVED`, `SEVERAL`, `NONE`), the `source` the evidence is in, `support` (one or
+more alternative sets of segment texts, each a whole support) and `acceptable` (segments that may be marked beside a
+support without being wrong, such as the sentence naming the entity of a row). Today's highlight of an occurrence is
+the whole passage at its source's `matchingOrdinal`.
