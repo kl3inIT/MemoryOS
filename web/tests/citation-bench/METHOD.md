@@ -59,7 +59,8 @@ authors show that an area measure such as IoU is inflated by blank space.
      question (`pdf-citation-focus`) and the question's marks (`pdf-citation-mark`, which can lie past a lit
      sentence's end when a match runs across it). _Placed_ is every element whose `data-slot` ends in `citation-box`, whatever
      its variant: where the reader put the citation, from its recorded box or from its page's text. A `hidden`
-     region is placed and drawn nowhere: it is an unseen placeholder while its page's text is being read, or a region
+     region is placed and drawn nowhere: it is an unseen placeholder while its page's text is being read or, that text
+     read, while the OCR lines it waits for are still on their way, or a region
      holding none of the question while the question was located elsewhere in the citation (in this region's page
      text, or in another region of the citation, its page text or its OCR lines), whose sentences or lines are lit
      instead. The scores use _drawn_; the
@@ -69,10 +70,14 @@ authors show that an area measure such as IoU is inflated by blank space.
      its header and rail.
 4. **Where the passage really is.** The passage is the matched chunk's stored text without the `Title:` and
    `Section:` lines, the text the reader is given. The original's words come from the same bytes the reader
-   displays: a PDF read by pdf.js in Node (text items through each page's displayed viewport; each word placed at
-   the centre of its own box within its item, the item's width shared among its characters by their widths as the
-   reader's `measure-text.ts` measures them in the browser, so a lit sentence covers exactly its own words), a text
-   original from the dialog's text. The passage's place is the window a quarter longer
+   displays: a PDF read by pdf.js in Node, its text items taken through each page's displayed viewport (so a page
+   turned by `/Rotate` is in the frame the reader draws its framed boxes in), each word placed at the centre of its
+   whole extent along its item's own direction of writing (the item's baseline from its full transform, or, for a
+   vertical font, down its glyphs), the item's advance shared among its characters by their widths as the reader's
+   `measure-text.ts` measures them in the browser; a word split across two items spans both, and a lit sentence
+   covers exactly its own words. A word whose item's matrix gives no direction is not placed, left out of its
+   citation's precision and recall and counted as `unplacedWords`, rather than guessed. A text original's words come
+   from the dialog's text. The passage's place is the window a quarter longer
    than the passage, over the original's words in reading order across pages, that holds most of the passage's
    words as a multiset, each word weighted by how few pages hold it (`ln(1 + pages / pages holding it)`; a word the
    text never holds weighs as a word on every page). Numbers keep their separators, so `122.292.000` is one word. The
@@ -142,8 +147,9 @@ no new run recomputes a run's summary from its rows with `node tests/citation-be
 extension>`. The committed summaries stay as measured: the after-reindex `.json` and the derived estimate were
 written by `summarize.ts`, `derive-before.ts` and `score.ts` as of commit 05340fc1 (the rail's three statuses,
 scan rows out of the text measures, every row in the drawn share). Today's `summarize` adds the `unmatched` and
-`outlined` shares and leaves rail-only rows out of the drawn share, so it does not reproduce those files byte for
-byte; on their rows (no `unmatched`, `outlined` or rail-only row) it gives the same numbers.
+`outlined` shares and the `unplacedWords` count and leaves rail-only rows out of the drawn share, so it does not
+reproduce those files byte for byte; on their rows (no `unmatched`, `outlined`, rail-only or unplaced row) it gives
+the same numbers.
 
 ## Running it
 

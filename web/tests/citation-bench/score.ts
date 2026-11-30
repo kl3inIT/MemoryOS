@@ -263,6 +263,8 @@ export type Row = {
   pageCorrect?: boolean;
   precision?: number;
   recall?: number;
+  /** Words of the passage the harness could not place on the page, left out of its precision and recall. */
+  unplacedWords?: number;
 };
 
 /** What every row of a citation records before its placement is read. */
@@ -278,6 +280,7 @@ export type Cited = Omit<
   | "pageCorrect"
   | "precision"
   | "recall"
+  | "unplacedWords"
 >;
 
 /** What the rail said for the citation. */
@@ -314,9 +317,26 @@ export function pdfRow(
       ? {
           truthPages: truth.units,
           pageCorrect: drawnPages.some((drawn) => truth.units.includes(drawn)),
-          ...coverage(wordsInRegions(original, regions.drawn), truth.words),
+          ...placedCoverage(original, regions.drawn, truth.words),
         }
       : {}),
+  };
+}
+
+/**
+ * Coverage over the passage's words that have a position. A word the harness could not place (its item's matrix gave
+ * no direction) is left out rather than guessed, and counted as `unplacedWords`.
+ */
+function placedCoverage(
+  original: readonly Word[],
+  drawn: readonly Region[],
+  truth: ReadonlySet<number>,
+): Coverage & { unplacedWords?: number } {
+  const placed = new Set([...truth].filter((index) => original[index]!.x !== undefined));
+  const unplaced = truth.size - placed.size;
+  return {
+    ...coverage(wordsInRegions(original, drawn), placed),
+    ...(unplaced ? { unplacedWords: unplaced } : {}),
   };
 }
 
@@ -398,6 +418,7 @@ export function summarize(rows: readonly Row[]) {
     ),
     precision: mean(truth.flatMap((row) => (row.precision === undefined ? [] : [row.precision]))),
     recall: mean(truth.map((row) => row.recall ?? 0)),
+    unplacedWords: truth.reduce((sum, row) => sum + (row.unplacedWords ?? 0), 0),
   };
 }
 

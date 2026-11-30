@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import { vietnameseUi } from "../../src/i18n/app-translations.en.ts";
-import { pageWords, type PdfPage } from "./pdf-words.ts";
+import { openPdf, pageWords, readPdfPage, type PdfPage } from "./pdf-words.ts";
 import { paintedTextIn, pdfRegionsIn, prefixWidthsIn } from "./reader-dom.ts";
 import {
   coverage,
@@ -479,13 +479,13 @@ test("each word of a text item is placed on its own, so a lit sentence covers on
     width: 600,
     height: 800,
     items: [
+      // Upright, 12 units high, its baseline at y 112 from x 60, 480 long (the viewport's y runs down).
       {
         str: line,
         fontFamily: "sans-serif",
-        left: 60,
-        base: 112,
-        width: 480,
-        height: 12,
+        transform: [12, 0, 0, -12, 60, 112],
+        advance: 480,
+        vertical: false,
         eol: true,
       },
     ],
@@ -500,14 +500,14 @@ test("each word of a text item is placed on its own, so a lit sentence covers on
   // The lit sentence, placed as the reader places a mark: the item's width shared by measured letters.
   const item = page3.items[0]!;
   const whole = prefixes[0]![line.length]!;
-  const at = (index: number) => item.left + (prefixes[0]![index]! / whole) * item.width;
+  const at = (index: number) => 60 + (prefixes[0]![index]! / whole) * item.advance;
   const start = line.indexOf("Annual");
   const lit = {
     page: 3,
     left: (at(start) - 2) / 600,
-    top: (item.base - item.height - 2) / 800,
+    top: (112 - 12 - 2) / 800,
     right: (at(line.length) + 2) / 600,
-    bottom: (item.base + 2) / 800,
+    bottom: (112 + 2) / 800,
   };
   const row = pdfRow(cited([3]), exact, original, line, {
     drawn: [lit],
@@ -516,4 +516,150 @@ test("each word of a text item is placed on its own, so a lit sentence covers on
   // The passage is the whole line; the four words lit are its last four.
   expect(row).toMatchObject({ truth: "found", pageCorrect: true, precision: 1 });
   expect(row.recall).toBeCloseTo(4 / 10, 10);
+});
+
+/** A one-page PDF of 600 × 800 points, turned by `/Rotate`, with one line of Helvetica at (60, 700). */
+function turnedPdf(rotate: number, line: string): Uint8Array {
+  const stream = `BT /F1 12 Tf 60 700 Td (${line}) Tj ET`;
+  const objects = [
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+    `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] /Rotate ${rotate} /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>`,
+    `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`,
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+  ];
+  let body = "%PDF-1.4\n";
+  const offsets: number[] = [];
+  objects.forEach((object, index) => {
+    offsets.push(body.length);
+    body += `${index + 1} 0 obj\n${object}\nendobj\n`;
+  });
+  const xref = body.length;
+  body += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+  for (const offset of offsets) body += `${String(offset).padStart(10, "0")} 00000 n \n`;
+  body += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return new TextEncoder().encode(body);
+}
+
+test("the words of a page turned by /Rotate 90 lie on the page as displayed, along their turned line", async ({
+  page: browser,
+}) => {
+  const line = "Staff get twenty days of leave. Annual leave needs approval.";
+  const pdf = await openPdf(turnedPdf(90, line));
+  const page1 = await readPdfPage(pdf, 1);
+  // Displayed turned: 800 wide and 600 high, and the line runs down the page.
+  expect([page1.width, page1.height]).toEqual([800, 600]);
+  const original = pageWords(page1, await browser.evaluate(prefixWidthsIn, page1.items));
+  expect(original).toHaveLength(10);
+  for (const word of original) {
+    expect(word.x).toBeGreaterThanOrEqual(0);
+    expect(word.x).toBeLessThanOrEqual(1);
+    expect(word.y).toBeGreaterThanOrEqual(0);
+    expect(word.y).toBeLessThanOrEqual(1);
+  }
+  const xs = original.map((word) => word.x!);
+  const ys = original.map((word) => word.y!);
+  expect(Math.max(...xs) - Math.min(...xs)).toBeLessThan(0.02);
+  expect(ys).toEqual([...ys].sort((a, b) => a - b));
+  // A box over the whole displayed page holds the whole passage.
+  const row = pdfRow(
+    cited([1]),
+    exact,
+    original,
+    line,
+    filled([{ page: 1, left: 0, top: 0, right: 1, bottom: 1 }]),
+  );
+  expect(row).toMatchObject({ truth: "found", pageCorrect: true, precision: 1, recall: 1 });
+  expect(row.unplacedWords).toBeUndefined();
+});
+
+test("a vertical item's words run down its vertical axis", async ({ page: browser }) => {
+  const page1: PdfPage = {
+    page: 1,
+    width: 600,
+    height: 800,
+    items: [
+      // Set top to bottom from (300, 100), 12 units wide, 240 long.
+      {
+        str: "Annual leave needs approval",
+        fontFamily: "sans-serif",
+        transform: [12, 0, 0, -12, 300, 100],
+        advance: 240,
+        vertical: true,
+        eol: true,
+      },
+    ],
+  };
+  const original = pageWords(page1, await browser.evaluate(prefixWidthsIn, page1.items));
+  expect(original.map((word) => word.x)).toEqual([0.5, 0.5, 0.5, 0.5]);
+  const ys = original.map((word) => word.y!);
+  expect(ys).toEqual([...ys].sort((a, b) => a - b));
+  expect(ys[0]).toBeGreaterThan(100 / 800);
+  expect(ys[3]).toBeLessThan(340 / 800);
+});
+
+test("a word split across two items is placed at the centre of its whole extent", async ({
+  page: browser,
+}) => {
+  const page1: PdfPage = {
+    page: 1,
+    width: 600,
+    height: 800,
+    items: [
+      {
+        str: "S",
+        fontFamily: "sans-serif",
+        transform: [12, 0, 0, -12, 60, 112],
+        advance: 8,
+        vertical: false,
+        eol: false,
+      },
+      {
+        str: "taff get leave.",
+        fontFamily: "sans-serif",
+        transform: [12, 0, 0, -12, 68, 112],
+        advance: 90,
+        vertical: false,
+        eol: true,
+      },
+    ],
+  };
+  const prefixes = await browser.evaluate(prefixWidthsIn, page1.items);
+  const original = pageWords(page1, prefixes);
+  expect(original.map((word) => word.text)).toEqual(["staff", "get", "leave"]);
+  // "S" starts at 60; "taff" ends where its four letters end in the second item.
+  const tail = prefixes[1]!;
+  const taffEnd = 68 + (tail[4]! / tail[15]!) * 90;
+  expect(original[0]!.x! * 600).toBeCloseTo((60 + taffEnd) / 2, 6);
+});
+
+test("a word whose item gives no direction is not placed and not scored", () => {
+  const passage = "Annual leave needs approval in writing";
+  const page1: PdfPage = {
+    page: 1,
+    width: 600,
+    height: 800,
+    items: [
+      // A degenerate matrix: no direction to lay its words along.
+      {
+        str: passage,
+        fontFamily: "sans-serif",
+        transform: [0, 0, 0, 0, 60, 112],
+        advance: 240,
+        vertical: false,
+        eol: true,
+      },
+    ],
+  };
+  const original = pageWords(page1, [[]]);
+  expect(original.every((word) => word.x === undefined)).toBe(true);
+  const row = pdfRow(
+    cited([1]),
+    exact,
+    original,
+    passage,
+    filled([{ page: 1, left: 0, top: 0, right: 1, bottom: 1 }]),
+  );
+  expect(row).toMatchObject({ truth: "found", unplacedWords: 6, recall: 0 });
+  expect(summarize([row]).unplacedWords).toBe(6);
 });

@@ -36,7 +36,8 @@ A Playwright run against the deployed web app ([METHOD](../../../web/tests/citat
   first 5 results as a person does, selects each citation on the rail and reads back what the reader shows: the
   rail's placement label; on PDF pages, what is drawn of the citation (its filled or outlined regions and the
   sentences lit for the question) apart from where its regions are placed (every `data-slot` ending in
-  `citation-box`, including a `hidden` one: the unseen placeholder while a page's text is read, or a region holding
+  `citation-box`, including a `hidden` one: the unseen placeholder while a page's text is read or its OCR lines are
+  still on their way, or a region holding
   none of the question while the question was located elsewhere in the citation, in its page's text or in another of
   its regions, OCR lines included); and the ranges painted with the citation highlights in a text original.
 - It scores in Node against the passage's place in the same original bytes, found by weighted word overlap

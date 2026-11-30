@@ -4,7 +4,7 @@
 
 | Gate | Result |
 | --- | --- |
-| `pnpm bench:citations score` (the scoring's own tests, Playwright runner, no server: the truth finder, the PDF, Word and rail-only rows, the summary's denominators, the rail labels against the rail's source and catalog, the Word and PDF reads and per-word PDF placement in Chromium) | 20 passed |
+| `pnpm bench:citations score` (the scoring's own tests, Playwright runner, no server: the truth finder, the PDF, Word and rail-only rows, the summary's denominators, the rail labels against the rail's source and catalog, the Word and PDF reads and per-word PDF placement in Chromium) | 24 passed |
 | `pnpm typecheck` (`tsc -b`; `tsconfig.node.json` now includes `tests/citation-bench`) | no errors |
 | `oxlint --deny-warnings .`, `oxfmt --check .`, `knip` | clean |
 | `staging-session.py` on zm | prints a storage state holding `KEYCLOAK_IDENTITY` and `KEYCLOAK_SESSION`; the harness signs in with it as *Benchmark Exec* |
@@ -62,7 +62,8 @@ measured"), and a new baseline needs a new run on a staging that runs the curren
 khoanh đoạn*: the region outlined, the citation holds none of the question) shares beside *exact*, *approximate* and
 *none*; the readers measured here had neither state, so the table below has no column for them (both are 0). On
 the current reader, "Drawn" counts a filled or outlined region, the sentences lit for the question and the
-question's marks, never a `hidden` region (an unseen placeholder while a page's text is read, or a region holding
+question's marks, never a `hidden` region (an unseen placeholder while a page's text is read or its OCR lines are
+still on their way, or a region holding
 none of the question while it was located elsewhere in the citation: its page's text, or another region's text or
 OCR lines). The readers measured here had no `hidden` region; their `pending` placeholder, the same box while a page's
 text was read, was counted as drawn, so their drawn share may count a region an instant before it showed.

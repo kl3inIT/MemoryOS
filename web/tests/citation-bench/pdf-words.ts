@@ -4,24 +4,38 @@ import { words, type Word } from "./score.ts";
 
 /**
  * The words of a PDF original, read with pdf.js in Node from the same bytes the reader displays. Each page's text
- * items are placed through the page's displayed viewport at scale 1 and joined into lines; each word is then placed
- * on its own, within its item, by the item's width shared among its characters in proportion to their measured
- * width, as the reader places a mark (`spanRects` in `pdf-text-marks.ts`, measured by `measure-text.ts`). A page
- * without a text layer (a scan) has no words.
+ * items are taken through the page's displayed viewport at scale 1, so a page turned by `/Rotate` is in the frame
+ * the reader draws it in (`pdfBoxRect` in `pdf-pages.ts` places a framed box on a turned page in that frame). Items
+ * are joined into lines, and each word is placed on its own along its item's direction of writing: the item's
+ * advance shared among its characters in proportion to their measured width, as the reader places a mark
+ * (`spanRects` in `pdf-text-marks.ts`, measured by `measure-text.ts`). A page without a text layer (a scan) has no
+ * words.
  */
 
 const PDFJS = join(import.meta.dirname, "../../node_modules/pdfjs-dist");
 
-type Item = { str: string; transform: number[]; width: number; hasEOL: boolean; fontName: string };
+type Item = {
+  str: string;
+  transform: number[];
+  width: number;
+  height: number;
+  hasEOL: boolean;
+  fontName: string;
+};
 
-/** One text item of a page, at scale 1 in the displayed page's space: `left` and `base` are its baseline's start. */
+/** One text item of a page, in the displayed page's frame at scale 1. */
 export type PdfItem = {
   str: string;
   fontFamily: string;
-  left: number;
-  base: number;
-  width: number;
-  height: number;
+  /**
+   * The item's text matrix in the displayed page's frame, `[a, b, c, d, e, f]`: its text starts at `(e, f)`,
+   * `(a, b)` runs along its baseline and `(c, d)` up its glyphs, each as long as the font's size.
+   */
+  transform: number[];
+  /** The length of its text along its direction of writing, in the displayed page's units. */
+  advance: number;
+  /** Set top to bottom: it is written along `-(c, d)`, not along `(a, b)`. */
+  vertical: boolean;
   eol: boolean;
 };
 
@@ -56,12 +70,12 @@ export async function openPdf(bytes: Uint8Array): Promise<PDFDocumentProxy> {
   }).promise;
 }
 
-/** A page's text items, placed through its displayed viewport at scale 1, with the font family pdf.js names. */
+/** A page's text items in its displayed frame at scale 1, with the font family pdf.js names. */
 export async function readPdfPage(pdf: PDFDocumentProxy, pageNumber: number): Promise<PdfPage> {
   const page = await pdf.getPage(pageNumber);
   const viewport = page.getViewport({ scale: 1 });
   const content = await page.getTextContent();
-  const styles = content.styles as Record<string, { fontFamily?: string }>;
+  const styles = content.styles as Record<string, { fontFamily?: string; vertical?: boolean }>;
   const items: PdfItem[] = [];
   for (const entry of content.items) {
     if (!("str" in entry)) continue;
@@ -71,14 +85,16 @@ export async function readPdfPage(pdf: PDFDocumentProxy, pageNumber: number): Pr
       if (item.hasEOL && last) last.eol = true;
       continue;
     }
-    const [, , c = 0, d = 0, e = 0, f = 0] = multiply(viewport.transform, item.transform);
+    const style = styles[item.fontName] ?? {};
+    const vertical = Boolean(style.vertical);
+    // pdf.js reports the advance as the width of a horizontal item and the height of a vertical one, in page units;
+    // the viewport at scale 1 only turns the page, so the length is the same in the displayed frame.
     items.push({
       str: item.str,
-      fontFamily: styles[item.fontName]?.fontFamily ?? "sans-serif",
-      left: e,
-      base: f,
-      width: item.width,
-      height: Math.hypot(c, d),
+      fontFamily: style.fontFamily ?? "sans-serif",
+      transform: multiply(viewport.transform, item.transform),
+      advance: vertical ? item.height : item.width,
+      vertical,
       eol: item.hasEOL,
     });
   }
@@ -86,10 +102,30 @@ export async function readPdfPage(pdf: PDFDocumentProxy, pageNumber: number): Pr
   return { page: pageNumber, width: viewport.width, height: viewport.height, items };
 }
 
+type Vector = [number, number];
+
 /**
- * The words of a page, each at the centre of its own box: from where its first letter starts to where its last ends
- * within the item it starts in, `prefixes[item][i]` being the measured width of the item's first `i` characters. An
- * item whose text measures nothing shares its width by its number of characters, as the reader does.
+ * An item's direction of writing as a unit vector, the vector from its baseline to the middle of its glyphs, and its
+ * font size; undefined when its matrix gives no direction (a degenerate or non-finite transform).
+ */
+function frame(item: PdfItem): { along: Vector; middle: Vector; size: number } | undefined {
+  const [a = 0, b = 0, c = 0, d = 0] = item.transform;
+  const across = Math.hypot(a, b);
+  const up = Math.hypot(c, d);
+  if (![a, b, c, d].every(Number.isFinite) || !(across > 0) || !(up > 0)) return undefined;
+  // A horizontal item runs along (a, b) and its glyphs stand on the baseline, half their height above it; a vertical
+  // item runs down its glyphs, along -(c, d), centred on that line.
+  return item.vertical
+    ? { along: [-c / up, -d / up], middle: [0, 0], size: across }
+    : { along: [a / across, b / across], middle: [c / 2, d / 2], size: up };
+}
+
+/**
+ * The words of a page, each at the centre of its own extent: from where its first letter starts to where its last
+ * ends, along the direction of writing of the items it lies in, `prefixes[item][i]` being the measured width of the
+ * item's first `i` characters. An item whose text measures nothing shares its advance by its number of characters,
+ * as the reader does. A word in an item whose matrix gives no direction, or that has no advance, is not placed: it
+ * keeps no position, so it is never inside a drawn region and the row counts it as unplaced.
  */
 export function pageWords(page: PdfPage, prefixes: readonly (readonly number[])[]): Word[] {
   const starts: number[] = [];
@@ -97,34 +133,56 @@ export function pageWords(page: PdfPage, prefixes: readonly (readonly number[])[
   page.items.forEach((item, index) => {
     const previous = page.items[index - 1];
     if (previous) {
-      const newLine = previous.eol || Math.abs(item.base - previous.base) > previous.height / 2;
-      if (newLine || item.left - (previous.left + previous.width) > item.height * 0.15) raw += " ";
+      const before = frame(previous);
+      const [e = 0, f = 0] = item.transform.slice(4);
+      // Where the previous item ends, and how far this one starts from there, along and across its line.
+      const end = before ? point(index - 1, before, previous.str.length) : undefined;
+      const gap =
+        end && before ? (e - end[0]) * before.along[0] + (f - end[1]) * before.along[1] : 0;
+      const off =
+        end && before
+          ? Math.abs((e - end[0]) * before.along[1] - (f - end[1]) * before.along[0])
+          : 0;
+      const size = before?.size ?? 0;
+      if (previous.eol || !before || off > size / 2 || gap > size * 0.15) raw += " ";
     }
     starts.push(raw.length);
     raw += item.str;
   });
-  let at = 0;
-  return words(raw).flatMap((word) => {
-    while (at < page.items.length - 1 && starts[at + 1]! <= word.start) at += 1;
-    const item = page.items[at];
-    if (!item) return [];
+  // Where character `index` of item `at` starts, along the item's direction of writing.
+  function point(at: number, placed: { along: Vector }, index: number): Vector {
+    const item = page.items[at]!;
     const measured = prefixes[at] ?? [];
     const whole = measured[item.str.length] ?? 0;
-    const offset = (index: number) =>
+    const offset =
       whole > 0
-        ? ((measured[index] ?? 0) / whole) * item.width
-        : (index / item.str.length) * item.width;
-    const from = Math.max(0, word.start - starts[at]!);
-    const to = Math.min(item.str.length, word.end - starts[at]!);
-    const centre = item.left + (offset(from) + offset(to)) / 2;
-    return [
-      {
-        text: word.text,
-        unit: page.page,
-        x: centre / page.width,
-        y: (item.base - item.height / 2) / page.height,
-      },
-    ];
+        ? ((measured[index] ?? 0) / whole) * item.advance
+        : (index / item.str.length) * item.advance;
+    const [, , , , e = 0, f = 0] = item.transform;
+    return [e + placed.along[0] * offset, f + placed.along[1] * offset];
+  }
+  const itemAt = (position: number) => {
+    let found = 0;
+    while (found < page.items.length - 1 && starts[found + 1]! <= position) found += 1;
+    return found;
+  };
+  return words(raw).map((word) => {
+    const first = itemAt(word.start);
+    const last = itemAt(Math.max(word.start, word.end - 1));
+    const head = page.items[first]!;
+    const tail = page.items[last]!;
+    const headFrame = frame(head);
+    const tailFrame = frame(tail);
+    if (!headFrame || !tailFrame || !(head.advance > 0) || !(tail.advance > 0))
+      return { text: word.text, unit: page.page };
+    const from = point(first, headFrame, word.start - starts[first]!);
+    const to = point(last, tailFrame, Math.min(tail.str.length, word.end - starts[last]!));
+    return {
+      text: word.text,
+      unit: page.page,
+      x: ((from[0] + to[0]) / 2 + headFrame.middle[0]) / page.width,
+      y: ((from[1] + to[1]) / 2 + headFrame.middle[1]) / page.height,
+    };
   });
 }
 
