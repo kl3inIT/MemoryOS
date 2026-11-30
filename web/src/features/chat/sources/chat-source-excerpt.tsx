@@ -24,9 +24,7 @@ export function SourceExcerpt({
   const style = cn("block text-sm leading-5 break-words text-content-secondary", className);
   const quoted = cn(style, quote && "border-l-2 border-evidence-highlight-border pl-3");
   if (source.web)
-    return (
-      <span className={quoted}>{source.web.excerpt || new URL(source.web.url).hostname}</span>
-    );
+    return <span className={quoted}>{source.web.excerpt || new URL(source.web.url).hostname}</span>;
   if (source.fileId != null)
     return <span className={style}>{source.fileLocation ? t("fileExcerpt") : t("wholeFile")}</span>;
   return <DocumentSourceExcerpt source={source} className={style} quoted={quoted} />;

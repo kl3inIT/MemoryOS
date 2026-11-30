@@ -599,7 +599,9 @@ describe("MemoryOS ChatTransport using the generated HTTP/SSE clients", () => {
       startOrdinal: 9999,
       endOrdinal: 9999,
       matchingOrdinal: 9999,
-      provenance: [{ ordinal: 9999, provenanceJson: "x".repeat(8192), fingerprint: "f".repeat(64) }],
+      provenance: [
+        { ordinal: 9999, provenanceJson: "x".repeat(8192), fingerprint: "f".repeat(64) },
+      ],
     };
     expect(toUiMessages([{ ...row, sources: [source] }])[0]?.metadata?.sources).toEqual([source]);
   });
