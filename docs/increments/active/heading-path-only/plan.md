@@ -10,6 +10,7 @@ Issue: [#966](https://github.com/kl3inIT/MemoryOS/issues/966). See the [design](
 - [x] Citation fixtures regenerated with `CitationFixtureChunksTest` (`MEMORYOS_CITATION_FIXTURES_WRITE=true`); `citation-locating.test.tsx` floors set to the new shares.
 - [x] Documents: document and search specs, document and search test matrices, roadmap row.
 - [x] Staging retrieval benchmark before and after, with chunk counts: on top of #984, 2026-11-29 ([search-ranking-consolidation verification](../search-ranking-consolidation/verification.md)). No measured difference overall, scanned-document nDCG@10 −5.5 [−11.8, −0.3], chunks 9,932 → 6,295.
+- [x] 2026-11-30: the heading opens the text of the passage it heads, a table's first passage too, and trailing headings close the document as a passage of their own ([search-ranking-consolidation](../search-ranking-consolidation/design.md#6-a-heading-in-the-passage-text)); tests, `ExtractionArtifactReaderTest`'s fold of the recorded heading chunks and the citation fixtures follow.
 - [ ] Merge (through the search-ranking-consolidation pull request, which resolves the convention clash with #984).
 
 ## Verification

@@ -71,6 +71,29 @@ The floor is the `min_score` of the radial k-NN branch, a score of `(1 + cosine)
 
 The floor sweep measures `text-embedding-3-large`. The 0.72 default seeds Qwen3-Embedding-4B generations, which staging does not serve, so this increment cannot measure it.
 
+### 6. A heading in the passage text
+
+#969 as first measured here (`p1`) removed the heading chunk and left a heading only in the `Section:` header line. `DocumentChunk.body()` drops that line (#984's `body` field), and a section merged from several passages keeps only its first passage's header (#952), so a heading's words were neither in BM25's `body` nor in the merged text the model reads. In `svc-bb-dhdcd-2024` (`governance-001`) the release's merged text has `6. Giới thiệu và thông qua Chương trình của Đại Hội` right before the paragraph it heads; in `p1-release2` that line is in no returned section of the document. That is a functional defect, whatever it does to ranking. Read on 2026-11-30 at the commits named:
+
+| Reference | Where the heading goes | A heading with no body of its own | Trailing headings |
+| --- | --- | --- | --- |
+| LightRAG `71ff75c`, `lightrag/chunker/paragraph_semantic.py` | the first line of its block's `content` (`_is_heading_only`, lines 1679-1708) | `HeadingGlue` (lines 39-43, 1710-1830) glues it forward into its first strictly deeper child; when the glued block passes the cap, the heading prefix stays on the first body piece only (`_split_to_cap`, 1775-1830), and a prefix longer than the cap is split like any text | not deeper-glued: "left for LevelMerge" (lines 42-43), which absorbs it into a neighbour |
+| Haystack `979c6fd`, `haystack/components/preprocessors/markdown_header_splitter.py` | `keep_headers=True` by default (line 36) keeps the header line in the chunk's content | buffered and prepended to the next chunk with content (lines 211-224, 235-248), every buffered header in order | flushed as a last chunk of their own, "without this it would be silently dropped" (lines 266-277); a document of headers alone is returned whole (259-263) |
+| Dify `59878ed`, `api/core/rag/extractor/markdown_extractor.py` | `page_content` is `header + "\n" + value` (line 45) | its section is the empty value under it | the same |
+| RAGFlow `70ed4c9`, `internal/ingestion/component/chunker/hierarchy.go` | a chunk is its path titles followed by its body lines (`getPaths`, lines 100-135) | a leaf with no body still emits its titles (lines 116-118) | the same; the whole trail repeats in every body, which MemoryOS's `Section:` line already carries |
+| Docling-core `3638cd7`, `docling_core/transforms/chunker/hierarchical_chunker.py`, `base.py` | headings are metadata (`meta.headings`), and `contextualize()` (`base.py:82`) puts them in front of the text that is embedded | `always_emit_headings=False` (line 213) drops it | dropped unless `always_emit_headings` |
+
+**Chosen: the heading opens the text of the passage it heads**, as LightRAG and Haystack keep it, and the `Section:` trail stays as it is:
+
+- The headings no body has followed yet are prepended to the next passage's own text, each once, in document order, a blank line after each (Haystack's buffer). A bare heading a shallower one closed in the trail is still in the text; nothing is dropped.
+- Only the first passage under a heading holds it; a continuation does not repeat it (LightRAG's `_split_to_cap`). The heading's tokens count toward the 768-token bound, and a heading longer than a passage splits as any text does (LightRAG's fallback).
+- The passage cites the heading's location before its body's and carries the heading's OCR lines, so a citation can mark it. A heading without a location adds none, so a Word or Markdown passage keeps the shape it had.
+- **Tables.** The table's first passage opens with the headings before it; its provenance is `[heading location, {source, tableRow, tableRowEnd}]`, which the reader already walks (`readSourceLocation`); the later passages of a split table hold rows only and cite the table alone. The opening counts toward the bound when rows are packed; when the opening and the first row do not fit, that row is split between cells as a row too large for a passage is, so `[A1] value` and `Label: value` lines are never cut by the heading. A table that writes no passage leaves its headings to the next passage.
+- **Trailing headings** close the document as a passage of their own (Haystack). This also covers a document of headings alone, which kept only its last heading before; now it keeps all of them in order. LightRAG's absorption into the previous passage was not taken: that passage's `Section:` trail would not name the heading.
+- RAGFlow's whole trail in every body was not taken: the `Section:` line already carries the trail, and repeating it in each body adds the same words to every passage of a section.
+
+The convention stays `structured-cl100k-768-v6`: v6 was never served as a release (staging's `search_settings` hold `p1`, `p2`, v4 and v5 only, checked on 2026-11-30), and the `p1` probe ran under its own convention.
+
 ## How the options are measured
 
 The method is METHOD.md's retrieval stage (section 7.2): one `POST /api/search` per question as `exec` to depth 50, no rewrite, no Chat run; recall@10, nDCG@10, MRR@10 and passage recall@10 over the 97 questions `exec` must answer, tempting first over the 25 that have a tempting document, and, from #975's branch, `documents_returned` (share of the depth filled, over all 120 rows) and `no_result` over the 23 questions the corpus cannot answer. Every difference is paired, the same questions resampled for both runs, with 95% bootstrap intervals (10,000 resamples, seed 230), per text layer as well (#972's branch); an interval that includes zero is no measured difference (METHOD.md section 8).

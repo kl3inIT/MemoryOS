@@ -20,7 +20,7 @@ Read 2026-11-29; the issue has the first four rows.
 
 ## Decision
 
-A heading is no longer a chunk. It only enters the heading trail, which every later chunk carries in its `Section:` line and `headings`, as Docling carries `meta.headings`. A heading still flushes the paragraph buffer, so a merged chunk never crosses a section (Docling's `HybridChunker` merges only under the same headings).
+A heading is no longer a chunk. It enters the heading trail, which every later chunk carries in its `Section:` line and `headings`, as Docling carries `meta.headings`, and the text of the passage it heads (below). A heading still flushes the paragraph buffer, so a merged chunk never crosses a section (Docling's `HybridChunker` merges only under the same headings).
 
 **The trail pops by level.** A heading removes the trail's headings of its level and deeper, as Docling does, instead of keeping as many entries as its level number. The positional rule kept the first of two level-2 headings under a document without a level-1 heading as the parent of the second; the trail is now all that carries a heading, so it has to be right.
 
@@ -32,7 +32,7 @@ A heading is no longer a chunk. It only enters the heading trail, which every la
 
 A trail of glued headings holds at most eight entries, the eight heading levels; the ninth replaces the last.
 
-**A document of headings alone** (a cover page, a picture with only a title) keeps its last heading as one chunk under the trail, as before, instead of failing with `SEARCH_INDEX_NO_TEXT`; this is the case Docling's `always_emit_headings` exists for.
+**The heading stays in the text of the passage it heads.** As first written, this change left a heading only in the `Section:` line, which `DocumentChunk.body()` drops (#984's `body` field) and a merged section keeps only for its first passage (#952), so a heading's words were neither in BM25's `body` nor in the text the model reads. Since 2026-11-30 the headings no body has followed yet open the next passage's own text, each once, in document order, as LightRAG and Haystack keep them; a table's first passage opens with them; headings with nothing after them close the document as a passage of their own (Haystack), which also covers a document of headings alone (a cover page, a picture with only a title) instead of failing with `SEARCH_INDEX_NO_TEXT`. The references and the details are in [search-ranking-consolidation](../search-ranking-consolidation/design.md#6-a-heading-in-the-passage-text).
 
 Everything else is unchanged: the 768-token cl100k bound, the context line, table rows, provenance, located lines and the 10,000-chunk cap. `DocumentChunk.CONVENTION` moves to `structured-cl100k-768-v5` on this branch, and to `structured-cl100k-768-v6` once merged with #984, which took v5 for packed page tables ([search-ranking-consolidation](../search-ranking-consolidation/design.md)), so each environment rebuilds every Document's chunks from its stored extraction artifact (MEM-135), without OCR.
 
@@ -42,7 +42,7 @@ Its stored staging artifact (`sha256 44094e35…`) chunks into 42 chunks under v
 
 ## Citation locating
 
-The regression test's Word and PDF fixtures lose their six heading chunks; every remaining passage is located as before (the five prose passages exactly, the three table rows read as labelled cells not at all). The exact share falls from 11/14 to 5/8 because the six headings were always located exactly. A range of three passages now skips the heading between them, so no such range is exact; only an answer saved before its matching passage was recorded (#954) draws a range, and its generation is not a v5 one. The floors are the new measured shares.
+The regression test's Word and PDF fixtures lose their six heading chunks; every remaining passage is located as before (the five prose passages exactly, the three table rows read as labelled cells not at all). The exact share falls from 11/14 to 5/8 because the six headings were always located exactly. With the heading in its passage's text, a range of three passages holds the headings between them as the original does, so the Word section exact share rises from 0 to 1/6 and the PDF's from 0 to 1/4 (the sections still missed hold a table row); only an answer saved before its matching passage was recorded (#954) draws a range. The floors are the measured shares.
 
 ## Not in this change
 

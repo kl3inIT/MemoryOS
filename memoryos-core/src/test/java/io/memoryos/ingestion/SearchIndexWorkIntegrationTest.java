@@ -131,7 +131,7 @@ class SearchIndexWorkIntegrationTest {
             assertEquals(IngestionCoordinator.Outcome.COMPLETED, coordinator.process(delivery));
             assertEquals(IngestionCoordinator.Outcome.SKIPPED, coordinator.process(delivery));
         }
-        assertEquals(1, count("document_chunks"), "the heading is the passage's section, not a chunk");
+        assertEquals(1, count("document_chunks"), "the heading opens the passage; it is not a chunk of its own");
         assertEquals("SUCCESS", jdbc.sql("SELECT status FROM search_index_operations").query(String.class).single());
         assertTrue(chunks.isCurrent(tenant, document, generation(document), IDENTITY));
         // MEM-135: readiness is recorded per index, so the document is not ready in another generation's index.
