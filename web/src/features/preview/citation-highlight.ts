@@ -5,6 +5,7 @@ import {
   normalizeForMatch,
   sentenceAround,
   wordsExpected,
+  type HeadingMark,
   type MatchKind,
   type NormalizedText,
   type QueryTerms,
@@ -84,7 +85,7 @@ export function placeCitations(
   if (!read.raw) return passages.map(() => UNPLACED);
   const document_ = normalizeForMatch(read.raw);
   return passages.map((passage, index) => {
-    const found = locatePassage(document_, passage, sections[index]);
+    const found = locatePassage(document_, passage, sections[index], read.headings);
     const expected = wordsExpected(kinds[index]);
     if (found.confidence === "none")
       return headed(read, document_, sections[index], terms, expected);
@@ -223,12 +224,31 @@ export function nameMarkedCells(placement: CitationPlacement | undefined): () =>
   };
 }
 
-type ReadText = { runs: TextRun[]; breaks: number[]; raw: string };
+type ReadText = { runs: TextRun[]; breaks: number[]; raw: string; headings: HeadingMark[] };
+
+/** A Word heading, as docx-preview renders it: a paragraph of its style's class (`Heading2` becomes `docx_heading2`). */
+const WORD_HEADING = /^docx_heading(\d)$/;
+
+/**
+ * The level of a block that is a heading: an `h1`–`h6`, or a Word paragraph of a heading style. A heading inside a table
+ * is the table's content, as Docling reads it, and ends no section.
+ */
+function headingLevel(block: Element | null): number | undefined {
+  if (!block || block.closest("table")) return undefined;
+  const tag = /^H([1-6])$/.exec(block.tagName);
+  if (tag) return Number(tag[1]);
+  for (const name of block.classList) {
+    const word = WORD_HEADING.exec(name);
+    if (word) return Number(word[1]);
+  }
+  return undefined;
+}
 
 /** The text the container renders, read once however deeply it is nested, with where each block starts. */
 function readText(container: Node): ReadText {
   const runs: TextRun[] = [];
   const breaks: number[] = [];
+  const headings: HeadingMark[] = [];
   let raw = "";
   let block: Element | null | undefined;
   const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
@@ -241,11 +261,15 @@ function readText(container: Node): ReadText {
       raw += " ";
       breaks.push(raw.length);
     }
+    if (owner !== block) {
+      const level = headingLevel(owner ?? null);
+      if (level !== undefined) headings.push({ start: raw.length, level });
+    }
     block = owner;
     runs.push({ node: text, from: raw.length });
     raw += text.data;
   }
-  return { runs, breaks, raw };
+  return { runs, breaks, raw, headings };
 }
 
 /**

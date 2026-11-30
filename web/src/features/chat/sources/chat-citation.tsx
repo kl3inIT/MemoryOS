@@ -14,7 +14,7 @@ import type { ChatSource } from "./chat-evidence";
 import { occurrenceEvidence, type OccurrenceEvidence } from "./chat-citation-evidence";
 import { EvidenceContext } from "./chat-evidence-context";
 import { SourceExcerpt } from "./chat-source-excerpt";
-import { sourceLocationLabels, webDisplayUrl } from "./chat-source-meta";
+import { webDisplayUrl } from "./chat-source-meta";
 
 function Citation({
   source,
@@ -89,7 +89,6 @@ function Citation({
                 ) : (
                   <DocumentMeta
                     lead={[ui("Nguồn {{number}}", { number: source.citationId })]}
-                    trail={sourceLocationLabels(source, ui)}
                     mediaType={source.mediaType}
                     sourceTypes={source.sourceTypes}
                     providerUrl={source.providerUrl}

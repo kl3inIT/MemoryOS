@@ -873,7 +873,6 @@ export const vietnameseUi: Record<string, string> = {
   "Nguồn được trích dẫn": "Cited sources",
   "Nguồn {{number}}": "Source {{number}}",
   "Trang {{pages}}": "Page {{pages}}",
-  "Trang tính {{name}}": "Sheet {{name}}",
   "Mở trong {{provider}}": "Open in {{provider}}",
   "Mở {{title}} trong {{provider}}": "Open {{title}} in {{provider}}",
   "Đoạn trích": "Passages",

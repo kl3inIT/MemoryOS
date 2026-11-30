@@ -115,6 +115,7 @@ function CitedEvidence({
         exactOnly: verified,
         onPlaced: verified ? onPlaced : undefined,
         before: quoted ? <EvidenceQuote texts={reading.citations} /> : undefined,
+        uncited: selection.matches.length === 0,
       }
     : undefined;
   return (

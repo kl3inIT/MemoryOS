@@ -31,6 +31,8 @@ export type OriginalEvidence = {
   onPlaced?: (confidence: readonly CitationConfidence[]) => void;
   /** Shown above the original, such as evidence that could not be placed in it. */
   before?: ReactNode;
+  /** Opened with no citation on purpose (a Chat document citation, #1011): no way back to a cited page. */
+  uncited?: boolean;
 };
 
 const panel = "flex min-h-0 flex-1 flex-col";
@@ -112,6 +114,7 @@ export function EvidenceViewSwitch({
           rows={original.rows}
           exactOnly={original.exactOnly}
           onPlaced={original.onPlaced}
+          uncited={original.uncited}
         />
       </TabsContent>
     </Tabs>

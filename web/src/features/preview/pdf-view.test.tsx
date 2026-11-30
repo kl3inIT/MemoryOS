@@ -559,3 +559,62 @@ it("does not fill a region whose own text holds none of the question", async () 
   expect(drawn).toHaveAttribute("data-variant", "outline");
   expect(drawn?.className).not.toContain("bg-pdf-highlight");
 });
+
+describe("a PDF opened with no cited page, read on its second page", () => {
+  /** Opens the two-page PDF and reports page 2 as the one in view, as scrolling there would. */
+  async function onPageTwo(uncited?: boolean) {
+    const observers: IntersectionObserverCallback[] = [];
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        constructor(callback: IntersectionObserverCallback) {
+          observers.push(callback);
+        }
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+    const view = render(
+      <FilePreview
+        content={{ kind: "pdf", file }}
+        filename="bao-cao.pdf"
+        download="/api/search/documents/1/original"
+        citations={{ texts: [], ...(uncited === undefined ? {} : { uncited }) }}
+      />,
+    );
+    const second = await waitFor(() => {
+      const page = view.container.querySelector<HTMLElement>(
+        '[data-slot="pdf-page"][data-page="2"]',
+      );
+      expect(page).not.toBeNull();
+      return page!;
+    });
+    await waitFor(() => expect(observers.length).toBeGreaterThan(0));
+    act(() => {
+      for (const callback of observers)
+        callback(
+          [
+            {
+              target: second,
+              isIntersecting: true,
+              intersectionRatio: 1,
+            } as unknown as IntersectionObserverEntry,
+          ],
+          {} as IntersectionObserver,
+        );
+    });
+    return view;
+  }
+
+  it("keeps the way back to page 1 for Search, a /search?doc= link and the Library, as before #1011", async () => {
+    const view = await onPageTwo();
+    expect(await view.findByRole("button", { name: "Về đoạn trích dẫn" })).toBeVisible();
+  });
+
+  it("offers no way back to a cited page a Chat document citation does not have (#1011)", async () => {
+    const view = await onPageTwo(true);
+    await waitFor(() => expect(view.getByRole("spinbutton", { name: "Số trang" })).toHaveValue(2));
+    expect(view.queryByRole("button", { name: "Về đoạn trích dẫn" })).toBeNull();
+  });
+});

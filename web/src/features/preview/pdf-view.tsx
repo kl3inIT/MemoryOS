@@ -156,6 +156,7 @@ export function PdfView({
   thumbnails = false,
   exact = false,
   steps,
+  uncited = false,
   onReady,
   onMarked,
 }: {
@@ -192,6 +193,8 @@ export function PdfView({
    * `exact` (#1006: verified evidence draws nothing it is not sure of).
    */
   exact?: boolean;
+  /** Opened with no citation on purpose (a Chat document citation, #1011): no way back to a cited page. */
+  uncited?: boolean;
   /** A group for the toolbar that steps between cited passages; the caller moves `pages` and `boxes`. */
   steps?: ReactNode;
   /** Called once the page it opens at is drawn, so a caller can swap it in without a blank frame. */
@@ -782,7 +785,8 @@ export function PdfView({
               </span>
             </ToolbarGroup>
           )}
-          {pageCount && !cited.includes(currentPage) ? (
+          {/* A Chat document citation, opened with no cited page since #1011, has nothing to return to. */}
+          {pageCount && !uncited && !cited.includes(currentPage) ? (
             <ToolbarGroup>
               <Button size="sm" prominence="internal" onClick={returnToCitation}>
                 {ui("Về đoạn trích dẫn")}

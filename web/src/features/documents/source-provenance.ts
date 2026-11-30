@@ -127,18 +127,3 @@ function readOutline(
   }
   return points;
 }
-
-/**
- * The provenance of a section's chunks, led by the chunk that actually matched. A section can span several
- * chunks — consecutive rows of a sheet, consecutive paragraphs of a page — and the reader is shown the
- * matched one, so its own location must be the one a reader reads first.
- */
-export function matchingProvenance(
-  chunks: readonly { ordinal: number; provenanceJson: string }[],
-  matchingOrdinal: number,
-): string[] {
-  const matched = chunks.filter((chunk) => chunk.ordinal === matchingOrdinal);
-  return [...matched, ...chunks.filter((chunk) => chunk.ordinal !== matchingOrdinal)].map(
-    (chunk) => chunk.provenanceJson,
-  );
-}

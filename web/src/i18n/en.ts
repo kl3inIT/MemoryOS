@@ -36,7 +36,6 @@ export const en = {
     documentSource: "Document · Source {{number}}",
     sourceNumber: "Source {{number}}",
     fileCitation: "Read the cited file content.",
-    highlighted: "Cited passages are highlighted.",
     readSource: "Read source {{number}}: {{title}}",
     documentTitle: "Document content: {{title}}",
     reading: "Reading file…",

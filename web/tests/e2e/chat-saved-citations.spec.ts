@@ -600,6 +600,8 @@ function watchErrors(page: Page) {
     if (
       message.type() === "error" &&
       !text.startsWith("Failed to load resource") &&
+      // pdf.js's own note on the 404 the test answered for an unavailable original.
+      !text.startsWith("Warning: ResponseException: Unexpected server response (404)") &&
       text !== "Unable to preventDefault inside passive event listener invocation."
     )
       errors.push(`console: ${text}`);
@@ -706,6 +708,7 @@ async function openAndCheck(
     } else {
       await page.waitForTimeout(600);
       await expect(card).not.toContainText(format.quote);
+      await expect(card).not.toContainText("Trang");
       await expect(card.locator('[class*="border-evidence-highlight-border"]')).toHaveCount(0);
       if (!verified) expect(reads.slice(before)).toEqual([]);
     }
@@ -723,6 +726,10 @@ async function openAndCheck(
       ? page.getByRole("complementary", { name: "Nguồn" })
       : page.getByRole("dialog");
   await expect(panel).toBeVisible();
+  // The details name the source, its type and provider, and no page or sheet the cited passage was read from.
+  const details = panel.getByRole("heading", { level: 3 }).locator("xpath=following-sibling::p[1]");
+  await expect(details).toContainText("Nguồn 1");
+  await expect(details).not.toContainText("Trang");
   // The server is asked about the cited passage, with its fingerprint unless the answer predates them.
   await expect
     .poll(() => reads.some((url) => url.searchParams.get("ordinal") === String(format.cited)))
@@ -776,7 +783,7 @@ async function openAndCheck(
 test.describe("on a phone with touch", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   for (const format of FORMATS) {
-    for (const kind of ["cited", "moved", "changed", "denied"] as const) {
+    for (const kind of CASES) {
       test(`${format.key}: a ${kind} saved citation, on a phone`, async ({ page }) => {
         const errors = watchErrors(page);
         const reads = await serveReaders(
@@ -786,7 +793,7 @@ test.describe("on a phone with touch", () => {
         const session = await savedConversation(page, [
           {
             content: "Theo báo cáo, chỉ tiêu được hỏi nằm ở nguồn này [1].",
-            sources: [savedSource(format, DOCUMENT, false)],
+            sources: [savedSource(format, DOCUMENT, kind === "legacy")],
           },
         ]);
         await page.goto(`/chat/${session.id}`);
@@ -864,7 +871,37 @@ test("a mark's hover card stays closed once the mark was clicked and left, even 
 }) => {
   // Radix starts an opening on the pointer entering the mark and another on its focus, and loses the first; on a busy
   // page that one runs after the click and after the pointer and focus left, and the card stayed open over the answer's
-  // actions and the panel. The busy page is made here by blocking the main thread while the mark is pressed.
+  // actions and the panel. The page's openings (Radix's 100 ms timers) are held here until the mark was clicked and
+  // left, which forces that order on any machine.
+  await page.addInitScript(() => {
+    const held = new Map<number, () => void>();
+    let next = 1_000_000;
+    let holding = false;
+    const set = window.setTimeout.bind(window);
+    const clear = window.clearTimeout.bind(window);
+    const hooks = window as unknown as Record<string, unknown>;
+    hooks.holdOpenings = () => {
+      holding = true;
+    };
+    hooks.releaseOpenings = () => {
+      holding = false;
+      const due = [...held.values()];
+      held.clear();
+      for (const run of due) run();
+      return due.length;
+    };
+    window.setTimeout = ((handler: TimerHandler, delay?: number, ...rest: unknown[]) => {
+      if (!holding || delay !== 100 || typeof handler !== "function")
+        return set(handler, delay, ...rest);
+      const id = next++;
+      held.set(id, () => (handler as (...values: unknown[]) => void)(...rest));
+      return id;
+    }) as typeof window.setTimeout;
+    window.clearTimeout = ((id?: number) => {
+      if (id !== undefined && held.delete(id)) return;
+      clear(id);
+    }) as typeof window.clearTimeout;
+  });
   const errors = watchErrors(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   const markdown = FORMATS.find((candidate) => candidate.key === "markdown")!;
@@ -879,24 +916,19 @@ test("a mark's hover card stays closed once the mark was clicked and left, even 
   const mark = page.getByRole("button", { name: `Mở nguồn 1: ${markdown.title}` });
   await expect(mark).toBeVisible({ timeout: 30_000 });
   const box = (await mark.boundingBox())!;
+  await page.evaluate(() => (window as unknown as { holdOpenings: () => void }).holdOpenings());
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-  const busy = page.evaluate(() => {
-    const end = performance.now() + 400;
-    while (performance.now() < end) {
-      // The main thread is busy, as a slow device's is while the panel opens.
-    }
-  });
-  await Promise.all([
-    busy,
-    (async () => {
-      await page.mouse.down();
-      await page.mouse.up();
-      await page.mouse.move(box.x + box.width / 2, box.y + 400);
-    })(),
-  ]);
+  await page.mouse.down();
+  await page.mouse.up();
+  await page.mouse.move(box.x + box.width / 2, box.y + 400);
   await page.locator("textarea").first().focus();
   await expect(page.getByRole("complementary", { name: "Nguồn" })).toBeVisible();
-  await page.waitForTimeout(1000);
+  // The opening started when the pointer entered runs only now, after the click and after pointer and focus left.
+  const released = await page.evaluate(() =>
+    (window as unknown as { releaseOpenings: () => number }).releaseOpenings(),
+  );
+  expect(released).toBeGreaterThan(0);
+  await page.waitForTimeout(500);
   await expect(page.locator("[data-radix-popper-content-wrapper]")).toHaveCount(0);
   // Hovering the mark again still shows its card, and leaving it closes it.
   await mark.hover();
@@ -905,6 +937,52 @@ test("a mark's hover card stays closed once the mark was clicked and left, even 
   await expect(page.locator("[data-radix-popper-content-wrapper]")).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+for (const mobile of [false, true]) {
+  test(`the source list and the panel show no saved page or sheet, on ${mobile ? "a phone" : "desktop"}`, async ({
+    page,
+  }) => {
+    // #1011's rule, kept by #1005: no page or location from the cited passage or its window in the details.
+    const errors = watchErrors(page);
+    await page.setViewportSize(mobile ? { width: 390, height: 844 } : { width: 1440, height: 900 });
+    const pdf = FORMATS.find((candidate) => candidate.key === "pdf-text")!;
+    const sheet = FORMATS.find((candidate) => candidate.key === "excel")!;
+    await serveReaders(
+      page,
+      new Map([
+        [DOCUMENT, { format: pdf, served: served(pdf, "cited") }],
+        [OTHER, { format: sheet, served: served(sheet, "cited") }],
+      ]),
+    );
+    const session = await savedConversation(page, [
+      {
+        content: "Đơn cần quản lý duyệt [1]; doanh thu thuần là 120 tỷ đồng [2].",
+        sources: [savedSource(pdf, DOCUMENT, false), savedSource(sheet, OTHER, false, 2)],
+      },
+    ]);
+    await page.goto(`/chat/${session.id}`);
+    await expect(page.getByRole("button", { name: `Mở nguồn 1: ${pdf.title}` })).toBeVisible({
+      timeout: 30_000,
+    });
+    await page.getByRole("button", { name: "Nguồn 2", exact: true }).click();
+    for (const [number, format] of [
+      [1, pdf],
+      [2, sheet],
+    ] as const) {
+      const row = page.getByRole("button", { name: `Đọc nguồn ${number}: ${format.title}` });
+      await expect(row).toContainText("Tệp tải lên");
+      await expect(row).not.toContainText("Trang");
+    }
+    await page.screenshot({ path: `${SHOTS}/source-list-${mobile ? "phone" : "desktop"}.png` });
+    await page.getByRole("button", { name: `Đọc nguồn 2: ${sheet.title}` }).click();
+    const details = page
+      .getByRole("heading", { name: sheet.title, level: 3 })
+      .locator("xpath=following-sibling::p[1]");
+    await expect(details).toContainText("Nguồn 2");
+    await expect(details).not.toContainText("Trang");
+    expect(errors).toEqual([]);
+  });
+}
 
 test("a shared conversation opens a confirmed and a moved citation unmarked", async ({ page }) => {
   const errors = watchErrors(page);

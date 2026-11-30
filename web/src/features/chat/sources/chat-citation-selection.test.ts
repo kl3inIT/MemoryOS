@@ -37,35 +37,28 @@ function source(matchingOrdinal?: number) {
   });
 }
 
-function cited(matchingOrdinal?: number) {
-  const match = citationSelection(source(matchingOrdinal)).matches[0]!;
-  const drawn = readSourceLocation(match.provenance ?? []);
-  return {
-    range: [match.matchingOrdinal, match.matchingEndOrdinal],
-    pages: drawn.pages,
-    boxes: drawn.boxes.map((region) => `${region.page}:${region.top}`),
-  };
-}
-
-describe("a Chat citation's original", () => {
-  it("draws only the passage search matched, as Search does, not the window the model read", () => {
-    const drawn = cited(5);
-    console.info("Chat citation of window 3–7 matching 5 draws", JSON.stringify(drawn));
-    expect(drawn).toEqual({ range: [5, 5], pages: [1], boxes: ["1:440"] });
-  });
-
-  it("spans the whole cited range for an answer saved before the match was recorded", () => {
-    const drawn = cited();
-    console.info("Saved citation of window 3–7 without a match draws", JSON.stringify(drawn));
-    expect(drawn).toEqual({
-      range: [3, 7],
-      pages: [1, 2],
-      boxes: ["1:760", "1:600", "1:440", "2:760", "2:600"],
-    });
-  });
+describe("a Chat citation of a document (#1011)", () => {
+  it.each([5, undefined])(
+    "keeps its saved match (%s) and provenance but gives the reader nothing to draw",
+    (matchingOrdinal) => {
+      const saved = source(matchingOrdinal);
+      expect(saved.matchingOrdinal).toBe(matchingOrdinal);
+      expect(saved.provenance).toEqual(window);
+      expect(citationSelection(saved)).toEqual({
+        documentId: "4f7f8a4e-8f43-4a8e-9b1f-0d6a1c2b3e4f",
+        generation: "5a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
+        title: "quy-che-cong-tac-phi.pdf",
+        mediaType: "application/pdf",
+        sourceTypes: ["FILE"],
+        providerUrl: null,
+        matches: [],
+        activeMatchIndex: 0,
+      });
+    },
+  );
 
   it("refuses a match outside the cited range", () => {
-    expect(() => cited(8)).toThrow();
+    expect(() => source(8)).toThrow();
   });
 });
 

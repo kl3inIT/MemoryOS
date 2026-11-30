@@ -332,7 +332,7 @@ test("centers the empty composer and selects a catalog model with the keyboard f
   expect(stats.selectedModels).toEqual([qwen.id, qwen.id]);
 });
 
-test("grounds prose citations in message sources, opens the cited range, and preserves history after source denial", async ({
+test("grounds prose citations in message sources, opens the cited document unmarked, and preserves history after source denial", async ({
   page,
 }) => {
   const session = await (
@@ -409,7 +409,7 @@ test("grounds prose citations in message sources, opens the cited range, and pre
   await expect(card.getByText("Employee handbook")).toBeVisible();
   await expect(card.getByText("Annual leave is 17 days.", { exact: true })).toBeVisible();
   await citation.press("Escape");
-  await expect(card).toHaveCount(0);
+  await expect(card).toBeHidden();
   await page.getByRole("textbox", { name: "Câu hỏi", exact: true }).focus();
   await citation.focus();
   await expect(card.getByText("Annual leave is 17 days.", { exact: true })).toBeVisible();
@@ -435,7 +435,8 @@ test("grounds prose citations in message sources, opens the cited range, and pre
     "true",
   );
   await expect(citation).toHaveAttribute("aria-current", "true");
-  await expect(panel).toContainText("Nguồn 1 · PDF · Google Drive · Trang 1");
+  await expect(panel).toContainText("Nguồn 1 · PDF · Google Drive");
+  await expect(panel).not.toContainText("Trang 1");
   await expect(
     panel.getByRole("link", { name: "Mở Employee handbook trong Google Drive" }),
   ).toHaveAttribute("href", fixtureSource.providerUrl!);
@@ -506,7 +507,8 @@ test("grounds prose citations in message sources, opens the cited range, and pre
   await expect(page.getByText("17 days", { exact: true })).toBeVisible();
   for (const url of documentReads) {
     expect(url.searchParams.get("generation")).toBe(fixtureSource.generation);
-    expect(["0", "1"]).toContain(url.searchParams.get("from"));
+    // The reader shows the first window; #1005's check names the cited passage and reads its window.
+    if (!url.searchParams.has("ordinal")) expect(url.searchParams.get("from")).toBe("0");
   }
 });
 
@@ -1021,7 +1023,7 @@ for (const mobile of [false, true]) {
     await expect(
       panel.getByRole("heading", { name: "Employee handbook", exact: true }),
     ).toBeVisible();
-    // A table row opens on its PDF page instead of the flattened passage text.
+    // A PDF opens on its original.
     await expect(panel.getByRole("tab", { name: "Tệp gốc" })).toHaveAttribute(
       "aria-selected",
       "true",
@@ -1037,7 +1039,7 @@ for (const mobile of [false, true]) {
     // Opened from the list, not from an occurrence with verified evidence: nothing is marked (#1006, #1011).
     await expect(panel.getByText("Employees receive 17 days.")).toBeVisible();
     await expect(panel.getByRole("article", { name: "Đoạn được chọn" })).toHaveCount(0);
-    // Sources step in place; a table row opens on its PDF page, a text passage on the passages.
+    // Sources step in place, each on its own tab.
     await expect(panel.getByText("Nguồn 1 / 2")).toBeVisible();
     await expect(panel.getByRole("button", { name: "Nguồn trước" })).toBeDisabled();
     await panel.getByRole("button", { name: "Nguồn tiếp" }).click();
@@ -1068,8 +1070,10 @@ for (const mobile of [false, true]) {
         "true",
       );
       await expect(panel.locator("canvas")).toHaveCount(0);
+      await expect(expanded.locator('[data-slot="pdf-citation-box"]')).toHaveCount(0);
+      await expect(expanded.locator('[data-slot="citation-rail"]')).toHaveCount(0);
       await expanded.getByRole("button", { name: "Toàn bộ đoạn trích" }).click();
-      await expect(expanded.getByText("Submit requests to your manager.")).toBeVisible();
+      await expect(expanded.getByRole("article")).toContainText("Submit requests to your manager.");
       await expect(expanded.getByRole("article", { name: "Đoạn được chọn" })).toHaveCount(0);
       await page.keyboard.press("Escape");
       await expect(expanded).toBeHidden();
@@ -1086,7 +1090,7 @@ for (const mobile of [false, true]) {
       "aria-selected",
       "true",
     );
-    await expect(panel.getByText("Employees receive 17 days.")).toBeVisible();
+    await expect(panel.getByRole("article")).toContainText("Employees receive 17 days.");
     await expect(panel.getByRole("article", { name: "Đoạn được chọn" })).toHaveCount(0);
     const bounds = await panel.boundingBox();
     expect(bounds!.x).toBeGreaterThanOrEqual(0);

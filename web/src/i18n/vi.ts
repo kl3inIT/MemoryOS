@@ -36,7 +36,6 @@ export const vi = {
     documentSource: "Tài liệu · Nguồn {{number}}",
     sourceNumber: "Nguồn {{number}}",
     fileCitation: "Mở nội dung file được trích dẫn.",
-    highlighted: "Các đoạn được trích dẫn được tô sáng.",
     readSource: "Đọc nguồn {{number}}: {{title}}",
     documentTitle: "Nội dung tài liệu: {{title}}",
     reading: "Đang đọc tệp…",
