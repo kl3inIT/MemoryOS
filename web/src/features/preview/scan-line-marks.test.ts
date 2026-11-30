@@ -7,6 +7,7 @@ import {
   markedLinesOf,
   markShares,
   narrowRegion,
+  readAccents,
   passageRows,
   slab,
   wordCount,
@@ -65,30 +66,95 @@ describe("lineMarks", () => {
     expect([...lineMarks(lines, terms("nghi om"))].map(([index]) => index)).toEqual([3]);
   });
 
-  it("marks a question typed with diacritics in lines the OCR read without them", () => {
-    // Lines of a balance sheet with every diacritic dropped, made up for this test. Only "Cac khoan no phai tra" and
-    // "nguoi ban" are words a staging report gave; no OCR output was read.
-    const scanned = [
-      line("Cac khoan no phai tra", 110),
-      line("Phai tra nguoi ban ngan han 311", 160),
-      line("Nguoi mua tra tien truoc ngan han 312", 210),
-    ];
-    expect([...lineMarks(scanned, terms("phải trả người bán"))]).toEqual([
-      [1, [{ start: 0, end: 18, whole: true }]],
-    ]);
-    // A word the OCR read with another accent still marks it: "bán" in "ban", "nợ" in "no".
-    expect([...lineMarks(scanned, terms("bán"))]).toEqual([
-      [1, [{ start: 15, end: 18, whole: true }]],
-    ]);
-    expect([...lineMarks(scanned, terms("khoản nợ"))]).toEqual([
-      [0, [{ start: 4, end: 12, whole: true }]],
-    ]);
-  });
-
   it("marks nothing without a question or a line", () => {
     expect(lineMarks(lines, undefined).size).toBe(0);
     expect(lineMarks(lines, terms("  ")).size).toBe(0);
     expect(lineMarks([], terms("nghỉ")).size).toBe(0);
+  });
+});
+
+describe("a line's diacritics", () => {
+  /** What a question marks in the lines of a passage, as "line: words"; `*` before the whole question. */
+  const marked = (texts: readonly string[], passage: string, question: string) => {
+    const read = readAccents(
+      texts.map((text, index) => line(text, 110 + index * 50)),
+      passage,
+    );
+    return [...lineMarks(read, terms(question))].flatMap(([index, spans]) =>
+      spans.map(
+        ({ start, end, whole }) =>
+          `${whole ? "*" : ""}${index}: ${texts[index]!.slice(start, end)}`,
+      ),
+    );
+  };
+
+  // A page of a scanned report, where the OCR read some lines with their diacritics and dropped them in others.
+  const passage = [
+    "Chủ tịch báo cáo về chu kỳ hoạt động, kết quả và bảo hành.",
+    "Chu kỳ hoạt động của Công ty thường không quá 12 tháng.",
+    "Nguyên tắc thẳng hàng: phải trả người bán ngắn hạn 311.",
+    "Ban Giám đốc thông qua. No provision was made; total assets 1.234.567, VI.6.",
+  ].join("\n");
+  const texts = [
+    "Chủ tịch báo cáo về chu kỳ hoạt động, kết quả và bảo hành.",
+    "Chu ky hoat dong cua Cong ty thuong khong qua 12 thang.",
+    "Nguyen tac thang hang: phai tra nguoi ban ngan han 311.",
+    "Ban Giám đốc thông qua. No provision was made;",
+    "total assets 1.234.567, VI.6.",
+  ];
+
+  it.each([
+    ["chủ", ["*0: Chủ"]],
+    ["chu", ["*0: Chủ", "*0: chu", "*1: Chu"]],
+    ["quả", ["*0: quả"]],
+    ["quá", ["*1: qua"]],
+    ["thẳng", ["*2: thang"]],
+    ["tháng", ["*1: thang"]],
+    ["bảo", ["*0: bảo"]],
+    ["báo", ["*0: báo"]],
+    ["bán", ["*2: ban"]],
+  ])("marks %s where the page reads it, not where it reads another word", (question, expected) => {
+    expect(marked(texts, passage, question)).toEqual(expected);
+  });
+
+  it("marks a whole phrase in a line read without diacritics", () => {
+    expect(marked(texts, passage, "phải trả người bán")).toEqual(["*2: phai tra nguoi ban"]);
+    expect(marked(texts, passage, "không quá 12 tháng")).toEqual(["*1: khong qua 12 thang"]);
+  });
+
+  it("marks a phrase broken over a line read with its diacritics and one read without", () => {
+    expect(
+      marked(
+        ["hai bên được chấp thuận về", "nguyen tac, hai ben ky hop dong."],
+        "hai bên được chấp thuận về nguyên tắc, hai bên ký hợp đồng.",
+        "về nguyên tắc",
+      ),
+    ).toEqual(["*0: về", "*1: nguyen tac"]);
+  });
+
+  it("keeps the words of a line read with its diacritics as the OCR read them", () => {
+    // "Chu" is not "Chủ" in a line whose other words kept theirs, whatever the passage says.
+    expect(marked(["Chu tịch báo cáo"], "Chủ tịch báo cáo.", "chủ")).toEqual([]);
+  });
+
+  it("reads numbers, codes and English lines as they are", () => {
+    expect(marked(texts, passage, "nợ")).toEqual([]);
+    expect(marked(texts, passage, "1.234.567")).toEqual(["*4: 1.234.567"]);
+    expect(marked(texts, passage, "VI.6")).toEqual(["*4: VI.6"]);
+    expect(marked(texts, passage, "total assets")).toEqual(["*4: total assets"]);
+    // An English line of the block that the passage does not hold is not read as Vietnamese.
+    expect(marked(["No further claims"], "Không có nợ quá hạn.", "nợ")).toEqual([]);
+    expect(marked(["311 1.234.567"], passage, "thẳng")).toEqual([]);
+  });
+
+  it("leaves a word unread where the passage reads it in two ways and its neighbours do not tell which", () => {
+    expect(marked(["ban"], "Người bán và Ban Giám đốc.", "bán")).toEqual([]);
+    expect(marked(["nguoi ban"], "Người bán và Ban Giám đốc.", "bán")).toEqual(["*0: ban"]);
+  });
+
+  it("keeps the lines as they are without a passage", () => {
+    const lines = [line("Phai tra nguoi ban", 110)];
+    expect(readAccents(lines, "")).toBe(lines);
   });
 });
 

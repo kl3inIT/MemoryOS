@@ -1,4 +1,4 @@
-import { act, render, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, waitFor } from "@testing-library/react";
 import { useEffect, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { i18n } from "@/i18n/index";
@@ -14,6 +14,8 @@ const pdf = vi.hoisted(() => ({
   items: [] as unknown[],
   // Pages that are loaded but not drawn yet, by page: called to draw one.
   held: undefined as Map<number, () => void> | undefined,
+  // Settled before a page's text is answered.
+  textRead: undefined as Promise<void> | undefined,
 }));
 vi.mock("react-pdf", () => ({
   Document: ({
@@ -46,7 +48,10 @@ vi.mock("react-pdf", () => ({
       onLoadSuccess?.({
         view: [0, 0, 600, 800],
         rotate: 0,
-        getTextContent: () => Promise.resolve({ items: pdf.items, styles: {} }),
+        getTextContent: async () => {
+          await pdf.textRead;
+          return { items: pdf.items, styles: {} };
+        },
         getViewport: () => ({ transform: [1, 0, 0, -1, 0, 800], width: 600 }),
       });
       if (pdf.held) pdf.held.set(pageNumber, () => onRenderSuccess?.());
@@ -78,6 +83,7 @@ beforeEach(async () => {
   pdf.opens = true;
   pdf.items = [];
   pdf.held = undefined;
+  pdf.textRead = undefined;
   ink.strokes = undefined;
   vi.stubGlobal(
     "IntersectionObserver",
@@ -91,7 +97,18 @@ beforeEach(async () => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
+
+/** What the reader is scrolled to, in order. */
+function watchScroll() {
+  const scrolled: Element[] = [];
+  for (const prototype of [HTMLElement.prototype, SVGElement.prototype])
+    vi.spyOn(prototype, "scrollIntoView").mockImplementation(function (this: Element) {
+      scrolled.push(this);
+    });
+  return scrolled;
+}
 
 const file = new Blob(["%PDF-"], { type: "application/pdf" });
 
@@ -206,6 +223,75 @@ it("says the words are not located when its page has text but none of the questi
   expect(onPlaced).not.toHaveBeenCalledWith(["exact"]);
 });
 
+describe("a region of a page whose text holds the question", () => {
+  // Two lines of the region; the question lies in the second.
+  const lineAt = (str: string, baseline: number) => ({
+    str,
+    transform: [12, 0, 0, 12, 62, baseline],
+    width: str.length * 6,
+    fontName: "f",
+    hasEOL: true,
+  });
+  const show = () =>
+    render(
+      <FilePreview
+        content={{ kind: "pdf", file }}
+        filename="bao-cao.pdf"
+        download="/api/search/documents/1/original"
+        citations={{
+          texts: ["Nợ ngắn hạn. Phải trả người bán."],
+          pages: [1],
+          boxes: [region],
+          kinds: ["exact"],
+          terms: { phrase: "người bán", words: ["người", "bán"] },
+        }}
+      />,
+    );
+  const marks = (container: Element) =>
+    container.querySelectorAll('[data-slot="pdf-citation-mark"]');
+
+  beforeEach(() => {
+    pdf.items = [lineAt("Nợ ngắn hạn.", 685), lineAt("Phải trả người bán.", 650)];
+  });
+
+  it("marks the sentence faintly, in a layer of its own, and draws nothing of the region itself", async () => {
+    const { container } = show();
+    await waitFor(() => expect(marks(container)).toHaveLength(1));
+    const focus = container.querySelector('[data-slot="pdf-citation-focus"]');
+    expect(focus?.parentElement?.className).toContain("opacity-25");
+    expect(focus?.parentElement?.className).not.toContain("opacity-55");
+    expect(marks(container)[0]?.parentElement?.className).not.toContain("opacity");
+    const drawn = container.querySelector('[data-slot="pdf-citation-box"]');
+    expect(drawn).toHaveAttribute("data-variant", "hidden");
+    expect(drawn).toBeEmptyDOMElement();
+    expect(container.querySelector('[data-variant="bar"]')).toBeNull();
+  });
+
+  it("opens at the first marked word, not at the head of the region", async () => {
+    const scrolled = watchScroll();
+    const { container } = show();
+    await waitFor(() => expect(marks(container)).toHaveLength(1));
+    await waitFor(() => expect(scrolled.at(-1)).toBe(marks(container)[0]));
+  });
+
+  it("leaves a reader who scrolled away where they are when the words are found", async () => {
+    let read = () => {};
+    pdf.textRead = new Promise((resolve) => {
+      read = resolve;
+    });
+    const scrolled = watchScroll();
+    const { container } = show();
+    await waitFor(() =>
+      expect(scrolled.at(-1)).toBe(container.querySelector('[data-slot="pdf-citation-box"]')),
+    );
+    const before = scrolled.length;
+    fireEvent.wheel(container.querySelector('[data-slot="preview-canvas"]')!);
+    read();
+    await waitFor(() => expect(marks(container)).toHaveLength(1));
+    expect(scrolled).toHaveLength(before);
+  });
+});
+
 describe("a scan's passage of three blocks on two pages", () => {
   // Blocks A (page 1) and B and C (page 2), 60 points high; the OCR located two lines in each.
   const top = { A: 100, B: 100, C: 300 };
@@ -289,7 +375,7 @@ describe("a scan's passage of three blocks on two pages", () => {
     } = {},
   ) {
     const onPlaced = vi.fn<(found: readonly string[]) => void>();
-    const { container } = render(
+    const view = render(
       <FilePreview
         content={{ kind: "pdf", file }}
         filename="bien-ban.pdf"
@@ -306,10 +392,12 @@ describe("a scan's passage of three blocks on two pages", () => {
         }}
       />,
     );
+    const { container } = view;
     const regions = () => [
       ...container.querySelectorAll<HTMLElement>('[data-slot="pdf-citation-box"]'),
     ];
     return {
+      view,
       onPlaced,
       regions,
       /** The region drawn for a block, told apart by its page and its place on it. */
@@ -339,7 +427,7 @@ describe("a scan's passage of three blocks on two pages", () => {
     ["an outline whose strokes were not read", true, false],
     ["no outline", false, false],
   ])(
-    "marks only the lines that hold the question, and a block holding none is a bar: %s",
+    "marks only the lines that hold the question, and draws nothing of a block holding none: %s",
     async (_, outlined, read) => {
       ink.strokes = read ? strokes : undefined;
       const { region, regions, filled, onPlaced } = show("về nguyên tắc", {
@@ -350,17 +438,27 @@ describe("a scan's passage of three blocks on two pages", () => {
       await waitFor(() => expect(regions()).toHaveLength(3));
       await waitFor(() => expect(onPlaced).toHaveBeenLastCalledWith(["exact"]));
       await settle();
+      for (const name of ["A", "B"] as const)
+        expect(region(name)?.querySelector("g[data-faint] polygon[data-band]")).not.toBeNull();
       // Block A: the first line alone, with the phrase over it.
       expect(bands(region("A"))).toHaveLength(1);
       expect(phrases(region("A"))).toHaveLength(1);
       // Block B: the phrase is broken over its two lines, so each has its part.
       expect(bands(region("B"))).toHaveLength(2);
       expect(phrases(region("B"))).toHaveLength(2);
-      // Block C holds none of it: a bar in its margin and no fill.
-      expect(region("C")).toHaveAttribute("data-variant", "bar");
+      // Block C holds none of it: it only keeps its place.
+      expect(region("C")).toHaveAttribute("data-variant", "hidden");
+      expect(region("C")).toBeEmptyDOMElement();
       expect(filled()).toHaveLength(3);
     },
   );
+
+  it("opens at the first marked word, on whichever page of the citation holds one", async () => {
+    const scrolled = watchScroll();
+    const { container } = show("hợp đồng", { kind: "exact" }).view;
+    await waitFor(() => expect(scrolled.at(-1)).toHaveAttribute("data-mark", "whole"));
+    expect(scrolled.at(-1)).toBe(container.querySelector('[data-page="2"] [data-mark]'));
+  });
 
   it.each([true, false])(
     "fills nothing and says the words are not located when no line holds any of them (outlines: %s)",
@@ -386,7 +484,7 @@ describe("a scan's passage of three blocks on two pages", () => {
 
     await waitFor(() => expect(regions()).toHaveLength(3));
     await settle();
-    for (const region of regions()) expect(region).toHaveAttribute("data-variant", "pending");
+    for (const region of regions()) expect(region).toHaveAttribute("data-variant", "hidden");
     expect(filled()).toHaveLength(0);
     expect(onPlaced).not.toHaveBeenCalled();
   });

@@ -41,6 +41,8 @@ beforeEach(() => {
   window.HTMLElement.prototype.setPointerCapture ??= vi.fn();
   window.HTMLElement.prototype.releasePointerCapture ??= vi.fn();
   window.HTMLElement.prototype.scrollIntoView ??= vi.fn();
+  // A mark on a scan is an SVG element, which the readers scroll to.
+  window.SVGElement.prototype.scrollIntoView ??= vi.fn();
 });
 
 // The API client takes its base address from the page and the catalog sets the document's language when they load,

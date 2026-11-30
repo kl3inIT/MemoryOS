@@ -16,7 +16,7 @@ import {
   type PdfPageView,
   type PlacedOutline,
 } from "./pdf-pages";
-import { CitationBar, CitationRegion } from "./citation-region";
+import { CitationRegion } from "./citation-region";
 import { HighlightLegend } from "./highlight-legend";
 import { placedInkLines, placedWordSpans } from "./ink-outline";
 import {
@@ -178,8 +178,7 @@ export function PdfView({
   passage?: { text: string; section?: string };
   /**
    * The reader's question. Given one, a cited region is never filled whole: the sentences of it that hold the
-   * question are lit with the question marked over them, and a region holding none of it keeps only a sign of its
-   * place.
+   * question are lit with the question marked over them, and a region holding none of it is not drawn.
    */
   terms?: QueryTerms;
   /** How the citation being read answers the question; one that holds none of it is not searched for its words. */
@@ -374,15 +373,16 @@ export function PdfView({
   }, [sought, boxes, pageViews, pageTexts, renderedWidth, linesPending]);
   const questionLines = useMemo(() => lineMarks(lines, sought), [lines, sought]);
   // Words of the question are located in the citation, on whichever of its pages: its other regions, which hold none,
-  // then keep only the bar that shows where the citation runs.
-  const located = boxes.some((box) => {
+  // are then not drawn.
+  const holds = (box: PdfHighlight) => {
     const marking = markings[box.page];
     if (!marking || broken.has(box.page)) return false;
     if (marking.kind === "text") return true;
     const view = pageViews[box.page];
     if (view && !pdfBoxRect(box, view, renderedWidth)) return false;
     return linesInBox(box, lines).some((index) => questionLines.has(index));
-  });
+  };
+  const located = boxes.some(holds);
   // Where each marked line's words lie along it, read from its page's canvas once the page is drawn.
   const [words, setWords] = useState<{
     lines: readonly ScanLine[];
@@ -430,6 +430,9 @@ export function PdfView({
   }, [questionLines, lines, drawn, pageViews, renderedWidth]);
   const spans = words?.lines === lines ? words.spans : undefined;
   const firstBox = useRef<Element | null>(null);
+  const firstMark = useRef<Element | null>(null);
+  // The reader scrolled or went elsewhere since this citation was opened.
+  const strayed = useRef(false);
   const currentPageRef = useRef(currentPage);
   const lastWidth = useRef(renderedWidth);
   const anchorView = pageViews[anchor];
@@ -452,7 +455,10 @@ export function PdfView({
       { root, rootMargin: "100% 0px" },
     );
     // Any of these is the reader taking over from the opening scroll to the cited page.
-    const takeOver = () => setMoved(true);
+    const takeOver = () => {
+      strayed.current = true;
+      setMoved(true);
+    };
     const gestures = ["wheel", "touchmove", "keydown", "pointerdown"] as const;
     for (const gesture of gestures) root.addEventListener(gesture, takeOver, { passive: true });
     const visibleObserver = new IntersectionObserver(
@@ -485,20 +491,41 @@ export function PdfView({
   // a passage on the page already open is scrolled to as well and a repaint moves no one.
   const region = boxes.find((box) => box.page === anchor);
   const citedRegion = region && `${region.left}:${region.top}:${region.right}:${region.bottom}`;
+  // The first page of the citation on which a word of the question is marked, once those before it have been read.
+  const markedPage = [...new Set(boxes.map((box) => box.page))]
+    .filter((page) => page <= (pageCount ?? 0) && !broken.has(page))
+    .sort((first, second) => first - second)
+    .find(
+      (page) =>
+        markings[page]?.kind === "pending" || boxes.some((box) => box.page === page && holds(box)),
+    );
+  const opensAt =
+    markedPage !== undefined && markings[markedPage]?.kind !== "pending" && drawn.has(markedPage)
+      ? markedPage
+      : undefined;
+  useEffect(() => {
+    strayed.current = false;
+  }, [anchor, citedRegion]);
   // Open at the cited region once its page is measured; a zoom keeps the reader on the page they were reading.
   useEffect(() => {
     if (!pageCount) return;
     const zoomed = lastWidth.current !== renderedWidth;
     lastWidth.current = renderedWidth;
     const page = zoomed ? currentPageRef.current : anchor;
-    if (page === anchor && firstBox.current) {
-      firstBox.current.scrollIntoView({ block: "center", inline: "nearest" });
-    } else {
-      figures.current.get(page)?.scrollIntoView({ block: "start", inline: "nearest" });
-    }
+    const mark = firstMark.current;
+    const marked = figures.current.get(page)?.contains(mark) ? mark : undefined;
+    const target = marked ?? (page === anchor ? firstBox.current : undefined);
+    if (target) target.scrollIntoView({ block: "center", inline: "nearest" });
+    else figures.current.get(page)?.scrollIntoView({ block: "start", inline: "nearest" });
   }, [pageCount, anchor, anchorView, renderedWidth, citedRegion]);
+  // Then at its first marked word, once that is drawn, unless the reader has gone elsewhere since.
+  useEffect(() => {
+    if (opensAt === undefined || strayed.current) return;
+    firstMark.current?.scrollIntoView({ block: "center", inline: "nearest" });
+  }, [opensAt, anchor, citedRegion]);
 
   const goToPage = (page: number) => {
+    strayed.current = true;
     setMoved(true);
     figures.current.get(page)?.scrollIntoView({ block: "start", inline: "nearest" });
   };
@@ -510,8 +537,9 @@ export function PdfView({
   };
 
   const returnToCitation = () => {
-    const target = firstBox.current ?? figures.current.get(anchor);
-    target?.scrollIntoView({ block: firstBox.current ? "center" : "start", inline: "nearest" });
+    const place = firstMark.current ?? firstBox.current;
+    const target = place ?? figures.current.get(anchor);
+    target?.scrollIntoView({ block: place ? "center" : "start", inline: "nearest" });
   };
 
   const loadingPages = (
@@ -602,9 +630,7 @@ export function PdfView({
       return [
         { ...region, variant: "fill", ...narrowRegion(bands, marked, rect.width / rect.height) },
       ];
-    return [
-      { ...region, variant: marking === "pending" ? "pending" : located ? "bar" : "outline" },
-    ];
+    return [{ ...region, variant: marking === "pending" || located ? "hidden" : "outline" }];
   };
   // Told again for every new callback, which a caller makes for each citation it reads.
   useEffect(() => {
@@ -700,6 +726,7 @@ export function PdfView({
                           .flatMap((box, index) => placeRegion(box, index, view))}
                         text={textMarks(markings[pageNumber])}
                         anchorRef={firstBox}
+                        markRef={pageNumber === opensAt ? firstMark : undefined}
                         label={ui("Vùng được trích dẫn trên trang {{page}}", { page: pageNumber })}
                       />
                     ) : null}
@@ -758,7 +785,7 @@ type PlacedRegion = {
   key: string;
   style: Rect;
   outline?: PlacedOutline;
-  variant: "fill" | "bar" | "pending" | "outline";
+  variant: "fill" | "hidden" | "outline";
   /** The first region of the page the reader opens at, which the opening scroll centres. */
   anchor: boolean;
 } & Partial<NarrowedRegion>;
@@ -769,24 +796,29 @@ const textMarks = (marking: PageMarking | undefined) =>
 /**
  * One page's cited regions, in the three marks every viewer shares. Without a question they are filled with the light
  * mark as recorded. With one, only what holds the question is: the sentences of the page's text, or the lines of a
- * scan, with the whole question (filled, underlined) and its lone words (underlined) over them; each region is a bar
- * in its margin, so the citation's extent still shows, or only outlined when none of its words is located.
+ * scan, with the whole question (filled, underlined) and its lone words (underlined) over them; the regions are only
+ * outlined when none of its words is located.
  */
 function PageCitations({
   regions,
   text,
   anchorRef,
+  markRef,
   label,
 }: {
   regions: readonly PlacedRegion[];
   text: PdfMarks | undefined;
   anchorRef: React.RefObject<Element | null>;
+  /** Takes the page's first mark, on the page the citation is opened at. */
+  markRef: React.RefObject<Element | null> | undefined;
   label: string;
 }) {
+  const firstMarked = regions.find(({ marks }) => marks?.length)?.key;
   const draw = ({ key, anchor, ...region }: PlacedRegion) => (
     <CitationRegion
       key={key}
       regionRef={anchor ? anchorRef : undefined}
+      markRef={key === firstMarked ? markRef : undefined}
       slot="pdf-citation-box"
       label={label}
       {...region}
@@ -796,6 +828,9 @@ function PageCitations({
     <>
       <div className="pointer-events-none absolute inset-0 opacity-55 mix-blend-multiply">
         {regions.filter(({ variant }) => variant === "fill").map(draw)}
+      </div>
+      {/* The sentences holding the question are faint, so the words stand out of them. */}
+      <div className="pointer-events-none absolute inset-0 opacity-25 mix-blend-multiply">
         {text?.focus.map((rect, index) => (
           <span
             key={`focus:${index}`}
@@ -805,15 +840,19 @@ function PageCitations({
           />
         ))}
       </div>
-      {/* The marks and the region's own sign sit at full strength over the focus. */}
+      {/* The marks and a region's outline sit at full strength over the focus. */}
       <div className="pointer-events-none absolute inset-0 mix-blend-multiply">
         {regions.filter(({ variant }) => variant !== "fill").map(draw)}
-        {regions.map(({ key, style, marks }) =>
-          marks?.length ? <CitationBar key={`bar:${key}`} style={style} /> : null,
-        )}
         {text?.marks.map(({ whole, ...rect }, index) => (
           <span
             key={`mark:${index}`}
+            ref={
+              index === 0 && markRef
+                ? (node) => {
+                    markRef.current = node;
+                  }
+                : undefined
+            }
             data-slot="pdf-citation-mark"
             data-whole={whole}
             className={cn(

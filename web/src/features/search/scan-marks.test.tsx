@@ -42,11 +42,8 @@ let takeBack: () => void;
 beforeEach(async () => {
   await i18n.changeLanguage("vi");
   takeBack = layOutPage();
-  // A region drawn by its lines is an SVG element, which the setup's stand-in does not reach.
-  SVGElement.prototype.scrollIntoView = () => undefined;
 });
 afterEach(() => {
-  Reflect.deleteProperty(SVGElement.prototype, "scrollIntoView");
   takeBack();
   vi.unstubAllGlobals();
 });
@@ -142,6 +139,31 @@ describe("a scanned PDF opened from Search", () => {
     expect(reader.label()).toBe("exact");
     await waitFor(() => expect(reader.status()).toBe("Đã đánh dấu"));
     expect(reader.marks("whole")).toHaveLength(1);
+  }, 30_000);
+
+  it.each([
+    ["with their diacritics", "Chu kỳ hoạt động của Công ty thường không quá 12 tháng."],
+    ["without them", line.text],
+  ])(
+    "marks no other word that differs only by its diacritics, in lines read %s",
+    async (_, text) => {
+      // The passage holds "chu" and "kỳ", and "quá", not "quả".
+      const reader = await open("kết quả chu kỳ", [{ ...line, text }]);
+
+      expect(reader.label()).toBe("partial");
+      await waitFor(() => expect(reader.status()).toBe("Đã đánh dấu"));
+      expect(reader.marks("word")).toHaveLength(2);
+    },
+    30_000,
+  );
+
+  it("says the words are not located when its lines hold only words that differ by their diacritics", async () => {
+    const reader = await open("chu kỳ", [{ ...line, text: "Chủ kỷ niệm" }]);
+
+    expect(reader.label()).toBe("exact");
+    await waitFor(() => expect(reader.status()).toBe("Chưa định vị được từ"));
+    expect(reader.region()).toHaveAttribute("data-variant", "outline");
+    expect([reader.marks("whole"), reader.marks("word")]).toEqual([[], []]);
   }, 30_000);
 
   it.each([

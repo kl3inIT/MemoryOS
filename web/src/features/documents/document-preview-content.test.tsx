@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { queryTerms } from "@/features/search/search-presentation";
 import { DocumentPreviewContent } from "./document-preview-content";
@@ -41,6 +41,22 @@ function show(query: string, title = "Quy chế nghỉ phép", ordinal = 0) {
 }
 
 describe("DocumentPreviewContent", () => {
+  it("opens the selected passage at its first mark, and at its head when it holds none", () => {
+    const scrolled: Element[] = [];
+    vi.spyOn(HTMLElement.prototype, "scrollIntoView").mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      scrolled.push(this);
+    });
+    const marked = show("nghỉ phép");
+    expect(scrolled.at(-1)).toBe(marked.querySelector("[data-passage-body]"));
+    cleanup();
+
+    const unmarked = show("mức lương", "Quy chế nghỉ phép", 1);
+    expect(scrolled.at(-1)).toBe(unmarked);
+    vi.restoreAllMocks();
+  });
+
   it("marks the question inside the selected passage instead of filling it", () => {
     const passage = show("nghỉ phép");
     expect(passage).toHaveAttribute("data-marked", "true");

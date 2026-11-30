@@ -4,7 +4,7 @@ import { IconButton } from "@/components/ui/icon-button";
 import { useAppTranslation } from "@/i18n/use-app-translation";
 import { cn } from "@/lib/utils";
 import type { CitationConfidence } from "./citation-highlight";
-import { CitationBar, CitationRegion } from "./citation-region";
+import { CitationRegion } from "./citation-region";
 import { placedInkLines, placedWordSpans } from "./ink-outline";
 import { frameBoxRect, type PdfHighlight, type PlacedOutline } from "./pdf-pages";
 import { wordsExpected, type MatchKind, type QueryTerms } from "./preview-highlight";
@@ -26,7 +26,7 @@ type DrawnRegion = {
   key: string;
   outline?: PlacedOutline;
   style: CSSProperties;
-  variant: "fill" | "bar" | "pending" | "outline";
+  variant: "fill" | "hidden" | "outline";
 } & Partial<NarrowedRegion>;
 
 const NO_BOXES: readonly PdfHighlight[] = [];
@@ -47,7 +47,7 @@ const regionKey = (rect: { left: number; top: number; width: number; height: num
  * Given the text lines the OCR located in the cited blocks and the reader's question, the question is marked
  * where it lies in its line, and only the lines that hold it take the light mark; where its words lie along the line
  * is read from the picture's ink once it has loaded. With a question a region is never filled whole: one that holds
- * none of it is a bar in its margin, or only outlined when none of the citation's regions holds any.
+ * none of it is not drawn, or only outlined when none of the citation's regions holds any.
  */
 export function ImageView({
   blob,
@@ -114,7 +114,7 @@ export function ImageView({
   // A citation whose label says it holds none of the question is not searched for its words.
   const sought = searching && wordsExpected(kind) ? terms : undefined;
   const questionLines = useMemo(() => lineMarks(lines, sought), [lines, sought]);
-  // Words of the question are located in one of the citation's regions: the others are then only barred.
+  // Words of the question are located in one of the citation's regions: the others are then not drawn.
   const located = placed.some(({ box }) =>
     linesInBox(box, lines).some((index) => questionLines.has(index)),
   );
@@ -253,7 +253,7 @@ export function ImageView({
     };
     if (!searching) return { ...region, lines: bands };
     if (marked.length) return { ...region, ...narrowRegion(bands, marked, aspect) };
-    const variant = located ? "bar" : reading ? "pending" : "outline";
+    const variant = located || reading ? "hidden" : "outline";
     return { ...region, variant } satisfies DrawnRegion;
   });
   const draw = ({ key, ...region }: DrawnRegion) => (
@@ -308,8 +308,8 @@ export function ImageView({
         />
       )}
       {/*
-        One multiplying layer for every region, as on a PDF page: overlapping regions stay one yellow. The signs of a
-        region that is not filled sit at full strength over it.
+        One multiplying layer for every region, as on a PDF page: overlapping regions stay one yellow. The outline of
+        a region that is not filled sits at full strength over it.
       */}
       {regions.length && layout ? (
         <>
@@ -324,13 +324,7 @@ export function ImageView({
             className="pointer-events-none absolute mix-blend-multiply transition-transform duration-300 ease-in-out"
             style={{ ...layout, transform }}
           >
-            {drawn.map((region) =>
-              region.variant !== "fill" ? (
-                draw(region)
-              ) : region.marks?.length ? (
-                <CitationBar key={region.key} style={region.style} />
-              ) : null,
-            )}
+            {drawn.map((region) => (region.variant !== "fill" ? draw(region) : null))}
           </div>
         </>
       ) : null}
