@@ -75,7 +75,7 @@ sudo bash /home/dat/.benchrank/phase2c.sh      # p2 after the prune, restore, re
 
 ## Heading in the passage text, 2026-11-30 (retrieval only)
 
-**These numbers are from the build of `0fe827f6`, before the [#997](https://github.com/kl3inIT/MemoryOS/issues/997) fix below, so they do not describe the current head**; the fix changes the content of every chunk under a multi-line heading, and it was not measured.
+**These numbers are from the build of `0fe827f6`, before the [#997](https://github.com/kl3inIT/MemoryOS/issues/997) fix below, so they do not describe the current head**; the fix changes the content of every chunk under a multi-line heading. The head with the fix is measured in the [second session](#after-the-997-fix-2026-11-30-retrieval-only-second-session).
 
 The fix for the defect above ([design §6](design.md#6-a-heading-in-the-passage-text)) measured against the release under the decision rule fixed before measuring: recommend merging if the functional tests pass, no overall metric's interval is entirely below zero against either release run, and the scanned nDCG@10 interval includes zero against both; otherwise it is mixed and no further variant is tried.
 
@@ -143,7 +143,84 @@ bash /home/dat/.benchhead/analyze.sh                                            
   - `:memoryos-core:check -x test`.
   - `:memoryos-sources:test` (323).
 - **Citation fixtures.** Regenerated with `MEMORYOS_CITATION_FIXTURES_WRITE=true`; they came out unchanged, since none of their headings has a line break.
-- **Staging.** No staging step was taken.
+- **Staging.** Measured afterwards, in the [section below](#after-the-997-fix-2026-11-30-retrieval-only-second-session).
+
+## After the #997 fix, 2026-11-30 (retrieval only, second session)
+
+The owner asked on 2026-11-30 for one more measurement of this branch after [#997](https://github.com/kl3inIT/MemoryOS/issues/997), coarse and retrieval only: no Chat run, no other variant, no tuning. The decision rule is the one above, unchanged and fixed before measuring.
+
+**Setup.** As the session above (61 documents, fingerprint `6f95c22c…`, 120 questions, `text-embedding-3-large` at 0.65, `build_config.py --mode retrieval` from the measured commit, promptfoo 2 at a time). The candidate is this branch at `c4ea6579` (the fix `049e2e27` after its failing tests `d03def3c` and `49c74fa9`; every CI check green on that head), built on zm as `memoryos-api:headprobe2` (`sha256:3eefd1e4…`) and `memoryos-worker:headprobe2` (`sha256:5fc52620…`), convention `structured-cl100k-768-v6`. `main` was `23555a73` (#983), already merged into `c4ea6579`, so no merge was built and the only product difference from the release is this branch. Staging served `23555a73` (Deploy staging deployed it 06:01–06:08 UTC), healthy, with no live index attempt, source sync, search index operation or `FUTURE` generation. One lock session, `flock /home/dat/.memoryos-bench.lock` held 06:21–07:00 UTC with Deploy staging disabled: the release twice, the candidate twice after one re-index, the release restored (PRESENT v5, 9,927 chunks, both containers healthy on `23555a73`) and measured once; Deploy staging enabled, the candidate images removed, then the lock released. Disk: 82% before the build, 83% before the re-index and at the end. The runs of the morning session are not the baseline: the release itself moved since then (this `release1` against that `release1`, nDCG@10 +0.3 [−0.9, 1.6], 12 questions changed).
+
+**`main` moved during the session.** #985 merged at 06:31 UTC (`faf5ca42`); its CI passed at 06:37 and started Deploy staging (run `46367664305`), which stopped at its preflight check, `Unhealthy or mixed runtime`, because the candidate was serving, and changed nothing. The release restored is `23555a73`, the newest that deployed; `faf5ca42` was not deployed to staging and needs a new Deploy staging run.
+
+**Nothing was uploaded during the measurement:** 0 documents and 0 index attempts were created between the start of the first run (06:25:14 UTC) and the end of the last (07:00:48).
+
+| Run | Build | Eval | Recall@10 | nDCG@10 | MRR@10 | Passage recall@10 | Chunks (tables), mean tokens |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `release1` | release `23555a73`, v5 | `eval-bF5-2026-11-30T06:25:24` | 83.7% [77.5, 89.5] | 61.2% [55.0, 67.5] | 58.9% [51.1, 66.7] | 56.0% [47.9, 64.4] | 9,927 (2,605), 302 |
+| `release2` | the same | `eval-LNU-2026-11-30T06:29:21` | identical to `release1` on every row | | | | |
+| `candidate1` | this branch at `c4ea6579`, v6 | `eval-y6e-2026-11-30T06:39:47` | 83.6% [77.3, 89.4] | 60.7% [54.3, 67.0] | 56.8% [49.1, 64.6] | 63.4% [55.1, 71.6] | 6,331 (2,618), 434 |
+| `candidate2` | the same | `eval-xsA-2026-11-30T06:44:29` | identical to `candidate1` on every row | | | | |
+| `release3` | release restored, v5 rebuilt | `eval-wku-2026-11-30T06:56:54` | 83.7% [77.5, 89.5] | 61.3% [55.0, 67.6] | 59.0% [51.2, 66.8] | 56.0% [47.9, 64.4] | 9,927 (2,605), 302 |
+
+Tempting first is 4.0% (1 of 25) and `no_result` 0% in every run; `documents_returned` is 88.6% for the candidate against 86.2% (+2.3 [1.6, 3.0]).
+
+**Paired differences** (`candidate1` and `candidate2` are identical, so one row each):
+
+| Comparison | Stratum (n) | Recall@10 | nDCG@10 | MRR@10 | Passage recall@10 |
+| --- | --- | --- | --- | --- | --- |
+| `release2` − `release1` (noise) | every stratum | 0.0 | 0.0 | 0.0 | 0.0 |
+| `release3` − `release1` (noise, across a v5 rebuild) | All (97) | 0.0 | 0.0 [−0.0, 0.1] | 0.0 [−0.1, 0.2] | 0.0 |
+| | text (43) | 0.0 | +0.1 [0.0, 0.3] | +0.1 [0.0, 0.3] | 0.0 |
+| | mixed (31) | 0.0 | −0.0 [−0.1, 0.0] | −0.1 [−0.2, 0.0] | 0.0 |
+| | scanned (23) | 0.0 | 0.0 | 0.0 | 0.0 |
+| candidate − `release1` (= − `release2`) | All (97) | −0.1 [−5.0, 4.9] | −0.6 [−3.8, 2.7] | −2.1 [−6.3, 1.9] | **+7.4 [2.0, 12.9]** |
+| | text (43) | 0.0 [−9.3, 9.3] | +0.6 [−4.7, 6.3] | +0.3 [−4.6, 6.0] | +7.5 [−1.6, 17.4] |
+| | mixed (31) | −0.8 [−4.8, 2.4] | **−4.8 [−9.7, −0.2]** | **−9.4 [−18.7, −0.8]** | +5.2 [−2.9, 13.0] |
+| | scanned (23) | +0.7 [−8.0, 11.6] | +3.0 [−2.3, 9.5] | +3.2 [−1.8, 10.3] | **+10.1 [2.2, 20.7]** |
+| candidate − `release3` | All (97) | −0.1 [−5.0, 4.9] | −0.6 [−3.8, 2.7] | −2.1 [−6.3, 1.8] | **+7.4 [2.0, 12.9]** |
+| | text (43) | 0.0 [−9.3, 9.3] | +0.5 [−4.7, 6.1] | +0.2 [−4.7, 5.6] | +7.5 [−1.6, 17.4] |
+| | mixed (31) | −0.8 [−4.8, 2.4] | **−4.8 [−9.7, −0.2]** | **−9.3 [−18.6, −0.8]** | +5.2 [−2.9, 13.0] |
+| | scanned (23) | +0.7 [−8.0, 11.6] | +3.0 [−2.3, 9.5] | +3.2 [−1.8, 10.3] | **+10.1 [2.2, 20.7]** |
+
+Bold: the interval excludes zero. Strata are several, with no correction for comparing many.
+
+**Scanned questions that moved** (nDCG@10, candidate − `release1`; the same against `release2` and `release3`): `finance-003` +0.500, `legal-001` +0.387, `finance-002` +0.131, `governance-008` +0.080; `legal-016` −0.182, `finance-011` −0.177, `legal-007` −0.035, `finance-010` −0.023.
+
+**`governance-001`, `legal-003` and `hr-003`.** The gold document is at rank 1 in all five runs (nDCG@10 1.000), so no document is ranked above it. The document at rank 2 is the same in the release and the candidate: `hax-bb-nq-dhdcd-2025` for `governance-001` (`svc-nq-dhdcd-2023`, which the morning's candidate ranked first, is third in the candidate), `svc-tb-nhansu-2026-07` for `hr-003` and `svc-nq-dhdcd-lyk-2024-10` for `legal-003`.
+
+**Mixed questions that moved** (nDCG@10, candidate − `release1`): `cross-005` −0.420, `governance-010` −0.369, `cross-001` −0.315, `cross-013` −0.204, `finance-012` −0.193, `cross-008` −0.156, `legal-010` −0.113 and five under 0.1, against `cross-007` +0.269, `governance-017` +0.118, `governance-011` +0.080 and three smaller. On MRR@10, `cross-005` −0.875, `cross-001` −0.667, and `cross-008`, `finance-012`, `governance-010` −0.500 each. Mixed was already the weak stratum in the morning (MRR@10 −5.9 [−13.6, 1.5] against that `release1`, −8.1 [−16.2, −0.3] against that `release3`).
+
+**A heading of the gold document absent from the merged text** (`headabs.py`, as above):
+
+| Build | All | text | mixed | scanned |
+| --- | --- | --- | --- | --- |
+| release (`release1`, `release2`, `release3`) | 247/344 (71.8%) | 125/148 (84.5%) | 81/120 (67.5%) | 41/76 (53.9%) |
+| candidate (`candidate1`, `candidate2`) | 96/313 (30.7%) | 49/145 (33.8%) | 23/104 (22.1%) | 24/64 (37.5%) |
+
+`headabs.py` reads the heading from the `Section:` line, which before the fix held only the first line of a multi-line heading, so the morning's 48.0% and this 30.7% are not measured on the same footing.
+
+**Multi-line headings and header text left in `DocumentChunk.body()`** (every current chunk of the 61 documents, read from `document_chunks` while each build served):
+
+| Build | Chunks (tables), mean tokens | Under a multi-line heading (text, mixed, scanned) | Heading-path text in `body()` | Documents with a multi-line heading, with a leak |
+| --- | --- | --- | --- | --- |
+| release, v5 (`release1`; `release3` the same) | 9,927 (2,605), 302 | 5,333 (2,733, 259, 2,341) | 5,333 | 45, 45 |
+| candidate, v6 | 6,331 (2,618), 434 | 3,467 (1,753, 161, 1,553) | **0** | 45, 0 |
+
+A chunk is under a multi-line heading when a heading in its `headings_json` holds a line break. It has heading-path text in `body()` when the first line of `body()` starts what follows the first line break of `Section: ` plus its own headings joined with ` > `, the path as v5 wrote it; a v6 body that opens with its heading as written starts with that heading's first line, so it is not counted. By text pattern alone (a `Section:` line in the body, or ` > ` in its first line) v5 has 3,702, missing leaks with no later heading, and the candidate 1, a false positive: `hax-bcqt-nam-2025` chunk 72 opens its body with its own OCR heading `11་7 > 2 = 2 (0.1`. Every v6 `Section:` line equals the one-line path, or a prefix of it cut at 192 tokens. For #997's three pairs, on v5 as the issue counted (`svc-bb-dhdcd-2024` 0 of 68, `svc-nq-dhdcd-2023` 91 of 95, `svc-quyche-baucu-duthao-2024` 0 of 20, `svc-nq-dhdcd-lyk-2024-10` 19 of 19, `svc-tb-nhansu-2024-09` 24 of 24, `svc-tb-nhansu-2026-07` 40 of 46), all leaking; on v6 0 of 44, 67 of 70, 0 of 11, 11 of 11, 12 of 12 and 23 of 23, none leaking.
+
+**OpenAI embeddings.** `ai_usage` for `text-embedding-3-large`, from just before the first run (06:25:15 UTC) to just after the last (07:00:48): `EMBEDDING_INDEXING` 1,274 calls, 10,074,119 input tokens (the v6 re-index and the v5 rebuild); `EMBEDDING_QUERY` 505 calls, 16,646 tokens. `ai_usage` holds no price for this model (`cost_usd` 0, every call in `unknown_cost_calls`), so the cost is at OpenAI's list price of $0.13 per 1M tokens: about **$1.31** ($1.310 indexing, $0.002 queries). The figures are staging's totals over the window, in which no document or index attempt was created.
+
+**Decision rule: recommend merging.** The functional tests pass (CI green on `c4ea6579`); no overall interval is entirely below zero against `release1` or `release2` (recall@10 −0.1 [−5.0, 4.9], nDCG@10 −0.6 [−3.8, 2.7], MRR@10 −2.1 [−6.3, 1.9]; passage recall@10 +7.4 [2.0, 12.9]); and scanned nDCG@10, +3.0 [−2.3, 9.5], includes zero against both. Against the restored `release3` the numbers are the same within 0.1. The rule does not cover the mixed stratum, which is below zero against every release run (nDCG@10 −4.8 [−9.7, −0.2], MRR@10 −9.4 [−18.7, −0.8], 31 questions); the owner should weigh it.
+
+**What this does not show.** It compares the whole of this branch with the release, not the #997 fix alone. For reference only: the candidate against the morning's (`0fe827f6`) gives scanned nDCG@10 +9.4 [2.7, 17.2], `governance-001`, `hr-003` and `legal-003` +0.369 each. The two builds also differ by the merge of `main` `23555a73` (#983), and the release itself moved between the sessions, so that change is not attributed to the fix.
+
+```
+sudo setsid nohup flock -w 86400 /home/dat/.memoryos-bench.lock bash /home/dat/.benchhead2/run.sh   # the whole session
+bash /home/dat/.benchhead2/analyze.sh   # read-only: cmp.sh, perq.py, rank.py, headabs.py, heading.py (unpack the exports first)
+```
+
+Scripts, logs, chunk dumps and `analyze.out` are in `/home/dat/.benchhead2/` on zm; the analysis tools in `/apps/memoryos/promptfoo/bench-head2-tools/`; the exports, gzipped, in `/home/promptfoo/.promptfoo/bhead2/`.
 
 ## Local checks
 
