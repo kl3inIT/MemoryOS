@@ -97,7 +97,7 @@ describe("placeCitations", () => {
   const marks = (placement: ReturnType<typeof placeCitations>[number] | undefined) =>
     placement?.marks?.map((mark) => `${mark.whole ? "*" : ""}${mark.range.toString()}`);
 
-  it("marks the whole question inside a placed passage only", () => {
+  it("marks the whole question inside a placed passage only, with the sentence that holds it", () => {
     const container = render(
       "<p>Chi phí quản lý tăng.</p><p>Năm nay chi phí <strong>quản lý</strong> tăng 12%. Doanh thu giảm.</p>",
     );
@@ -109,6 +109,9 @@ describe("placeCitations", () => {
     );
     // The first paragraph also holds the question, but it is not a cited passage.
     expect(marks(placed[0])).toEqual(["*chi phí quản lý"]);
+    expect(placed[0]?.focus?.map((range) => range.toString())).toEqual([
+      "Năm nay chi phí quản lý tăng 12%.",
+    ]);
     expect(placed[1]).toEqual({ confidence: "none" });
   });
 
@@ -123,6 +126,20 @@ describe("placeCitations", () => {
     expect(marks(placed)).toEqual(["Chi", "phí"]);
   });
 
+  it("never runs a sentence from one block into the next", () => {
+    // Nothing ends the heading's text but its element.
+    const container = render("<h2>Nghỉ phép năm</h2><p> Người lao động được nghỉ 12 ngày.</p>");
+    const [placed] = placeCitations(
+      container,
+      ["Nghỉ phép năm Người lao động được nghỉ 12 ngày."],
+      [],
+      question("được nghỉ"),
+    );
+    expect(placed?.focus?.map((range) => range.toString())).toEqual([
+      "Người lao động được nghỉ 12 ngày.",
+    ]);
+  });
+
   it("marks nothing when no question was asked, and nothing when none of it occurs", () => {
     const container = render("<p>Chi phí quản lý tăng 12%.</p>");
     expect(placeCitations(container, ["Chi phí quản lý tăng 12%."])[0]?.marks).toBeUndefined();
@@ -133,6 +150,7 @@ describe("placeCitations", () => {
       question("doanh thu"),
     );
     expect(placed?.marks).toEqual([]);
+    expect(placed?.focus).toEqual([]);
   });
 
   it("points a passage matched by meaning at its closest sentences, and only the active citation", () => {
@@ -187,6 +205,7 @@ describe("placeCitations", () => {
     );
     expect(placed?.range?.toString()).toBe("Tiền gửi ngân hàng1.234.567");
     expect(marks(placed)).toEqual(["*Số cuối năm"]);
+    expect(placed?.focus?.map((range) => range.toString())).toEqual(["Số cuối năm"]);
     expect(placementStatus(placed!, "exact")).toBe("exact");
   });
 
@@ -262,17 +281,6 @@ describe("paintCitations", () => {
     expect(texts("memoryos-citation-outline")).toBeUndefined();
   });
 
-  it.each([
-    ["the whole question", "chi phí", ["Chi phí"], undefined],
-    ["lone words", "chi phí bán hàng", undefined, ["Chi", "phí"]],
-  ])("marks %s alone, with no light mark under its sentence", (_, phrase, whole, words) => {
-    paint("Chi phí quản lý tăng.", phrase);
-    expect(texts("memoryos-citation-term")).toEqual(whole);
-    expect(texts("memoryos-citation-word")).toEqual(words);
-    expect(texts("memoryos-citation")).toBeUndefined();
-    expect(texts("memoryos-citation-outline")).toBeUndefined();
-  });
-
   it("takes back only its own marks, not those another reader has painted since", () => {
     const first = paint("Chi phí quản lý tăng.", "chi phí");
     const second = paint("Doanh thu giảm.", "doanh thu");
@@ -317,7 +325,7 @@ describe("revealRange", () => {
 describe("placeQuery", () => {
   const question = (phrase: string) => ({ phrase, words: phrase.split(" ") });
 
-  it("marks the question inside an element that is itself the passage", () => {
+  it("marks the question and its sentence inside an element that is itself the passage", () => {
     // A passage of the passage list, as Lark and native Google Docs are read.
     const body = render(
       "<p>Điều 4. Người lao động được nghỉ phép năm 12 ngày. Thời gian thử việc không tính.</p>",
@@ -326,13 +334,17 @@ describe("placeQuery", () => {
     expect(placed.marks?.map((mark) => `${mark.whole ? "*" : ""}${mark.range.toString()}`)).toEqual(
       ["*nghỉ phép"],
     );
+    expect(placed.focus?.map((range) => range.toString())).toEqual([
+      "Người lao động được nghỉ phép năm 12 ngày.",
+    ]);
   });
 
-  it("marks the question in a workbook's row, not the cell or the row that holds it", () => {
+  it("marks the cell of a workbook row that holds the question, not the row", () => {
     document.body.innerHTML =
       "<table><tbody><tr id='row'><td>Đà Nẵng</td><td>Doanh thu bán lẻ</td><td>80</td></tr></tbody></table>";
     const placed = placeQuery(document.querySelector("#row")!, question("doanh thu"));
     expect(placed.marks?.map((mark) => mark.range.toString())).toEqual(["Doanh thu"]);
+    expect(placed.focus?.map((range) => range.toString())).toEqual(["Doanh thu bán lẻ"]);
   });
 
   it("finds nothing in a passage matched by meaning, and its closest sentences when given", () => {

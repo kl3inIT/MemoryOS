@@ -6,7 +6,7 @@ import {
   linesInBox,
   markedLinesOf,
   markShares,
-  questionMarks,
+  narrowRegion,
   readAccents,
   passageRows,
   slab,
@@ -303,7 +303,7 @@ describe("bandTones", () => {
   });
 });
 
-describe("questionMarks", () => {
+describe("narrowRegion", () => {
   const band: PlacedOutline = [
     [0.02, 0.1],
     [0.98, 0.1],
@@ -323,21 +323,21 @@ describe("questionMarks", () => {
     [0.01, 0.32],
   ];
 
-  it("lays the question along its own line's stroke", () => {
+  it("keeps the marked line's stroke alone and lays the question over it, following the stroke", () => {
     const part = slab(near, 0.2, 0.5);
     expect(
-      questionMarks([far, band], [{ quad: near, slabs: [{ slab: part, whole: true }] }], 4),
-    ).toEqual([{ slab: part, band, whole: true }]);
+      narrowRegion([band, far], [{ quad: near, slabs: [{ slab: part, whole: true }] }], 4),
+    ).toEqual({ lines: [band], marks: [{ slab: part, band, whole: true }] });
   });
 
-  it("lays the question on its slab where no stroke matched its line", () => {
+  it("draws a marked line no stroke matched as its quadrilateral, with its slab over it", () => {
     const part = slab(far, 0, 0.5);
+    expect(narrowRegion([band], [{ quad: far, slabs: [{ slab: part, whole: false }] }], 4)).toEqual(
+      { lines: [far], marks: [{ slab: part, whole: false }] },
+    );
     expect(
-      questionMarks([band], [{ quad: far, slabs: [{ slab: part, whole: false }] }], 4),
-    ).toEqual([{ slab: part, whole: false }]);
-    expect(
-      questionMarks(undefined, [{ quad: far, slabs: [{ slab: part, whole: true }] }], 4),
-    ).toEqual([{ slab: part, whole: true }]);
+      narrowRegion(undefined, [{ quad: far, slabs: [{ slab: part, whole: true }] }], 4),
+    ).toEqual({ lines: [far], marks: [{ slab: part, whole: true }] });
   });
 });
 

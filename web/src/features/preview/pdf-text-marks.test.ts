@@ -60,18 +60,20 @@ describe("placeTextItems", () => {
 });
 
 describe("markPdfRegions", () => {
-  it("marks the whole question inside the region, and nothing of its sentence", () => {
+  it("marks the whole question inside the region and its sentence across the lines it wraps", () => {
     const found = markPdfRegions(page, [paragraph], 1, question("nghỉ phép"), byCharacters);
     // The phrase is split across two runs of one line: one rectangle covers both.
-    expect(Object.keys(found ?? {})).toEqual(["marks"]);
     expect(found?.marks).toHaveLength(1);
     expect(found?.marks[0]).toMatchObject({ whole: true });
     const [mark] = found?.marks ?? [];
     expect(mark?.left).toBeCloseTo(72 + 41 * 6 - 1);
     expect(mark?.width).toBeCloseTo("nghỉ phép".length * 6 + 2);
+    // "Người … nghỉ phép" on one line, "năm 12 ngày." on the next; the sentence after it is left out.
+    expect(found?.focus).toHaveLength(2);
+    expect(found?.focus[1]?.width).toBeCloseTo(12 * 6 + 4);
   });
 
-  it("never reads a phrase from one recorded block into the next", () => {
+  it("never runs a sentence from one recorded block into the next", () => {
     const found = markPdfRegions(
       page,
       [heading, paragraph],
@@ -79,10 +81,10 @@ describe("markPdfRegions", () => {
       question("nghỉ phép"),
       byCharacters,
     );
-    expect(found?.marks.map(({ top }) => top)).toEqual([
-      expect.closeTo(792 - 700 - 9.6 - 1),
-      expect.closeTo(792 - 680 - 9.6 - 1),
-    ]);
+    expect(found?.marks).toHaveLength(2);
+    // The heading's sentence stops at its own block: it does not reach into the paragraph.
+    expect(found?.focus[0]?.top).toBeCloseTo(792 - 700 - 9.6 - 2);
+    expect(found?.focus[0]?.height).toBeCloseTo(12 + 4);
   });
 
   it("scales the text onto the rendering", () => {
@@ -104,6 +106,7 @@ describe("markPdfRegions", () => {
 
   it("finds nothing to mark in a match found by meaning, and nothing at all on a scan", () => {
     expect(markPdfRegions(page, [paragraph], 1, question("vắng mặt"), byCharacters)).toEqual({
+      focus: [],
       marks: [],
     });
     expect(markPdfRegions(page, [box(300, 200)], 1, question("nghỉ phép"), byCharacters)).toBe(
@@ -125,7 +128,10 @@ describe("markPdfPage", () => {
   });
 
   it("finds nothing on a page whose text holds none of the question, and nothing on a scan", () => {
-    expect(markPdfPage(page, 1, question("bảo hiểm"), byCharacters)).toEqual({ marks: [] });
+    expect(markPdfPage(page, 1, question("bảo hiểm"), byCharacters)).toEqual({
+      focus: [],
+      marks: [],
+    });
     expect(markPdfPage({ items: [], width: 612 }, 1, question("nghỉ phép"), byCharacters)).toBe(
       undefined,
     );
@@ -150,10 +156,12 @@ describe("a table's cited region", () => {
   };
   const whole: Rect = { left: 60, top: 792 - 512, width: 480, height: 48 };
 
-  it("marks the question in its cell, not the row or the whole table", () => {
+  it("narrows the sentence to the row that holds the question, not the whole table", () => {
     const found = markPdfRegions(table, [whole], 1, question("ăn trưa"), byCharacters);
     expect(found?.marks).toHaveLength(1);
-    expect(found?.marks[0]?.top).toBeCloseTo(792 - 486 - 9.6 - 1);
-    expect(found?.marks[0]?.width).toBeCloseTo("ăn trưa".length * 6 + 2);
+    // Every rectangle of the focus lies on the second row only.
+    const rowTop = 792 - 486 - 9.6;
+    expect(found?.focus.length).toBeGreaterThan(0);
+    for (const rect of found?.focus ?? []) expect(rect.top).toBeCloseTo(rowTop - 2);
   });
 });

@@ -2,6 +2,7 @@ import {
   locatePassage,
   markQuery,
   normalizeForMatch,
+  sentenceAround,
   wordsExpected,
   type MatchKind,
   type NormalizedText,
@@ -17,6 +18,8 @@ export type CitationPlacement = {
    * the passage does not hold it. Absent when no question was given, empty when nothing of it occurs.
    */
   marks?: { range: Range; whole: boolean }[];
+  /** The sentences that hold the marks: what the reader is pointed to instead of the whole passage. */
+  focus?: Range[];
   /**
    * For a passage that holds none of the question (a match by meaning), the sentences of it closest in meaning
    * to the question, as the Search API answered them; painted in the light mark instead of the whole passage.
@@ -58,9 +61,9 @@ type TextRun = { node: Text; from: number };
  * nested. The heading each passage was read under is passed with it, because a figure that appears in two
  * statements is told apart only by its own section. A passage the locator will not commit to comes back
  * without a range, so the caller draws nothing for it rather than drawing it somewhere plausible. `terms`,
- * the reader's question, is marked only inside a placed passage: a word marked across the whole document is noise,
- * and nothing is drawn for a passage that was not found. A passage whose kind says it holds none of the question
- * (`kinds`) is not searched for it.
+ * the reader's question, is marked only inside a placed passage, with the sentences that hold the marks: a word
+ * marked across the whole document is noise, and nothing is drawn for a passage that was not found. A passage whose
+ * kind says it holds none of the question (`kinds`) is not searched for it.
  */
 export function placeCitations(
   container: Node,
@@ -84,8 +87,8 @@ export function placeCitations(
 
 /**
  * The question inside an element that is itself the cited passage — a passage of the passage list, a workbook's
- * cited row — so nothing has to be located: the element's whole text is the passage, and its question is marked as
- * `placeCitations` marks it inside a located passage.
+ * cited row — so nothing has to be located: the element's whole text is the passage, and its question and the
+ * sentences (or cells) that hold it are marked as `placeCitations` marks them inside a located passage.
  */
 export function placeQuery(
   container: Node,
@@ -108,6 +111,16 @@ export function placementStatus(
   const { confidence, marks, meaning } = placement;
   if (confidence === "none" || !marks || marks.length || meaning?.length) return confidence;
   return wordsExpected(kind) ? "unmatched" : "outlined";
+}
+
+/**
+ * A placement in a sheet, whose cells are read one by one: the light mark lies under the question's words alone, not
+ * under the cell they stand in. A placement holding nothing of the question is as it was.
+ */
+export function wordsOnly(placement: CitationPlacement): CitationPlacement {
+  return placement.marks?.length
+    ? { ...placement, focus: placement.marks.map((mark) => mark.range) }
+    : placement;
 }
 
 /**
@@ -178,11 +191,12 @@ export function nameMarkedCells(placement: CitationPlacement | undefined): () =>
   };
 }
 
-type ReadText = { runs: TextRun[]; raw: string };
+type ReadText = { runs: TextRun[]; breaks: number[]; raw: string };
 
-/** The text the container renders, read once however deeply it is nested. */
+/** The text the container renders, read once however deeply it is nested, with where each block starts. */
 function readText(container: Node): ReadText {
   const runs: TextRun[] = [];
+  const breaks: number[] = [];
   let raw = "";
   let block: Element | null | undefined;
   const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
@@ -191,21 +205,24 @@ function readText(container: Node): ReadText {
     const owner = text.parentElement?.closest(BLOCK);
     // Two blocks render as separate lines but their text nodes hold no space between them, while the passage
     // joins them with a line break; without one, a passage spanning a paragraph or a table cell is never found.
-    if (block !== undefined && owner !== block) raw += " ";
+    if (block !== undefined && owner !== block) {
+      raw += " ";
+      breaks.push(raw.length);
+    }
     block = owner;
     runs.push({ node: text, from: raw.length });
     raw += text.data;
   }
-  return { runs, raw };
+  return { runs, breaks, raw };
 }
 
 /**
- * The placed passage `found`, with the question's marks when `terms` is given and words of it are `expected` there. A
- * table row's passage repeats its column names, which the original shows once above its rows, so a question the row
- * itself does not hold is marked in that header row.
+ * The placed passage `found`, with the question's marks and the sentences holding them when `terms` is given and words
+ * of it are `expected` there. A table row's passage repeats its column names, which the original shows once above
+ * its rows, so a question the row itself does not hold is marked in that header row.
  */
 function placed(
-  { runs }: ReadText,
+  { runs, breaks, raw }: ReadText,
   document_: NormalizedText,
   found: { start: number; end: number },
   confidence: "exact" | "approximate",
@@ -217,21 +234,30 @@ function placed(
   if (!range) return UNPLACED;
   if (!terms?.phrase.trim()) return { confidence, range };
   const marks: { range: Range; whole: boolean }[] = [];
+  const focus: Range[] = [];
+  let focused = -1;
   for (const mark of expected ? markQuery(document_, terms, found) : []) {
     const marked = rangeOf(runs, mark.start, mark.end);
-    if (marked) marks.push({ range: marked, whole: mark.whole });
+    if (!marked) continue;
+    marks.push({ range: marked, whole: mark.whole });
+    // Two marks in one sentence share its focus.
+    if (mark.start < focused) continue;
+    const sentence = sentenceAround(raw, mark, found, breaks);
+    const ranged = rangeOf(runs, sentence.start, sentence.end);
+    if (ranged) focus.push(ranged);
+    focused = sentence.end;
   }
-  if (marks.length) return { confidence, range, marks };
+  if (marks.length) return { confidence, range, marks, focus };
   const header = expected ? headerMarks(range, terms) : [];
-  if (header.length) return { confidence, range, marks: header };
-  if (!meaning?.length) return { confidence, range, marks };
+  if (header.length) return wordsOnly({ confidence, range, marks: header });
+  if (!meaning?.length) return { confidence, range, marks, focus };
   const near: Range[] = [];
   for (const sentence of meaning) {
     const at = within(document_, sentence, found);
     const ranged = at && rangeOf(runs, at.start, at.end);
     if (ranged) near.push(ranged);
   }
-  return { confidence, range, marks, meaning: near };
+  return { confidence, range, marks, focus, meaning: near };
 }
 
 /** The question in the header row of the table `range` stands in, when the range is not in that row itself. */
@@ -268,10 +294,11 @@ function within(
 
 /**
  * Paints the citation being read, `active`, in the three marks every viewer shares. Without a question the
- * passage is the related mark. With one, the question alone is marked: the whole of it in the darker step, a lone
- * word underlined, and nothing of the sentence around it. A passage matched by meaning points at its closest
- * sentences, in the related mark; one with no word and no sentence to point at is only edged. The other citations
- * are not drawn: a second strength of the light mark would be one more level to tell apart, and the steps reach them.
+ * passage is the related mark. With one, the sentences that hold the question are, with the whole question in
+ * the darker step and a lone word underlined over them; a passage matched by meaning points at its closest
+ * sentences. With a question a passage is never filled whole: one with no word and no sentence to point at is
+ * only edged. The other citations are not drawn: a second strength of the light mark would be one more level to
+ * tell apart, and the steps reach them.
  *
  * The registry is the page's own, so what is returned takes back only what this call painted, never the marks another
  * reader has painted since.
@@ -283,29 +310,33 @@ export function paintCitations(
   const highlights = globalThis.CSS?.highlights;
   if (!highlights || typeof Highlight === "undefined") return () => undefined;
   const painted = new Map<string, Highlight>();
-  const paint = (name: string, drawn: readonly (Range | undefined)[]) => {
+  const paint = (name: string, drawn: readonly (Range | undefined)[], priority = 0) => {
     const present = drawn.filter((range): range is Range => range !== undefined);
     if (!present.length) {
       highlights.delete(name);
       return;
     }
     const highlight = new Highlight(...present);
+    highlight.priority = priority;
     highlights.set(name, highlight);
     painted.set(name, highlight);
   };
   const chosen = active === undefined ? undefined : placements[active];
-  const { marks = [], meaning = [] } = chosen ?? {};
+  const { marks = [], focus = [], meaning = [] } = chosen ?? {};
   // `marks` is there, empty or not, only when a question was asked.
   const asked = chosen?.marks !== undefined;
-  paint(RELATED_HIGHLIGHT, marks.length ? [] : asked ? meaning : [chosen?.range]);
+  paint(RELATED_HIGHLIGHT, marks.length ? focus : asked ? meaning : [chosen?.range]);
   paint(OUTLINE_HIGHLIGHT, asked && !marks.length && !meaning.length ? [chosen?.range] : []);
+  // The marks sit on top of the related mark, whichever was registered last.
   paint(
     TERM_HIGHLIGHT,
     marks.filter((mark) => mark.whole).map((mark) => mark.range),
+    2,
   );
   paint(
     WORD_HIGHLIGHT,
     marks.filter((mark) => !mark.whole).map((mark) => mark.range),
+    2,
   );
   return () => {
     for (const [name, highlight] of painted)

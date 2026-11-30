@@ -72,7 +72,8 @@ describe("CsvView", () => {
     expect(row).toHaveAttribute("data-marked", "true");
     expect(row?.className).not.toContain(ROW_FILL);
     expect(marks("memoryos-citation-term")).toEqual(["bán hàng"]);
-    expect(marks("memoryos-citation")).toEqual([]);
+    // The light mark lies under the words alone: neither the sentence around them nor the rest of the row.
+    expect(marks("memoryos-citation")).toEqual(["bán hàng"]);
   });
 
   it("marks each word alone when the row does not hold the whole question", () => {
@@ -86,7 +87,7 @@ describe("CsvView", () => {
       />,
     );
     expect(marks("memoryos-citation-word")).toEqual(["hàng", "bán"]);
-    expect(marks("memoryos-citation")).toEqual([]);
+    expect(marks("memoryos-citation")).toEqual(["hàng", "bán"]);
     expect(screen.getAllByRole("row")[1]?.className).not.toContain(ROW_FILL);
   });
 
@@ -194,7 +195,7 @@ describe("CsvView", () => {
       />,
     );
     expect(marks("memoryos-citation-term")).toEqual(["Doanh thu"]);
-    expect(marks("memoryos-citation")).toEqual([]);
+    expect(marks("memoryos-citation")).toEqual(["Doanh thu"]);
     const header = screen.getAllByRole("columnheader");
     expect(header[1]).toHaveAttribute("data-marked", "true");
     expect(header[0]).not.toHaveAttribute("data-marked");

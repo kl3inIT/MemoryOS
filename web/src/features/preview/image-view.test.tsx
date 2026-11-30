@@ -158,14 +158,17 @@ it("marks the question in its line alone, and draws nothing of the citation's ot
   );
   load(1000, 2000);
 
-  // jsdom reads no pixels, so the question is drawn from the share of the line's characters it takes; nothing of the
-  // line itself is.
+  // jsdom reads no pixels, so the marked line is drawn as its quadrilateral, cut to the block's outline, and the
+  // question over it from the share of the line's characters it takes.
   const [cited, other] = [
     ...container.querySelectorAll<HTMLElement>('[data-slot="image-citation-box"]'),
   ];
-  expect(cited).toHaveAttribute("data-shape", "marks");
-  expect(cited!.querySelectorAll("polygon[data-band]")).toHaveLength(0);
-  expect(cited!.querySelector(".fill-pdf-highlight")).toBeNull();
+  expect(cited).toHaveAttribute("data-shape", "lines");
+  const bands = cited!.querySelectorAll("polygon[data-band]");
+  expect(bands).toHaveLength(1);
+  expect(bands[0]?.getAttribute("points")).toBe(
+    `0.05,${100 / 600} 0.95,${100 / 600} 0.95,${140 / 600} 0.05,${140 / 600}`,
+  );
   const mark = cited!.querySelector('[data-mark="whole"] polygon');
   const xs = mark!
     .getAttribute("points")!
@@ -217,7 +220,9 @@ it("marks a phrase broken over two lines in its own block, and draws nothing of 
   load(1000, 2000);
 
   const regions = [...container.querySelectorAll('[data-slot="image-citation-box"]')];
-  expect(container.querySelector("polygon[data-band]")).toBeNull();
+  expect(regions.map((region) => region.querySelectorAll("polygon[data-band]").length)).toEqual([
+    1, 2, 0,
+  ]);
   expect(regions.map((region) => region.querySelectorAll('[data-mark="whole"]').length)).toEqual([
     1, 2, 0,
   ]);

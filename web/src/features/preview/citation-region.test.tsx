@@ -59,7 +59,7 @@ it("keeps the rounded box for a region with neither outline nor lines", () => {
   expect(screen.getByRole("img", { name: "Vùng" }).tagName.toLowerCase()).toBe("span");
 });
 
-it("draws the question alone, the whole of it along its line's stroke, and nothing of the lines", () => {
+it("draws the question over the lines that hold it, which take the light mark", () => {
   const line: [number, number][] = [
     [0, 0.1],
     [1, 0.1],
@@ -84,6 +84,7 @@ it("draws the question alone, the whole of it along its line's stroke, and nothi
       label="Vùng"
       style={{}}
       outline={outline}
+      lines={[line, other]}
       marks={[
         { slab, band: line, whole: true },
         { slab: other, whole: false },
@@ -91,8 +92,12 @@ it("draws the question alone, the whole of it along its line's stroke, and nothi
     />,
   );
   const region = screen.getByRole("img", { name: "Vùng" });
-  expect(region).toHaveAttribute("data-shape", "marks");
-  expect(region.querySelector("polygon[data-band], .fill-pdf-highlight")).toBeNull();
+  // Every stroke drawn is the one light mark.
+  const strokes = [...region.querySelectorAll("polygon[data-band]")];
+  expect(strokes.map((stroke) => stroke.getAttribute("class"))).toEqual([
+    "fill-pdf-highlight",
+    "fill-pdf-highlight",
+  ]);
   // The whole question follows its line's stroke, cut to its slab, in the highlighter's darker step, at full strength.
   const [whole, word] = region.querySelectorAll("[data-mark]");
   expect(whole).toHaveAttribute("data-mark", "whole");
@@ -163,6 +168,7 @@ it("draws a lone word along a stroke as an underline, never as a fill", () => {
       label="Vùng"
       style={{}}
       outline={line}
+      lines={[line]}
       marks={[{ slab, band: line, whole: false }]}
     />,
   );

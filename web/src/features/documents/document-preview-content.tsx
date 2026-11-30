@@ -50,8 +50,8 @@ export function DocumentPreviewContent({
     }
   }, [activeMatch?.matchingOrdinal, activeMatch?.from, from, detail.data]);
 
-  // The question alone is marked inside the selected passage, as every original marks it, and the passage is only
-  // outlined; it is filled only when no question was asked (Chat). A passage that holds none of the question has
+  // The question is marked inside the selected passage, in the three marks every original draws, and the passage is
+  // only outlined; it is filled only when no question was asked (Chat). A passage that holds none of the question has
   // its sentences closest in meaning marked, when there are any. A link that carries the question and no passage
   // (`/search?doc=…&q=…`) marks it in every passage shown.
   const terms = variant === "search" ? selection.terms : undefined;
@@ -91,6 +91,7 @@ export function DocumentPreviewContent({
     const joined: CitationPlacement = {
       confidence: bodies.length ? "exact" : "none",
       marks: placements.flatMap((placement) => placement.marks ?? []),
+      focus: placements.flatMap((placement) => placement.focus ?? []),
       meaning: placements.flatMap((placement) => placement.meaning ?? []),
     };
     const found = Boolean(joined.marks?.length);

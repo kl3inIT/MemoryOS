@@ -30,7 +30,7 @@ type Expected = {
   kind: "exact" | "partial" | "title" | "none";
   phrases?: string[];
   words?: string[];
-  /** What takes the light mark: the sentence closest in meaning, and nothing where words are marked. */
+  /** What takes the light mark: the sentences holding the words, or the sentence closest in meaning. */
   light?: string[];
   status: string;
 };
@@ -55,7 +55,8 @@ async function expectMarks(
   await waitFor(() => expect(reader.status()).toBe(expected.status));
   expect(marks.phrases()).toEqual(expected.phrases ?? []);
   expect(marks.words()).toEqual(expected.words ?? []);
-  expect(marks.filled()).toEqual(expected.light ?? []);
+  if (expected.light) expect(marks.filled()).toEqual(expected.light);
+  else if (!expected.phrases && !expected.words) expect(marks.filled()).toEqual([]);
   // Whatever the label, the passage itself is never filled: only its words or its closest sentence are.
   expect(passage.className).not.toContain("bg-evidence-highlight-surface");
   return { reader, passage };
@@ -222,6 +223,7 @@ describe("Lark Docx, read in the passage list", () => {
     await expectMarks(recordedDocx, 5, "khách hàng ngân hàng", {
       kind: "exact",
       phrases: ["khách hàng ngân hàng"],
+      light: ["Khu vực Hà Nội tăng mạnh nhất nhờ hợp đồng với hai khách hàng ngân hàng mới."],
       status: MARKED,
     });
   });
@@ -338,8 +340,13 @@ describe("Lark Sheet, read in the passage list", () => {
     await expectMarks(sheet, 1, "lắp đặt", { kind: "none", light: [near], status: MARKED }, [near]);
   });
 
-  it("marks the words alone, neither their line nor the row", async () => {
-    await expectMarks(sheet, 1, "VI.6", { kind: "exact", phrases: ["VI.6"], status: MARKED });
+  it("lights the line that holds the words, not the row", async () => {
+    await expectMarks(sheet, 1, "VI.6", {
+      kind: "exact",
+      phrases: ["VI.6"],
+      light: ["[B2] VI.6"],
+      status: MARKED,
+    });
     expect(row(1).content).toContain("[C2] 1.234.567");
   });
 });

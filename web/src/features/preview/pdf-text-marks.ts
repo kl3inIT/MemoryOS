@@ -1,4 +1,4 @@
-import { markQuery, normalizeForMatch, type QueryTerms } from "./preview-highlight";
+import { markQuery, normalizeForMatch, sentenceAround, type QueryTerms } from "./preview-highlight";
 
 /**
  * The question's marks inside a cited region of a PDF page, found in the page's own text rather than drawn as
@@ -34,8 +34,8 @@ type FontStyle = { fontFamily?: string; ascent?: number; descent?: number; verti
 
 export type Rect = { left: number; top: number; width: number; height: number };
 
-/** What the reader draws for a cited region: the question's marks, and nothing of the text around them. */
-export type PdfMarks = { marks: (Rect & { whole: boolean })[] };
+/** What the reader draws for a cited region: the sentences that hold the question and its marks. */
+export type PdfMarks = { focus: Rect[]; marks: (Rect & { whole: boolean })[] };
 
 /** Measures `text` set in `fontFamily`, in any unit; only ratios within one run are used. */
 export type MeasureText = (text: string, fontFamily: string) => number;
@@ -43,8 +43,14 @@ export type MeasureText = (text: string, fontFamily: string) => number;
 /** Text turned further than this from upright is left out: its marks would not fit a level rectangle. */
 const MAX_TILT = 0.02;
 
-/** A mark reaches this many pixels past its text. */
-const PAD = 1;
+/** A vertical step larger than this many lines between two runs of one region starts another block. */
+const BLOCK_GAP = 1.6;
+
+/** A gap wider than this many line heights between two runs of one line separates two cells of a table. */
+const CELL_GAP = 2;
+
+/** A region with at least this many cell gaps is read as a table. */
+const MIN_CELL_GAPS = 2;
 
 /** `m1 × m2` for the 2D affine matrices PDF uses, `[a, b, c, d, e, f]`. */
 function multiply(m1: readonly number[], m2: readonly number[]): number[] {
@@ -104,9 +110,10 @@ export function placeTextItems(
 type Run = PlacedText & { from: number };
 
 /**
- * The question's marks inside `regions` (rendered pixels), with the page's text scaled by `scale` onto the
- * rendering. `undefined` when no text of the page falls inside the regions, as on a scan; an empty list when there is
- * text but nothing of the question is in it, as for a match found by meaning.
+ * The question's marks and the sentences holding them inside `regions` (rendered pixels), with the page's text
+ * scaled by `scale` onto the rendering. `undefined` when no text of the page falls inside the regions, as on a
+ * scan, so the caller draws the region as recorded; empty lists when there is text but nothing of the question
+ * is in it, as for a match found by meaning.
  */
 export function markPdfRegions(
   text: PageText,
@@ -128,7 +135,9 @@ export function markPdfRegions(
     );
     if (region >= 0) inside.push({ item, region });
   }
+  const tabular = tabularRegions(inside);
   const runs: Run[] = [];
+  const breaks: number[] = [];
   let raw = "";
   let region = -1;
   let previous: PlacedText | undefined;
@@ -137,7 +146,15 @@ export function markPdfRegions(
       const newLine = previous.eol || Math.abs(item.top - previous.top) > previous.height / 2;
       const gap = item.left - (previous.left + previous.width);
       const spaced = /\s$/.test(previous.str) || /^\s/.test(item.str);
-      if (!spaced && (at !== region || newLine || gap > item.height * 0.15)) raw += " ";
+      // A table's row is its own block, so the question's focus is the row that holds it, not the whole table.
+      if (
+        at !== region ||
+        item.top - previous.top > previous.height * BLOCK_GAP ||
+        (newLine && tabular.has(at))
+      ) {
+        raw += " ";
+        breaks.push(raw.length);
+      } else if (!spaced && (newLine || gap > item.height * 0.15)) raw += " ";
     }
     runs.push({ ...item, from: raw.length });
     raw += item.str;
@@ -146,13 +163,23 @@ export function markPdfRegions(
   }
   if (!runs.length) return undefined;
   const document = normalizeForMatch(raw);
-  const marks = markQuery(document, terms).flatMap((mark) =>
-    spanRects(runs, mark.start, mark.end, scale, measure).map((rect) => ({
+  const found = markQuery(document, terms);
+  if (!found.length) return { focus: [], marks: [] };
+  const focus: Rect[] = [];
+  let focused = -1;
+  for (const mark of found) {
+    if (mark.start < focused) continue;
+    const sentence = sentenceAround(raw, mark, { start: 0, end: raw.length }, breaks);
+    focus.push(...spanRects(runs, sentence.start, sentence.end, scale, measure, 2));
+    focused = sentence.end;
+  }
+  const marks = found.flatMap((mark) =>
+    spanRects(runs, mark.start, mark.end, scale, measure, 1).map((rect) => ({
       ...rect,
       whole: mark.whole,
     })),
   );
-  return { marks };
+  return { focus, marks };
 }
 
 /** The whole page as one region: every run of its text falls inside it. */
@@ -160,8 +187,8 @@ const WHOLE_PAGE: readonly Rect[] = [{ left: -1e9, top: -1e9, width: 2e9, height
 
 /**
  * Where a cited region's text says nothing (its region holds no run of the page's text layer, as when the region
- * was recorded on a figure or a broken-font line), the question's marks anywhere on the page: `undefined` when the
- * page has no text at all, an empty list when its text holds none of the question.
+ * was recorded on a figure or a broken-font line), the question's marks and sentences anywhere on the page:
+ * `undefined` when the page has no text at all, empty lists when its text holds none of the question.
  */
 export function markPdfPage(
   text: PageText,
@@ -170,6 +197,23 @@ export function markPdfPage(
   measure: MeasureText,
 ): PdfMarks | undefined {
   return markPdfRegions(text, WHOLE_PAGE, scale, terms, measure);
+}
+
+/**
+ * The regions read as tables: their lines are broken into cells by wide gaps more than once. A table's rows end
+ * no sentence, so in them a line, not a sentence, is what holds the question.
+ */
+function tabularRegions(inside: readonly { item: PlacedText; region: number }[]): Set<number> {
+  const gaps = new Map<number, number>();
+  for (let index = 1; index < inside.length; index += 1) {
+    const { item, region } = inside[index]!;
+    const { item: previous, region: before } = inside[index - 1]!;
+    if (region !== before || previous.eol) continue;
+    if (Math.abs(item.top - previous.top) > previous.height / 2) continue;
+    if (item.left - (previous.left + previous.width) > item.height * CELL_GAP)
+      gaps.set(region, (gaps.get(region) ?? 0) + 1);
+  }
+  return new Set([...gaps].filter(([, count]) => count >= MIN_CELL_GAPS).map(([region]) => region));
 }
 
 /**
@@ -182,6 +226,7 @@ function spanRects(
   end: number,
   scale: number,
   measure: MeasureText,
+  pad: number,
 ): Rect[] {
   const rects: Rect[] = [];
   for (const run of runs) {
@@ -196,10 +241,10 @@ function spanRects(
     const left = (run.left + at(from)) * scale;
     const right = (run.left + at(to)) * scale;
     const rect = {
-      left: left - PAD,
-      top: run.top * scale - PAD,
-      width: right - left + PAD * 2,
-      height: run.height * scale + PAD * 2,
+      left: left - pad,
+      top: run.top * scale - pad,
+      width: right - left + pad * 2,
+      height: run.height * scale + pad * 2,
     };
     const last = rects.at(-1);
     if (

@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { locatePassage, markQuery, matchKind, normalizeForMatch } from "./preview-highlight";
+import {
+  locatePassage,
+  markQuery,
+  matchKind,
+  normalizeForMatch,
+  sentenceAround,
+} from "./preview-highlight";
 
 /** What the reader would see highlighted, so the assertions read as the reader's experience. */
 function highlighted(raw: string, passage: string, section?: string) {
@@ -332,6 +338,61 @@ describe("matchKind", () => {
     expect(kind("Được nghỉ phép năm.", "nghỉ phép")).toBe("exact");
     expect(kind("Số ngày phép còn lại.", "nghỉ phép")).toBe("partial");
     expect(kind("Vắng mặt có lý do.", "nghỉ phép")).toBe("none");
+  });
+});
+
+describe("sentenceAround", () => {
+  const sentence = (
+    raw: string,
+    word: string,
+    within?: { start: number; end: number },
+    breaks?: number[],
+  ) => {
+    const start = raw.indexOf(word);
+    const span = sentenceAround(raw, { start, end: start + word.length }, within, breaks);
+    return raw.slice(span.start, span.end);
+  };
+
+  it("widens a mark to its sentence", () => {
+    const raw = "Điều 4. Người lao động được nghỉ phép năm. Thời gian thử việc không tính.";
+    expect(sentence(raw, "nghỉ phép")).toBe("Người lao động được nghỉ phép năm.");
+  });
+
+  it("does not end a sentence at a decimal point", () => {
+    expect(sentence("Mức 12.500 đồng cho nghỉ phép.", "nghỉ phép")).toBe(
+      "Mức 12.500 đồng cho nghỉ phép.",
+    );
+  });
+
+  it("stops at a line break, a block start and the edges of the span", () => {
+    expect(sentence("Nghỉ phép năm\nNgười lao động được nghỉ.", "được")).toBe(
+      "Người lao động được nghỉ.",
+    );
+    const raw = "Nghỉ phép năm Người lao động được nghỉ.";
+    expect(sentence(raw, "được", undefined, [raw.indexOf("Người")])).toBe(
+      "Người lao động được nghỉ.",
+    );
+    expect(sentence(raw, "được", { start: raw.indexOf("lao"), end: raw.indexOf(" nghỉ.") })).toBe(
+      "lao động được",
+    );
+  });
+
+  it("takes the nearest block starts from more of them than a call can spread", () => {
+    const raw = `${"a ".repeat(150_000)}nghỉ phép ${"b ".repeat(150_000)}`;
+    const start = raw.indexOf("nghỉ phép");
+    // A block start before every word: far beyond the engine's limit on spread arguments.
+    const breaks = Array.from({ length: raw.length / 2 }, (_, index) => index * 2);
+    const span = sentenceAround(raw, { start, end: start + "nghỉ phép".length }, undefined, breaks);
+    expect(raw.slice(span.start, span.end)).toBe("nghỉ phép");
+  });
+
+  it("cuts a run-on sentence around the mark at word boundaries", () => {
+    const raw = `${"chữ ".repeat(120)}nghỉ phép ${"chữ ".repeat(120)}hết.`;
+    const found = sentence(raw, "nghỉ phép");
+    expect(found.length).toBeLessThanOrEqual(320);
+    expect(found).toContain("nghỉ phép");
+    expect(found.startsWith("chữ")).toBe(true);
+    expect(found.endsWith("chữ")).toBe(true);
   });
 });
 

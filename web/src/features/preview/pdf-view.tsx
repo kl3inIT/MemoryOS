@@ -33,9 +33,9 @@ import {
   lineMarks,
   linesInBox,
   markedLinesOf,
-  questionMarks,
+  narrowRegion,
   wordCount,
-  type QuestionMark,
+  type NarrowedRegion,
   type ScanLine,
 } from "./scan-line-marks";
 import { BLOCK } from "./pdf-range-plan";
@@ -159,8 +159,8 @@ export function PdfView({
   pages: readonly number[];
   boxes: readonly PdfHighlight[];
   /**
-   * The reader's question. Given one, a cited region is never filled: the question alone is marked in it, and a
-   * region holding none of it is not drawn.
+   * The reader's question. Given one, a cited region is never filled whole: the sentences of it that hold the
+   * question are lit with the question marked over them, and a region holding none of it is not drawn.
    */
   terms?: QueryTerms;
   /** How the citation being read answers the question; one that holds none of it is not searched for its words. */
@@ -555,8 +555,10 @@ export function PdfView({
             (outlined) => pdfBoxRect(outlined, view, renderedWidth)?.outline,
           )
         : [];
-    const marks = questionMarks(bands, marked, rect.width / rect.height);
-    if (marks.length) return [{ ...region, variant: "fill", marks }];
+    if (marked.length)
+      return [
+        { ...region, variant: "fill", ...narrowRegion(bands, marked, rect.width / rect.height) },
+      ];
     return [{ ...region, variant: marking === "pending" || located ? "hidden" : "outline" }];
   };
   // Told again for every new callback, which a caller makes for each citation it reads.
@@ -712,17 +714,16 @@ type PlacedRegion = {
   variant: "fill" | "hidden" | "outline";
   /** The first region of the page the reader opens at, which the opening scroll centres. */
   anchor: boolean;
-  lines?: PlacedOutline[];
-  marks?: QuestionMark[];
-};
+} & Partial<NarrowedRegion>;
 
 const textMarks = (marking: PageMarking | undefined) =>
   marking?.kind === "text" ? marking.marks : undefined;
 
 /**
- * One page's cited regions, in the marks every viewer shares. Without a question they are filled with the light mark
- * as recorded. With one, the question alone is marked, in the page's text or in a scan's lines: the whole of it filled
- * and underlined, a lone word underlined; the regions are only outlined when none of its words is located.
+ * One page's cited regions, in the three marks every viewer shares. Without a question they are filled with the light
+ * mark as recorded. With one, only what holds the question is: the sentences of the page's text, or the lines of a
+ * scan, with the whole question (filled, underlined) and its lone words (underlined) over them; the regions are only
+ * outlined when none of its words is located.
  */
 function PageCitations({
   regions,
@@ -753,8 +754,16 @@ function PageCitations({
     <>
       <div className="pointer-events-none absolute inset-0 opacity-55 mix-blend-multiply">
         {regions.filter(({ variant }) => variant === "fill").map(draw)}
+        {text?.focus.map((rect, index) => (
+          <span
+            key={`focus:${index}`}
+            data-slot="pdf-citation-focus"
+            className="absolute rounded-sm bg-pdf-highlight"
+            style={rect}
+          />
+        ))}
       </div>
-      {/* The marks in the page's text and a region's outline sit at full strength. */}
+      {/* The marks and a region's outline sit at full strength over the focus. */}
       <div className="pointer-events-none absolute inset-0 mix-blend-multiply">
         {regions.filter(({ variant }) => variant !== "fill").map(draw)}
         {text?.marks.map(({ whole, ...rect }, index) => (

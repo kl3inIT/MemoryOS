@@ -9,8 +9,9 @@ import type { QuestionMark } from "./scan-line-marks";
  * and the scroll target, so the rail and the tests find the same element either way. Once the viewer has read
  * the ink inside the outline, `lines` replaces it with one highlighter stroke per text line: filled without an
  * edge, so it reads as a marker rather than a traced shape, and cut to the outline, which stays the boundary.
- * When the question was found in the scan's lines, `marks` draws the question alone: the whole of it in the
- * highlighter's darker step, a word of it underlined, and nothing of its line or of the region.
+ * When the question was found in the scan's lines, `lines` are only those that hold it and `marks` draws the question
+ * itself over them: the whole question in the highlighter's darker step, a word of it alone underlined. Every stroke
+ * is the one light step, so a region reads in the same three marks as a text original.
  */
 export function CitationRegion({
   slot,
@@ -31,16 +32,17 @@ export function CitationRegion({
   outline?: PlacedOutline;
   /** One band per text line, as fractions of the placed rectangle; drawn instead of the outline. */
   lines?: readonly PlacedOutline[];
-  /** The question inside the region's lines, as fractions of the placed rectangle; drawn instead of the region. */
+  /** The question inside the lines, as fractions of the placed rectangle; drawn over them. */
   marks?: readonly QuestionMark[];
   regionRef?: RefObject<Element | null>;
   /** Where the region's first mark is drawn. */
   markRef?: RefObject<Element | null>;
   /**
-   * How the region is drawn. `fill` marks the whole region as recorded, when no question was asked, or the question
-   * in its lines. With a question a region is never filled: `hidden` only takes its place, so the reader can be
-   * scrolled to it, while its text is read or when the citation's words are located, in its own text or in another
-   * region of it; `outline` is a thin edge without a fill, when none of the citation's words is located.
+   * How the region is drawn. `fill` marks the whole region as recorded, when no question was asked, or the lines of
+   * it that hold the question. With a question a region is otherwise never filled: `hidden` only takes its place, so
+   * the reader can be scrolled to it, while its text is read or when the citation's words are located, in its own
+   * text or in another region of it; `outline` is a thin edge without a fill, when none of the citation's words is
+   * located.
    */
   variant?: "fill" | "hidden" | "outline";
 }) {
@@ -84,9 +86,9 @@ export function CitationRegion({
       </span>
     );
   }
-  const stroked = Boolean(lines?.length || marks?.length);
-  const shapes = marks?.length ? [] : lines?.length ? lines : outline?.length ? [outline] : [];
-  if (!shapes.length && !marks?.length) {
+  const stroked = Boolean(lines?.length);
+  const shapes = lines?.length ? lines : outline?.length ? [outline] : [];
+  if (!shapes.length) {
     return (
       <span
         ref={ref}
@@ -104,7 +106,7 @@ export function CitationRegion({
       role="img"
       aria-label={label}
       data-slot={slot}
-      data-shape={marks?.length ? "marks" : stroked ? "lines" : "outline"}
+      data-shape={lines?.length ? "lines" : "outline"}
       className="absolute scroll-m-12 overflow-visible"
       style={style}
       viewBox="0 0 1 1"

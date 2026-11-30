@@ -130,8 +130,8 @@ describe("a scanned PDF opened from Search", () => {
       expect(marks[index]![0]).toBeCloseTo(start!, 2);
       expect(marks[index]![1]).toBeCloseTo(end!, 2);
     });
-    // Only the words are marked: nothing of their line is filled.
-    expect(reader.filled()).toHaveLength(0);
+    // The line alone takes the light mark.
+    expect(reader.filled()).toHaveLength(1);
   }, 30_000);
 
   it("marks the whole question of an exact match", async () => {

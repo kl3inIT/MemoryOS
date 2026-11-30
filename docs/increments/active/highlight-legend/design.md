@@ -54,11 +54,6 @@ Seen on staging, the margin bar read as a mark of its own. It is drawn nowhere a
 unseen, for the rail, and the reader is opened at the first marked word of the citation instead of its head. The
 legend's *Đoạn đang xem* row is gone with it.
 
-Where words of the question are located, they alone are marked, in every viewer: the light mark under the sentence,
-the line or the cell holding them is gone, so a lone word keeps the theme's own ink with its underline. The light mark
-stays for the sentences closest in meaning and for a Chat citation, and the legend says so (*Liên quan về nghĩa*
-instead of *Vùng liên quan*; a page or a picture, which only outlines a match by meaning, does not list it).
-
 ## Not changed
 
 The match rule (`markQuery`), the passage locator, the scan line narrowing (`narrowRegion` still computes line
