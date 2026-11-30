@@ -47,8 +47,10 @@ its go-ahead for the exact head; then the pull request merges and this increment
 3. Round-3 rubric, decision rule, `cases-round3.json` (6 new held-out cases, F6 split, notes for the new rule), old
    requests for all 30 cases, reuse check, report fixes (re-ask headings, undetermined), committed before any call;
    pushed and CI green on that head before any call.
-4. New prompt: the round-3 rule in `CITATION_GUIDANCE`, the grounded sentence and the `open_url` reminder; tuning on
-   the 24 old cases only (≤ 12 calls); frozen; `bench/round3/requests-new.json`.
-5. Measurement: reuse the old answers, answer, re-ask, grade every answer blind; hand check; decision table.
+   Done (`04d56246c`, CI green before any call).
+4. New prompt: the round-3 rule in `CITATION_GUIDANCE` and the grounded sentence (the `open_url` reminder already
+   matched); tuned with 8 calls on the 24 old cases only; frozen; `bench/round3/requests-new.json`. Done (`7befd557d`).
+5. Measurement: reuse the old answers, answer, re-ask, grade every answer blind; hand check; decision table. Done:
+   289 calls; the rule does not hold (standard, new held-out cases: 3 uncited facts against 0).
 6. Spec, matrix, roadmap row and the pull request; full checks; CI green on the final head. The pull request stays a
    draft for the coordinator's review.

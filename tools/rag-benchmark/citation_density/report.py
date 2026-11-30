@@ -20,10 +20,15 @@ def load(answers: Iterable[Path], grades: Iterable[Path], cases_path: Path, adju
     """Answers joined with their grade; ``adjust`` is a hand regrade that adds uncited facts the grader missed."""
     cases = {c["id"]: c for c in json.loads(cases_path.read_text(encoding="utf-8"))["cases"]}
     extra: dict[tuple[str, str, str, int], int] = {}
+    wrong: dict[tuple[str, str, str, int], bool] = {}
     if adjust is not None:
         for item in json.loads(adjust.read_text(encoding="utf-8"))["rows"]:
+            key = (item["variant"], item["case"], item["mode"], item["repeat"])
             # "uncited": facts the grader called cited that the hand check finds uncited; "cited": the reverse.
-            extra[(item["variant"], item["case"], item["mode"], item["repeat"])] = len(item.get("uncited", [])) - len(item.get("cited", []))
+            extra[key] = len(item.get("uncited", [])) - len(item.get("cited", []))
+            # "wrong": the hand check's verdict where it differs from the grader's.
+            if item.get("wrong") is not None:
+                wrong[key] = bool(item["wrong"])
     # Usable grades by key and the answer text they graded. Grades written before answer_sha existed (rounds 1
     # and 2) carry none and are matched by key alone, as they were then.
     graded: dict[tuple[str, str, str, int], list[tuple[str | None, Any]]] = defaultdict(list)
@@ -51,6 +56,9 @@ def load(answers: Iterable[Path], grades: Iterable[Path], cases_path: Path, adju
             if measured.get("grade") and key in extra:
                 measured["m_uncited_facts_grader"] = measured["m_uncited_facts"]
                 measured["m_uncited_facts"] += extra[key]
+            if measured.get("grade") and key in wrong:
+                measured["m_wrong_grader"] = measured["m_wrong"]
+                measured["m_wrong"] = wrong[key]
             rows.append(measured)
     return rows
 
@@ -130,7 +138,7 @@ METRICS: list[tuple[str, Callable[[list[Row]], float], int, bool]] = [
     ("Unsupported marks (grader)", _total("m_unsupported"), 0, True),
     ("Facts from documents with no citation (grader + rule-3 hand regrade)", _total("m_uncited_facts"), 0, True),
     ("Required facts left out (grader)", _total("m_left_out"), 0, True),
-    ("Wrong answers (grader)", _total("m_wrong"), 0, True),
+    ("Wrong answers (grader + hand check)", _total("m_wrong"), 0, True),
     ("Marks naming no evidence", _total("m_unknown"), 0, False),
     ("List items whose one mark closes several facts (grader)", _total("m_shared_items"), 0, True),
     ("Sentences or paragraphs whose one mark closes several facts (grader)", _total("m_shared_sentences"), 0, True),

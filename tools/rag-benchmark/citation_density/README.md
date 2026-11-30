@@ -37,6 +37,24 @@ python -m citation_density report --answers $B/answers.jsonl --grades $B/grades.
 python -m citation_density sample --answers $B/answers.jsonl --grades $B/grades.jsonl --cases citation_density/cases.json --count 12
 ```
 
+Round 3 (#1007, 2026-12-01), from `tools/rag-benchmark`, with `B=../../docs/increments/active/chat-citation-density/bench`
+and `M=claude-subscription/claude-opus-5-5`:
+
+```bash
+python -m citation_density reuse --answers $B/round2/answers.jsonl --ledger $B/round2/calls.jsonl \
+  --requests $B/round2/requests-old.json --into-requests $B/round3/requests-old.json --out $B/round3/answers.jsonl --model $M --label round2
+python -m citation_density answer --variant old=$B/round3/requests-old.json --variant new=$B/round3/requests-new.json \
+  --repeats 2 --out $B/round3/answers.jsonl --ledger $B/round3/calls.jsonl --cap 400 --model $M
+python -m citation_density again --variant old=$B/round3/requests-old.json --variant new=$B/round3/requests-new.json \
+  --out $B/round3/answers.jsonl --ledger $B/round3/calls.jsonl --cap 400 --model $M \
+  --cases vi-partial vi-uncovered vi-heldout-calc-partial en-heldout-uncovered
+python -m citation_density grade --answers $B/round3/answers.jsonl --cases citation_density/cases-round3.json \
+  --variant old=$B/round3/requests-old.json --variant new=$B/round3/requests-new.json --out $B/round3/grades.jsonl \
+  --ledger $B/round3/calls.jsonl --cap 400 --model $M --wire anthropic --per-call 2 --rubric round3
+python -m citation_density report --answers $B/round3/answers.jsonl --grades $B/round3/grades.jsonl \
+  --cases citation_density/cases-round3.json --repeats 2 --adjust $B/round3/hand-regrade.json
+```
+
 `answer` defaults to `claude-subscription/claude-sonnet-5-5` and `grade` to `codex-subscription/gpt-6-luna` (OpenAI
 wire). The #1007 run used `--model claude-subscription/claude-opus-5-5` for both (`grade --wire anthropic`), because the
 gateway refused the Task's key for Sonnet and Luna; when one model answers and grades, say so.

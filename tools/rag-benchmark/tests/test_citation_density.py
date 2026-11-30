@@ -200,6 +200,12 @@ def test_the_hand_regrade_adds_uncited_facts_to_the_graded_row(fake_gateway: typ
     assert rows["grounded"]["m_uncited_facts"] == 1 and rows["grounded"]["m_uncited_facts_grader"] == 0
     assert rows["standard"]["m_uncited_facts"] == 0
     assert "| grounded | 0 / 1 |" in report.uncited_overall(list(rows.values()), ["old"])
+    # A hand check can also overrule the grader's "wrong", either way.
+    adjust.write_text(json.dumps({"rows": [{"variant": "old", "case": "vi-single-fact", "mode": "standard", "repeat": 1,
+                                            "wrong": True}]}), encoding="utf-8")
+    rows = {r["mode"]: r for r in report.load([answers], [grades], CASES, adjust)}
+    assert rows["standard"]["m_wrong"] is True and rows["standard"]["m_wrong_grader"] is False
+    assert rows["grounded"]["m_wrong"] is False
 
 
 def test_two_answers_graded_in_one_call_each_get_their_own_grade(fake_gateway: type[_Gateway], tmp_path: Path) -> None:

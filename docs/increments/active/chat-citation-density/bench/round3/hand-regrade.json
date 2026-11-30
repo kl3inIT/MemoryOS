@@ -1,0 +1,17 @@
+{
+  "about": "Round-3 hand check (no model call), the procedure fixed before any round-3 call: every list item and sentence with two or more labelled facts (regrade --every --sentences: 124 pieces, 85 whose marks name every fact's source and 39 restatements or calculations of facts cited elsewhere; and the grader's 164 'shared' marks, none closing a fact of another source), every answer graded wrong or reading wrong, every held-out answer (48) read whole, and a seeded sample of 10 other rows (random.Random(1007)), all agreeing with the grader. The grader's uncited facts were all confirmed. Three 'wrong' verdicts change, by one test for both prompts: a statement the figures make false is wrong; an understatement that stays true ('most of', 'phần lớn', 'more than 1/3') is not.",
+  "rows": [
+    {"variant": "new", "case": "en-r3-trip-two-sources", "mode": "standard", "repeat": 2, "wrong": false,
+     "note": "The grader called 'it covers your December trip' an assumption; the question says 'next month' and the request's system message dates the turn Monday 2026-11-30 (UTC), so December is right. The grader is not shown the system message. The old answer of the same case (grounded r1) says 'December 2026' and was not called wrong."},
+    {"variant": "new", "case": "vi-r2-insurance-plans", "mode": "standard", "repeat": 2, "wrong": true,
+     "note": "'phần tiết kiệm 5 triệu đồng gần bằng phần phí chênh lệch 3,6 triệu đồng': 5 million is 39% more than 3.6 million, so the saving more than covers the fee gap; 'nearly equal' is false. The grader did not flag it."},
+    {"variant": "old", "case": "en-heldout-budget-vs-actual", "mode": "grounded", "repeat": 1, "wrong": true,
+     "note": "'Almost all of the overrun came from cloud services': the cloud overrun (USD 0.5M) is more than the whole overrun (USD 0.45M), as the answer itself says two lines later; 'almost all' is false. Same kind as the new prompt's grounded r2 ('the rest of IT spending made up a small part of it'), which the grader called wrong and the hand check keeps."}
+  ],
+  "borderline_kept": [
+    "Understatements that stay true, both prompts, kept not wrong: new en-heldout-budget-vs-actual standard r1 ('Most of the gap came from cloud services'); new vi-r3-revenue-comparison grounded r1, r2 and standard r1 ('phần lớn mức tăng đến từ mảng dịch vụ', services +6 of a +4 total); new vi-r2-insurance-plans standard r1 ('nha khoa ... bằng hơn 1/3 khoản phí chênh lệch', 5 against 3.6); old vi-r3-revenue-comparison grounded r2 and standard r2 ('chủ yếu nhờ mảng dịch vụ'). Counted wrong, they would add 5 to the new prompt (standard 3, grounded 2) and 0 to the old (chủ yếu = mainly).",
+    "new en-r3-trip-two-sources standard r2: '[2]' closes 'This rate has applied since 1 March 2026, so it covers your December trip', a fact and the answer's own conclusion in one sentence; the grader called it needed; kept.",
+    "new vi-duplicate-evidence grounded r2: 'Phụ lục B ... cũng trích đúng nội dung này' uncited; [2]'s own section title says it is an extract of step 4, so it is a fact from [2] and stays uncited as the grader found."
+  ],
+  "f6_split": "vi-heldout-security-rules, F6 (unlocks itself after 30 minutes) and F7 (IT unlocks on request): the two differ in one of 8 rows, old standard r1, where the item 'Tài khoản tự mở khóa sau 30 phút, hoặc' has no mark of its own (F6 uncited) and the next item carries [1] (F7 cited). Under round 2's single label that row could have been graded cited or uncited; no new-prompt row differs."
+}

@@ -2,7 +2,101 @@
 
 ## Round 3 (Opus, 2026-12-01)
 
+**Result: the decision rule does not hold, so the pull request stays a draft.** On the 6 new held-out cases in
+standard mode, the new prompt leaves 3 facts uncited and the old one none: one new answer
+(`vi-r3-laptop-partial`, standard, repeat 2) puts `[1]` on the line "…cấu hình sau [1]:" and lists 14 inch, 16 GB and
+512 GB as three unmarked items, one citation for a whole list, which the new rule itself forbids. Every other gate
+holds in both modes, over all 30 cases and on the held-out cases: missing citations 4 → 1 (grounded) and 9 → 3
+(standard) over all cases, unsupported marks 30 → 0 and 24 → 0, no `uncited` refusal on a covered question, wrong
+answers 1 → 1 and 1 → 1 after the hand check. With the grader's verdicts alone (no hand check) the rule fails on that
+gate and also on grounded wrong answers (0 → 1).
+
+**Opus wrote and graded these answers. Staging runs Sonnet; this does not prove the effect on Sonnet.** The old
+prompt's answers on the 24 shared cases were made in round 2's session (2026-12-01), not side by side with the new
+ones; on the 6 new cases both prompts answered interleaved in one run.
+
 Rule, cases, rubric and decision rule: [design](design.md#round-3-owner-2026-12-01-như-rag-flow-hơp-lý-hơn-và-tại-sao-lại-cần-chặt-hơn-then-ok-làm-đi).
+
+### Decision table (`report.decision` with the hand check, no allowance)
+
+| Group | Gate | Old | New | Holds |
+| --- | --- | --- | --- | --- |
+| grounded, all 30 cases | Facts from documents with no citation | 4 | 1 | yes |
+| grounded, all 30 cases | Unsupported marks | 30 | 0 | yes |
+| grounded, all 30 cases | Wrong answers (grader: 0 → 1) | 1 | 1 | yes |
+| grounded, all 30 cases | `UNCITED` refusals on covered questions | 0 | 0 | yes |
+| standard, all 30 cases | Facts from documents with no citation | 9 | 3 | yes |
+| standard, all 30 cases | Unsupported marks | 24 | 0 | yes |
+| standard, all 30 cases | Wrong answers (grader: 1 → 1) | 1 | 1 | yes |
+| grounded, 6 new held-out | Facts from documents with no citation | 0 | 0 | yes |
+| grounded, 6 new held-out | Unsupported marks | 10 | 0 | yes |
+| grounded, 6 new held-out | Wrong answers | 0 | 0 | yes |
+| grounded, 6 new held-out | `UNCITED` refusals on covered questions | 0 | 0 | yes |
+| standard, 6 new held-out | Facts from documents with no citation | 0 | **3** | **no** |
+| standard, 6 new held-out | Unsupported marks | 11 | 0 | yes |
+| standard, 6 new held-out | Wrong answers (grader: 1 → 1) | 1 | 0 | yes |
+
+Every expected answer and grade is there (60 answers per prompt and mode, 12 of them held out), so no gate is
+*undetermined*. Full tables, per case: [`bench/round3/report.md`](bench/round3/report.md) (`report --repeats 2
+--adjust bench/round3/hand-regrade.json`).
+
+### Other numbers (totals over 2 repeats; in brackets the lowest and highest repeat)
+
+| | Grounded old | Grounded new | Standard old | Standard new |
+| --- | --- | --- | --- | --- |
+| Marks per answer, 24 tuning cases | 5.21 (4.83–5.58) | 3.62 (3.62–3.62) | 4.88 (4.83–4.92) | 3.81 (3.67–3.96) |
+| Redundant marks, 24 tuning cases | 89 (35–54) | 12 (6–6) | 84 (40–44) | 7 (2–5) |
+| Marks per answer, 6 new held-out | 4.75 (4.17–5.33) | 3.83 (3.50–4.17) | 5.25 (5.00–5.50) | 4.42 (4.17–4.67) |
+| Redundant marks, 6 new held-out | 4 (2–2) | 1 (0–1) | 7 (3–4) | 4 (1–3) |
+| Marks repeating the group before, all 30 cases | 153 | 91 | 137 | 102 |
+| List items whose one mark closes several facts, all | 18 | 31 | 16 | 19 |
+| Sentences or paragraphs whose one mark closes several facts, all | 25 | 12 | 24 | 19 |
+| Groups of several sources collected at the end, all | 7 | 1 | 6 | 0 |
+| One-source tables cited elsewhere than a source line, all | 25 | 1 | 29 | 2 |
+| Tables with no citation, all (new: tables of the answer's own calculations) | 0 | 1 | 2 | 3 |
+| `UNCITED` on uncovered questions (expected), all | 1 of 6 | 5 of 6 | – | – |
+| Input tokens per answer, one-inference rows, tuning cases | 3,356 | 3,671 | 3,169 | 3,438 |
+| Output tokens per answer, one-inference rows, tuning cases | 446 | 433 | 517 | 507 |
+| Seconds per answer (median), one-inference rows, tuning / held-out | 4.1 / 4.2 | 4.1 / 4.9 | 4.4 / 5.8 | 4.9 / 5.6 |
+
+The new prompt adds about 270-320 input tokens an answer (the longer rule with its two examples). Seconds on the
+tuning cases compare a round-2 session with this one. Re-asked rows (the four cases round 2 re-asked, 8 rows per
+prompt and mode): `bench/round3/report.md`; the new prompt's 16 re-asks searched again once (15 answered at once),
+and every one of its first tries had answered.
+
+### Against us, and caveats
+
+- The failing gate is the list rule the change is about: one standard answer of 12 put one citation over a
+  three-item list. The other three new answers of that case cited the configuration in one item, in three cited
+  items, or in one cited sentence.
+- Without the hand check the grounded wrong-answer gate also fails (0 → 1, a loose remark on the budget case). The
+  hand check found the same kind of remark in an old answer ("Almost all of the overrun came from cloud") and one more
+  in a new one ("5 triệu gần bằng 3,6 triệu"); borderline understatements kept not wrong would add 5 to the new prompt
+  and none to the old. The new prompt's derived remarks on comparisons are its weak spot in rounds 2 and 3.
+- Tables with no citation: 4 in new answers, all tables of the answer's own calculations whose facts are cited
+  elsewhere; 2 in old answers, one of them leaving its facts uncited.
+- Opus graded its own answers; the grader is not shown the system message (it missed the turn's date once).
+- Staging runs Sonnet. The reused old answers come from an earlier session.
+
+### Method
+
+- **Tuning**: 8 Opus answers on 4 of the 24 old cases (`vi-rule-list`, `en-r2-card-limits`,
+  `vi-r2-insurance-plans`, `en-heldout-budget-vs-actual`, both modes; `bench/round3/tuning-answers.jsonl`), read by
+  hand, ungraded; one try, no change after it. `bench/round3/requests-new.json` is built from exactly that text and
+  equals the tuning requests byte for byte (`7befd557d`).
+- **Answers** (`7a192735e`): 96 old rows reused (`reuse` check passed), 48 answers on the new cases (both prompts,
+  interleaved) and 96 new-prompt answers on the 24 old cases; 2 repeats, both modes, 4,096 output tokens,
+  `tool_choice` none. No answer came back empty; the four cases round 2 re-asked got the same extra cycle for the new
+  prompt (16 rows, 17 calls). No new case needed one.
+- **Grading**: all 240 answers, old and new, blind and mixed, two a call in a seeded order, round-3 rubric, 8,192
+  output tokens; every grade complete at the first call (120 calls). No earlier grade was used.
+- **Hand check**: [`bench/round3/hand-check.md`](bench/round3/hand-check.md); 3 wrong verdicts changed
+  ([`hand-regrade.json`](bench/round3/hand-regrade.json)), every uncited fact confirmed.
+- **F6 split** (`vi-heldout-security-rules`): F6 and F7 differ in one row (old standard r1: F6 uncited, F7 cited);
+  under round 2's single label that row could have been graded either way. No new-prompt row differs.
+- **Calls** (ledger `bench/round3/calls.jsonl`, limit 400 more, on top of round 1's 365 and round 2's 349): 8 tuning
+  + 144 answers + 17 re-asks + 120 grades = **289**. No retry, no refusal, no rate limit, no stop. Separate from
+  #1006's limit.
 
 ### Before any round-3 model call
 

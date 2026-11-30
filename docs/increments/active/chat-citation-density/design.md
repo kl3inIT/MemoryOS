@@ -293,3 +293,8 @@ are never removed by code; `CitationGate` and the Deep Research prompts do not c
   answers plus retries; about 300 expected. Every request counts, refusals and retries included.
 - **Caveats**: Opus answers and grades its own answers; staging runs Sonnet, so the effect on Sonnet is not
   measured.
+
+Round 3 result (2026-12-01): the rule does not hold. On the 6 new held-out cases in standard mode the new prompt
+leaves 3 facts uncited and the old one none (one answer puts one citation over a three-item list); every other gate
+holds, and redundant and unsupported marks fall sharply. The pull request stays a draft:
+[verification](verification.md#round-3-opus-2026-12-01).
