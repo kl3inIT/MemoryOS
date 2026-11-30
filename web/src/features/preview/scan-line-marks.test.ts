@@ -257,34 +257,21 @@ describe("narrowRegion", () => {
     [0.01, 0.32],
   ];
 
-  it("makes the marked line's stroke the focus and lays the question over it, following the stroke", () => {
+  it("keeps the marked line's stroke alone and lays the question over it, following the stroke", () => {
     const part = slab(near, 0.2, 0.5);
-    expect(narrowRegion([band], [{ quad: near, slabs: [{ slab: part, whole: true }] }], 4)).toEqual(
-      {
-        lines: [band],
-        tones: ["focus"],
-        marks: [{ slab: part, band, whole: true }],
-      },
-    );
+    expect(
+      narrowRegion([band, far], [{ quad: near, slabs: [{ slab: part, whole: true }] }], 4),
+    ).toEqual({ lines: [band], marks: [{ slab: part, band, whole: true }] });
   });
 
   it("draws a marked line no stroke matched as its quadrilateral, with its slab over it", () => {
     const part = slab(far, 0, 0.5);
     expect(narrowRegion([band], [{ quad: far, slabs: [{ slab: part, whole: false }] }], 4)).toEqual(
-      {
-        lines: [band, far],
-        tones: ["faint", "focus"],
-        marks: [{ slab: part, whole: false }],
-      },
+      { lines: [far], marks: [{ slab: part, whole: false }] },
     );
     expect(
       narrowRegion(undefined, [{ quad: far, slabs: [{ slab: part, whole: true }] }], 4),
-    ).toEqual({ lines: [far], tones: ["focus"], marks: [{ slab: part, whole: true }] });
-  });
-
-  it("makes a region holding none of the question faint", () => {
-    expect(narrowRegion(undefined, [], 4)).toEqual({ tone: "faint" });
-    expect(narrowRegion([band], [], 4)).toEqual({ lines: [band], tones: ["faint"] });
+    ).toEqual({ lines: [far], marks: [{ slab: part, whole: true }] });
   });
 });
 

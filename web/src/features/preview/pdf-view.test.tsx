@@ -1,9 +1,11 @@
 import { act, render, waitFor } from "@testing-library/react";
 import { useEffect, type ReactNode } from "react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { i18n } from "@/i18n/index";
 import { FilePreview } from "./file-preview";
 import type { PdfHighlight } from "./pdf-pages";
+import type { MatchKind } from "./preview-highlight";
+import type { ScanLine } from "./scan-line-marks";
 
 // jsdom runs neither pdf.js nor its worker, so the document and its pages stand in for them: the document opens with
 // two pages, or fails to open however it is read, and each page loads at 600 × 800 and is drawn at once.
@@ -55,6 +57,12 @@ vi.mock("react-pdf", () => ({
   pdfjs: { version: "0", PDFDataRangeTransport: class {} },
 }));
 vi.mock("./pdf-reader-worker", () => ({ useReaderWorker: () => ({}) }));
+// jsdom draws no pixels: what a block's canvas would be read as, one stroke a line, is given here.
+const ink = vi.hoisted(() => ({ strokes: undefined as [number, number][][] | undefined }));
+vi.mock("./ink-outline", () => ({
+  placedInkLines: () => ink.strokes,
+  placedWordSpans: () => undefined,
+}));
 
 const region: PdfHighlight = {
   page: 1,
@@ -70,6 +78,7 @@ beforeEach(async () => {
   pdf.opens = true;
   pdf.items = [];
   pdf.held = undefined;
+  ink.strokes = undefined;
   vi.stubGlobal(
     "IntersectionObserver",
     class {
@@ -172,7 +181,7 @@ it("marks no citation whose recorded region lies on no page of the opened origin
   await waitFor(() => expect(onPlaced).toHaveBeenLastCalledWith(["none"]));
 });
 
-it("reports a citation as near when its page has text but none of the question, so its region is only outlined", async () => {
+it("says the words are not located when its page has text but none of the question, so its region is only outlined", async () => {
   // The page's one line lies far below the cited region and does not hold the question.
   pdf.items = [
     { str: "Tổng cộng tài sản", transform: [12, 0, 0, 12, 60, 100], width: 120, fontName: "f" },
@@ -193,6 +202,262 @@ it("reports a citation as near when its page has text but none of the question, 
     />,
   );
 
-  await waitFor(() => expect(onPlaced).toHaveBeenLastCalledWith(["approximate"]));
+  await waitFor(() => expect(onPlaced).toHaveBeenLastCalledWith(["unmatched"]));
   expect(onPlaced).not.toHaveBeenCalledWith(["exact"]);
+});
+
+describe("a scan's passage of three blocks on two pages", () => {
+  // Blocks A (page 1) and B and C (page 2), 60 points high; the OCR located two lines in each.
+  const top = { A: 100, B: 100, C: 300 };
+  type Name = keyof typeof top;
+  const pageOf = (name: Name) => (name === "A" ? 1 : 2);
+  const block = (name: Name, outlined: boolean): PdfHighlight => ({
+    page: pageOf(name),
+    left: 60,
+    top: top[name],
+    right: 540,
+    bottom: top[name] + 60,
+    origin: "TOPLEFT",
+    ...(outlined
+      ? {
+          outline: [
+            [60, top[name]],
+            [540, top[name] + 2],
+            [540, top[name] + 60],
+            [60, top[name] + 58],
+          ] as const,
+        }
+      : {}),
+  });
+  const lineAt = (name: Name, row: number, text: string): ScanLine => ({
+    page: pageOf(name),
+    text,
+    origin: "TOPLEFT",
+    points: [
+      [62, top[name] + row * 30 + 4],
+      [538, top[name] + row * 30 + 4],
+      [538, top[name] + row * 30 + 26],
+      [62, top[name] + row * 30 + 26],
+    ],
+  });
+  // One stroke along each of a block's two lines, as fractions of the block.
+  const strokes = [0, 0.5].map((from): [number, number][] => [
+    [0.01, from + 0.1],
+    [0.99, from + 0.1],
+    [0.99, from + 0.4],
+    [0.01, from + 0.4],
+  ]);
+  const lines = [
+    lineAt("A", 0, "5. Hai bên thống nhất về nguyên tắc."),
+    lineAt("A", 1, "Công ty thông báo bằng văn bản."),
+    lineAt("B", 0, "Trong thời hạn 06 tháng được chấp thuận về"),
+    lineAt("B", 1, "nguyên tắc, hai bên ký hợp đồng."),
+    lineAt("C", 0, "6. Công ty chịu trách nhiệm"),
+    lineAt("C", 1, "trước pháp luật."),
+  ];
+
+  beforeEach(() => {
+    // Every page is near the viewport, so the second is drawn once the first is.
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        tell: (entries: unknown[]) => void;
+        constructor(tell: (entries: unknown[]) => void) {
+          this.tell = tell;
+        }
+        observe(target: Element) {
+          this.tell([{ target, isIntersecting: true, intersectionRatio: 0 }]);
+        }
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+  });
+
+  function show(
+    question: string,
+    {
+      outlined = false,
+      kind,
+      located = lines,
+      linesPending = false,
+    }: {
+      outlined?: boolean;
+      kind?: MatchKind;
+      located?: readonly ScanLine[];
+      linesPending?: boolean;
+    } = {},
+  ) {
+    const onPlaced = vi.fn<(found: readonly string[]) => void>();
+    const { container } = render(
+      <FilePreview
+        content={{ kind: "pdf", file }}
+        filename="bien-ban.pdf"
+        download="/api/search/documents/1/original"
+        citations={{
+          texts: ["5. Hai bên thống nhất về nguyên tắc."],
+          pages: [1, 2],
+          boxes: [block("A", outlined), block("B", outlined), block("C", outlined)],
+          lines: located,
+          linesPending,
+          kinds: [kind],
+          terms: question ? { phrase: question, words: question.split(" ") } : undefined,
+          onPlaced,
+        }}
+      />,
+    );
+    const regions = () => [
+      ...container.querySelectorAll<HTMLElement>('[data-slot="pdf-citation-box"]'),
+    ];
+    return {
+      onPlaced,
+      regions,
+      /** The region drawn for a block, told apart by its page and its place on it. */
+      region: (name: Name) =>
+        regions().find(
+          (one) =>
+            one.closest("[data-page]")?.getAttribute("data-page") === String(pageOf(name)) &&
+            // Blocks B and C lie 100 and 300 points down a page drawn 0.6 pixels to the point.
+            parseFloat(one.style.top) < 120 === (name !== "C"),
+        ),
+      filled: () => [
+        ...container.querySelectorAll(
+          '[data-slot="pdf-citation-box"].bg-pdf-highlight, [data-slot="pdf-citation-box"] .fill-pdf-highlight',
+        ),
+      ],
+    };
+  }
+
+  const bands = (region: HTMLElement | undefined) => region?.querySelectorAll("polygon[data-band]");
+  const phrases = (region: HTMLElement | undefined) =>
+    region?.querySelectorAll('[data-mark="whole"]');
+  /** The strokes are read, and the pages after the first drawn, after the paint. */
+  const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 60)));
+
+  it.each([
+    ["an outline whose strokes were read", true, true],
+    ["an outline whose strokes were not read", true, false],
+    ["no outline", false, false],
+  ])(
+    "marks only the lines that hold the question, and a block holding none is a bar: %s",
+    async (_, outlined, read) => {
+      ink.strokes = read ? strokes : undefined;
+      const { region, regions, filled, onPlaced } = show("về nguyên tắc", {
+        outlined,
+        kind: "exact",
+      });
+
+      await waitFor(() => expect(regions()).toHaveLength(3));
+      await waitFor(() => expect(onPlaced).toHaveBeenLastCalledWith(["exact"]));
+      await settle();
+      // Block A: the first line alone, with the phrase over it.
+      expect(bands(region("A"))).toHaveLength(1);
+      expect(phrases(region("A"))).toHaveLength(1);
+      // Block B: the phrase is broken over its two lines, so each has its part.
+      expect(bands(region("B"))).toHaveLength(2);
+      expect(phrases(region("B"))).toHaveLength(2);
+      // Block C holds none of it: a bar in its margin and no fill.
+      expect(region("C")).toHaveAttribute("data-variant", "bar");
+      expect(filled()).toHaveLength(3);
+    },
+  );
+
+  it.each([true, false])(
+    "fills nothing and says the words are not located when no line holds any of them (outlines: %s)",
+    async (outlined) => {
+      ink.strokes = strokes;
+      const { regions, filled, onPlaced } = show("đặt cọc", { outlined, kind: "partial" });
+
+      await waitFor(() => expect(regions()).toHaveLength(3));
+      await waitFor(() => expect(onPlaced).toHaveBeenLastCalledWith(["unmatched"]));
+      await settle();
+      for (const region of regions()) expect(region).toHaveAttribute("data-variant", "outline");
+      expect(filled()).toHaveLength(0);
+      expect(onPlaced).not.toHaveBeenCalledWith(["exact"]);
+    },
+  );
+
+  it("waits for the OCR's lines before saying what became of the citation", async () => {
+    const { regions, filled, onPlaced } = show("về nguyên tắc", {
+      kind: "exact",
+      located: [],
+      linesPending: true,
+    });
+
+    await waitFor(() => expect(regions()).toHaveLength(3));
+    await settle();
+    for (const region of regions()) expect(region).toHaveAttribute("data-variant", "pending");
+    expect(filled()).toHaveLength(0);
+    expect(onPlaced).not.toHaveBeenCalled();
+  });
+
+  it("fills nothing and says the words are not located when the OCR located no line", async () => {
+    const { regions, filled, onPlaced } = show("về nguyên tắc", { kind: "exact", located: [] });
+
+    await waitFor(() => expect(regions()).toHaveLength(3));
+    await waitFor(() => expect(onPlaced).toHaveBeenLastCalledWith(["unmatched"]));
+    for (const region of regions()) expect(region).toHaveAttribute("data-variant", "outline");
+    expect(filled()).toHaveLength(0);
+    expect(onPlaced).not.toHaveBeenCalledWith(["exact"]);
+  });
+
+  it.each(["none", "title"] as const)(
+    "only outlines a passage that holds none of the question (%s), and never says it is marked",
+    async (kind) => {
+      const { regions, filled, onPlaced } = show("đặt cọc", { kind });
+
+      await waitFor(() => expect(regions()).toHaveLength(3));
+      await waitFor(() => expect(onPlaced).toHaveBeenLastCalledWith(["outlined"]));
+      for (const region of regions()) expect(region).toHaveAttribute("data-variant", "outline");
+      expect(filled()).toHaveLength(0);
+      expect(onPlaced).not.toHaveBeenCalledWith(["exact"]);
+    },
+  );
+
+  it("fills the recorded blocks when no question was asked, as Chat cites them", async () => {
+    const { regions, filled, onPlaced } = show("");
+    await waitFor(() => expect(regions()).toHaveLength(3));
+    await waitFor(() => expect(onPlaced).toHaveBeenLastCalledWith(["exact"]));
+    expect(filled()).toHaveLength(3);
+  });
+
+  it("marks the lines of a page whose own text holds none of the question", async () => {
+    // A scan's page may carry a text layer read wrongly, or a header typed over the picture.
+    pdf.items = [{ str: "Bi3n b4n", transform: [12, 0, 0, 12, 70, 690], width: 60, fontName: "f" }];
+    const { region, onPlaced } = show("về nguyên tắc", { kind: "exact" });
+    await waitFor(() => expect(onPlaced).toHaveBeenLastCalledWith(["exact"]));
+    await waitFor(() => expect(phrases(region("A"))).toHaveLength(1));
+  });
+});
+
+it("does not fill a region whose own text holds none of the question", async () => {
+  pdf.items = [
+    {
+      str: "Tổng cộng tài sản ngắn hạn",
+      transform: [12, 0, 0, 12, 62, 660],
+      width: 240,
+      fontName: "f",
+    },
+  ];
+  const onPlaced = vi.fn();
+  const { container } = render(
+    <FilePreview
+      content={{ kind: "pdf", file }}
+      filename="bao-cao.pdf"
+      download="/api/search/documents/1/original"
+      citations={{
+        texts: ["Phải trả người bán ngắn hạn."],
+        pages: [1],
+        boxes: [region],
+        kinds: ["partial"],
+        terms: { phrase: "người bán", words: ["người", "bán"] },
+        onPlaced,
+      }}
+    />,
+  );
+
+  await waitFor(() => expect(onPlaced).toHaveBeenLastCalledWith(["unmatched"]));
+  const drawn = container.querySelector('[data-slot="pdf-citation-box"]');
+  expect(drawn).toHaveAttribute("data-variant", "outline");
+  expect(drawn?.className).not.toContain("bg-pdf-highlight");
 });

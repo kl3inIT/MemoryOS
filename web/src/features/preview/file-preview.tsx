@@ -67,6 +67,8 @@ export type PreviewCitations = {
    * regions are narrowed to the lines that hold the question.
    */
   lines?: readonly ScanLine[];
+  /** Those lines are still being read, so it is not known yet whether they hold the question. */
+  linesPending?: boolean;
   /** The sheet and row recorded for each citation; workbooks only. */
   rows?: readonly (SheetCitation | undefined)[];
   active?: number;
@@ -131,6 +133,7 @@ export function FilePreview({
     pages = NONE,
     boxes = NONE,
     lines = NONE,
+    linesPending = false,
     rows = NONE,
     active = 0,
   } = citations;
@@ -164,7 +167,9 @@ export function FilePreview({
           pages={pages}
           boxes={boxes}
           terms={terms}
+          kind={kinds[active]}
           lines={lines}
+          linesPending={linesPending}
           thumbnails={thumbnails}
           total={texts.length}
           active={active}
@@ -172,34 +177,23 @@ export function FilePreview({
           onPlaced={citations.onPlaced}
         />
       );
-    case "image": {
-      // A picture's citations are drawn from the regions provenance recorded, as a PDF's are. Every region
-      // of one picture is measured in the same frame, so what the view says of one holds for them all.
-      const onMarked = (marked: boolean) =>
-        citations.onPlaced?.(texts.map(() => (marked ? "exact" : "none")));
-      return image ? (
-        <ImageView
+    case "image":
+      // A picture's citations are drawn from the regions provenance recorded, as a PDF's are.
+      return (
+        <ImageOriginal
           blob={content.blob}
           alt={filename}
-          zoom={image.zoom}
-          rotation={image.rotation}
-          onZoom={image.onZoom}
+          image={image}
           boxes={boxes}
           lines={lines}
+          linesPending={linesPending}
           terms={terms}
-          onMarked={onMarked}
-        />
-      ) : (
-        <ControlledImage
-          blob={content.blob}
-          alt={filename}
-          boxes={boxes}
-          lines={lines}
-          terms={terms}
-          onMarked={onMarked}
+          kind={kinds[active]}
+          total={texts.length}
+          active={active}
+          onPlaced={citations.onPlaced}
         />
       );
-    }
     case "docx":
       return highlighted((onRendered) => (
         <DocxView
@@ -285,40 +279,35 @@ export function FilePreview({
   }
 }
 
-/** What each citation of a PDF was found to be, and whether the original opened at all. */
-type PdfFound = {
+/** What each citation of an original was found to be, and whether the original could be marked at all. */
+type ReadCitations = {
   file: string | Blob;
   opened: boolean;
   read: ReadonlyMap<number, CitationConfidence>;
 };
 
 /**
- * A PDF and where its citations ended up. The view draws only the citation being read, so each citation keeps what
- * its drawing was found to be when it was read, and one not read yet is `unread`: its region has been neither drawn
- * nor placed on its page. Nothing is reported until the citation being read is drawn or could not be, and an
- * original that cannot be opened has none of its citations marked.
+ * Where the citations of an original ended up, for a view that draws only the one being read: each keeps what its
+ * drawing was found to be when it was read, and one not read yet is `unread`. Nothing is reported until the citation
+ * being read is drawn or could not be, and an original that cannot be opened has none of its citations marked. The
+ * callback returned is a new one for each citation read, so the view tells what it drew of this one even when it drew
+ * the same.
  */
-function PdfOriginal({
+function useReadCitations({
   file,
-  total,
   active,
-  onActive,
+  total,
+  unread,
   onPlaced,
-  ...view
 }: {
   file: string | Blob;
-  pages: readonly number[];
-  boxes: readonly PdfHighlight[];
-  terms?: QueryTerms;
-  lines: readonly ScanLine[];
-  thumbnails: boolean;
-  total: number;
   active: number;
-  onActive?: (index: number) => void;
+  total: number;
+  /** What is said of a citation that has not been read. */
+  unread: CitationConfidence;
   onPlaced?: (confidence: readonly CitationConfidence[]) => void;
 }) {
-  const [found, setFound] = useState<PdfFound>();
-  // A new callback for each citation read, so the view tells what it drew of this one even when it drew the same.
+  const [found, setFound] = useState<ReadCitations>();
   const onMarked = useCallback(
     (marked: CitationConfidence, opened: boolean) =>
       setFound((known) => {
@@ -337,10 +326,36 @@ function PdfOriginal({
     if (found?.file !== file) return;
     report.current?.(
       Array.from({ length: total }, (_, index) =>
-        found.opened ? (found.read.get(index) ?? "unread") : "none",
+        found.opened ? (found.read.get(index) ?? unread) : "none",
       ),
     );
-  }, [found, file, total]);
+  }, [found, file, total, unread]);
+  return onMarked;
+}
+
+/** A PDF and where its citations ended up: a citation not read yet is neither drawn nor placed on its page. */
+function PdfOriginal({
+  file,
+  total,
+  active,
+  onActive,
+  onPlaced,
+  ...view
+}: {
+  file: string | Blob;
+  pages: readonly number[];
+  boxes: readonly PdfHighlight[];
+  terms?: QueryTerms;
+  kind?: MatchKind;
+  lines: readonly ScanLine[];
+  linesPending: boolean;
+  thumbnails: boolean;
+  total: number;
+  active: number;
+  onActive?: (index: number) => void;
+  onPlaced?: (confidence: readonly CitationConfidence[]) => void;
+}) {
+  const onMarked = useReadCitations({ file, active, total, unread: "unread", onPlaced });
   return (
     <LazyPdfView
       url={file}
@@ -351,22 +366,63 @@ function PdfOriginal({
   );
 }
 
-/** An image with its own zoom and turn, for a surface that has no tools of its own for it. */
-function ControlledImage({
-  blob,
-  alt,
-  boxes,
-  lines,
-  terms,
-  onMarked,
-}: {
+type CitedImage = {
   blob: Blob;
   alt: string;
   boxes: readonly PdfHighlight[];
   lines: readonly ScanLine[];
+  linesPending: boolean;
   terms?: QueryTerms;
-  onMarked: (marked: boolean) => void;
+  kind?: MatchKind;
+};
+
+/**
+ * A picture and where its citations ended up. Every region of one picture is measured in the same frame, so what the
+ * view says of the picture's size holds for all of its citations; whether the question is in a citation is known only
+ * once that one is read.
+ */
+function ImageOriginal({
+  image,
+  total,
+  active,
+  onPlaced,
+  ...view
+}: CitedImage & {
+  image?: ImageTransform;
+  total: number;
+  active: number;
+  onPlaced?: (confidence: readonly CitationConfidence[]) => void;
 }) {
+  const searched = Boolean(view.terms?.phrase.trim());
+  const tell = useReadCitations({
+    file: view.blob,
+    active,
+    total,
+    unread: searched ? "unread" : "exact",
+    onPlaced,
+  });
+  const onMarked = useCallback(
+    (found: CitationConfidence) => tell(found, found !== "none"),
+    [tell],
+  );
+  return image ? (
+    <ImageView
+      {...view}
+      zoom={image.zoom}
+      rotation={image.rotation}
+      onZoom={image.onZoom}
+      onMarked={onMarked}
+    />
+  ) : (
+    <ControlledImage {...view} onMarked={onMarked} />
+  );
+}
+
+/** An image with its own zoom and turn, for a surface that has no tools of its own for it. */
+function ControlledImage({
+  onMarked,
+  ...view
+}: CitedImage & { onMarked: (found: CitationConfidence) => void }) {
   const [zoom, setZoom] = useState(100);
   const [rotation, setRotation] = useState(0);
   return (
@@ -374,16 +430,7 @@ function ControlledImage({
       className="relative flex min-h-0 flex-1 flex-col bg-surface-sunken"
       data-highlight-scope=""
     >
-      <ImageView
-        blob={blob}
-        alt={alt}
-        zoom={zoom}
-        rotation={rotation}
-        boxes={boxes}
-        lines={lines}
-        terms={terms}
-        onMarked={onMarked}
-      />
+      <ImageView {...view} zoom={zoom} rotation={rotation} onMarked={onMarked} />
       <div className="pointer-events-none absolute inset-x-0 bottom-4 flex justify-center px-4">
         <div className="pointer-events-auto flex items-center gap-1 rounded-xl border border-border-subtle bg-surface-base p-1 shadow-lg">
           <ImageControls
@@ -392,9 +439,9 @@ function ControlledImage({
             onZoom={setZoom}
             onRotate={(degrees) => setRotation((turn) => (turn + degrees + 360) % 360)}
           />
-          {boxes.length ? (
+          {view.boxes.length ? (
             <div className="border-l border-border-subtle pl-1">
-              <HighlightLegend searched={Boolean(terms?.phrase.trim())} surface="region" />
+              <HighlightLegend searched={Boolean(view.terms?.phrase.trim())} surface="region" />
             </div>
           ) : null}
         </div>

@@ -120,7 +120,8 @@ export function DocumentPreviewDialog({
   // A PDF citation is drawn from its recorded region, so its rail entry reports what the view drew of it: marked
   // only once the original opened and the region was placed on its page, never for an original that failed.
   // A picture's is too, once the view has said whether the picture is the one the regions were measured
-  // in; until the citation being read has a region to check, the others report what was recorded.
+  // in; until the citation being read has a region to check, the others report what was recorded, or, with a
+  // question, that they have not been read.
   const framed = (place: SourceLocation) => place.boxes.some((box) => box.frame);
   const confidence: readonly (CitationConfidence | undefined)[] = listed
     ? places.map((_, index) =>
@@ -130,12 +131,18 @@ export function DocumentPreviewDialog({
       ? places.map((place, index) => (place.boxes.length ? placed[index] : "none"))
       : kind === "image"
         ? places.map((place, index) =>
-            !framed(place) ? "none" : framed(cited) ? placed[index] : "exact",
+            !framed(place)
+              ? "none"
+              : framed(cited)
+                ? placed[index]
+                : selection.terms?.phrase.trim()
+                  ? (placed[index] ?? "unread")
+                  : "exact",
           )
         : placed;
   // A scan's regions are narrowed to the lines that hold the question, which only the Search reader asks; a table's
   // to the lines of the rows its passage holds.
-  const lines = usePassageLines({
+  const { lines, pending: linesPending } = usePassageLines({
     documentId: selection.documentId,
     generation: selection.generation,
     ordinal: reading.activeMatch?.matchingOrdinal,
@@ -209,6 +216,7 @@ export function DocumentPreviewDialog({
                 pages={cited.pages}
                 boxes={cited.boxes}
                 lines={lines}
+                linesPending={linesPending}
                 rows={places.map((place) =>
                   place.row === undefined ? undefined : { sheet: place.sheet, row: place.row },
                 )}
