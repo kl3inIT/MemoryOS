@@ -83,7 +83,7 @@ and every one of its first tries had answered.
 - **Tuning**: 8 Opus answers on 4 of the 24 old cases (`vi-rule-list`, `en-r2-card-limits`,
   `vi-r2-insurance-plans`, `en-heldout-budget-vs-actual`, both modes; `bench/round3/tuning-answers.jsonl`), read by
   hand, ungraded; one try, no change after it. `bench/round3/requests-new.json` is built from exactly that text and
-  equals the tuning requests byte for byte (`7befd557d`).
+  equals the tuning requests byte for byte (`2c94834c7`).
 - **Answers** (`7a192735e`): 96 old rows reused (`reuse` check passed), 48 answers on the new cases (both prompts,
   interleaved) and 96 new-prompt answers on the 24 old cases; 2 repeats, both modes, 4,096 output tokens,
   `tool_choice` none. No answer came back empty; the four cases round 2 re-asked got the same extra cycle for the new

@@ -49,7 +49,7 @@ its go-ahead for the exact head; then the pull request merges and this increment
    pushed and CI green on that head before any call.
    Done (`04d56246c`, CI green before any call).
 4. New prompt: the round-3 rule in `CITATION_GUIDANCE` and the grounded sentence (the `open_url` reminder already
-   matched); tuned with 8 calls on the 24 old cases only; frozen; `bench/round3/requests-new.json`. Done (`7befd557d`).
+   matched); tuned with 8 calls on the 24 old cases only; frozen; `bench/round3/requests-new.json`. Done (`2c94834c7`).
 5. Measurement: reuse the old answers, answer, re-ask, grade every answer blind; hand check; decision table. Done:
    289 calls; the rule does not hold (standard, new held-out cases: 3 uncited facts against 0).
 6. Spec, matrix, roadmap row and the pull request; full checks; CI green on the final head. The pull request stays a
