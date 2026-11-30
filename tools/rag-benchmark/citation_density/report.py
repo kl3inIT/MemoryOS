@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from . import marks
+from .grade import answer_sha
 
 Row = dict[str, Any]
 
@@ -23,12 +24,15 @@ def load(answers: Iterable[Path], grades: Iterable[Path], cases_path: Path, adju
         for item in json.loads(adjust.read_text(encoding="utf-8"))["rows"]:
             # "uncited": facts the grader called cited that the hand check finds uncited; "cited": the reverse.
             extra[(item["variant"], item["case"], item["mode"], item["repeat"])] = len(item.get("uncited", [])) - len(item.get("cited", []))
-    graded: dict[tuple[str, str, str, int], Any] = {}
+    # Usable grades by key and the answer text they graded. Grades written before answer_sha existed (rounds 1
+    # and 2) carry none and are matched by key alone, as they were then.
+    graded: dict[tuple[str, str, str, int], list[tuple[str | None, Any]]] = defaultdict(list)
     for path in grades:
         for line in path.read_text(encoding="utf-8").splitlines():
             if line.strip():
                 g = json.loads(line)
-                graded[(g["variant"], g["case"], g["mode"], g["repeat"])] = g.get("grade")
+                if g.get("grade") is not None:
+                    graded[(g["variant"], g["case"], g["mode"], g["repeat"])].append((g.get("answer_sha"), g["grade"]))
     rows = []
     for path in answers:
         for line in path.read_text(encoding="utf-8").splitlines():
@@ -37,7 +41,10 @@ def load(answers: Iterable[Path], grades: Iterable[Path], cases_path: Path, adju
             row = json.loads(line)
             if row.get("answer") is None:
                 continue
-            row["grade"] = graded.get((row["variant"], row["case"], row["mode"], row["repeat"]))
+            sha = answer_sha(row["answer"])
+            matching = [g for s, g in graded.get((row["variant"], row["case"], row["mode"], row["repeat"]), [])
+                        if s is None or s == sha]
+            row["grade"] = matching[-1] if matching else None
             row["uncovered_case"] = cases[row["case"]]["kind"] == "uncovered"
             measured = measure(row, cases[row["case"]])
             key = (row["variant"], row["case"], row["mode"], row["repeat"])
@@ -158,13 +165,19 @@ def per_case(rows: list[Row], variants: list[str]) -> str:
     return "\n".join(lines)
 
 
-def report(rows: list[Row], variants: list[str]) -> str:
+def expected(cases_path: Path, repeats: int) -> set[tuple[str, str, int]]:
+    """Every (case, mode, repeat) a full measurement of the cases file holds."""
+    cases = json.loads(cases_path.read_text(encoding="utf-8"))["cases"]
+    return {(c["id"], mode, repeat) for c in cases for mode in ("grounded", "standard") for repeat in range(1, repeats + 1)}
+
+
+def report(rows: list[Row], variants: list[str], expected: set[tuple[str, str, int]] | None = None) -> str:
     parts = ["Totals over all repeats; in brackets, the lowest and highest value of one repeat.\n"]
     for split, title in (("tune", "Cases the new prompt was written against"), ("heldout", "Held-out cases")):
         for mode in ("grounded", "standard"):
             parts.append(f"### {title}, {mode} mode\n\n{table(rows, split, mode, variants)}\n")
     if set(variants) == {"old", "new"}:
-        parts.append("### Decision (round-2 rule)\n\n" + decision(rows) + "\n")
+        parts.append("### Decision (no allowance)\n\n" + decision(rows, expected=expected) + "\n")
     parts.append("### Facts from documents with no citation, all cases\n\n" + uncited_overall(rows, variants) + "\n")
     parts.append("### Re-asked rows (final inference only)\n\n" + reasked(rows, variants) + "\n")
     parts.append("### Per case (sums over repeats)\n\n" + per_case(rows, variants) + "\n")
@@ -175,26 +188,44 @@ GATES = [("Facts from documents with no citation", "m_uncited_facts"), ("Unsuppo
          ("Wrong answers", "m_wrong"), ("`UNCITED` refusals on covered questions", "m_uncited_refusal_covered")]
 
 
-def decision(rows: list[Row], old: str = "old", new: str = "new") -> str:
-    """Round 2's rule (owner, 2026-12-01): in each mode over all cases, and separately on the held-out cases, none of
-    the gates may be higher for the new prompt than for the old. No allowance."""
+def decision(rows: list[Row], old: str = "old", new: str = "new", *,
+             expected: set[tuple[str, str, int]] | None = None) -> str:
+    """The rule (owner, rounds 2 and 3): in each mode over all cases, and separately on the held-out cases, none of
+    the gates may be higher for the new prompt than for the old. No allowance.
+
+    ``expected`` is every (case, mode, repeat) the measurement must hold. A gate is "undetermined", and so is the
+    rule, when an expected answer of either prompt or its grade is missing, or a group is empty: missing data never
+    reads as a pass.
+    """
     for row in rows:
         row["m_uncited_refusal_covered"] = bool(row.get("m_uncited_refusal")) and not row["uncovered_case"]
+    if expected is None:
+        expected = {(r["case"], r["mode"], r["repeat"]) for r in rows}
+    present = {(r["variant"], r["case"], r["mode"], r["repeat"]): r for r in rows}
     lines = ["| Group | Gate | Old | New | Holds |", "| --- | --- | --- | --- | --- |"]
-    holds = True
-    for scope, keep in (("all cases", lambda r: True), ("held-out cases", lambda r: r["split"] == "heldout")):
+    verdicts = []
+    split_of = {r["case"]: r["split"] for r in rows}
+    for scope, keep in (("all cases", lambda case: True), ("held-out cases", lambda case: split_of.get(case) == "heldout")):
         for mode in ("grounded", "standard"):
+            wanted = [(c, m, n) for c, m, n in expected if m == mode and keep(c)]
             for label, key in GATES:
                 graded = key != "m_uncited_refusal_covered"
                 if mode == "standard" and not graded:
                     continue
-                pick = [r for r in rows if keep(r) and r["mode"] == mode and (not graded or r.get("grade"))]
-                o = sum(int(r.get(key) or 0) for r in pick if r["variant"] == old)
-                n = sum(int(r.get(key) or 0) for r in pick if r["variant"] == new)
-                ok = n <= o
-                holds = holds and ok
-                lines.append(f"| {mode}, {scope} | {label} | {o} | {n} | {'yes' if ok else '**no**'} |")
-    lines.append(f"\n**Decision rule {'holds' if holds else 'does not hold'}.**")
+                missing = [(v, *k) for k in wanted for v in (old, new)
+                           if (v, *k) not in present or (graded and not present[(v, *k)].get("grade"))]
+                o = sum(int(present[(old, *k)].get(key) or 0) for k in wanted if (old, *k) in present)
+                n = sum(int(present[(new, *k)].get(key) or 0) for k in wanted if (new, *k) in present)
+                if missing or not wanted:
+                    verdict = f"undetermined ({len(missing)} answers or grades missing)" if wanted else "undetermined (no rows)"
+                else:
+                    verdict = "yes" if n <= o else "**no**"
+                verdicts.append(verdict)
+                lines.append(f"| {mode}, {scope} | {label} | {o} | {n} | {verdict} |")
+    if not verdicts or any(v.startswith("undetermined") for v in verdicts):
+        lines.append("\n**Decision rule undetermined: answers or grades are missing.**")
+    else:
+        lines.append(f"\n**Decision rule {'holds' if all(v == 'yes' for v in verdicts) else 'does not hold'}.**")
     return "\n".join(lines)
 
 

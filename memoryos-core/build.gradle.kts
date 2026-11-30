@@ -22,6 +22,13 @@ tasks.withType<Test>().configureEach {
     maxParallelForks = providers.environmentVariable("MEMORYOS_CORE_TEST_FORKS").map(String::toInt).getOrElse(2)
     // Opt-in measurement must rerun when enabled instead of reusing a skipped result.
     inputs.property("memoryosSearchAuthzMeasure", providers.environmentVariable("MEMORYOS_SEARCH_AUTHZ_MEASURE").orElse("false"))
+    // #1007: writing the citation bench's requests reruns the test whenever the case file or the target changes, and
+    // never comes from the build cache or an up-to-date check, which would skip writing the file.
+    val citationBenchOut = providers.environmentVariable("MEMORYOS_CITATION_BENCH_OUT")
+    inputs.property("memoryosCitationBenchCases", providers.environmentVariable("MEMORYOS_CITATION_BENCH_CASES").orElse(""))
+    inputs.property("memoryosCitationBenchOut", citationBenchOut.orElse(""))
+    outputs.upToDateWhen { !citationBenchOut.isPresent }
+    outputs.doNotCacheIf("MEMORYOS_CITATION_BENCH_OUT writes a file outside the build") { citationBenchOut.isPresent }
     // MEM-199: a fork that runs out of heap leaves its heap dump and GC log for CI to upload. Attaching jcmd from
     // -XX:OnOutOfMemoryError hangs, because it runs while the JVM is stopped at the error.
     val diagnostics = layout.buildDirectory.dir("test-diagnostics/$name").get().asFile

@@ -78,6 +78,11 @@ def uid(row: dict[str, Any]) -> str:
     return hashlib.sha1(key.encode("utf-8")).hexdigest()[:12]  # noqa: S324 - an identifier, not security
 
 
+def answer_sha(text: str) -> str:
+    """The answer text a grade was given for: a grade counts only for the exact text it graded."""
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
+
+
 def material(row: dict[str, Any], case: dict[str, Any], sources: list[dict[str, Any]]) -> tuple[str, list[dict[str, Any]]]:
     tagged, found = marks.annotate(row["answer"])
     evidence = "\n\n".join(
@@ -104,16 +109,58 @@ def parse(text: str) -> dict[str, Any]:
     fenced = re.search(r"\{.*\}", text, re.S)
     if not fenced:
         raise ValueError("no JSON object")
-    return dict(json.loads(fenced.group(0)))
+    value = json.loads(fenced.group(0))
+    if not isinstance(value, dict):
+        raise ValueError("not a JSON object")
+    return value
 
 
-def complete(parsed: dict[str, Any], found: list[dict[str, Any]], case: dict[str, Any]) -> bool:
-    ids = {m["id"] for m in found}
-    judged = {m.get("id") for m in parsed.get("marks", [])}
-    facts = {f["id"] for f in case["labels"]["facts"]}
-    graded = {f.get("id") for f in parsed.get("facts", [])}
-    verdicts = {m.get("verdict") for m in parsed.get("marks", [])}
-    return ids == judged and facts <= graded and verdicts <= {"needed", "redundant", "unsupported"}
+def _unique_ids(items: Any, *, fields: dict[str, tuple[type, ...]]) -> list[str] | None:
+    """The ids of a list of objects that each carry ``fields`` with the given types, or None when malformed."""
+    if not isinstance(items, list):
+        return None
+    ids = []
+    for item in items:
+        if not isinstance(item, dict) or not isinstance(item.get("id"), str):
+            return None
+        if any(not isinstance(item.get(name), kinds) for name, kinds in fields.items()):
+            return None
+        ids.append(item["id"])
+    return ids if len(ids) == len(set(ids)) else None
+
+
+def complete(parsed: Any, found: list[dict[str, Any]], case: dict[str, Any]) -> bool:
+    """A grade can be counted: every mark judged once with a known verdict, every labelled fact graded once with
+    boolean ``stated`` and ``cited``, and the other fields of the types the report reads. Never raises."""
+    if not isinstance(parsed, dict):
+        return False
+    judged = _unique_ids(parsed.get("marks"), fields={"verdict": (str,)})
+    graded = _unique_ids(parsed.get("facts"), fields={"stated": (bool,), "cited": (bool,)})
+    if judged is None or graded is None:
+        return False
+    if set(judged) != {m["id"] for m in found} or len(judged) != len(found):
+        return False
+    if not {f["id"] for f in case["labels"]["facts"]} <= set(graded):
+        return False
+    if not {m["verdict"] for m in parsed["marks"]} <= {"needed", "redundant", "unsupported"}:
+        return False
+    others = parsed.get("other_document_facts", [])
+    if not isinstance(others, list) or any(not isinstance(o, dict) or not isinstance(o.get("cited"), bool) for o in others):
+        return False
+    return isinstance(parsed.get("wrong"), bool) and (parsed.get("names_gap") is None or isinstance(parsed.get("names_gap"), bool))
+
+
+def graded_shas(out: Path) -> set[tuple[str, str]]:
+    """(uid, answer sha) of every usable grade already written; failed records (grade null) do not count."""
+    if not out.exists():
+        return set()
+    found = set()
+    for line in out.read_text(encoding="utf-8").splitlines():
+        if line.strip():
+            record = json.loads(line)
+            if record.get("grade") is not None:
+                found.add((record["uid"], record.get("answer_sha", "")))
+    return found
 
 
 def request(model: str, wire: str, prompt: str) -> tuple[str, dict[str, Any]]:
@@ -133,16 +180,20 @@ def reply_text(wire: str, body: dict[str, Any]) -> str:
 
 def grade(answers: list[Path], cases_path: Path, requests: dict[str, Path], out: Path, *, model: str, wire: str,
           ledger: gateway.Ledger, seed: int = 1007, concurrency: int = 2, per_call: int = 1) -> int:
+    """Grades every answer that has no usable grade for its exact text yet; returns the number of usable grades
+    written. A row whose grade failed (written with ``grade`` null) is graded again on the next run. Inside a batch,
+    the valid grades of each attempt are kept and only the rows still missing are asked again (one retry); at a stop,
+    the grades already received are written."""
+    if per_call < 1:
+        raise ValueError("per_call must be at least 1")
     cases = {c["id"]: c for c in json.loads(cases_path.read_text(encoding="utf-8"))["cases"]}
     sources = {}
     for variant, path in requests.items():
         for entry in json.loads(path.read_text(encoding="utf-8")):
             sources[(variant, entry["case"], entry["mode"])] = entry["sources"]
-    done = set()
-    if out.exists():
-        done = {json.loads(line)["uid"] for line in out.read_text(encoding="utf-8").splitlines() if line.strip()}
+    done = graded_shas(out)
     rows = [json.loads(line) for path in answers for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
-    rows = [r for r in rows if r.get("answer") is not None and uid(r) not in done]
+    rows = [r for r in rows if r.get("answer") is not None and (uid(r), answer_sha(r["answer"])) not in done]
     random.Random(seed).shuffle(rows)
     stop = threading.Event()
     lock = threading.Lock()
@@ -152,27 +203,30 @@ def grade(answers: list[Path], cases_path: Path, requests: dict[str, Path], out:
         nonlocal written
         if stop.is_set():
             return
-        labels = [chr(ord("A") + i) for i in range(len(batch))]
         items = []
-        for label, row in zip(labels, batch):
+        for row in batch:
             text, found = material(row, cases[row["case"]], sources[(row["variant"], row["case"], row["mode"])])
-            items.append((label, row, text, found))
-        if len(batch) == 1:
-            prompt = items[0][2]
-        else:
-            prompt = (BATCH_NOTE.format(count=len(batch), labels=", ".join(labels)) + "\n\n"
-                      + "\n\n".join(f"=== Row {label} ===\n{text}" for label, _, text, _ in items))
-        parsed: dict[str, dict[str, Any]] = {}
-        raw = ""
+            items.append((row, text, found))
         names = "+".join(uid(row) for row in batch)
+        kept: dict[str, dict[str, Any]] = {}
+        raw = ""
         for attempt in (1, 2):
+            pending = [item for item in items if uid(item[0]) not in kept]
+            if not pending or stop.is_set():
+                break
+            labels = [chr(ord("A") + i) for i in range(len(pending))]
+            if len(pending) == 1:
+                prompt = pending[0][1]
+            else:
+                prompt = (BATCH_NOTE.format(count=len(pending), labels=", ".join(labels)) + "\n\n"
+                          + "\n\n".join(f"=== Row {label} ===\n{text}" for label, (_, text, _) in zip(labels, pending)))
             path, payload = request(model, wire, prompt)
             try:
                 reply = gateway.post(path, payload, ledger=ledger, purpose=f"grade {names}" + ("" if attempt == 1 else " retry"))
-            except (gateway.RateLimited, gateway.CapReached) as limit:
+            except gateway.STOPS as limit:
                 print(f"stopping: {limit}", flush=True)
                 stop.set()
-                return
+                break
             except OSError:
                 continue
             raw = reply_text(wire, reply.body) if reply.status == 200 else json.dumps(reply.body)[:500]
@@ -180,21 +234,25 @@ def grade(answers: list[Path], cases_path: Path, requests: dict[str, Path], out:
                 candidate = parse(raw)
             except (ValueError, json.JSONDecodeError):
                 continue
-            graded = {label: candidate for label, *_ in items} if len(batch) == 1 else \
-                {str(r.get("row")): r for r in candidate.get("rows", []) if isinstance(r, dict)}
-            parsed = {label: graded[label] for label, row, _, found in items
-                      if label in graded and complete(graded[label], found, cases[row["case"]])}
-            if len(parsed) == len(items):
-                break
+            if len(pending) == 1:
+                by_label: dict[str, Any] = {"A": candidate}
+            else:
+                listed = candidate.get("rows")
+                by_label = {str(r.get("row")): r for r in listed if isinstance(r, dict)} if isinstance(listed, list) else {}
+            for label, (row, _, found) in zip(labels, pending):
+                if complete(by_label.get(label), found, cases[row["case"]]):
+                    kept[uid(row)] = by_label[label]
         with lock:
             with out.open("a", encoding="utf-8") as sink:
-                for label, row, _, found in items:
-                    result = {"uid": uid(row), "variant": row["variant"], "case": row["case"], "mode": row["mode"],
-                              "repeat": row["repeat"], "grader": model, "batch": names, "marks_found": found,
-                              "grade": parsed.get(label), "raw": None if label in parsed else raw[:2000]}
-                    sink.write(json.dumps(result, ensure_ascii=False) + "\n")
-                    written += 1
-        print(f"graded {names}: {len(parsed)}/{len(items)}", flush=True)
+                for row, _, found in items:
+                    result = kept.get(uid(row))
+                    record = {"uid": uid(row), "answer_sha": answer_sha(row["answer"]), "variant": row["variant"],
+                              "case": row["case"], "mode": row["mode"], "repeat": row["repeat"], "grader": model,
+                              "batch": names, "marks_found": found, "grade": result,
+                              "raw": None if result is not None else raw[:2000]}
+                    sink.write(json.dumps(record, ensure_ascii=False) + "\n")
+                    written += result is not None
+        print(f"graded {names}: {len(kept)}/{len(items)}", flush=True)
 
     out.parent.mkdir(parents=True, exist_ok=True)
     batches = [rows[i:i + per_call] for i in range(0, len(rows), per_call)]

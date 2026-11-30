@@ -52,19 +52,26 @@ class CitationBenchRequestsTest {
     private static final Instant NOW = Instant.parse("2026-11-30T03:00:00Z");
     private static final String NO_EVIDENCE = "No authorized evidence found. Do not invent an organization-specific answer.";
     private static final List<String> DEFAULT_TOOLS = List.of("search_knowledge");
+    /** Every round's case file; each is built and checked on every run. */
+    private static final List<String> CASE_FILES = List.of("cases.json", "cases-round2.json");
     private final ObjectMapper json = new ObjectMapper();
 
     @Test
     void everyCaseBuildsAGroundedAndAStandardAnswerRequest() throws IOException {
         Path root = repositoryRoot();
-        String chosen = System.getenv().getOrDefault("MEMORYOS_CITATION_BENCH_CASES", "cases.json");
-        ArrayNode requests = json.createArrayNode();
-        for (String file : List.of("cases.json", "cases-round2.json")) {
+        // The case file by its name, whatever path it was written with ("./cases-round2.json" names the same file).
+        String chosen = Objects.requireNonNull(Path.of(System.getenv().getOrDefault("MEMORYOS_CITATION_BENCH_CASES", "cases.json"))
+                .getFileName()).toString();
+        ArrayNode requests = null;
+        for (String file : CASE_FILES) {
             ArrayNode built = build(root.resolve("tools/rag-benchmark/citation_density/" + file));
             if (file.equals(chosen)) requests = built;
         }
         String out = System.getenv("MEMORYOS_CITATION_BENCH_OUT");
         if (out != null && !out.isBlank()) {
+            // Never overwrite a request file with an empty list because the case file was not recognised.
+            if (requests == null) throw new IllegalArgumentException("MEMORYOS_CITATION_BENCH_CASES names no case file of " + CASE_FILES + ": " + chosen);
+            assertFalse(requests.isEmpty(), chosen);
             Path target = Path.of(out).toAbsolutePath();
             Files.createDirectories(Objects.requireNonNull(target.getParent()));
             Files.writeString(target, json.writerWithDefaultPrettyPrinter().writeValueAsString(requests) + "\n");

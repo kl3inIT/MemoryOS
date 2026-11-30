@@ -1,10 +1,14 @@
-"""Citation marks as Chat and its CitationGate read them: ``[n]`` with one to five digits."""
+"""Citation marks as Chat and its CitationGate read them: ``[n]`` with one to five ASCII digits.
+
+``CitationGate.CITATION`` is ``\\[(\\d{1,5})]`` in Java, where ``\\d`` is ``[0-9]`` (no UNICODE_CHARACTER_CLASS); Python's
+``\\d`` on text also takes other scripts' digits such as ``１``, so the class is written out.
+"""
 
 from __future__ import annotations
 
 import re
 
-MARK = re.compile(r"\[(\d{1,5})]")
+MARK = re.compile(r"\[([0-9]{1,5})]")
 # Marks written side by side, such as "[1][2]" or "[1], [2]", form one group.
 _JOIN = re.compile(r"[\s,;]*")
 

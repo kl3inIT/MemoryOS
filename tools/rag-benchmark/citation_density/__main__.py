@@ -11,6 +11,13 @@ SONNET = "claude-subscription/claude-sonnet-5-5"
 GRADER = "codex-subscription/gpt-6-luna"
 
 
+def _positive(value: str) -> int:
+    number = int(value)
+    if number < 1:
+        raise argparse.ArgumentTypeError("must be at least 1")
+    return number
+
+
 def _variants(values: list[str]) -> dict[str, Path]:
     pairs = dict(value.split("=", 1) for value in values)
     return {name: Path(path) for name, path in pairs.items()}
@@ -47,7 +54,7 @@ def main() -> None:
     judge.add_argument("--wire", default="openai", choices=["openai", "anthropic"])
     judge.add_argument("--ledger", type=Path, required=True)
     judge.add_argument("--cap", type=int, default=400)
-    judge.add_argument("--per-call", type=int, default=1, help="answers graded in one call, in a seeded random order")
+    judge.add_argument("--per-call", type=_positive, default=1, help="answers graded in one call, in a seeded random order")
 
     tables = sub.add_parser("report", help="print the before-and-after tables")
     tables.add_argument("--answers", type=Path, nargs="+", required=True)
@@ -55,6 +62,7 @@ def main() -> None:
     tables.add_argument("--cases", type=Path, required=True)
     tables.add_argument("--variants", nargs="+", default=["old", "new"])
     tables.add_argument("--adjust", type=Path, help="hand regrade adding uncited facts (hand-regrade.json)")
+    tables.add_argument("--repeats", type=_positive, default=2, help="repeats the decision expects for every case and mode")
 
     hand = sub.add_parser("sample", help="print a seeded sample of graded rows for a hand check")
     hand.add_argument("--answers", type=Path, nargs="+", required=True)
@@ -63,21 +71,27 @@ def main() -> None:
     hand.add_argument("--count", type=int, default=12)
 
     args = parser.parse_args()
-    if args.command == "answer":
-        written = run.run(_variants(args.variant), args.out, model=args.model, repeats=args.repeats,
-                          ledger=gateway.Ledger(args.ledger, args.cap), only=set(args.only or []) or None,
-                          tool_choice=args.tool_choice)
-        print(f"{written} rows written to {args.out}")
-    elif args.command == "again":
-        changed = run.again(_variants(args.variant), args.out, model=args.model, ledger=gateway.Ledger(args.ledger, args.cap),
-                            cases=set(args.cases or []))
-        print(f"{changed} rows asked again in {args.out}")
-    elif args.command == "grade":
-        written = grade.grade(args.answers, args.cases, _variants(args.variant), args.out, model=args.model,
-                              wire=args.wire, ledger=gateway.Ledger(args.ledger, args.cap), per_call=args.per_call)
-        print(f"{written} grades written to {args.out}")
+    if args.command in ("answer", "again", "grade"):
+        ledger = gateway.Ledger(args.ledger, args.cap)
+        with ledger.session():  # one process at a time on a ledger
+            if args.command == "answer":
+                written = run.run(_variants(args.variant), args.out, model=args.model, repeats=args.repeats,
+                                  ledger=ledger, only=set(args.only or []) or None, tool_choice=args.tool_choice)
+                print(f"{written} rows written to {args.out}")
+            elif args.command == "again":
+                changed = run.again(_variants(args.variant), args.out, model=args.model, ledger=ledger,
+                                    cases=set(args.cases or []))
+                print(f"{changed} rows asked again in {args.out}")
+            else:
+                written = grade.grade(args.answers, args.cases, _variants(args.variant), args.out, model=args.model,
+                                      wire=args.wire, ledger=ledger, per_call=args.per_call)
+                print(f"{written} usable grades written to {args.out}")
+        reason = ledger.stopped()
+        if reason:
+            raise SystemExit(f"the run is stopped: {reason}")
     elif args.command == "report":
-        print(report.report(report.load(args.answers, args.grades, args.cases, args.adjust), args.variants))
+        print(report.report(report.load(args.answers, args.grades, args.cases, args.adjust), args.variants,
+                            expected=report.expected(args.cases, args.repeats)))
     else:
         print(report.sample(report.load(args.answers, args.grades, args.cases), args.count))
 
