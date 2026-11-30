@@ -87,6 +87,11 @@ export type PreviewCitations = {
   onPlaced?: (confidence: readonly CitationConfidence[]) => void;
   /** Steps the reader between citations from the toolbar. */
   onActive?: (index: number) => void;
+  /**
+   * Opened with no citation on purpose: a Chat citation of a document draws nothing until #1006 (#1011), so a PDF
+   * offers no way back to a cited page it does not have. Search, its linked documents and the Library leave it unset.
+   */
+  uncited?: boolean;
 };
 
 /** An image transform the surface controls, because its own tools (a crop) must agree with it. */
@@ -190,6 +195,7 @@ export function FilePreview({
           lines={lines}
           linesPending={linesPending}
           thumbnails={thumbnails}
+          uncited={citations.uncited ?? false}
           total={texts.length}
           active={active}
           onActive={citations.onActive}
@@ -373,6 +379,7 @@ function PdfOriginal({
   lines: readonly ScanLine[];
   linesPending: boolean;
   thumbnails: boolean;
+  uncited: boolean;
   total: number;
   active: number;
   onActive?: (index: number) => void;

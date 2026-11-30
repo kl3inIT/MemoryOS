@@ -12,8 +12,6 @@ import { FilePreview, type CitationConfidence } from "@/features/preview/file-pr
 import type { PreviewContent } from "@/features/preview/preview-content";
 import type { Sheets } from "@/features/preview/preview-kind";
 import { i18n } from "@/i18n/index";
-import { citationSelection } from "./chat-citation-selection";
-import { sourceSchema } from "./chat-evidence";
 
 /*
  * Every passage of a few small originals, run through the locator the reader paints citations with, so a change
@@ -21,9 +19,8 @@ import { sourceSchema } from "./chat-evidence";
  * (`citation-fixtures/`); their passages are the chunker's own output for their extraction, committed in
  * `chunks.json` and kept current by `CitationFixtureChunksTest` in memoryos-core, which says how to regenerate it.
  *
- * Each passage is cited three ways: alone, as Search gives the original its matching chunk; as part of a Search
- * section, three adjacent passages merged; and as a Chat citation of the window of up to five passages around it
- * that the model read, drawn through `citationSelection` as the Chat reader draws it.
+ * Each passage is cited two ways: alone, as Search gives the original its matching chunk; and as part of a Search
+ * section, three adjacent passages merged. A Chat citation of a document draws nothing until #1006 (#1011).
  */
 
 // The source reader first draws source plain, before its highlighter has loaded; that drawing is located here.
@@ -91,7 +88,7 @@ vi.mock("@/features/preview/pdf-reader-worker", () => ({ useReaderWorker: () => 
 
 type Chunk = { ordinal: number; content: string; provenanceJson: string };
 type Citations = { texts: string[]; sections: (string | undefined)[]; provenance: string[][] };
-type Shape = "search" | "section" | "chat";
+type Shape = "search" | "section";
 
 const fixture = (name: string) => join(import.meta.dirname, "citation-fixtures", name);
 const text = (name: string) => readFileSync(fixture(name), "utf8");
@@ -114,38 +111,14 @@ function citations(kind: string, shape: Shape): Citations {
   const each =
     shape === "search"
       ? all.map((chunk) => cited(all, chunk.ordinal, chunk.ordinal, [chunk.provenanceJson]))
-      : shape === "section"
-        ? all.slice(0, Math.max(1, all.length - 2)).map((chunk) =>
-            cited(
-              all,
-              chunk.ordinal,
-              Math.min(last, chunk.ordinal + 2),
-              all.slice(chunk.ordinal, chunk.ordinal + 3).map((one) => one.provenanceJson),
-            ),
-          )
-        : all.map((chunk) => {
-            const window = all.slice(Math.max(0, chunk.ordinal - 2), chunk.ordinal + 3);
-            const source = sourceSchema.parse({
-              citationId: 1,
-              documentId: "4f7f8a4e-8f43-4a8e-9b1f-0d6a1c2b3e4f",
-              generation: "5a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
-              title: NAME,
-              startOrdinal: window[0]!.ordinal,
-              endOrdinal: window.at(-1)!.ordinal,
-              matchingOrdinal: chunk.ordinal,
-              provenance: window.map(({ ordinal, provenanceJson }) => ({
-                ordinal,
-                provenanceJson,
-              })),
-            });
-            const match = citationSelection(source).matches[0]!;
-            return cited(
-              all,
-              match.matchingOrdinal,
-              match.matchingEndOrdinal ?? match.matchingOrdinal,
-              [...(match.provenance ?? [])],
-            );
-          });
+      : all.slice(0, Math.max(1, all.length - 2)).map((chunk) =>
+          cited(
+            all,
+            chunk.ordinal,
+            Math.min(last, chunk.ordinal + 2),
+            all.slice(chunk.ordinal, chunk.ordinal + 3).map((one) => one.provenanceJson),
+          ),
+        );
   return {
     texts: each.map((one) => one.text),
     sections: each.map((one) => one.section),
@@ -197,8 +170,7 @@ function placedInPdfText(cited: Citations) {
  * (#966) but opens the text of the passage after it, so a section of three passages holds the headings between
  * them as the original does. The sections that run from prose into a table's first rows are placed only
  * approximately, since the table's header row stands between them: 2 of the Word original's 6 sections and 2 of the
- * PDF's 4, the same two places that were 2 of 12 and 2 of 10 while a heading was a passage of its own. Only an
- * answer saved before its matching passage was recorded (#954) draws a range.
+ * PDF's 4, the same two places that were 2 of 12 and 2 of 10 while a heading was a passage of its own.
  */
 const originals: {
   kind: string;
@@ -210,30 +182,30 @@ const originals: {
     kind: "docx",
     filename: `${NAME}.docx`,
     content: () => ({ kind: "docx", blob: new Blob([readFileSync(fixture(`${NAME}.docx`))]) }),
-    floor: { search: 1, section: 0.66, chat: 1 },
+    floor: { search: 1, section: 0.66 },
   },
   {
     kind: "pdf",
     filename: `${NAME}.pdf`,
-    floor: { search: 1, section: 0.5, chat: 1 },
+    floor: { search: 1, section: 0.5 },
   },
   {
     kind: "markdown",
     filename: `${NAME}.md`,
     content: () => ({ kind: "markdown", text: text(`${NAME}.md`), truncated: false, bytes: 0 }),
-    floor: { search: 0.5, section: 0, chat: 0.5 },
+    floor: { search: 0.5, section: 0 },
   },
   {
     kind: "text",
     filename: `${NAME}.txt`,
     content: () => ({ kind: "text", text: text(`${NAME}.txt`), truncated: false, bytes: 0 }),
-    floor: { search: 1, section: 1, chat: 1 },
+    floor: { search: 1, section: 1 },
   },
   {
     kind: "xlsx",
     filename: `${NAME}.xlsx`,
     content: () => ({ kind: "xlsx", sheets: JSON.parse(text(`${NAME}.sheets.json`)) as Sheets }),
-    floor: { search: 0.75, section: 0.5, chat: 0.75 },
+    floor: { search: 0.75, section: 0.5 },
   },
 ];
 
@@ -257,7 +229,7 @@ afterEach(() => {
 
 describe("the passages of each fixture original are located where the reader draws them", () => {
   for (const original of originals) {
-    for (const shape of ["search", "section", "chat"] as const) {
+    for (const shape of ["search", "section"] as const) {
       it(`${original.kind}, cited as a ${shape} citation`, async () => {
         const cited = citations(original.kind, shape);
         const found = original.content
@@ -358,8 +330,8 @@ describe("a text PDF whose passages record a page but no region", () => {
   afterEach(() => vi.unstubAllGlobals());
 
   /** The least share of citations of each shape located in the pages' own text; each is approximate. */
-  const floor: Record<Shape, number> = { search: 1, section: 1, chat: 1 };
-  for (const shape of ["search", "section", "chat"] as const) {
+  const floor: Record<Shape, number> = { search: 1, section: 1 };
+  for (const shape of ["search", "section"] as const) {
     it(`places them on their page from its text, cited as a ${shape} citation`, async () => {
       const each = citations("pdf", shape);
       const cited = { ...each, provenance: each.provenance.map((one) => one.map(withoutRegions)) };
