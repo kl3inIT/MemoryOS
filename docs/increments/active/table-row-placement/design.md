@@ -24,24 +24,36 @@ A table reading is placed by `locateTableReading`, not `locateText`; non-table p
 `underSection` and `anchored` unchanged.
 
 1. **Boundaries.** A reading matches only where it does not run into a word on either side and a number at its edge
-   is not part of a longer one (`1` in `11`, `1.234` in `1.234.567`), the rule `markQuery` already applies to the
-   question.
-2. **Once, in the document or after the heading.** The reading must occur once in the document (`exact`), or once
-   after the one heading of the passage's trail that itself occurs once (`approximate`). Two occurrences after the
-   heading are `none`, where `underSection` took the first. Uniqueness after the heading, rather than in the whole
-   document, keeps #1001's case of two tables that read the same told apart by their headings: a heading that occurs
-   once and is followed by a single occurrence is the same evidence `underSection` already accepts.
-3. **Labels do not identify a row.** The chunker writes the column labels before every row's values, so their
-   being next to the first row in the original says nothing about which row a passage cites. When a reading other
-   than the cells' values alone is found (the labels reading, or values merged with prose), the cells' values must
-   also occur once from where the reading starts, and inside it. This keeps #1001's table without a header row,
-   whose single matching row is still found, and refuses the second `Alice` row.
-4. **Anchored ends occur once.** A reading not found verbatim is anchored on its first and last words as before, but
+   is not followed or preceded by a separator and a digit (`1` in `11`, `1.234` in `1.234.567`). This is stricter
+   than `markQuery` for numbers: `markQuery` refuses only a following thousands group, so it finds `1.234` inside
+   `1.234,5`, which `boundedOccurrences` refuses.
+2. **Once, in the document or in its heading's part.** The reading must occur once in the document (`exact`), or once
+   in the part of the document under one heading of the passage's trail that itself occurs once (`approximate`).
+   That part ends at the next heading the original shows of the same or a higher level: `readText` records each
+   `h1`–`h6` (Markdown) and each paragraph docx-preview renders with a Word heading style's class
+   (`docx_heading<N>`), and `locatePassage` takes them as `headings`. Two occurrences in the part are `none`, where
+   `underSection` took the first. So #1001's two tables that read the same are each found under their own heading,
+   and a row repeated inside one heading's part stays `none`. Where the original shows no headings (a PDF page's text,
+   plain text) or does not show the passage's heading as one (a Word heading in a custom style), the part runs to the
+   end of the document: stricter, never wrong. The chunker's headings are Docling's, which reads Word headings by
+   their heading style and Markdown headings by their `#`, the same blocks the reader takes.
+3. **Labels do not identify a row.** The chunker writes the column labels before every row's values, so their being
+   next to the first row in the original says nothing about which row a passage cites. When only the labels reading
+   is found and the passage holds no other line, the cells' values must also occur once from where the reading
+   starts to the end of the heading's part, and inside it. A passage merged from rows and prose is a run of adjacent
+   blocks, so the prose fixes where its rows stand, and the values reading, the passage's own text without its
+   labels, identifies its place by occurring once. This keeps #1001's table without a header row (a single match) and
+   rows merged with the prose between them, and refuses the second `Alice` row.
+4. **A cell over two lines.** The chunker writes `label: ` + the cell's text (`StructuredDocumentChunker.java:360`),
+   which holds a line break where the cell has several paragraphs, so a line without a label right after a cell is read as the
+   cell's next paragraph, not as prose.
+5. **Anchored ends occur once.** A reading not found verbatim is anchored on its first and last words as before, but
    each end must occur once (the tail once after the head), so a repeated row is not taken as an end.
 
-A sure way to tell which of two identical rows was cited, such as a row index in the passage's provenance, is not
-available to the text originals: their provenance records no row, and the passage's text is all the reader has. So a
-repeated row is `none`, as the module's rule asks ("a passage that cannot be located is not drawn").
+A sure way to tell which of two identical rows in one heading's part was cited, such as a row index in the passage's
+provenance, is not available to the text originals: their provenance records no row, and the passage's text and its
+heading trail are all the reader has. So such a row is `none`, as the module's rule asks ("a passage that cannot be
+located is not drawn").
 
 ## Not in scope
 

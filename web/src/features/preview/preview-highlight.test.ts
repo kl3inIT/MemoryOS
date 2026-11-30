@@ -287,6 +287,10 @@ describe("locatePassage", () => {
       expect(found.text).toBe(`${prose} theo quy định.\n${header}${rows.trim()}`);
     });
 
+    it("is not placed when its first end occurs twice", () => {
+      expect(highlighted(`${raw}\n${prose} khi đi tỉnh.`, passage)).toEqual({ confidence: "none" });
+    });
+
     it("is not placed when its last end occurs twice after its first", () => {
       expect(
         highlighted(`${raw}\nĐi lại nội thành 300.000 đồng/ngày Hóa đơn taxi`, passage),
