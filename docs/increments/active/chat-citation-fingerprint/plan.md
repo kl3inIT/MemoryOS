@@ -26,6 +26,17 @@ Design: [design.md](design.md). Issue [#1005](https://github.com/kl3inIT/MemoryO
 6. **Gates.** Touched modules' tests locally (Docker-only tests run in CI), `pnpm --dir web check`; screenshots
    of the panel and dialog in each state, desktop and phone; CI runs `./gradlew clean check`.
 
+7. **Follow-up round (2026-11-30, issue comments and the coordinator's evidence rules).**
+   - Fix the red history test (its fixture, not the parser) and prove the largest citation against the column check.
+   - The hover card and the source list quote the passage the reader marks, only when `CITED`; otherwise title and
+     details only (failing tests first).
+   - `ChatCitedDocument.citation` declared nullable as a oneOf (failing contract test first).
+   - Integration tests on real PostgreSQL and OpenSearch (`SearchRebuildIntegrationTest`) and through the API on every
+     pull request (`ChatCitationApiIntegrationTest`), and the largest citation (`ChatPersistenceIntegrationTest`).
+   - Browser tests of every format and case (`chat-saved-citations.spec.ts`), with the screenshots in
+     [verification](verification.md).
+
 ## Acceptance
 
-CI green; a review before merge; the owner merges.
+CI green on the head; an independent review; the merge only after the coordinator confirms the go-ahead for that
+head, then the owner's signed-in staging test.
