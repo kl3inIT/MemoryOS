@@ -232,6 +232,25 @@ describe("locatePassage", () => {
     expect(highlighted(raw, passage)).toEqual({ confidence: "none" });
   });
 
+  it("does not place a row whose labelled reading another table holds without the row's own values", () => {
+    // Table 1's second row reads as the labels and values; the cited row's first cell, "East" over "July", is merged
+    // down from the row above in table 2, so its values never stand together there.
+    const raw =
+      "FullName East July Qty Price 10 20\nName East July Qty Price 10 20\n" +
+      "Name Qty Price\nEast\nJuly 99 90\n10 20";
+    expect(highlighted(raw, "Name: East\nJuly\nQty: 10\nPrice: 20")).toEqual({
+      confidence: "none",
+    });
+  });
+
+  it("does not take two places that touch at a heading for one", () => {
+    // A heading reads as the last row of one table and the first of the next, which is cited with the heading.
+    const raw = "Name Qty Price\nBob 5 6\nAlice 12 30\nAlice 12 30\nName Qty Price\nAlice 12 30";
+    expect(highlighted(raw, "Alice 12 30\n\nName: Alice\nQty: 12\nPrice: 30")).toEqual({
+      confidence: "none",
+    });
+  });
+
   describe("a row repeated in two places", () => {
     const table = "- Bà Bùi Thị Như Quỳnh\nTrưởng ban\n- Ông Ngô Hòa\nThành viên\n";
     const raw = `NHIỆM KỲ 2020\n${table}NHIỆM KỲ 2025\n${table}KẾT THÚC`;
