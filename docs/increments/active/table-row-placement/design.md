@@ -25,9 +25,16 @@ A table passage is placed by `locateTable`, not `locateText`; non-table passages
 
 1. **Every reading, every place, one answer.** The original can show a row under its header row or, when the chunker
    read the table's first row as its header, right after it; so the passage has two readings, the cells' values and
-   the labels once then the values. Each reading is looked for at every place it occurs, never only the first. Two
-   readings found at overlapping places are one place; two occurrences of one reading are two places, even when they
-   overlap (the rows `a a a` hold `a a` twice). The passage is placed only when there is one place: in the document
+   the labels once then the values. Each reading is looked for at every place it occurs, never only the first. One
+   reading found inside the other's place is one place; two occurrences of one reading are two places, even when
+   they overlap (the rows `a a a` hold `a a` twice), and so are two places that only overlap: in the review's trial,
+   a heading `Alice 12 30` reads as the last row of one table and the cited first row of the next, so the values
+   reading spans the one table's row and the heading and the labelled reading the heading and the next table's row.
+   A place of the labelled reading counts only where it also holds the cited rows' own values together, from the
+   passage's first cell to its last with the lines between (`rows`): the labels are written before every row, and a
+   cell merged down over two rows is written in both by the chunker but drawn once, so a row of another table can read
+   as the labels and the values (`Name East July Qty Price 10 20`) while the cited row's values never stand together
+   in the original. The passage is placed only when there is one place: in the document
    (`exact`), or in the part of the document under a heading of its trail (`approximate`). Anything else is `none`.
    A looser reading never wins over a stricter one that disagrees: in the review's document, a paragraph
    "Quarterly sales were published." before a table without a header and a heading of the same words before a table
@@ -52,9 +59,12 @@ A table passage is placed by `locateTable`, not `locateText`; non-table passages
    by the native (Tika) reader, not Docling (`DoclingSourceContentExtractor.java:130-135`), and its sections are not
    claimed to match the rendered `h1`–`h6`; where they differ, the heading's part can only be longer or the heading
    not found, both of which give `none`, never another row.
-4. **Anchored ends.** Only the values reading, when not found verbatim, is anchored on its first and last words, each
-   of which must occur once (the tail once after the head), the span within 40% of its length. The labelled reading
-   is not anchored: its labels stand next to the table's first row only, so its ends would span the rows between.
+4. **Anchored ends.** Each reading, when not found verbatim, is anchored on its first and last words, each of which
+   must occur once (the tail once after the head), the span within 40% of its length; a labelled place holds the
+   cited rows' values (point 1). Anchoring the labelled reading is what finds a table's first row cited with its
+   heading past a column the row leaves empty (`Name Qty Price Obsolete`), which main draws on a PDF page's text. A
+   labelled span that runs over other rows is drawn only when no values place disagrees, and then the values' own span
+   is drawn when they were found in it.
 5. **Measured.** `citation-table-fuzz.test.ts` builds, from seed `20261130`, 1500 Word documents of two or three
    tables with different headers (one without), repeated paragraphs and headings, and headings in and out of cells,
    writes the cited rows' passage as `StructuredDocumentChunker` does, and places it with `placeCitations`. No
@@ -62,6 +72,17 @@ A table passage is placed by `locateTable`, not `locateText`; non-table passages
    235, of which 0 are rows no other run of rows repeats, 79 repeat in their own table and 156 only in another. The
    same generator gives 94 wrong placements on main `0dc6e1780`, 14 on `955999d7d` and 22 on `037885453`; seeds 1, 7,
    42, 99 and 12345 with 3000 trials, and seed 5 with 20000, give 0.
+
+6. **The review's shape.** `citation-table-fuzz-review.test.ts` rebuilds the second review's generator (two or three
+   tables, labelled and unlabelled columns, headings in and out of cells and one reading as a row, repeated prose,
+   cells of two paragraphs, a first cell merged down, passages running from one table over a paragraph into the
+   next) and runs its seeds `41382291` and `27182819`, 3200 trials each. Its trials are not the reviewer's. Every
+   wrong placement it finds on this head is also made by main on the same document: a row whose first cell is merged
+   down reads, in the passage, as the row above it, which the text cannot tell apart (83 and 84 trials); and trial
+   1070 of `41382291`, a row with a cell of two paragraphs under a heading that reads as another table's row, whose
+   values and heading are found only in that other table. Both are left as they are on main, as this change is
+   limited to what it introduced.
+7. **Numbers.** The box of `A: 1\nB: 2\nC: 3` moving from inside `11 2 33` to `1 2 3` is the intended fix.
 
 The passage's provenance records the cited row within its table (`tableRow`, `StructuredDocumentChunker.java:449`),
 but not which of the rendered tables that is in a way the reader can map surely: Docling's table order and

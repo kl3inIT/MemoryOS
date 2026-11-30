@@ -19,3 +19,7 @@
    `citation-table-fuzz.test.ts`), then: every reading is looked for at every place and the passage is placed only
    where all of them make one place (`locateTable`, `onePlace`); the labelled reading is not anchored; headings inside
    a table are not collected. Done.
+6. **Review of `38ba21623`** (last round) — the labelled reading again needs the cited rows' values in its place; one
+   place holds the other, so places that only touch are two; the labelled reading is anchored again (a PDF row past
+   an empty column, which main draws). Tests first (`2d74e3d05`: a `.docx` with a merged cell through docx-preview,
+   the raw locator, places touching at a heading, the PDF row, and `citation-table-fuzz-review.test.ts`). Done.

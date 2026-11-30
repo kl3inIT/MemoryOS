@@ -138,8 +138,11 @@ export function locateHeading(
   return found.confidence === "none" ? undefined : found;
 }
 
-/** How a passage holding table rows may read in its original: its cells' values alone, or after their labels. */
-type TableReadings = { values: string; labelled: string };
+/**
+ * How a passage holding table rows may read in its original: its cells' values alone, or after their labels. `rows`
+ * is the values from the first cell to the last, with the lines between them: what the cited rows show together.
+ */
+type TableReadings = { values: string; labelled: string; rows: string };
 
 /**
  * A passage holding table rows, read as its original may render it: the values of their cells in order, without the
@@ -155,6 +158,8 @@ function tableReadings(document: NormalizedText, passage: string): TableReadings
   const rows: string[] = [];
   let run: { labels: string[]; values: string[] } | undefined;
   let table = false;
+  let firstCell = -1;
+  let lastCell = -1;
   const endRun = () => {
     if (run) rows.push(...run.labels, ...run.values);
     run = undefined;
@@ -171,6 +176,8 @@ function tableReadings(document: NormalizedText, passage: string): TableReadings
     }
     table = true;
     if (ROW_HEADER_LINE.test(line)) continue;
+    if (firstCell < 0) firstCell = values.length;
+    lastCell = values.length;
     values.push(value);
     run ??= { labels: [], values: [] };
     if (!run.labels.includes(label) && !UNNAMED_COLUMN.test(label)) run.labels.push(label);
@@ -180,7 +187,8 @@ function tableReadings(document: NormalizedText, passage: string): TableReadings
   const joined = values.join("\n");
   const words = normalizeForMatch(joined).text.split(" ").filter(Boolean);
   if (!table || words.length < MIN_ANCHOR_WORDS) return undefined;
-  return { values: joined, labelled: rows.join("\n") };
+  const cells = firstCell < 0 ? "" : values.slice(firstCell, lastCell + 1).join("\n");
+  return { values: joined, labelled: rows.join("\n"), rows: cells };
 }
 
 /** Where one reading of a table passage was found; `order` is the reading's rank, the values' first. */
@@ -190,8 +198,11 @@ type Candidate = { from: number; to: number; order: number; anchored: boolean };
  * A table passage, placed only where every reading of it agrees on one place. The original can show a row under its
  * header row or, when the chunker read the table's first row as its header, after it; so each reading is looked for,
  * matched on word and number boundaries (`1 2 3` is not in `11 2 33`), at every place it occurs, and the values alone,
- * when not found verbatim, on their ends (each occurring once, the span within 40% of their length). Two readings
- * found at overlapping places are one place; two occurrences of one reading are two. The passage is placed when there is one place in the document (`exact`), or one in the part
+ * when not found verbatim, on their ends (each occurring once, the span within 40% of their length). The labels are
+ * written before every row, so a place of the labelled reading counts only where it holds the cited rows' own values
+ * together (`rows`), as the original shows them. One reading found in a place that holds the other's is one place;
+ * two occurrences of one reading, or two places that only overlap, are two. The passage is placed when there is one
+ * place in the document (`exact`), or one in the part
  * of the document under a heading of its trail that occurs once (`approximate`, as [underSection]); that part ends at
  * the next heading the original shows of the same or a higher level (`headings`), or with the document. Anything
  * else is `none`: a row the table repeats, or two readings that point at two places, as when the values follow a
@@ -207,16 +218,21 @@ function locateTable(
   const text = document.text;
   if (!text) return NOT_FOUND;
   const candidates: Candidate[] = [];
+  const rows = normalizeForMatch(table.rows).text;
+  // A place of the labelled reading holds the cited rows' values together; else its labels read as another row.
+  const holdsRows = (from: number, to: number) =>
+    !rows || boundedOccurrences(text, rows, from, to).length > 0;
   [table.values, table.labelled].forEach((reading, order) => {
     const needle = normalizeForMatch(reading).text;
     if (!needle) return;
+    const accept = (from: number, to: number, anchored: boolean) => {
+      if (order === 0 || holdsRows(from, to)) candidates.push({ from, to, order, anchored });
+    };
     const found = boundedOccurrences(text, needle, 0, text.length);
-    for (const from of found)
-      candidates.push({ from, to: from + needle.length, order, anchored: false });
-    // The labels before the values stand next to the first row only; anchoring them would span the rows between.
-    if (found.length || order > 0) return;
+    for (const from of found) accept(from, from + needle.length, false);
+    if (found.length) return;
     const ends = anchoredOnce(text, needle);
-    if (ends) candidates.push({ ...ends, order, anchored: true });
+    if (ends) accept(ends.from, ends.to, true);
   });
   const only = onePlace(candidates);
   if (only) return span(document, only.from, only.to, only.anchored ? "approximate" : "exact");
@@ -236,14 +252,19 @@ function locateTable(
 }
 
 /**
- * The candidate to draw when the candidates are one place: each reading found once, and every two of them overlapping.
- * Two occurrences of one reading are two places even when they overlap, as the rows `a a a` hold `a a` twice.
+ * The candidate to draw when the candidates are one place: each reading found once, and of every two, one holding the
+ * other. Two occurrences of one reading are two places even when they overlap, as the rows `a a a` hold `a a` twice,
+ * and so are two that only overlap, as two tables' rows that touch at a heading reading as both.
  */
 function onePlace(candidates: readonly Candidate[]): Candidate | undefined {
   const orders = new Set(candidates.map(({ order }) => order));
   if (orders.size !== candidates.length) return undefined;
   const together = candidates.every((left) =>
-    candidates.every((right) => left.from < right.to && right.from < left.to),
+    candidates.every(
+      (right) =>
+        (left.from <= right.from && right.to <= left.to) ||
+        (right.from <= left.from && left.to <= right.to),
+    ),
   );
   if (!together) return undefined;
   return candidates.reduce<Candidate | undefined>(
