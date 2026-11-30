@@ -58,6 +58,10 @@ export function OriginalView({
     retry: false,
     staleTime: 0,
     gcTime: 0,
+    // A generation never changes, and reading it again would redraw the file under the reader: its marks would
+    // go with the text they were drawn on, and the pages would move while being read.
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
   });
 
   if (loaded.isPending)
