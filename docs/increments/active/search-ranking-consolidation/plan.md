@@ -16,6 +16,7 @@ See the [design](design.md) and the [verification](verification.md). Issues #971
 - [x] The heading opens the text of the passage it heads, a table's first passage too, trailing headings one last passage (design §6, from LightRAG and Haystack, read at their commits); still convention v6, which no shared environment ever served as a release. Tests at the chunker, the reader of recorded v2 chunks and the merged Search section; citation fixtures regenerated.
 - [x] Merge `main` (`f0cc6366`, then `bd2b7b74` for #992's test fix).
 - [x] Staging, one lock session (04:58–05:40 UTC): the release twice, the candidate twice after one re-index, the release restored and measured; Deploy staging enabled before the lock was released. Result under the rule fixed beforehand: mixed (scanned nDCG@10 −6.8 [−12.6, −2.1] and −6.4 [−11.8, −2.0]); no further variant tried.
+- [x] 2026-11-30, [#997](https://github.com/kl3inIT/MemoryOS/issues/997): merge `main` (`23555a73`, #983's `DocumentChunk.MAX_TOKENS` kept beside v6); failing tests first, then every title and heading of the header on one line (LightRAG's `_clean_heading_text`), a cut inside `Section:` keeping the title line; citation fixtures regenerated, unchanged (no multi-line heading in them). No staging step: the owner decides whether to measure again.
 - [ ] Owner decision on the mixed result, review and merge; then move this increment and [heading-path-only](../heading-path-only/design.md) to `completed/`.
 
 ## Staging rules

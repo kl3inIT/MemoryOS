@@ -75,6 +75,8 @@ sudo bash /home/dat/.benchrank/phase2c.sh      # p2 after the prune, restore, re
 
 ## Heading in the passage text, 2026-11-30 (retrieval only)
 
+**These numbers are from the build of `0fe827f6`, before the [#997](https://github.com/kl3inIT/MemoryOS/issues/997) fix below, so they do not describe the current head**; the fix changes the content of every chunk under a multi-line heading, and it was not measured.
+
 The fix for the defect above ([design §6](design.md#6-a-heading-in-the-passage-text)) measured against the release under the decision rule fixed before measuring: recommend merging if the functional tests pass, no overall metric's interval is entirely below zero against either release run, and the scanned nDCG@10 interval includes zero against both; otherwise it is mixed and no further variant is tried.
 
 **Setup.** As above (61 documents, fingerprint `6f95c22c…`, 120 questions, `text-embedding-3-large` at 0.65, `build_config.py --mode retrieval` from this branch, promptfoo 2 at a time), no Chat run. `main` had moved to `bd2b7b74` (#991 web, #992 test only), which staging served (Deploy staging deployed it 04:04–04:12 UTC); the old runs above are not the baseline. One lock session, `flock /home/dat/.memoryos-bench.lock` held 04:58–05:40 UTC with Deploy staging disabled: the release twice, the candidate (this branch at `0fe827f6`, built on zm, convention `structured-cl100k-768-v6`, one re-index) twice, the release restored (PRESENT v5, 9,927 chunks, both containers healthy on `bd2b7b74`) and measured once, Deploy staging enabled, the candidate images removed, then the lock released. The corpus was stable: the release measured twice gave identical rows, as did the candidate. Scripts, logs and `analyze.out` in `/home/dat/.benchhead/` on zm; exports, gzipped, in `/home/promptfoo/.promptfoo/bhead/`.
@@ -126,6 +128,22 @@ A section that starts at a continuation passage holds no heading by design, whic
 sudo flock -w 86400 /home/dat/.memoryos-bench.lock bash /home/dat/.benchhead/run.sh   # the whole session
 bash /home/dat/.benchhead/analyze.sh                                                 # read-only: cmp.sh, perq.py, headabs.py
 ```
+
+## A multi-line heading leaked into the passage body ([#997](https://github.com/kl3inIT/MemoryOS/issues/997)), 2026-11-30
+
+**The leak is confirmed; its effect on ranking is not proven.** `prefix` joined the headings of the `Section:` path as written, and `DocumentChunk.body()` removes only one line after `Title:`, so the later lines of a multi-line heading stayed in the body: in BM25's `body` field (#984) and as text in merged sections. The issue's read-only count on staging (release `bd2b7b74`, v5): 5,333 of the benchmark corpus's 9,927 chunks (45 of 61 documents) sit under a heading with a line break, 1,343 of 10,029 elsewhere (16 of 87); the count may overstate a little, since a header cut before the break leaks nothing. For the three scanned questions that `0fe827f6` moved from rank 1 to 2, the expected document of `governance-001` (0 of 68 chunks) and `legal-003` (0 of 20) has no such chunk while the document ranked above it does (91 of 95, 19 of 19), which fits the leak; `hr-003` does not, since both its documents have them (24 of 24, 40 of 46). On v5 the best-matching chunk of each expected document has body text, and the two leading documents are within 0.009, 0.041 and 0.017 of each other. So the leak may explain part of the scanned loss measured above, and nothing here shows that it does.
+
+**Fix (on this branch, after `0fe827f6`).** The title and each heading of the `Section:` path are read on one line, whitespace runs collapsed, as LightRAG `71ff75c` `_clean_heading_text` does; a cut to the 192-token bound inside `Section:` keeps the title line alone. The body keeps the heading as the document has it, and `headings_json` keeps the extracted headings. Convention v6, still unreleased.
+
+**Checks.**
+- **The tests fail on the code before the fix.** Committed first (`d03def3c`, `49c74fa9`). On that code, 4 of `StructuredDocumentChunkerTest` and `DocumentSearchServiceTest.aSectionMergedUnderAMultiLineHeadingHoldsNoneOfItsHeader` fail. Example: with a 20-word title, the body of the first passage began `Tổng quan > Mục 1\nHoạt động\n` before the heading text.
+- **The guard is tested.** With the `Section:` guard removed, the truncation case (title of 328 characters, heading of 471) fails on `Title: …\nSection:`.
+- **With the fix, these pass:**
+  - `:memoryos-core:test` for `StructuredDocumentChunkerTest` (35), `ExtractionArtifactReaderTest` (16), `CitationFixtureChunksTest`, `DocumentChunkServiceTest`, `DocumentSearchServiceTest` (37), `PassageSentencesTest`, `KeywordQueryTest`, `ChatSearchPropertiesTest`, `ModulithArchitectureTest` and `CoreDependencyRulesTest`.
+  - `:memoryos-core:check -x test`.
+  - `:memoryos-sources:test` (323).
+- **Citation fixtures.** Regenerated with `MEMORYOS_CITATION_FIXTURES_WRITE=true`; they came out unchanged, since none of their headings has a line break.
+- **Staging.** No staging step was taken.
 
 ## Local checks
 
