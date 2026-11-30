@@ -38,6 +38,8 @@ def rows(path: Path) -> list[dict]:
                 "id": meta.get("id"),
                 "role": meta.get("role"),
                 "mode": meta.get("mode"),
+                # Rows recorded before the typing variants are questions as asked.
+                "variant": meta.get("variant") or "asked",
                 "category": meta.get("category"),
                 "split": meta.get("split"),
                 "expect": meta.get("expect"),
@@ -66,7 +68,7 @@ def merge(runs: list[list[dict]]) -> list[dict]:
     merged: dict[tuple, dict] = {}
     for run in runs:
         for row in run:
-            key = (row["id"], row["role"], row["mode"])
+            key = (row["id"], row["role"], row["mode"], row.get("variant", "asked"))
             first = merged.get(key)
             if first is None:
                 merged[key] = row

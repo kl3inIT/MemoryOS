@@ -16,6 +16,7 @@ history are in [MEM-230](../../docs/increments/active/mem-230-rag-bench-promptfo
 | When a reply is wrong, which stage lost the evidence: text extraction, search, the documents given to the model, or the answer itself? | Stage metrics (sections 7.1 to 7.3) |
 | Does each step of the RAG flow earn its place? | Step ablation (section 9) |
 | What does a turn cost in time and tokens? | Operation (section 7.5) |
+| Does the search still find the document when the question is typed without diacritics or with an error? | Typing variants (section 7.6) |
 
 A score is only comparable with another score measured on the same corpus fingerprint, the same question set and
 the same judge (section 4.4). Section 1.1 explains every term for a reader new to RAG evaluation; section 13 explains
@@ -316,6 +317,27 @@ rubric was calibrated by hand on 20 replies before use (section 10).
 | Tokens per turn | Input and output tokens recorded on the reply message |
 | Cost per turn | Recorded usage at list price; `cx/` models actually run on a subscription |
 
+### 7.6 How a question is typed
+
+People also type without diacritics, or mistype. The retrieval stage can search each question a second and a third
+time, typed another way, and score it as the question itself is scored (`--mode retrieval --typing`):
+
+| Variant | What changes | Example |
+| --- | --- | --- |
+| `unaccented` | Every Vietnamese diacritic is dropped, đ and Đ become d and D; case, figures and punctuation stay | "Trưởng BKS hiện tại của Savico là ai?" → "Truong BKS hien tai cua Savico la ai?" |
+| `typo` | One error in one word: a letter missing, two neighbouring letters changed over, or a letter typed twice | "ai được bầu" → "ai đợưc bầu" |
+
+Only the 92 questions asked with diacritics have variants: the other 28 were already written without them. The word
+and the error are chosen by a hash of the seed (230) and the question id, so they are the same on every machine and
+every run; a test pins all 184 texts. The error is never put in a figure, a code, a name or an abbreviation: the word
+must be lowercase letters with a vowel, four letters or more (three when the question has no longer one), standing
+alone between spaces and punctuation, and it keeps its first letter. One question (`hr-006`) takes a three-letter word.
+
+The frozen questions are not edited. A variant is made while the config is built; its row carries the question's own
+id, gold documents and quotes, and what was changed. Extraction coverage is left out of it, since the index does not
+depend on how a question is typed. The result is the difference **variant minus the same question as asked, in the
+same run**, with the paired interval of section 8, so the questions without variants take no part in it.
+
 ## 8. Uncertainty
 
 Every rate carries a 95% bootstrap interval: draw the questions with replacement 10,000 times (seed 230), recompute the
@@ -375,6 +397,10 @@ Earlier variants of 2026-10-06 (P8a) are in the increment plan.
 - **Source and time inference are not measured:** every benchmark upload has one date and one source type.
 - **Retrieval is measured as `exec` without the rewrite**, so it measures the index, not what Chat searches for.
 - **Staging is shared:** other staging traffic can affect turn time.
+- **One typing error per question, often in a common word** ("nhiêu", "được"), where search loses little. The typo
+  variant measures a light slip, not what happens when the one distinctive word of a question is mistyped, and it does
+  not cover typing without a Vietnamese keyboard's tone keys or a wrong diacritic. The 28 questions written without
+  diacritics are measured only as asked.
 
 ## 12. Where the evidence is
 
@@ -408,6 +434,7 @@ completeness and document recall in EnterpriseRAG-Bench).
 | MRR@10 | How far down the first useful result is; the metric of MS MARCO and Onyx | nDCG alone: MRR is easier to read ("the first gold document is, on average, near rank 2") |
 | Passage recall@10 | A document can be found while the wrong part of it is returned, and the model reads sections, not documents | Matching chunk ids: they change on every re-index, quotes do not |
 | Tempting first | The weakest category is answering from another period or company (near miss 23 to 30%); this shows whether search or the model causes it | |
+| Typing variants made by code, paired with their question | The search treats a question with and without diacritics differently (it halves the accent-folded fields for an accented one), so what that costs has to be measured on the same questions | Writing new questions without diacritics: another question, so the difference would hold the question too. Random errors at each run: no two runs could be compared |
 | Context recall and precision | Whether the model actually had the evidence, as in RAGAS, computed by code from the documents it was given | promptfoo's and RAGAS's judge-graded versions: a model would guess what the code knows exactly |
 | Correctness by `factuality` | Replies are worded differently from the gold (units, number formats, order), so string matching fails; promptfoo's built-in check classifies agreement and contradiction | Exact match or word F1 (SQuAD style): fails "0,35 tỷ đồng" against "350.000.000 đồng" |
 | Completeness | A correct but partial answer passes correctness; TREC RAG and Onyx score completeness separately | Folding it into correctness: hides a reply that gives one of two asked figures |

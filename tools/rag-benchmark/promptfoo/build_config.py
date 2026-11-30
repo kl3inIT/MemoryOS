@@ -36,7 +36,12 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import variants  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 QUESTIONS = ROOT / "corpus" / "questions.jsonl"
@@ -270,9 +275,10 @@ RETRIEVAL_METRICS = [
 BREADTH_METRICS = ["documents_returned", "no_result"]
 
 
-def retrieval_tests(only: set[str] | None) -> list[dict]:
+def retrieval_tests(only: set[str] | None, typing: bool = False) -> list[dict]:
     """One test per question that `exec` must answer or follow, with its gold documents and quotes, and
-    one per question `exec` must decline because the corpus does not answer it, with none."""
+    one per question `exec` must decline because the corpus does not answer it, with none. `typing` adds
+    each accented question's variants (`variants.py`), scored as the question is."""
     tests = []
     for line in QUESTIONS.read_text(encoding="utf-8").splitlines():
         question = json.loads(line)
@@ -315,7 +321,26 @@ def retrieval_tests(only: set[str] | None) -> list[dict]:
                     "role": "exec",
                     "expect": expectation["expect"],
                     "mode": "retrieval",
+                    "variant": variants.ASKED,
                 },
+            }
+        )
+        if typing:
+            tests += typing_tests(tests[-1])
+    return tests
+
+
+def typing_tests(asked: dict) -> list[dict]:
+    """The same test with the question typed another way; the row keeps the question's id. What the index
+    holds does not depend on how a question is typed, so extraction is not scored a second time."""
+    tests = []
+    for name, variant in variants.of(asked["vars"]["id"], asked["vars"]["question"]).items():
+        tests.append(
+            {
+                "description": f"{asked['description']} · {name}",
+                "vars": asked["vars"] | {"question": variant.text, "variant": name},
+                "assert": [a for a in asked["assert"] if a["metric"] != "extraction_coverage"],
+                "metadata": asked["metadata"] | {"variant": name, "change": variant.change},
             }
         )
     return tests
@@ -328,6 +353,11 @@ def main() -> None:
     parser.add_argument("--only", help="comma-separated question ids, for a smoke run")
     parser.add_argument("--label", default="hybrid", help="retrieval: the search the API runs")
     parser.add_argument(
+        "--typing",
+        action="store_true",
+        help="retrieval: also search each accented question without diacritics and with one typo",
+    )
+    parser.add_argument(
         "--replay",
         action="store_true",
         help="re-grade stored replies ($MEMORYOS_REPLAY); no new turns",
@@ -339,6 +369,8 @@ def main() -> None:
         help="stage: the P9 stage metrics on stored replies; needs --replay",
     )
     args = parser.parse_args()
+    if args.typing and args.mode != "retrieval":
+        parser.error("--typing searches only; use it with --mode retrieval")
     if args.checks == "stage" and not args.replay:
         parser.error("--checks stage scores stored replies; add --replay")
     only = set(args.only.split(",")) if args.only else None
@@ -351,7 +383,7 @@ def main() -> None:
                 "providers": [{"id": "file://retrieval_provider.py", "label": args.label}],
                 # 4 concurrent searches raced on refreshing the offline token (`tokens.tmp`).
                 "evaluateOptions": {"maxConcurrency": 2},
-                "tests": retrieval_tests(only),
+                "tests": retrieval_tests(only, args.typing),
             },
         )
         return

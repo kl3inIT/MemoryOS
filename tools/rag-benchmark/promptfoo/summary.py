@@ -25,6 +25,8 @@ QUESTIONS = ROOT / "corpus" / "questions.jsonl"
 MANIFEST = ROOT / "corpus" / "manifest.json"
 RESAMPLES = 10_000
 SEED = 230
+# How the question was typed; rows recorded before the typing variants are questions as asked.
+ASKED = "asked"
 # Pairs of metrics graded by two judges on the same rows.
 AGREEMENT = [("correctness", "correctness_sol"), ("completeness", "completeness_sol")]
 
@@ -72,6 +74,7 @@ def load(path: Path, layers: dict[str, str]) -> list[Row]:
                 "category": meta.get("category"),
                 "split": meta.get("split"),
                 "mode": meta.get("mode"),
+                "variant": meta.get("variant") or ASKED,
                 "expect": meta.get("expect"),
                 "layer": layers.get(str(meta.get("id")), "none"),
                 "scores": scores,
@@ -189,7 +192,7 @@ def agreement(rows: list[Row]) -> list[str]:
 def paired(rows: list[Row], against: list[Row], strata: list[str] = ()) -> list[str]:
     """Run minus `against` on the rows both completed, per metric, clustered by question, over all rows
     and within each stratum (the same question draws for both runs, so the difference is paired)."""
-    other = {(r["id"], r["role"]): r for r in against}
+    other = {(r["id"], r["role"], r.get("variant", ASKED)): r for r in against}
     lines = [
         "| Metric | All | " + " | ".join(strata) + " |",
         "| --- | --- |" + " --- |" * len(strata),
@@ -200,7 +203,7 @@ def paired(rows: list[Row], against: list[Row], strata: list[str] = ()) -> list[
         for subset in subsets:
             clusters: dict[str, list[float]] = defaultdict(list)
             for row in subset:
-                twin = other.get((row["id"], row["role"]))
+                twin = other.get((row["id"], row["role"], row.get("variant", ASKED)))
                 if twin and metric in row["scores"] and metric in twin["scores"]:
                     clusters[str(row["id"])].append(row["scores"][metric] - twin["scores"][metric])
             n = sum(len(v) for v in clusters.values())
@@ -209,14 +212,25 @@ def paired(rows: list[Row], against: list[Row], strata: list[str] = ()) -> list[
     return lines
 
 
+def typing_tables(rows: list[Row], strata: list[str]) -> list[str]:
+    """Each typing variant minus the same question as asked, in the same run; nothing without variants."""
+    asked = [r for r in rows if r["variant"] == ASKED]
+    lines: list[str] = []
+    for name in sorted({str(r["variant"]) for r in rows} - {ASKED}):
+        typed = [{**r, "variant": ASKED} for r in rows if r["variant"] == name]
+        lines += ["", f"Typed `{name}`, minus the same question as asked:", ""]
+        lines += paired(typed, asked, strata)
+    return lines[1:]
+
+
 def merged(runs: list[list[Row]]) -> list[Row]:
-    """Rows of several gradings of the same replies as one row per (question, role, mode): a stage
+    """Rows of several gradings of the same replies as one row per (question, role, mode, variant): a stage
     re-grade adds its metrics to the baseline's. A later run's metric wins; pass_all is the first run's,
     since a re-grade's checks are not the baseline's."""
     rows: dict[tuple, Row] = {}
     for run in runs:
         for row in run:
-            key = (row["id"], row["role"], row["mode"])
+            key = (row["id"], row["role"], row["mode"], row["variant"])
             if key not in rows:
                 rows[key] = row
                 continue
@@ -245,9 +259,13 @@ def main() -> None:
     args = parser.parse_args()
     layers = text_layers()
     rows = merged([load(path, layers) for path in args.runs])
+    asked = [r for r in rows if r["variant"] == ASKED]
     strata = [s for s in args.by.split(",") if s]
-    out = [f"Rows: {len(rows)}", ""] + metric_table(rows, strata) + [""] + latency(rows)
-    out += [""] + agreement(rows)
+    # A variant asks the same question again, so the rates are over the questions as asked.
+    out = [f"Rows: {len(asked)}", ""] + metric_table(asked, strata) + [""] + latency(asked)
+    out += [""] + agreement(asked)
+    typing = typing_tables(rows, strata)
+    out += ["", *typing] if typing else []
     if args.against:
         against = merged([load(path, layers) for path in args.against])
         out += ["", f"Paired against {args.against[0].name}:", ""] + paired(rows, against, strata)

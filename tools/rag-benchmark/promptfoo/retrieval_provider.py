@@ -1,6 +1,6 @@
 """promptfoo provider for the retrieval stage: one search as `exec`, no Chat, no query rewrite.
 
-Returns the ranked documents to depth 50 with their section texts, and the full indexed text of the
+Returns the ranked documents to depth 50, the section texts of the first 10, and the full indexed text of the
 question's gold documents, so the assertions can score ranking and extraction from the same reply. Which
 search runs (hybrid, or keyword or vector alone on the probe build) is the API's, not the provider's.
 """
@@ -23,6 +23,7 @@ ORIGIN = os.environ.get("MEMORYOS_ORIGIN", "https://memoryos.72-62-193-33.nip.io
 HOME = Path(os.environ.get("MEMORYOS_BENCH_HOME", Path.home() / ".memoryos-bench"))
 ROLE = "exec"
 DEPTH = 50
+PASSAGE_DEPTH = 10
 PAGE_SIZE = 20
 MANIFEST = Path(__file__).resolve().parent.parent / "corpus" / "manifest.json"
 
@@ -40,7 +41,7 @@ def _api() -> Api:
 
 
 def ranked(api: Api, query: str) -> list[dict]:
-    """The readable documents in search order, to DEPTH, each with its section texts."""
+    """The readable documents in search order, to DEPTH, the first with their section texts."""
     results: list[dict] = []
     page = 0
     while len(results) < DEPTH:
@@ -55,7 +56,11 @@ def ranked(api: Api, query: str) -> list[dict]:
         if not body.get("hasMore"):
             break
         page += 1
-    return results[:DEPTH]
+    # Passage recall reads the sections of the first 10 documents; the rest would fill the export.
+    return [
+        r | {"sections": r["sections"] if rank <= PASSAGE_DEPTH else []}
+        for rank, r in enumerate(results[:DEPTH], 1)
+    ]
 
 
 def indexed_text(api: Api, document: str) -> str:
@@ -98,7 +103,8 @@ def call_api(prompt: str, options: dict, context: dict) -> dict:
         api = _api()
         gold = json.loads(variables["gold"])
         texts, missing = {}, []
-        for document in gold:
+        # A typing variant is scored on ranking only: its question's own row reads the indexed text.
+        for document in gold if not variables.get("variant") else []:
             # A gold document the name search cannot find is not in the index: its quotes count as lost,
             # and the ranking of the row is still scored.
             try:

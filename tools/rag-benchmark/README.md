@@ -17,7 +17,7 @@ baseline is in [docs/tests/chat.md](../../docs/tests/chat.md#rag-benchmark-basel
 | `corpus/questions.jsonl` | the 120 frozen questions, each with evidence passages and an expectation per role |
 | `memoryos_bench/` | login, provisioning, fingerprint and the Chat client; Python standard library only |
 | `authoring/` | how the questions were drawn, validated and frozen ([brief](authoring/BRIEF.md), [review](corpus/review.md)) |
-| `promptfoo/` | the provider, the custom assertions and the config builder |
+| `promptfoo/` | the providers, the custom assertions, the typing variants and the config builder |
 
 ## Corpus
 
@@ -97,6 +97,18 @@ python promptfoo/summary.py retrieval-keyword.json --against retrieval-hybrid.js
 ```
 
 `summary.py` resamples questions, not rows, and merges a baseline export with its stage re-grade.
+
+### How a question is typed
+
+`--typing` adds two variants of each of the 92 questions that were asked with diacritics
+([method](METHOD.md#76-how-a-question-is-typed)): `unaccented`, every diacritic dropped, and `typo`, one fixed typing
+error. The frozen questions are not edited: the variants are made while the config is built, and a variant's row keeps
+its question's id. `summary.py` then prints each variant minus the same question as asked, paired, from the one run.
+
+```bash
+python promptfoo/build_config.py --mode retrieval --typing --label hybrid --out promptfoo/retrieval-typing.yaml
+python promptfoo/summary.py retrieval-typing.json
+```
 
 ## Recorded results and the reference workbook
 
