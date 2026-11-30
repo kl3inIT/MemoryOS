@@ -1,4 +1,4 @@
-# Plan: a PDF's scanned pages alone go to OCR
+# Plan: PDF routing by page
 
 [Design](design.md) · [Verification](verification.md) · [#976](https://github.com/kl3inIT/MemoryOS/issues/976). One pull
 request, committed by concern. Outcome: measured and not adopted; the code was reverted and the pull request

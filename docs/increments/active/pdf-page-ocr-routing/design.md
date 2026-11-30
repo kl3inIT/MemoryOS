@@ -1,15 +1,15 @@
-# A PDF's scanned pages alone go to OCR
+# PDF routing by page: measured, not adopted
 
 [Plan](plan.md) · [Verification](verification.md) · [#976](https://github.com/kl3inIT/MemoryOS/issues/976)
 
 ## Problem
 
-With an OCR reader configured, `PdfLayout` counted the text layer page by page and stopped at the first page under
-100 non-whitespace characters; one such page sent the whole PDF to the OCR reader
+With an OCR reader configured, `PdfLayout` counts the text layer page by page and stops at the first page under
+100 non-whitespace characters; one such page sends the whole PDF to the OCR reader
 ([MEM-192](../../completed/mem-192-ocr-gpu/design.md)). The 100 is the MEM-191 threshold that refuses a thin Tika
 result; using it to route a whole document was never decided or measured. A text report with one signed cover or one
-scanned appendix was read by OCR end to end, so the text layer's exact figures were replaced by OCR's reading of the
-rendered page, which misreads digits (the [Docling fallback alert](../docling-fallback-alert/design.md#text-pdfs-stay-with-docling-measured-2026-10-01)
+scanned appendix is read by OCR end to end, so the text layer's exact figures can be replaced by OCR's reading of the
+rendered page, which can misread digits (the [Docling fallback alert](../docling-fallback-alert/design.md#text-pdfs-stay-with-docling-measured-2026-10-01)
 measurement found 6 wrong numbers in 659).
 
 ## The benchmark corpus (counted 2026-11-29)

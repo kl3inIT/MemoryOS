@@ -1,4 +1,4 @@
-# Verification: a PDF's scanned pages alone go to OCR
+# Verification: PDF routing by page
 
 [Design](design.md) · [Plan](plan.md)
 
