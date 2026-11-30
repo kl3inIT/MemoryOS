@@ -27,6 +27,7 @@ export function useSourceCreation<
   failureCode,
   errorKind,
   refresh,
+  failureMessage = sourceStatusMessage,
 }: {
   provider: string;
   recover: (requestId: string) => UseQueryOptions<Receipt, Err, Receipt, Key>;
@@ -36,6 +37,8 @@ export function useSourceCreation<
   errorKind: Parameters<typeof sourceMutationError>[1];
   /** Reads again what the new Source changes, such as the provider's credentials. */
   refresh: () => Promise<unknown>;
+  /** Explains a failed verification; a provider may name the item that failed it. */
+  failureMessage?: (code: string, itemId: string | null) => AppCopy;
 }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -64,7 +67,10 @@ export function useSourceCreation<
       setError(
         terminalOperation.status === "SUPERSEDED"
           ? "This creation proposal was superseded or cancelled. No Source was activated by this proposal."
-          : sourceStatusMessage(terminalOperation.errorCode ?? failureCode),
+          : failureMessage(
+              terminalOperation.errorCode ?? failureCode,
+              terminalOperation.errorItemId ?? null,
+            ),
       );
     }
   }

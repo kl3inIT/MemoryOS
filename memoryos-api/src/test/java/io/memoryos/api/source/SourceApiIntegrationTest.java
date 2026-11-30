@@ -1469,6 +1469,19 @@ class SourceApiIntegrationTest {
                         .with(authentication(manager))
                         .header("X-MemoryOS-CSRF", "1"))
                 .andExpect(status().isAccepted());
+        // The upload's own indexing is still queued, so reindexing the whole Source queues nothing new.
+        mockMvc.perform(post("/api/sources/{sourceId}/index-attempts", managedSourceId)
+                        .with(authentication(manager))
+                        .header("X-MemoryOS-CSRF", "1"))
+                .andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.queued").value(0))
+                .andExpect(jsonPath("$.alreadyQueued").value(1))
+                .andExpect(jsonPath("$.skipped").value(0));
+        mockMvc.perform(post("/api/sources/{sourceId}/index-attempts", hiddenSourceId)
+                        .with(authentication(manager))
+                        .header("X-MemoryOS-CSRF", "1"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("SOURCE_NOT_FOUND"));
         mockMvc.perform(post("/api/sources/{sourceId}/uploads", hiddenSourceId)
                         .with(authentication(manager))
                         .header("X-MemoryOS-CSRF", "1")

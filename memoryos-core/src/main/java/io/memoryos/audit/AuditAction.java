@@ -89,6 +89,7 @@ public enum AuditAction {
     SOURCE_PAUSE("source.pause", AuditEventClass.API_ACTIVITY),
     SOURCE_RESUME("source.resume", AuditEventClass.API_ACTIVITY),
     SOURCE_ITEM_REMOVE("source.item_remove", AuditEventClass.API_ACTIVITY, "item"),
+    SOURCE_REINDEX("source.reindex", AuditEventClass.API_ACTIVITY, "queued", "already_queued", "skipped"),
     CREDENTIAL_CREATE("credential.create", AuditEventClass.API_ACTIVITY, "provider", "authentication"),
     CREDENTIAL_UPDATE("credential.update", AuditEventClass.API_ACTIVITY, "provider", "change"),
     CREDENTIAL_DELETE("credential.delete", AuditEventClass.API_ACTIVITY, "provider"),

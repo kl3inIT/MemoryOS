@@ -219,7 +219,7 @@ public class JdbcGoogleDriveSelectionRepository {
     }
 
     public void finish(Work work,String status,@Nullable String code) {
-        operations.finish(work, status, code);
+        operations.finish(work, status, code, null);
     }
 
     public record Intent(ActorId actorId,@Nullable UUID credentialId,long credentialRevision,long scopeRevision,

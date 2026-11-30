@@ -33,7 +33,7 @@ class LarkSourceApiTest extends SourceProviderApiTest {
 
     private static SourceOperationView operation(SourceOperationType type) {
         return new SourceOperationView(new SourceOperationId(UUID.randomUUID()), type,
-                SourceOperationStatus.NOT_STARTED, Instant.now(), null, null);
+                SourceOperationStatus.NOT_STARTED, Instant.now(), null, null, null);
     }
 
     private static SelectionReceipt receipt() {

@@ -4,6 +4,7 @@ import io.memoryos.api.security.CurrentActor;
 import io.memoryos.api.source.contract.AssignSourceManagerRequest;
 import io.memoryos.api.source.contract.CreateFileSourceRequest;
 import io.memoryos.api.source.contract.RenameSourceRequest;
+import io.memoryos.api.source.contract.SourceReindexResponse;
 import io.memoryos.api.source.contract.UpdateSourceAccessRequest;
 import io.memoryos.api.source.contract.InitiateSourceUploadRequest;
 import io.memoryos.api.source.contract.SourceItemPageResponse;
@@ -229,6 +230,16 @@ final class SourceController {
                 new SourceId(sourceId),
                 new SourceItemId(itemId)
         ));
+    }
+
+    @Operation(operationId = "reindexSource", summary = "Reindex every current file of one source from stored content")
+    @PostMapping("/{sourceId}/index-attempts")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    SourceReindexResponse reindexSource(
+            @CurrentActor IdentityContext identityContext,
+            @PathVariable UUID sourceId
+    ) {
+        return SourceReindexResponse.from(sources.reindexSource(identityContext.actorId(), new SourceId(sourceId)));
     }
 
     @Operation(operationId = "pauseSource", summary = "Pause new sync and indexing work for one source")
