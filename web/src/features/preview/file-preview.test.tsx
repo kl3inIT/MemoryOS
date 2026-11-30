@@ -109,16 +109,16 @@ it("paints the reader's words over the located passage, above the related mark",
 
   // "Doanh thu" is in the file but outside the cited passage, so it is left alone. The marks are placed again when the
   // highlighter's rendering takes the place of the plain one.
-  await waitFor(() =>
+  await waitFor(() => {
     expect(registry.get("memoryos-citation-word")?.ranges.map((range) => range.toString())).toEqual(
       ["quản", "lý"],
-    ),
-  );
+    );
+    // The passage is pointed at by the sentence holding the words, and the words sit over it.
+    expect(registry.get("memoryos-citation")?.ranges.map((range) => range.toString())).toEqual([
+      "Chi phí quản lý tăng 12%.",
+    ]);
+  });
   const words = registry.get("memoryos-citation-word");
-  // The passage is pointed at by the sentence holding the words, and the words sit over it.
-  expect(registry.get("memoryos-citation")?.ranges.map((range) => range.toString())).toEqual([
-    "Chi phí quản lý tăng 12%.",
-  ]);
   expect(words?.priority).toBeGreaterThan(registry.get("memoryos-citation")?.priority ?? 0);
   vi.unstubAllGlobals();
 });
