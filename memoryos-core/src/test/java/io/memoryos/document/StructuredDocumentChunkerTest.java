@@ -707,6 +707,16 @@ class StructuredDocumentChunkerTest {
                 assertTrue(header.chars().filter(c -> c == '\n').count() <= 2, header);
             }
         }
+        // This title and heading are cut to "Title: …\nSection:", which keeps only the title line.
+        String title = "Báo cáo thường niên ".repeat(100).substring(0, 328).strip();
+        String heading = ("Phần I\nTổng quan " + "mục lục ".repeat(300)).substring(0, 471).strip();
+        var chunk = chunker.chunk(title, mapper.writeValueAsString(Map.of("schema", ExtractedDocument.SCHEMA,
+                "blocks", List.of(
+                        Map.of("kind", "HEADING", "index", 0, "headingLevel", 1, "text", heading),
+                        Map.of("kind", "PARAGRAPH", "index", 1, "text", "Doanh thu tăng."))))).getFirst();
+        assertTrue(DocumentChunk.body(chunk.content()).startsWith("Phần I\nTổng quan mục lục"), chunk.content());
+        // The body starts on the line right after the title line.
+        assertEquals(chunk.content().indexOf('\n'), chunk.content().indexOf("\nPhần I\nTổng quan"), chunk.content());
     }
 
     @Test
