@@ -19,7 +19,7 @@ export type CitationCheck =
  * The window a saved citation opens on, read with its passage named, so the server says what that passage holds
  * now. A reader of the same citation reads the same window, so both share the server's latest answer.
  */
-export function citationWindow(source: ChatSource) {
+function citationWindow(source: ChatSource) {
   const cited = citedPassage(source);
   return passageWindow(
     {
