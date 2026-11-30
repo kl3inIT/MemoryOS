@@ -144,3 +144,50 @@ it("says only the citation whose region is drawn is marked, and the other not vi
   expect(within(rail).getAllByText("Đã đánh dấu")).toHaveLength(1);
   expect(within(rail).getByText("Chưa xem")).toBeVisible();
 }, 30_000);
+
+it.each([
+  ["search", true],
+  ["chat", false],
+] as const)(
+  "a %s dialog without a match or presentation metadata shows its description line: %s (#1011)",
+  async (variant, described) => {
+    server.use(
+      http.get("*/api/:surface/documents/:id/original", () => new HttpResponse("Đoạn 1.")),
+      http.get("*/api/chat/documents/:id", () =>
+        HttpResponse.json({
+          documentId: DOCUMENT,
+          generation: GENERATION,
+          title: "ghi-chu.txt",
+          mediaType: "text/plain",
+          passages: [],
+          firstOrdinal: 0,
+          totalChunks: 0,
+          hasMore: false,
+        }),
+      ),
+    );
+    render(
+      <QueryClientProvider
+        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+      >
+        <DocumentPreviewDialog
+          variant={variant}
+          selection={{
+            documentId: DOCUMENT,
+            generation: GENERATION,
+            title: "ghi-chu.txt",
+            matches: [],
+            activeMatchIndex: 0,
+          }}
+          returnFocusRef={{ current: null }}
+          fallbackFocusRef={{ current: null }}
+          onClose={vi.fn()}
+        />
+      </QueryClientProvider>,
+    );
+    const dialog = screen.getByRole("dialog", { name: "ghi-chu.txt" });
+    const line = "Nội dung trích xuất từ tài liệu, có đánh dấu kết quả được chọn.";
+    if (described) expect(within(dialog).getByText(line)).toBeVisible();
+    else expect(within(dialog).queryByText(line)).toBeNull();
+  },
+);
