@@ -11,6 +11,9 @@ const optionalSearch = z
   }, z.string().max(200).optional())
   .catch(undefined);
 
+/** The first page is the default and is left out of the address. */
+export const DEFAULT_SOURCES_SEARCH = { page: 0 } as const;
+
 /** What the Sources page keeps in its address: the search, the filters and the page (from 0). */
 export const sourcesSearchSchema = z.object({
   search: optionalSearch,
