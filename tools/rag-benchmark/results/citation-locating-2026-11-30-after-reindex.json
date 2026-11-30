@@ -1,0 +1,117 @@
+{
+  "label": "After the reindex of the 21 PaddleOCR PDFs, before the PDF page-text fallback",
+  "date": "2026-11-30",
+  "origin": "https://staging.vadan.app",
+  "build": "release 45f6aa6c: api sha256:0f01f8b6, worker sha256:d7867107, web sha256:fb23882f; chunk convention structured-cl100k-768-v5; run inside the staging benchmark lock",
+  "account": "Benchmark Exec",
+  "questions": 120,
+  "top": 5,
+  "minutes": 64,
+  "overall": {
+    "citations": 1753,
+    "passages": 1101,
+    "exact": 0.9988590986879635,
+    "approximate": 0.0011409013120365088,
+    "none": 0,
+    "drawn": 1,
+    "withTruth": 728,
+    "pageAccuracy": {
+      "n": 726,
+      "mean": 0.977961432506887
+    },
+    "precision": {
+      "n": 728,
+      "mean": 0.8382501670560117
+    },
+    "recall": {
+      "n": 728,
+      "mean": 0.855987930918352
+    }
+  },
+  "byFormat": {
+    "docx": {
+      "citations": 2,
+      "passages": 1,
+      "exact": 0,
+      "approximate": 1,
+      "none": 0,
+      "drawn": 1,
+      "withTruth": 2,
+      "pageAccuracy": {
+        "n": 0
+      },
+      "precision": {
+        "n": 2,
+        "mean": 0.9450721649484536
+      },
+      "recall": {
+        "n": 2,
+        "mean": 0.8267716535433071
+      }
+    },
+    "pdf-scan": {
+      "citations": 948,
+      "passages": 590,
+      "exact": 1,
+      "approximate": 0,
+      "none": 0,
+      "drawn": 1,
+      "withTruth": 0,
+      "pageAccuracy": {
+        "n": 0
+      },
+      "precision": {
+        "n": 0
+      },
+      "recall": {
+        "n": 0
+      }
+    },
+    "pdf-text": {
+      "citations": 803,
+      "passages": 510,
+      "exact": 1,
+      "approximate": 0,
+      "none": 0,
+      "drawn": 1,
+      "withTruth": 726,
+      "pageAccuracy": {
+        "n": 726,
+        "mean": 0.977961432506887
+      },
+      "precision": {
+        "n": 726,
+        "mean": 0.837955891579724
+      },
+      "recall": {
+        "n": 726,
+        "mean": 0.8560684165309556
+      }
+    }
+  },
+  "errors": [
+    {
+      "question": "cross-028",
+      "rank": 5,
+      "error": "Error: HTTP 502 for /api/search/documents/664f35f5-8eb9-426e-9f5e-bc8c536fb440"
+    }
+  ],
+  "started": "2026-11-30T03:53:37Z",
+  "ended": "2026-11-30T04:57:50Z",
+  "staging": {
+    "lock": "held the shared bench lock on the staging host from 03:45:20Z to 04:58:22Z",
+    "atStart": {
+      "api": "sha256:0f01f8b68844 (release 45f6aa6c, started 02:54:57Z)",
+      "worker": "sha256:d7867107356b (release 45f6aa6c, started 02:55:39Z)",
+      "web": "sha256:fb23882fac20 (release 45f6aa6c, started 2026-11-29T20:51:05Z)",
+      "documents": "147, all structured-cl100k-768-v5 and searchable, none updated in the 10 minutes before, no index or sync attempt running"
+    },
+    "atEnd": {
+      "api": "sha256:8ec8bbd812b2 (release bd2b7b74, started 04:09:40Z)",
+      "worker": "sha256:b2b30544f8f6 (release bd2b7b74, started 04:10:39Z)",
+      "web": "sha256:207be3bfd3ff (release bd2b7b74, started 04:10:39Z)",
+      "documents": "147, all structured-cl100k-768-v5 and searchable, none updated since the run started"
+    },
+    "midRun": "Deploy staging released bd2b7b74 at 04:09-04:10Z (the workflow does not take the lock). Its changes over 45f6aa6c are #992, a backend test date only, and #991, which keeps a Word citation marked when the reader returns to the tab; neither changes how a citation is placed or ranked, and no Document changed. The run was kept; its one error (cross-028, rank 5, HTTP 502 for a passage window) falls in that restart. Kept under the method's exception for a mid-run deploy that changes no Document."
+  }
+}
