@@ -63,6 +63,8 @@ type Format = {
   quote: string;
   /** A text at the start of the document, in every version of it. */
   start: string;
+  /** A text of the passage before the cited one, which the model read too but which is not the cited passage. */
+  neighbour: string;
   /** Waits until the original shows, then checks what it drew, in the side panel or the expanded dialog. */
   drawn: (view: Locator, page: Page, where: "panel" | "dialog") => Promise<void>;
   /** Waits until the original shows, then checks that it shows its start with nothing drawn. */
@@ -160,6 +162,7 @@ function textFormat(key: "markdown" | "text"): Format {
     original: (generation) => file(generation === SAVED ? REVENUE : REVISED),
     quote: REVENUE,
     start: filler(0),
+    neighbour: "Mục 24.",
     drawn: async (_view, page, where) => {
       await expect.poll(() => paintedText(page)).toContain(REVENUE);
       expect(await paintedText(page)).not.toContain(INCOME);
@@ -219,6 +222,7 @@ function wordFormat(): Format {
     original: (generation) => file(generation === SAVED ? "120 tỷ đồng" : "125 tỷ đồng"),
     quote: "Doanh thu thuần khu vực Nam",
     start: filler(0),
+    neighbour: "khu vực Bắc",
     drawn: async (_view, page) => {
       await expect.poll(() => paintedText(page)).toContain("khu vực Nam");
       const painted = await paintedText(page);
@@ -275,6 +279,7 @@ function sheetFormat(): Format {
       }),
     quote: "Doanh thu thuần",
     start: "Khoản mục 1",
+    neighbour: "Khoản mục 29",
     drawn: async (view, page, where) => {
       // The side panel's workbook marks no row, as before this change; the expanded dialog marks the cited one.
       if (where === "panel") {
@@ -336,6 +341,7 @@ function pdfFormat(key: PdfKind): Format {
     original: () => bytes,
     quote: "Requests need manager approval.",
     start: "Employee handbook: leave policy",
+    neighbour: "Employee handbook",
     drawn: async (view) => {
       await expect(view.getByRole("spinbutton", { name: "Số trang" })).toHaveValue("2");
       await expect(view.locator('[data-slot="pdf-page"][data-page="2"]')).toHaveAttribute(
@@ -547,7 +553,11 @@ async function openAndCheck(page: Page, format: Format, kind: Case, mark: Locato
     await mark.hover();
     const card = page.locator("[data-radix-popper-content-wrapper]");
     await expect(card.getByText(format.title).first()).toBeVisible();
-    if (confirmed) await expect(card).toContainText(format.quote);
+    if (confirmed) {
+      // The passage the reader marks, not the window around it.
+      await expect(card).toContainText(format.quote);
+      await expect(card).not.toContainText(format.neighbour);
+    }
     else if (kind === "changed") await expect(card.getByText(NOTE)).toBeVisible();
     else if (unavailable) await expect(card.getByText(UNAVAILABLE)).toBeVisible();
     else {
