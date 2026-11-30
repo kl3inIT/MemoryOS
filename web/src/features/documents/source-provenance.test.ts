@@ -1,22 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { matchingProvenance, readSourceLocation } from "./source-provenance";
-
-describe("matchingProvenance", () => {
-  const chunks = [
-    { ordinal: 8, provenanceJson: "eight" },
-    { ordinal: 9, provenanceJson: "nine" },
-    { ordinal: 10, provenanceJson: "ten" },
-  ];
-
-  it("leads with the chunk that matched, because that is the passage the reader was shown", () => {
-    expect(matchingProvenance(chunks, 10)).toEqual(["ten", "eight", "nine"]);
-  });
-
-  it("keeps the recorded order when the matching chunk is not among them", () => {
-    expect(matchingProvenance(chunks, 42)).toEqual(["eight", "nine", "ten"]);
-  });
-});
+import { readSourceLocation } from "./source-provenance";
 
 describe("readSourceLocation", () => {
   it("reads Docling pages and boxes, including table rows wrapping block provenance", () => {

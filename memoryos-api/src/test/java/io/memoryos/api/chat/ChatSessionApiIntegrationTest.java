@@ -630,6 +630,10 @@ class ChatSessionApiIntegrationTest {
         // Citation passages need only membership and document eligibility: an unknown document is unavailable, not denied.
         mockMvc.perform(get("/api/chat/documents/" + UUID.randomUUID()).param("generation", UUID.randomUUID().toString())
                 .with(authentication(actor))).andExpect(status().isNotFound());
+        // A cited passage is an ordinal and the SHA-256 of its body, checked before any read.
+        mockMvc.perform(get("/api/chat/documents/" + UUID.randomUUID()).param("generation", UUID.randomUUID().toString())
+                .param("ordinal", "3").param("fingerprint", "not-a-sha256").with(authentication(actor)))
+                .andExpect(status().isBadRequest());
         // A denied subscriber receives a problem response, never an event stream.
         mockMvc.perform(get("/api/chat/sessions/" + id + "/messages/" + assistant + "/events").with(authentication(actor))
                 .accept(MediaType.TEXT_EVENT_STREAM)).andExpect(status().isForbidden());

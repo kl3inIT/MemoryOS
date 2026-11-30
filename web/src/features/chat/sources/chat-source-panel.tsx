@@ -10,7 +10,7 @@ import { ChatArtifactView } from "@/features/chat/thread/chat-artifact-view";
 import { useAppTranslation } from "@/i18n/use-app-translation";
 import { firstEvidenceView, type EvidenceView } from "@/features/documents/evidence-order";
 import { DocumentPreviewDialog } from "@/features/documents/document-preview-dialog";
-import { citationSelection } from "./chat-citation-selection";
+import { citationOpening, useCitationCheck } from "./chat-citation-check";
 import { ChatDocumentEvidence } from "./chat-document-evidence";
 import { ChatSourceHeader, ChatSourceRow } from "./chat-source-list";
 
@@ -280,9 +280,7 @@ function SourcePanelBody({
           <ChatSourceHeader source={selected}>
             {/* The tabs name their own view; the passage hint would be false on the original tab. */}
             {original ? null : (
-              <p className="mt-3 text-xs leading-5 text-content-muted">
-                {selected.fileId ? t("fileCitation") : t("highlighted")}
-              </p>
+              <p className="mt-3 text-xs leading-5 text-content-muted">{t("fileCitation")}</p>
             )}
           </ChatSourceHeader>
           {!documentCitation ? (
@@ -306,10 +304,8 @@ function SourcePanelBody({
             />
           )}
           {expanded ? (
-            <DocumentPreviewDialog
-              variant="chat"
-              fileId={selected.fileId ?? undefined}
-              selection={citationSelection(selected)}
+            <ChatCitationDialog
+              source={selected}
               view={view}
               returnFocusRef={expandRef}
               fallbackFocusRef={titleRef}
@@ -329,5 +325,39 @@ function SourcePanelBody({
         </div>
       )}
     </>
+  );
+}
+
+/** The expanded reader of a saved citation, opened on what the server answered of it, as the panel is. */
+function ChatCitationDialog({
+  source,
+  view,
+  returnFocusRef,
+  fallbackFocusRef,
+  onClose,
+}: {
+  source: ChatSource;
+  view?: EvidenceView;
+  returnFocusRef: RefObject<HTMLElement | null>;
+  fallbackFocusRef: RefObject<HTMLElement | null>;
+  onClose: () => void;
+}) {
+  const { t } = useTranslation("reader");
+  const check = useCitationCheck(source);
+  if (check.state === "pending") return null;
+  const opening = citationOpening(source, check);
+  return (
+    <DocumentPreviewDialog
+      key={`${check.state}:${opening.selection.generation}`}
+      variant="chat"
+      fileId={source.fileId ?? undefined}
+      selection={opening.selection}
+      citedPassage={opening.cited}
+      notice={opening.changed ? t("documentChanged") : undefined}
+      view={view}
+      returnFocusRef={returnFocusRef}
+      fallbackFocusRef={fallbackFocusRef}
+      onClose={onClose}
+    />
   );
 }

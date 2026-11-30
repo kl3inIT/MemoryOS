@@ -184,6 +184,183 @@ describe("locatePassage", () => {
     });
   });
 
+  // Two rows of one table read the same, so their values cannot say which of them a passage cites.
+  const sales = {
+    raw: "Sales Name Qty Price Total Alice 10 20 200 Bob 5 6 30 Alice 10 20 200",
+    passage: "Row: Alice\nName: Alice\nQty: 10\nPrice: 20\nTotal: 200",
+  };
+
+  it("does not place a row whose values the table repeats, even under its heading", () => {
+    expect(highlighted(sales.raw, sales.passage, "Sales")).toEqual({ confidence: "none" });
+  });
+
+  it("does not read the column labels before the first row as identifying a repeated row", () => {
+    expect(highlighted(sales.raw, sales.passage)).toEqual({ confidence: "none" });
+  });
+
+  it("keeps a cell whose text runs over two lines with its label", () => {
+    // The chunker writes a cell's paragraphs joined by a line break, so the second has no label of its own.
+    expect(
+      highlighted(
+        "Sales\nName Qty Price\nAlice first part second part 3\nBob 4 5 6",
+        "Name: Alice\nQty: first part\nsecond part\nPrice: 3",
+        "Sales",
+      ),
+    ).toEqual({ confidence: "exact", text: "Alice first part second part 3" });
+  });
+
+  it("places rows merged with the prose between them, which says where they stand", () => {
+    const raw = "Sales\nName Qty Price\nAlice 10 20\nPrices changed in May.\nBob 5 6\nAlice 10 20";
+    expect(
+      highlighted(
+        raw,
+        "Name: Alice\nQty: 10\nPrice: 20\nPrices changed in May.\nName: Bob\nQty: 5\nPrice: 6",
+        "Sales",
+      ),
+    ).toEqual({ confidence: "exact", text: "Alice 10 20\nPrices changed in May.\nBob 5 6" });
+  });
+
+  it("does not place a row by its values where its labels and its heading point at another table", () => {
+    // A paragraph before a table without a header, and a heading of the same words before a table with one.
+    const raw =
+      "Quarterly sales were published.\nAlice 10 20\n" +
+      "Quarterly sales were published.\nName Qty Price\nAlice 10 20";
+    const passage = "Quarterly sales were published.\n\nName: Alice\nQty: 10\nPrice: 20";
+    expect(highlighted(raw, passage, "Quarterly sales were published.")).toEqual({
+      confidence: "none",
+    });
+    expect(highlighted(raw, passage)).toEqual({ confidence: "none" });
+  });
+
+  it("does not place a row whose labelled reading another table holds without the row's own values", () => {
+    // Table 1's second row reads as the labels and values; the cited row's first cell, "East" over "July", is merged
+    // down from the row above in table 2, so its values never stand together there.
+    const raw =
+      "FullName East July Qty Price 10 20\nName East July Qty Price 10 20\n" +
+      "Name Qty Price\nEast\nJuly 99 90\n10 20";
+    expect(highlighted(raw, "Name: East\nJuly\nQty: 10\nPrice: 20")).toEqual({
+      confidence: "none",
+    });
+  });
+
+  it("does not take two places that touch at a heading for one", () => {
+    // A heading reads as the last row of one table and the first of the next, which is cited with the heading.
+    const raw = "Name Qty Price\nBob 5 6\nAlice 12 30\nAlice 12 30\nName Qty Price\nAlice 12 30";
+    expect(highlighted(raw, "Alice 12 30\n\nName: Alice\nQty: 12\nPrice: 30")).toEqual({
+      confidence: "none",
+    });
+  });
+
+  describe("a row repeated in two places", () => {
+    const table = "- Bà Bùi Thị Như Quỳnh\nTrưởng ban\n- Ông Ngô Hòa\nThành viên\n";
+    const raw = `NHIỆM KỲ 2020\n${table}NHIỆM KỲ 2025\n${table}KẾT THÚC`;
+    const cells = "- Bà Bùi Thị Như Quỳnh: - Ông Ngô Hòa\nTrưởng ban: Thành viên";
+    const at = (heading: string, level: number) => ({ start: raw.indexOf(heading), level });
+    const headings = [at("NHIỆM KỲ 2020", 2), at("NHIỆM KỲ 2025", 2), at("KẾT THÚC", 1)];
+    const place = (section: string, marks = headings) => {
+      const found = locatePassage(normalizeForMatch(raw), cells, section, marks);
+      return found.confidence === "none"
+        ? found
+        : { ...found, text: raw.slice(found.start, found.end) };
+    };
+
+    it("is told apart by the heading of each table, when the original shows its headings", () => {
+      const first = place("NHIỆM KỲ 2020");
+      expect(first).toMatchObject({ confidence: "approximate", text: "- Ông Ngô Hòa\nThành viên" });
+      expect(first.confidence !== "none" && first.start).toBeLessThan(raw.indexOf("2025"));
+      const second = place("NHIỆM KỲ 2025");
+      expect(second).toMatchObject({
+        confidence: "approximate",
+        text: "- Ông Ngô Hòa\nThành viên",
+      });
+      expect(second.confidence !== "none" && second.start).toBeGreaterThan(raw.indexOf("2025"));
+    });
+
+    it("is not placed when a heading of a lower level is all that stands between them", () => {
+      const nested = [at("NHIỆM KỲ 2020", 2), at("NHIỆM KỲ 2025", 3), at("KẾT THÚC", 1)];
+      expect(place("NHIỆM KỲ 2020", nested)).toEqual({ confidence: "none" });
+      // Without the original's headings the first table's heading bounds nothing.
+      expect(place("NHIỆM KỲ 2020", [])).toEqual({ confidence: "none" });
+    });
+
+    it("is not placed when it repeats inside one heading's table", () => {
+      const sales = "Sales Name Qty Price Total Alice 10 20 200 Bob 5 6 30 Alice 10 20 200 Notes";
+      const marks = [
+        { start: 0, level: 2 },
+        { start: sales.indexOf("Notes"), level: 2 },
+      ];
+      expect(
+        locatePassage(
+          normalizeForMatch(sales),
+          "Name: Alice\nQty: 10\nPrice: 20\nTotal: 200",
+          "Sales",
+          marks,
+        ),
+      ).toEqual({ confidence: "none" });
+    });
+  });
+
+  describe("a table reading anchored on its ends", () => {
+    // The original's prose carries words the extraction dropped, so neither reading is found verbatim.
+    const prose = "Chuyến công tác dưới nửa ngày được phụ cấp một nửa mức lưu trú";
+    const header = "Khoản chi Mức tối đa Chứng từ\n";
+    const rows =
+      "Vé máy bay Hạng phổ thông Thẻ lên máy bay\nĐi lại nội thành 300.000 đồng/ngày Hóa đơn taxi\n";
+    const raw = `${prose} theo quy định.\n${header}${rows}3. Thanh toán`;
+    const passage =
+      `${prose}.\n` +
+      "Khoản chi: Vé máy bay\nMức tối đa: Hạng phổ thông\nChứng từ: Thẻ lên máy bay\n" +
+      "Khoản chi: Đi lại nội thành\nMức tối đa: 300.000 đồng/ngày\nChứng từ: Hóa đơn taxi";
+
+    it("is placed between ends that each occur once", () => {
+      const found = highlighted(raw, passage);
+      expect(found.confidence).toBe("approximate");
+      expect(found.text).toBe(`${prose} theo quy định.\n${header}${rows.trim()}`);
+    });
+
+    it("is not placed when its first end occurs twice", () => {
+      expect(highlighted(`${raw}\n${prose} khi đi tỉnh.`, passage)).toEqual({ confidence: "none" });
+    });
+
+    it("is not placed when its last end occurs twice after its first", () => {
+      expect(
+        highlighted(`${raw}\nĐi lại nội thành 300.000 đồng/ngày Hóa đơn taxi`, passage),
+      ).toEqual({
+        confidence: "none",
+      });
+    });
+
+    it("is not placed when its ends are much farther apart than the passage is long", () => {
+      const far = `${prose} theo quy định.\n${header}${"Ghi chú về chứng từ hợp lệ. ".repeat(12)}${rows}`;
+      expect(highlighted(far, passage)).toEqual({ confidence: "none" });
+    });
+
+    it("is not placed when its ends are much closer than the passage is long", () => {
+      const extra = ["Khách sạn", "Ăn uống", "Hội nghị", "Bưu phí", "In ấn", "Quà tặng"]
+        .map(
+          (item) => `Khoản chi: ${item} công tác\nMức tối đa: 900.000 đồng\nChứng từ: Hóa đơn đỏ`,
+        )
+        .join("\n");
+      const [first, ...rest] = passage.split("\nKhoản chi: Đi lại");
+      const long = `${first}\n${extra}\nKhoản chi: Đi lại${rest.join("")}`;
+      const near = `${prose} theo quy định.\n${header}Đi lại nội thành 300.000 đồng/ngày Hóa đơn taxi`;
+      expect(highlighted(near, long)).toEqual({ confidence: "none" });
+    });
+  });
+
+  it("finds a row's values only on number boundaries, never inside longer numbers", () => {
+    const raw = "Sales A B C 11 2 33 x 1 2 3";
+    // "1 2 3" also reads inside "11 2 33", so the offsets, not the text, show which was taken.
+    expect(locatePassage(normalizeForMatch(raw), "A: 1\nB: 2\nC: 3", "Sales")).toEqual({
+      confidence: "exact",
+      start: raw.lastIndexOf("1 2 3"),
+      end: raw.length,
+    });
+    expect(highlighted("Sales A B C 11 2 33", "A: 1\nB: 2\nC: 3", "Sales")).toEqual({
+      confidence: "none",
+    });
+  });
+
   it("does not read the column without a header as a word of the table's first row", () => {
     expect(
       highlighted(

@@ -10,7 +10,7 @@ import { fileArtifactUrl } from "@/features/library/content-urls";
 import type { ChatSource } from "./chat-evidence";
 import { EvidenceContext } from "./chat-evidence-context";
 import { SourceExcerpt } from "./chat-source-excerpt";
-import { sourceLocationLabels, webDisplayUrl } from "./chat-source-meta";
+import { webDisplayUrl } from "./chat-source-meta";
 
 function Citation({ source }: { source: ChatSource }) {
   const ui = useAppTranslation();
@@ -69,7 +69,6 @@ function Citation({ source }: { source: ChatSource }) {
                 ) : (
                   <DocumentMeta
                     lead={[ui("Nguồn {{number}}", { number: source.citationId })]}
-                    trail={sourceLocationLabels(source, ui)}
                     mediaType={source.mediaType}
                     sourceTypes={source.sourceTypes}
                     providerUrl={source.providerUrl}
@@ -92,10 +91,7 @@ function Citation({ source }: { source: ChatSource }) {
               ) : null}
             </div>
           </div>
-          <SourceExcerpt
-            source={source}
-            className="mt-3 line-clamp-4 border-l-2 border-evidence-highlight-border pl-3"
-          />
+          <SourceExcerpt source={source} className="mt-3 line-clamp-4" quote />
         </>
       }
     >

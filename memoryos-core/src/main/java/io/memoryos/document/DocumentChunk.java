@@ -1,5 +1,6 @@
 package io.memoryos.document;
 
+import io.memoryos.shared.Sha256;
 import java.util.List;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
@@ -29,6 +30,20 @@ public record DocumentChunk(int ordinal, String content, List<String> headings,
         if (!content.startsWith("Title: ")) return content;
         String body = afterFirstLine(content);
         return body.startsWith("Section: ") ? afterFirstLine(body) : body;
+    }
+
+    /**
+     * The fingerprint a Chat citation keeps of a passage instead of its text: the lowercase hex SHA-256 of its
+     * {@link #body} in UTF-8, so a renamed document or another heading trail keeps an unchanged passage's
+     * fingerprint, while another text at the same ordinal does not.
+     */
+    public static String fingerprint(String content) {
+        return Sha256.hex(body(content));
+    }
+
+    /** Whether {@code value} is a {@link #fingerprint}: 64 lowercase hex characters. */
+    public static boolean isFingerprint(String value) {
+        return value.length() == 64 && value.chars().allMatch(c -> c >= '0' && c <= '9' || c >= 'a' && c <= 'f');
     }
 
     private static String afterFirstLine(String text) {

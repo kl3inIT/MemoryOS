@@ -1,4 +1,5 @@
 import { fixtureModels, fixtureSource } from "./chat-data.ts";
+import { documentCitationAnswer, documentCitationSources } from "./document-citations.ts";
 import { randomUUID } from "node:crypto";
 import { generatedFileMessages, handleGeneratedFile } from "./generated-files.ts";
 import type { IncomingMessage, ServerResponse } from "node:http";
@@ -183,6 +184,51 @@ function seedResearch(value: Session) {
   value.allMessages.set(assistant.id, assistant);
 }
 
+/** A saved answer citing one synthetic document of each kind the Chat reader opens (`document-citations.ts`). */
+function seedDocumentCitations(value: Session) {
+  const now = new Date().toISOString();
+  const userId = randomUUID();
+  const assistantId = randomUUID();
+  const common = {
+    sessionId: value.session.id,
+    status: "COMPLETED" as const,
+    createdAt: now,
+    finishedAt: now,
+    artifacts: [],
+    files: [],
+    images: [],
+    activity: { steps: [], reasoning: [] },
+    generatedFiles: [],
+    apps: [],
+    research: { clarification: false, plan: null, agents: [] },
+    failureCode: null,
+    refusalReason: null,
+    contextTokens: null,
+    contextLimit: null,
+  };
+  const user: ChatMessage = {
+    ...common,
+    id: userId,
+    parentMessageId: value.session.rootMessageId,
+    latestChildMessageId: assistantId,
+    role: "USER",
+    content: "Quy chế công tác phí quy định những mức chi nào?",
+    sources: [],
+  };
+  const assistant: ChatMessage = {
+    ...common,
+    id: assistantId,
+    parentMessageId: userId,
+    latestChildMessageId: null,
+    role: "ASSISTANT",
+    content: documentCitationAnswer,
+    sources: documentCitationSources,
+  };
+  value.messages.push(user, assistant);
+  value.allMessages.set(user.id, user);
+  value.allMessages.set(assistant.id, assistant);
+}
+
 /** A saved answer that used a connected MCP server, then was refused by it for authorization. */
 function seedMcp(value: Session) {
   const now = new Date().toISOString();
@@ -264,6 +310,60 @@ function seedMcp(value: Session) {
   value.allMessages.set(assistant.id, assistant);
 }
 
+/** One saved answer of a {@link seedSaved} conversation: what it said and the sources it cited. */
+type SavedVersion = { content: string; sources: ChatMessage["sources"] };
+
+/**
+ * A conversation saved before the browser opened it: one question and its answer, as the API reads them back. More
+ * than one version is the answer regenerated, the last one shown, so the reader can step back to the others.
+ */
+function seedSaved(value: Session, question: string, versions: SavedVersion[]) {
+  const now = new Date().toISOString();
+  const userId = randomUUID();
+  const answers = versions.map(() => randomUUID());
+  const base = {
+    sessionId: value.session.id,
+    status: "COMPLETED" as const,
+    createdAt: now,
+    finishedAt: now,
+    artifacts: [],
+    files: [],
+    images: [],
+    activity: { steps: [], reasoning: [] },
+    generatedFiles: [],
+    apps: [],
+    research: { clarification: false, plan: null, agents: [] },
+    failureCode: null,
+    refusalReason: null,
+    contextTokens: null,
+    contextLimit: null,
+  };
+  const user: ChatMessage = {
+    ...base,
+    id: userId,
+    parentMessageId: value.session.rootMessageId,
+    latestChildMessageId: answers.at(-1)!,
+    role: "USER",
+    content: question,
+    sources: [],
+  };
+  value.messages.push(user);
+  value.allMessages.set(user.id, user);
+  versions.forEach((version, index) => {
+    const assistant: ChatMessage = {
+      ...base,
+      id: answers[index]!,
+      parentMessageId: userId,
+      latestChildMessageId: null,
+      role: "ASSISTANT",
+      content: version.content,
+      sources: version.sources,
+    };
+    value.allMessages.set(assistant.id, assistant);
+    if (index === versions.length - 1) value.messages.push(assistant);
+  });
+}
+
 // Like the real backend, every conversation starts with the builtin agent, which allows every tool.
 const builtinPersonaId = "00000000-0000-4000-8000-00000000b017";
 const builtinPersona = {
@@ -315,6 +415,7 @@ function create(
   sessions.set(session.id, value);
   if (mode === "research") seedResearch(value);
   if (mode === "mcp") seedMcp(value);
+  if (mode === "document-citations") seedDocumentCitations(value);
   return value;
 }
 const APPROVAL_CALL = { toolCallId: "call-send", toolName: "mcp_gmail_send_email" };
@@ -453,6 +554,10 @@ export async function handleChatFixture(
   if (url.pathname === "/api/chat/test-fixture" && request.method === "POST") {
     const input = await body(request);
     const value = create(input.title, input.mode);
+    if (input.mode === "saved") {
+      seedSaved(value, input.question, input.versions);
+      value.sharing = { enabled: input.shared === true, revision: 0 };
+    }
     if (input.mode === "files")
       for (const message of await generatedFileMessages(
         value.session.id,
@@ -711,6 +816,37 @@ export async function handleChatFixture(
       cursor = node.latestChildMessageId ?? undefined;
     }
     response.writeHead(204).end();
+    return true;
+  }
+  if (segments[7] === "branch" && request.method === "POST") {
+    // As the API: the selected path up to that message (a question takes the answer after it) is copied into a new
+    // conversation of the caller, which records where it was taken from.
+    const input = await body(request);
+    const index = state.messages.findIndex((message) => message.id === segments[6]);
+    const last = state.messages[index]?.role === "USER" ? index + 1 : index;
+    if (index < 0 || state.messages[last]?.status !== "COMPLETED") {
+      json(response, {}, index < 0 ? 404 : 409);
+      return true;
+    }
+    const branch = create(input.title ?? state.session.title, "normal", state.session.personaId);
+    branch.session.branchedFromSessionId = state.session.id;
+    branch.session.branchedFromMessageId = segments[6]!;
+    const ids = new Map<string, string>([
+      [state.session.rootMessageId, branch.session.rootMessageId],
+    ]);
+    for (const message of state.messages.slice(0, last + 1)) ids.set(message.id, randomUUID());
+    state.messages.slice(0, last + 1).forEach((message, position, copied) => {
+      const copy: ChatMessage = {
+        ...structuredClone(message),
+        id: ids.get(message.id)!,
+        sessionId: branch.session.id,
+        parentMessageId: ids.get(message.parentMessageId!) ?? null,
+        latestChildMessageId: copied[position + 1] ? ids.get(copied[position + 1]!.id)! : null,
+      };
+      branch.messages.push(copy);
+      branch.allMessages.set(copy.id, copy);
+    });
+    json(response, branch.session, 201);
     return true;
   }
   if (segments[5] === "stats") {

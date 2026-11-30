@@ -36,7 +36,6 @@ export const vi = {
     documentSource: "Tài liệu · Nguồn {{number}}",
     sourceNumber: "Nguồn {{number}}",
     fileCitation: "Mở nội dung file được trích dẫn.",
-    highlighted: "Các đoạn được trích dẫn được tô sáng.",
     readSource: "Đọc nguồn {{number}}: {{title}}",
     documentTitle: "Nội dung tài liệu: {{title}}",
     reading: "Đang đọc tệp…",
@@ -48,9 +47,7 @@ export const vi = {
     download: "Tải bản gốc",
     fileExcerpt: "Tệp đính kèm · Mở đoạn trích dẫn.",
     wholeFile: "Tệp đính kèm · Trích dẫn toàn tệp.",
-    loadingExcerpt: "Đang tải trích đoạn…",
-    unavailable: "Nguồn không còn khả dụng hoặc đã thay đổi.",
-    openContext: "Mở tài liệu để đọc ngữ cảnh.",
+    documentChanged: "Tài liệu đã thay đổi sau câu trả lời này.",
   },
   feedback: {
     optional: "Thêm lý do hoặc góp ý (không bắt buộc).",

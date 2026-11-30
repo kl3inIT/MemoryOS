@@ -8,7 +8,9 @@ import com.embabel.agent.api.tool.Tool;
 import com.embabel.agent.api.tool.callback.BeforeToolCallContext;
 import com.embabel.chat.ToolCall;
 import com.embabel.common.ai.model.LlmOptions;
+import io.memoryos.chat.ChatSource;
 import io.memoryos.connector.SourceSearchScope;
+import io.memoryos.document.DocumentChunk;
 import io.memoryos.connector.SourceType;
 import io.memoryos.objectstorage.ContentSha256;
 import io.memoryos.objectstorage.ObjectKey;
@@ -131,6 +133,9 @@ class SearchToolTest {
             assertEquals(2, source.startOrdinal());
             assertEquals(3, source.endOrdinal());
             assertEquals(2, source.matchingOrdinal());
+            assertEquals(List.of(DocumentChunk.fingerprint("Section 2"), DocumentChunk.fingerprint("Section 3")),
+                    source.provenance().stream().map(ChatSource.Provenance::fingerprint).toList(),
+                    "every passage of the window keeps the fingerprint of the text the model read");
             assertEquals(response, tool.searchKnowledge(List.of("policy"), null));
             assertEquals(1, events.stream().filter(e -> e.source() != null).count());
             verify(search, times(2)).window(any(), any(SearchSection.class), eq(2));
