@@ -746,16 +746,15 @@ test("each version of a regenerated answer reads its own citation", async ({ pag
   const panel = page.getByRole("complementary", { name: "Nguồn" });
   await panel.getByRole("tab", { name: "Tệp gốc" }).click();
   await markdown.drawn(panel, page, "panel");
-  // The pointer still rests on the mark, whose hover card would cover the version buttons.
-  await page.mouse.move(0, 0);
+  // The pointer and the focus still rest on the mark, whose hover card would cover the version buttons.
+  await leaveMark(page);
   await page.getByRole("button", { name: "Phiên bản trước" }).click();
   await expect(page.getByText("Bản đầu: doanh thu thuần")).toBeVisible();
   await page.getByRole("button", { name: `Mở nguồn 1: ${markdown.title}` }).click();
   await panel.getByRole("tab", { name: "Tệp gốc" }).click();
   await markdown.undrawn(panel, page);
   await page.screenshot({ path: `${SHOTS}/version-moved-desktop.png` });
-  await page.mouse.move(0, 0);
-  await expect(page.locator("[data-radix-popper-content-wrapper]")).toHaveCount(0);
+  await leaveMark(page);
   await page.getByRole("button", { name: "Phiên bản sau" }).click();
   await expect(page.getByText("Bản sau: doanh thu thuần")).toBeVisible();
   await page.getByRole("button", { name: `Mở nguồn 1: ${markdown.title}` }).click();
@@ -763,6 +762,13 @@ test("each version of a regenerated answer reads its own citation", async ({ pag
   await markdown.drawn(panel, page, "panel");
   expect(errors).toEqual([]);
 });
+
+/** Takes the pointer and the focus off a mark, so its hover card closes. */
+async function leaveMark(page: Page) {
+  await page.mouse.move(0, 0);
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await expect(page.locator("[data-radix-popper-content-wrapper]")).toHaveCount(0);
+}
 
 test("switching quickly between citations, tabs, closing, reopening and reloading leaves no earlier mark", async ({
   page,
