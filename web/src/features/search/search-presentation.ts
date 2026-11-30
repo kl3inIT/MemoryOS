@@ -40,9 +40,9 @@ export function queryTerms(query: string): QueryTerms {
 }
 
 /**
- * The passage a card shows: the section's text without the `Title:` and `Section:` lines the chunker wrote in
- * front of each of its chunks. A section joins consecutive chunks, so the lines recur inside it; the heading is
- * shown beside the excerpt instead.
+ * The passage a card shows: the matching chunk's text without the `Title:` and `Section:` lines the chunker wrote
+ * in front of it; the heading is shown beside the excerpt instead. Every chunk of a document carries those lines,
+ * so a question that names the document would otherwise find itself in each of them.
  */
 function passageText(content: string, title: string): string {
   const header = `Title: ${title}`;
@@ -92,9 +92,17 @@ export function createSearchSnippet(
   return { text, parts: highlightParts(text, terms) };
 }
 
-/** How a section answers the question: the whole question, some of its words, or only its meaning. */
+/**
+ * How the matching chunk answers the question: the whole question, some of its words, only through its document's
+ * title, or only its meaning. It is judged on that chunk alone, the one the opened original marks, never on the
+ * section around it: a section can join a hundred chunks, and the question found in one of them says nothing of the
+ * one the reader is shown.
+ */
 export function sectionMatchKind(content: string, title: string, query: string): MatchKind {
-  return matchKind(normalizeForMatch(passageText(content, title)), queryTerms(query));
+  const terms = queryTerms(query);
+  const kind = matchKind(normalizeForMatch(passageText(content, title)), terms);
+  if (kind !== "none" || !title.trim()) return kind;
+  return matchKind(normalizeForMatch(title), terms) === "none" ? "none" : "title";
 }
 
 /** Where a section's matching chunk sits in its document, as far as the extraction recorded it. */
@@ -112,8 +120,7 @@ export type SectionPlace = {
  */
 export function sectionPlace(section: Section): SectionPlace {
   const location = readSourceLocation(matchingChunkProvenance(section));
-  const trail = matchingChunkContent(section);
-  const heading = (trail && passageSection(trail))?.split(" > ").at(-1)?.trim();
+  const heading = passageSection(section.matchingContent)?.split(" > ").at(-1)?.trim();
   // Only the matching chunk's own provenance says it is a table row: the fallback to the whole section's places
   // a prose passage, never hides it.
   const own = section.provenance.filter((chunk) => chunk.ordinal === section.matchingOrdinal);
@@ -125,17 +132,6 @@ export function sectionPlace(section: Section): SectionPlace {
     heading: heading && heading !== location.sheet ? heading : undefined,
     ...(table ? { table: true } : {}),
   };
-}
-
-/**
- * The text of the chunk that matched. A section joins its chunks in order, each led by the chunker's `Title:`
- * line; when that does not split it into one part a chunk, which part matched is unknown and nothing is
- * returned, rather than another chunk's heading.
- */
-function matchingChunkContent(section: Section): string | undefined {
-  const chunks = section.content.split(/\n(?=Title: )/);
-  if (chunks.length !== section.endOrdinal - section.startOrdinal + 1) return undefined;
-  return chunks[section.matchingOrdinal - section.startOrdinal];
 }
 
 /**

@@ -3,6 +3,7 @@ import {
   markQuery,
   normalizeForMatch,
   sentenceAround,
+  type NormalizedText,
   type QueryTerms,
 } from "./preview-highlight";
 
@@ -17,7 +18,15 @@ export type CitationPlacement = {
   marks?: { range: Range; whole: boolean }[];
   /** The sentences that hold the marks: what the reader is pointed to instead of the whole passage. */
   focus?: Range[];
+  /**
+   * For a passage that holds none of the question (a match by meaning), the sentences of it closest in meaning
+   * to the question, as the Search API answered them; painted in the light mark instead of the whole passage.
+   */
+  meaning?: Range[];
 };
+
+/** The sentences closest in meaning to the question, for the citation `index`. */
+export type CitationMeaning = { index: number; sentences: readonly string[] };
 
 const UNPLACED: CitationPlacement = { confidence: "none" };
 
@@ -46,7 +55,39 @@ export function placeCitations(
   passages: readonly string[],
   sections: readonly (string | undefined)[] = [],
   terms?: QueryTerms,
+  meaning?: CitationMeaning,
 ): CitationPlacement[] {
+  const read = readText(container);
+  if (!read.raw) return passages.map(() => UNPLACED);
+  const document_ = normalizeForMatch(read.raw);
+  return passages.map((passage, index) => {
+    const found = locatePassage(document_, passage, sections[index]);
+    if (found.confidence === "none") return UNPLACED;
+    const sentences = meaning?.index === index ? meaning.sentences : undefined;
+    return placed(read, document_, found, found.confidence, terms, sentences);
+  });
+}
+
+/**
+ * The question inside an element that is itself the cited passage — a passage of the passage list, a workbook's
+ * cited row — so nothing has to be located: the element's whole text is the passage, and its question and the
+ * sentences (or cells) that hold it are marked as `placeCitations` marks them inside a located passage.
+ */
+export function placeQuery(
+  container: Node,
+  terms: QueryTerms,
+  meaning?: readonly string[],
+): CitationPlacement {
+  const read = readText(container);
+  if (!read.raw) return UNPLACED;
+  const document_ = normalizeForMatch(read.raw);
+  return placed(read, document_, { start: 0, end: read.raw.length }, "exact", terms, meaning);
+}
+
+type ReadText = { runs: TextRun[]; breaks: number[]; raw: string };
+
+/** The text the container renders, read once however deeply it is nested, with where each block starts. */
+function readText(container: Node): ReadText {
   const runs: TextRun[] = [];
   const breaks: number[] = [];
   let raw = "";
@@ -65,30 +106,64 @@ export function placeCitations(
     runs.push({ node: text, from: raw.length });
     raw += text.data;
   }
-  if (!raw) return passages.map(() => UNPLACED);
-  const document_ = normalizeForMatch(raw);
-  return passages.map((passage, index) => {
-    const found = locatePassage(document_, passage, sections[index]);
-    if (found.confidence === "none") return UNPLACED;
-    const range = rangeOf(runs, found.start, found.end);
-    if (!range) return UNPLACED;
-    if (!terms) return { confidence: found.confidence, range };
-    const marks: { range: Range; whole: boolean }[] = [];
-    const focus: Range[] = [];
-    let focused = -1;
-    for (const mark of markQuery(document_, terms, found)) {
-      const marked = rangeOf(runs, mark.start, mark.end);
-      if (!marked) continue;
-      marks.push({ range: marked, whole: mark.whole });
-      // Two marks in one sentence share its focus.
-      if (mark.start < focused) continue;
-      const sentence = sentenceAround(raw, mark, found, breaks);
-      const ranged = rangeOf(runs, sentence.start, sentence.end);
-      if (ranged) focus.push(ranged);
-      focused = sentence.end;
-    }
-    return { confidence: found.confidence, range, marks, focus };
-  });
+  return { runs, breaks, raw };
+}
+
+/** The placed passage `found`, with the question's marks and the sentences holding them when `terms` is given. */
+function placed(
+  { runs, breaks, raw }: ReadText,
+  document_: NormalizedText,
+  found: { start: number; end: number },
+  confidence: "exact" | "approximate",
+  terms: QueryTerms | undefined,
+  meaning?: readonly string[],
+): CitationPlacement {
+  const range = rangeOf(runs, found.start, found.end);
+  if (!range) return UNPLACED;
+  if (!terms) return { confidence, range };
+  const marks: { range: Range; whole: boolean }[] = [];
+  const focus: Range[] = [];
+  let focused = -1;
+  for (const mark of markQuery(document_, terms, found)) {
+    const marked = rangeOf(runs, mark.start, mark.end);
+    if (!marked) continue;
+    marks.push({ range: marked, whole: mark.whole });
+    // Two marks in one sentence share its focus.
+    if (mark.start < focused) continue;
+    const sentence = sentenceAround(raw, mark, found, breaks);
+    const ranged = rangeOf(runs, sentence.start, sentence.end);
+    if (ranged) focus.push(ranged);
+    focused = sentence.end;
+  }
+  if (marks.length || !meaning?.length) return { confidence, range, marks, focus };
+  const near: Range[] = [];
+  for (const sentence of meaning) {
+    const at = within(document_, sentence, found);
+    const ranged = at && rangeOf(runs, at.start, at.end);
+    if (ranged) near.push(ranged);
+  }
+  return { confidence, range, marks, focus, meaning: near };
+}
+
+/** Where `text` occurs inside `span` of the text `document` was normalized from, compared as the locator compares. */
+function within(
+  document: NormalizedText,
+  text: string,
+  span: { start: number; end: number },
+): { start: number; end: number } | undefined {
+  const needle = normalizeForMatch(text).text;
+  if (!needle) return undefined;
+  let from = document.sources.findIndex((source) => source >= span.start);
+  while (from >= 0) {
+    const found = document.text.indexOf(needle, from);
+    if (found < 0) return undefined;
+    const start = document.sources[found]!;
+    const end = document.ends[found + needle.length - 1]!;
+    if (start >= span.end) return undefined;
+    if (end <= span.end) return { start, end };
+    from = found + 1;
+  }
+  return undefined;
 }
 
 /**
@@ -113,7 +188,12 @@ export function paintCitations(placements: readonly CitationPlacement[], active?
   };
   const chosen = active === undefined ? undefined : placements[active];
   const marks = chosen?.marks ?? [];
-  paint(RELATED_HIGHLIGHT, marks.length ? (chosen?.focus ?? []) : [chosen?.range]);
+  // A match by meaning points at its closest sentences when the API found some, and at the passage otherwise.
+  const meaning = chosen?.meaning ?? [];
+  paint(
+    RELATED_HIGHLIGHT,
+    marks.length ? (chosen?.focus ?? []) : meaning.length ? meaning : [chosen?.range],
+  );
   // The marks sit on top of the related mark, whichever was registered last.
   paint(
     TERM_HIGHLIGHT,

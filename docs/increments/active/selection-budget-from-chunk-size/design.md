@@ -8,7 +8,7 @@ Chat's search shows the model up to 50 ranked candidates and lets it choose 10 s
 (`SearchTool.java:216-232`). The candidates it shows are bounded by `memoryos.chat.search.selection-tokens`, which was
 25,600: Onyx's `MAX_CHUNKS_FED_TO_CHAT` 25 x 512-token chunks x `SELECTION_TOKEN_BUDGET_MULTIPLIER` 2, copied as a
 number in [chat-onyx-limits](../../completed/chat-onyx-limits/design.md). Onyx derives that number from its own chunk
-size. MemoryOS chunks hold up to 768 cl100k tokens (`DocumentChunk.CONVENTION`, `structured-cl100k-768-v4`) and a
+size. MemoryOS chunks hold up to 768 cl100k tokens (`DocumentChunk.MAX_TOKENS`; convention `structured-cl100k-768-v5` since #984, which reads a page table's rows together up to the same bound) and a
 candidate shows up to three of them (`SearchSection.representative`, `SearchSection.java:20-24`), so a full candidate
 costs about 2,340 tokens where Onyx's costs about 1,610: only 10 full candidates fit, against Onyx's 15.
 

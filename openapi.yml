@@ -8942,6 +8942,50 @@ paths:
       security:
       - bearerAuth: []
       - browserSession: []
+  /api/search/documents/{documentId}/passages/{ordinal}/sentences:
+    post:
+      tags:
+      - Search
+      summary: "Read the sentences of one passage of a search result closest in meaning\
+        \ to the question, to mark them in a passage matched by meaning"
+      operationId: readSearchPassageSentences
+      parameters:
+      - name: X-MemoryOS-CSRF
+        in: header
+        description: Same-origin non-simple request guard for browser-session mutations.
+        required: true
+        schema:
+          type: string
+          enum:
+          - "1"
+      - name: documentId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: ordinal
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int32
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SearchPassageSentencesRequest"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/SearchPassageSentences"
+      security:
+      - bearerAuth: []
+      - browserSession: []
   /api/ocr/connections/{provider}/test:
     post:
       tags:
@@ -27622,6 +27666,9 @@ components:
           format: double
         content:
           type: string
+        matchingContent:
+          type: string
+          description: "The matching chunk alone, header included"
         provenance:
           type: array
           items:
@@ -27629,6 +27676,7 @@ components:
       required:
       - content
       - endOrdinal
+      - matchingContent
       - matchingOrdinal
       - provenance
       - score
@@ -27871,6 +27919,42 @@ components:
       - latencyMs
       - model
       - ok
+    SearchPassageSentencesRequest:
+      type: object
+      properties:
+        generation:
+          type: string
+          format: uuid
+        query:
+          type: string
+          maxLength: 1000
+      required:
+      - generation
+      - query
+    SearchPassageSentence:
+      type: object
+      properties:
+        start:
+          type: integer
+          format: int32
+        end:
+          type: integer
+          format: int32
+        text:
+          type: string
+      required:
+      - end
+      - start
+      - text
+    SearchPassageSentences:
+      type: object
+      properties:
+        sentences:
+          type: array
+          items:
+            $ref: "#/components/schemas/SearchPassageSentence"
+      required:
+      - sentences
     OcrConnectionTestRequest:
       type: object
       properties:

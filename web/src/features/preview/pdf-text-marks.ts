@@ -46,6 +46,12 @@ const MAX_TILT = 0.02;
 /** A vertical step larger than this many lines between two runs of one region starts another block. */
 const BLOCK_GAP = 1.6;
 
+/** A gap wider than this many line heights between two runs of one line separates two cells of a table. */
+const CELL_GAP = 2;
+
+/** A region with at least this many cell gaps is read as a table. */
+const MIN_CELL_GAPS = 2;
+
 /** `m1 × m2` for the 2D affine matrices PDF uses, `[a, b, c, d, e, f]`. */
 function multiply(m1: readonly number[], m2: readonly number[]): number[] {
   const [a1 = 1, b1 = 0, c1 = 0, d1 = 1, e1 = 0, f1 = 0] = m1;
@@ -116,34 +122,43 @@ export function markPdfRegions(
   terms: QueryTerms,
   measure: MeasureText,
 ): PdfMarks | undefined {
-  const runs: Run[] = [];
-  const breaks: number[] = [];
-  let raw = "";
-  let region = -1;
-  let previous: PlacedText | undefined;
+  const inside: { item: PlacedText; region: number }[] = [];
   for (const item of text.items) {
     const centreX = (item.left + item.width / 2) * scale;
     const centreY = (item.top + item.height / 2) * scale;
-    const inside = regions.findIndex(
+    const region = regions.findIndex(
       (rect) =>
         centreX >= rect.left &&
         centreX <= rect.left + rect.width &&
         centreY >= rect.top &&
         centreY <= rect.top + rect.height,
     );
-    if (inside < 0) continue;
+    if (region >= 0) inside.push({ item, region });
+  }
+  const tabular = tabularRegions(inside);
+  const runs: Run[] = [];
+  const breaks: number[] = [];
+  let raw = "";
+  let region = -1;
+  let previous: PlacedText | undefined;
+  for (const { item, region: at } of inside) {
     if (previous) {
       const newLine = previous.eol || Math.abs(item.top - previous.top) > previous.height / 2;
       const gap = item.left - (previous.left + previous.width);
       const spaced = /\s$/.test(previous.str) || /^\s/.test(item.str);
-      if (inside !== region || item.top - previous.top > previous.height * BLOCK_GAP) {
+      // A table's row is its own block, so the question's focus is the row that holds it, not the whole table.
+      if (
+        at !== region ||
+        item.top - previous.top > previous.height * BLOCK_GAP ||
+        (newLine && tabular.has(at))
+      ) {
         raw += " ";
         breaks.push(raw.length);
       } else if (!spaced && (newLine || gap > item.height * 0.15)) raw += " ";
     }
     runs.push({ ...item, from: raw.length });
     raw += item.str;
-    region = inside;
+    region = at;
     previous = item;
   }
   if (!runs.length) return undefined;
@@ -165,6 +180,40 @@ export function markPdfRegions(
     })),
   );
   return { focus, marks };
+}
+
+/** The whole page as one region: every run of its text falls inside it. */
+const WHOLE_PAGE: readonly Rect[] = [{ left: -1e9, top: -1e9, width: 2e9, height: 2e9 }];
+
+/**
+ * Where a cited region's text says nothing (its region holds no run of the page's text layer, as when the region
+ * was recorded on a figure or a broken-font line), the question's marks and sentences anywhere on the page:
+ * `undefined` when the page has no text at all, empty lists when its text holds none of the question.
+ */
+export function markPdfPage(
+  text: PageText,
+  scale: number,
+  terms: QueryTerms,
+  measure: MeasureText,
+): PdfMarks | undefined {
+  return markPdfRegions(text, WHOLE_PAGE, scale, terms, measure);
+}
+
+/**
+ * The regions read as tables: their lines are broken into cells by wide gaps more than once. A table's rows end
+ * no sentence, so in them a line, not a sentence, is what holds the question.
+ */
+function tabularRegions(inside: readonly { item: PlacedText; region: number }[]): Set<number> {
+  const gaps = new Map<number, number>();
+  for (let index = 1; index < inside.length; index += 1) {
+    const { item, region } = inside[index]!;
+    const { item: previous, region: before } = inside[index - 1]!;
+    if (region !== before || previous.eol) continue;
+    if (Math.abs(item.top - previous.top) > previous.height / 2) continue;
+    if (item.left - (previous.left + previous.width) > item.height * CELL_GAP)
+      gaps.set(region, (gaps.get(region) ?? 0) + 1);
+  }
+  return new Set([...gaps].filter(([, count]) => count >= MIN_CELL_GAPS).map(([region]) => region));
 }
 
 /**
