@@ -116,11 +116,11 @@
   /*
    * A cited passage located in a rendered original, painted through the CSS Custom Highlight API so no
    * element is inserted into the renderer's output. Three marks, the same in every viewer and on the Search
-   * card: the whole question in the highlighter's darker step, a word of it found alone underlined, and what is
-   * related to it (the sentences holding the question or closest to it in meaning, or the passage when no question
-   * was asked) in one light step of the highlighter. A passage none of whose words could be marked is only edged,
-   * with a thin dotted line and no fill. The page beneath is `--surface-document`, white in both themes, so the highlighter
-   * reads the same either way, as the PDF reader's box overlay does.
+   * card: the whole question in the highlighter's darker step, a word of it found alone underlined, and, in one light
+   * step of the highlighter, the sentences closest in meaning to a question the passage holds none of, or the passage
+   * when no question was asked. Nothing is filled around a marked word. A passage none of whose words could be marked
+   * is only edged, with a thin dotted line and no fill. The page beneath is `--surface-document`, white in both
+   * themes, so the highlighter reads the same either way, as the PDF reader's box overlay does.
    */
   ::highlight(memoryos-citation) {
     background-color: color-mix(in srgb, var(--pdf-highlight) 55%, transparent);
@@ -137,8 +137,8 @@
     text-decoration: underline 1px dotted var(--pdf-highlight-border);
   }
 
+  /* A lone word keeps its own ink: nothing is filled under it, and a sheet or a passage list follows the theme. */
   ::highlight(memoryos-citation-word) {
-    color: var(--content-document);
     text-decoration: underline 2px var(--pdf-highlight-border);
   }
 }

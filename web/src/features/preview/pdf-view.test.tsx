@@ -254,9 +254,10 @@ describe("a region of a page whose text holds the question", () => {
     pdf.items = [lineAt("Nợ ngắn hạn.", 685), lineAt("Phải trả người bán.", 650)];
   });
 
-  it("draws nothing of the region itself, which only keeps its place", async () => {
+  it("draws the marked words alone: nothing of their sentence or of the region, which only keeps its place", async () => {
     const { container } = show();
     await waitFor(() => expect(marks(container)).toHaveLength(1));
+    expect(container.querySelector('[data-slot="pdf-citation-focus"]')).toBeNull();
     const drawn = container.querySelector('[data-slot="pdf-citation-box"]');
     expect(drawn).toHaveAttribute("data-variant", "hidden");
     expect(drawn).toBeEmptyDOMElement();
@@ -423,7 +424,7 @@ describe("a scan's passage of three blocks on two pages", () => {
     ["an outline whose strokes were not read", true, false],
     ["no outline", false, false],
   ])(
-    "marks only the lines that hold the question, and draws nothing of a block holding none: %s",
+    "marks the question alone, and draws nothing of its line or of a block holding none: %s",
     async (_, outlined, read) => {
       ink.strokes = read ? strokes : undefined;
       const { region, regions, filled, onPlaced } = show("về nguyên tắc", {
@@ -434,16 +435,14 @@ describe("a scan's passage of three blocks on two pages", () => {
       await waitFor(() => expect(regions()).toHaveLength(3));
       await waitFor(() => expect(onPlaced).toHaveBeenLastCalledWith(["exact"]));
       await settle();
-      // Block A: the first line alone, with the phrase over it.
-      expect(bands(region("A"))).toHaveLength(1);
+      // Block A: the phrase in its first line. Block B: it is broken over two lines, so each has its part.
       expect(phrases(region("A"))).toHaveLength(1);
-      // Block B: the phrase is broken over its two lines, so each has its part.
-      expect(bands(region("B"))).toHaveLength(2);
       expect(phrases(region("B"))).toHaveLength(2);
+      for (const name of ["A", "B"] as const) expect(bands(region(name))).toHaveLength(0);
       // Block C holds none of it: it only keeps its place.
       expect(region("C")).toHaveAttribute("data-variant", "hidden");
       expect(region("C")).toBeEmptyDOMElement();
-      expect(filled()).toHaveLength(3);
+      expect(filled()).toHaveLength(0);
     },
   );
 

@@ -510,11 +510,11 @@ function HighlightedText({
       if (!redrawn && range) revealRange(range);
     };
     if (!citations.length) {
-      // A link that carries the question and no citation: its words and their sentences, never the whole text.
+      // A link that carries the question and no citation: its words, never the whole text.
       if (!terms?.phrase.trim()) return undefined;
-      const { marks = [], focus = [] } = placeQuery(root, terms);
+      const { marks = [] } = placeQuery(root, terms);
       if (!marks.length) return undefined;
-      const release = paintCitations([{ confidence: "exact", marks, focus }], 0);
+      const release = paintCitations([{ confidence: "exact", marks }], 0);
       open(marks[0]?.range);
       return release;
     }

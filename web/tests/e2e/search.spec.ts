@@ -955,7 +955,7 @@ test("draws a tilted line and an arched heading of a picture around their letter
   await page.route("**/api/search/documents/*/original?*", (route) =>
     route.fulfill({ contentType: "image/png", body: picture }),
   );
-  // Both lines hold the question, so both are drawn.
+  // Both lines hold the question, so it is marked along both.
   const line = (text: string, points: number[][]) => ({
     pageNo: 1,
     text,
@@ -994,16 +994,17 @@ test("draws a tilted line and an arched heading of a picture around their letter
   const regions = dialog.locator('[data-slot="image-citation-box"]');
   await expect(regions).toHaveCount(2);
   await expect(dialog.getByText("Highlighted")).toBeVisible();
-  // Once the picture's pixels are read, each line's quadrilateral is replaced by one band around its letters.
+  // Once the picture's pixels are read, the mark follows one band around the letters of its line instead of the line's
+  // quadrilateral.
   await expect(
-    dialog.locator('svg[data-slot="image-citation-box"][data-shape="lines"]'),
+    dialog.locator('svg[data-slot="image-citation-box"][data-shape="marks"]'),
   ).toHaveCount(2);
   for (const index of [0, 1])
     await expect
       .poll(() =>
         regions
           .nth(index)
-          .locator("polygon[data-band]")
+          .locator('[data-mark="whole"] polygon')
           .first()
           .evaluate((band) => band.getAttribute("points")!.split(" ").length),
       )
@@ -1015,9 +1016,9 @@ test("draws a tilted line and an arched heading of a picture around their letter
       .nth(index)
       .evaluate(
         (region, [fx, fy]) =>
-          Array.from(region.querySelectorAll("polygon[data-band]")).some((band) =>
-            band.isPointInFill(new DOMPoint(fx, fy)),
-          ),
+          Array.from(
+            region.querySelectorAll<SVGGeometryElement>('[data-mark="whole"] polygon'),
+          ).some((band) => band.isPointInFill(new DOMPoint(fx, fy))),
         [
           ((x ?? 0) - (box[0] ?? 0)) / ((box[2] ?? 0) - (box[0] ?? 0)),
           ((y ?? 0) - (box[1] ?? 0)) / ((box[3] ?? 0) - (box[1] ?? 0)),
@@ -1179,16 +1180,16 @@ test("marks the question in its line on a picture, and draws nothing of the bloc
   const dialog = page.getByRole("dialog");
   const regions = dialog.locator('[data-slot="image-citation-box"]');
   await expect(regions).toHaveCount(2);
-  const tiltedRegion = dialog.locator('svg[data-slot="image-citation-box"][data-shape="lines"]');
+  const tiltedRegion = dialog.locator('svg[data-slot="image-citation-box"][data-shape="marks"]');
   await expect(tiltedRegion).toHaveCount(1);
   expect(asked).toHaveLength(1);
   expect(asked[0]).toContain(
     `/api/search/documents/${documentId}/passages/2/lines?generation=${generation}`,
   );
 
-  // The tilted line holds the question: its stroke alone is drawn and the question is laid over its start, cut to the
-  // slab "Doanh thu" takes. The heading holds none of it, so nothing of it is drawn.
-  await expect(tiltedRegion.locator("polygon[data-band]")).toHaveCount(1);
+  // The tilted line holds the question, which is laid over its start, cut to the slab "Doanh thu" takes; nothing of the
+  // line itself is drawn. The heading holds none of it, so nothing of it is drawn.
+  await expect(tiltedRegion.locator("polygon[data-band]")).toHaveCount(0);
   const heading = dialog.locator('[data-slot="image-citation-box"][data-variant="hidden"]');
   await expect(heading).toHaveCount(1);
   await expect(heading.locator("*")).toHaveCount(0);
@@ -1308,12 +1309,13 @@ test("marks the question in its line on a scanned PDF page, the other block not 
 
   const regions = page.getByRole("dialog").locator('[data-slot="pdf-citation-box"]');
   await expect(regions).toHaveCount(2);
-  // The page has no text to mark, so the marked line is drawn in the first block; the second holds none of it.
-  await expect(regions.nth(0)).toHaveAttribute("data-shape", "lines");
-  await expect(regions.nth(0).locator("polygon[data-band]")).toHaveCount(1);
+  // The page has no text to mark, so the question is marked in its line of the first block, and nothing of the line; the
+  // second block holds none of it.
+  await expect(regions.nth(0)).toHaveAttribute("data-shape", "marks");
+  await expect(regions.nth(0).locator("polygon[data-band]")).toHaveCount(0);
   const [top, bottom] = await regions
     .nth(0)
-    .locator("polygon[data-band]")
+    .locator('[data-mark="whole"] polygon')
     .evaluate((band) => {
       const ys = band
         .getAttribute("points")!
@@ -1337,10 +1339,10 @@ test("marks the question in its line on a scanned PDF page, the other block not 
           .map((point) => Number(point.split(",")[0]));
         return [Math.min(...xs), Math.max(...xs)];
       });
-  const [lineStart, lineEnd] = await extent("polygon[data-band]");
+  // The line runs from 80 to 500 of a block from 72 to 540, which is drawn with a little room around it.
   const [markStart, markEnd] = await extent('[data-mark="whole"] polygon');
-  expect(markStart).toBeGreaterThan(lineStart + 0.3 * (lineEnd - lineStart));
-  expect(markEnd).toBeCloseTo(lineEnd, 2);
+  expect(markStart).toBeGreaterThan(0.3);
+  expect(Math.abs((markEnd ?? 0) - (500 - 72) / (540 - 72))).toBeLessThan(0.02);
   await expect(regions.nth(0).locator('[data-mark="whole"] polyline')).toHaveCount(1);
   await expect(regions.nth(1)).toHaveAttribute("data-variant", "hidden");
   await expect(regions.nth(1).locator("*")).toHaveCount(0);
@@ -1541,21 +1543,21 @@ test("marks the words of the question inside the located passages of a text orig
   const rail = dialog.getByRole("complementary");
   await expect(rail.getByText("Exact match")).toBeVisible();
   await expect(rail.getByText("Partial match")).toBeVisible();
-  // The passage being read points at its sentence with the question marked over it, not at the whole
-  // passage. The heading holds the question too, but it is no cited passage, so it carries no mark.
+  // The question alone is marked in the passage being read: nothing of its sentence or of the passage. The heading
+  // holds the question too, but it is no cited passage, so it carries no mark.
   await expect.poll(() => painted("memoryos-citation-term")).toEqual(["nghỉ phép"]);
   // The other passage, which holds only "nghỉ", is not drawn: only the passage being read is.
-  expect(await painted("memoryos-citation")).toEqual([lines[1]]);
+  expect(await painted("memoryos-citation")).toEqual([]);
   expect(await painted("memoryos-citation-word")).toEqual([]);
 
-  // Stepping to it underlines its lone word over its sentence, and the first passage is no longer drawn.
+  // Stepping to it underlines its lone word, and the first passage is no longer drawn.
   await dialog.getByRole("button", { name: "Next passage" }).click();
-  await expect.poll(() => painted("memoryos-citation")).toEqual([lines[2]]);
-  expect(await painted("memoryos-citation-word")).toEqual(["nghỉ"]);
+  await expect.poll(() => painted("memoryos-citation-word")).toEqual(["nghỉ"]);
   expect(await painted("memoryos-citation-term")).toEqual([]);
+  expect(await painted("memoryos-citation")).toEqual([]);
 });
 
-test("marks the question and its sentence inside a PDF's cited region, and fills a match by meaning", async ({
+test("marks the question alone inside a PDF's cited region, and outlines a match by its title", async ({
   page,
 }) => {
   const title = "Leave handbook.pdf";
@@ -1609,13 +1611,12 @@ test("marks the question and its sentence inside a PDF's cited region, and fills
   const dialog = page.getByRole("dialog");
   const box = dialog.locator('[data-slot="pdf-citation-box"]');
   const mark = dialog.locator('[data-slot="pdf-citation-mark"]');
-  // The region only keeps its place; the phrase is marked inside it, over the sentence that holds it.
+  // The region only keeps its place; the phrase alone is marked inside it, and nothing of its sentence.
   await expect(box).toHaveAttribute("data-variant", "hidden");
   await expect(box.locator("*")).toHaveCount(0);
   await expect(mark).toHaveCount(1);
   await expect(mark).toHaveAttribute("data-whole", "true");
   await expect(mark).toBeInViewport();
-  await expect(dialog.locator('[data-slot="pdf-citation-focus"]')).toHaveCount(1);
   const regionBox = await box.boundingBox();
   const markBox = await mark.boundingBox();
   if (!regionBox || !markBox) throw new Error("The cited region or its mark has no box.");

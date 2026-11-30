@@ -314,64 +314,6 @@ function occurrences(
   return found;
 }
 
-const TERMINATOR = /[.!?…;]/;
-const LINE_BREAK = /[\n\r]/;
-const SPACE = /\s/;
-
-/** The longest focus a mark is widened to, in characters of the source. */
-const MAX_SENTENCE = 320;
-
-/**
- * The sentence a mark stands in, as offsets into `raw`: back to the previous terminator followed by a space, a
- * line break, a block start in `breaks` or the start of `within`, and forward to the next terminator, line break,
- * block start or the end of `within`. A sentence longer than `MAX_SENTENCE` is cut around the mark at word
- * boundaries, so a run-on paragraph does not turn the focus back into the whole passage.
- */
-export function sentenceAround(
-  raw: string,
-  mark: Span,
-  within: Span = { start: 0, end: raw.length },
-  breaks: readonly number[] = [],
-): Span {
-  // A long document has a block start for every paragraph or row: too many to spread into Math.max.
-  let lower = within.start;
-  let upper = within.end;
-  for (const at of breaks) {
-    if (at <= mark.start && at > lower) lower = at;
-    if (at >= mark.end && at < upper) upper = at;
-  }
-  let start = mark.start;
-  while (start > lower) {
-    const before = raw.charAt(start - 1);
-    if (LINE_BREAK.test(before)) break;
-    if (SPACE.test(before) && TERMINATOR.test(raw.charAt(start - 2))) break;
-    start -= 1;
-  }
-  let end = mark.end;
-  while (end < upper) {
-    const character = raw.charAt(end);
-    if (LINE_BREAK.test(character)) break;
-    end += 1;
-    if (TERMINATOR.test(character) && (end >= upper || SPACE.test(raw.charAt(end)))) break;
-  }
-  if (end - start > MAX_SENTENCE) {
-    // Share the room around the mark evenly, giving one side what the other cannot use.
-    const room = Math.max(0, MAX_SENTENCE - (mark.end - mark.start));
-    let before = Math.min(mark.start - start, Math.floor(room / 2));
-    const after = Math.min(end - mark.end, room - before);
-    before = Math.min(mark.start - start, room - after);
-    let from = mark.start - before;
-    let to = mark.end + after;
-    if (from > start) while (from < mark.start && !SPACE.test(raw.charAt(from - 1))) from += 1;
-    if (to < end) while (to > mark.end && !SPACE.test(raw.charAt(to))) to -= 1;
-    start = from;
-    end = to;
-  }
-  while (start < mark.start && SPACE.test(raw.charAt(start))) start += 1;
-  while (end > mark.end && SPACE.test(raw.charAt(end - 1))) end -= 1;
-  return { start, end };
-}
-
 /** The first normalized character that starts at or after `offset` of the source. */
 function firstFrom(sources: readonly number[], offset: number): number {
   let low = 0;

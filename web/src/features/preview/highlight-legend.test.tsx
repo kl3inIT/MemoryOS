@@ -16,23 +16,44 @@ async function openLegend() {
 const rows = (legend: HTMLElement) =>
   Array.from(legend.querySelectorAll('[data-slot="legend-label"]'), (label) => label.textContent);
 
-it("lists only the marks the PDF page beside it has drawn, and no bar of the passage being read", async () => {
+it("lists only the marks the PDF page beside it has drawn, and nothing of the passage being read", async () => {
   render(
     <div data-highlight-scope="">
       <span data-slot="pdf-citation-box" data-variant="hidden" />
-      <span data-slot="pdf-citation-focus" />
       <span data-slot="pdf-citation-mark" data-whole="true" />
       <HighlightLegend searched surface="region" />
     </div>,
   );
 
   const legend = await openLegend();
-  expect(rows(legend)).toEqual(["Matches your exact words", "Related text"]);
+  expect(rows(legend)).toEqual(["Matches your exact words"]);
   expect(legend.querySelector('[data-swatch="pdf-whole"]')).not.toBeNull();
   expect(legend).not.toHaveTextContent(/passage you are reading|margin/i);
+  // No sentence is marked around the words, and a match by meaning is only outlined on a page.
+  expect(legend).not.toHaveTextContent(/sentence holding/i);
   expect(
     within(legend).getByText(
-      "Search matches both words and meaning, so a passage may be marked without sharing a word.",
+      "Search matches both words and meaning: a passage that shares no word is only outlined.",
+    ),
+  ).toBeVisible();
+});
+
+it("says a text original marks the closest sentence of a passage that shares no word", async () => {
+  vi.stubGlobal("CSS", { highlights: new Map([["memoryos-citation", {}]]) });
+  render(
+    <div data-highlight-scope="">
+      <HighlightLegend searched surface="text" />
+    </div>,
+  );
+
+  const legend = await openLegend();
+  expect(rows(legend)).toEqual(["Related in meaning"]);
+  expect(
+    within(legend).getByText("The closest sentence, when the passage shares no word."),
+  ).toBeVisible();
+  expect(
+    within(legend).getByText(
+      "Search matches both words and meaning: a passage that shares no word has its closest sentence lightly marked, when there is one.",
     ),
   ).toBeVisible();
 });
@@ -42,8 +63,7 @@ it("reads a scan's strokes and ignores the marks of another viewer on the page",
     <>
       <span data-slot="pdf-citation-mark" data-whole="true" />
       <div data-highlight-scope="">
-        <svg data-slot="image-citation-box">
-          <polygon data-band="" />
+        <svg data-slot="image-citation-box" data-shape="marks">
           <g data-mark="word" />
         </svg>
         <HighlightLegend searched surface="region" />
@@ -52,16 +72,13 @@ it("reads a scan's strokes and ignores the marks of another viewer on the page",
   );
 
   const legend = await openLegend();
-  expect(rows(legend)).toEqual(["Matches some words", "Related text"]);
+  expect(rows(legend)).toEqual(["Matches some words"]);
   expect(legend.querySelector('[data-swatch="scan-word"]')).not.toBeNull();
 });
 
 it("reads a text original's marks from the page's highlight registry", async () => {
   vi.stubGlobal("CSS", {
-    highlights: new Map([
-      ["memoryos-citation", {}],
-      ["memoryos-citation-word", {}],
-    ]),
+    highlights: new Map([["memoryos-citation-word", {}]]),
   });
   render(
     <div data-highlight-scope="">
@@ -70,7 +87,7 @@ it("reads a text original's marks from the page's highlight registry", async () 
   );
 
   const legend = await openLegend();
-  expect(rows(legend)).toEqual(["Matches some words", "Related text"]);
+  expect(rows(legend)).toEqual(["Matches some words"]);
   expect(legend.querySelector('[data-swatch="text-word"]')).not.toBeNull();
 });
 
@@ -79,16 +96,12 @@ it("lists every mark before anything is drawn, and the cited passage alone witho
   expect(rows(await openLegend())).toEqual([
     "Matches your exact words",
     "Matches some words",
-    "Related text",
+    "Related in meaning",
   ]);
   unmount();
 
   const region = render(<HighlightLegend searched surface="region" />);
-  expect(rows(await openLegend())).toEqual([
-    "Matches your exact words",
-    "Matches some words",
-    "Related text",
-  ]);
+  expect(rows(await openLegend())).toEqual(["Matches your exact words", "Matches some words"]);
   region.unmount();
 
   render(<HighlightLegend searched={false} surface="region" />);

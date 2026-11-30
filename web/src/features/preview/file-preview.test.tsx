@@ -1,9 +1,10 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type * as CodeRenderers from "@/components/assistant-ui/elements/code-renderers.aui";
 import { i18n } from "@/i18n/index";
-import { FilePreview } from "./file-preview";
+import { FilePreview, type PreviewCitations } from "./file-preview";
+import type { PreviewContent } from "./preview-content";
 
 // jsdom runs neither pdf.js nor its worker. The PDF reader's own frame and toolbar are what is rendered here;
 // the end-to-end cases draw the pages.
@@ -80,7 +81,7 @@ it("reports each citation where the locator placed it, and a passage not in the 
   expect(onPlaced).toHaveBeenCalledTimes(1);
 });
 
-it("paints the reader's words over the located passage, above the related mark", async () => {
+it("paints the reader's words inside the located passage, and nothing of the sentence around them", async () => {
   // jsdom has no Custom Highlight API; this registry records what the preview registers.
   const registry = new Map<string, { ranges: Range[]; priority: number }>();
   vi.stubGlobal(
@@ -113,14 +114,80 @@ it("paints the reader's words over the located passage, above the related mark",
     expect(registry.get("memoryos-citation-word")?.ranges.map((range) => range.toString())).toEqual(
       ["quản", "lý"],
     );
-    // The passage is pointed at by the sentence holding the words, and the words sit over it.
-    expect(registry.get("memoryos-citation")?.ranges.map((range) => range.toString())).toEqual([
-      "Chi phí quản lý tăng 12%.",
-    ]);
+    expect(registry.has("memoryos-citation")).toBe(false);
+    expect(registry.has("memoryos-citation-outline")).toBe(false);
   });
-  const words = registry.get("memoryos-citation-word");
-  expect(words?.priority).toBeGreaterThan(registry.get("memoryos-citation")?.priority ?? 0);
   vi.unstubAllGlobals();
+});
+
+describe("a question's words in every text original", () => {
+  const text = "Doanh thu quý 3 đạt 412 tỷ đồng.\nChi phí quản lý tăng 12%.";
+  const csv = "Khoản mục,Ghi chú\nChi phí quản lý,tăng 12%\n";
+  const laidOut = { offsetHeight: 600, offsetWidth: 800, clientHeight: 600, clientWidth: 800 };
+  const row = { texts: ["Column 1: Chi phí quản lý\nColumn 2: tăng 12%"] };
+  const passage = { texts: ["Chi phí quản lý tăng 12%."] };
+  let registry: Map<string, { ranges: Range[] }>;
+  beforeEach(() => {
+    for (const [property, value] of Object.entries(laidOut))
+      Object.defineProperty(HTMLElement.prototype, property, { configurable: true, value });
+    document.adoptedStyleSheets = [];
+    registry = new Map();
+    vi.stubGlobal(
+      "Highlight",
+      class {
+        ranges: Range[];
+        constructor(...ranges: Range[]) {
+          this.ranges = ranges;
+        }
+      },
+    );
+    vi.stubGlobal("CSS", { highlights: registry });
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    for (const property of Object.keys(laidOut))
+      Reflect.deleteProperty(HTMLElement.prototype, property);
+  });
+
+  const bytes = text.length;
+  it.each<[string, PreviewContent, PreviewCitations]>([
+    ["Word", { kind: "docx", blob: new Blob([text]) }, passage],
+    ["Markdown", { kind: "markdown", text, truncated: false, bytes }, passage],
+    ["plain text", { kind: "text", text, truncated: false, bytes }, passage],
+    ["source", { kind: "code", text, truncated: false, bytes }, passage],
+    ["CSV", { kind: "csv", text: csv, truncated: false, bytes }, row],
+    [
+      "Excel",
+      { kind: "xlsx", sheets: [{ name: "Chi", csv, truncated: false }] },
+      { ...row, rows: [{ sheet: "Chi", row: 1 }] },
+    ],
+  ])("are all that is marked, whole or alone: %s", async (_, content, citations) => {
+    const painted = (name: string) => registry.get(name)?.ranges.map((range) => range.toString());
+    const show = (phrase: string) =>
+      render(
+        <FilePreview
+          content={content}
+          filename="bao-cao"
+          download="/api/files/1/content"
+          citations={{
+            ...citations,
+            kinds: ["partial"],
+            terms: { phrase, words: phrase.split(" ") },
+          }}
+        />,
+      );
+    const { unmount } = show("chi phí quản lý");
+    await waitFor(() => expect(painted("memoryos-citation-term")).toEqual(["Chi phí quản lý"]));
+    expect(painted("memoryos-citation")).toBeUndefined();
+    expect(painted("memoryos-citation-outline")).toBeUndefined();
+    unmount();
+
+    show("chi phí bán hàng");
+    await waitFor(() => expect(painted("memoryos-citation-word")).toEqual(["Chi", "phí"]));
+    expect(painted("memoryos-citation-term")).toBeUndefined();
+    expect(painted("memoryos-citation")).toBeUndefined();
+    expect(painted("memoryos-citation-outline")).toBeUndefined();
+  });
 });
 
 it("draws only the citation being read, and only edges a passage that holds none of the question", async () => {
@@ -420,9 +487,7 @@ it("places a CSV citation on its row however far down the file, and marks the wo
       ["nhánh"],
     ),
   );
-  expect(registry.get("memoryos-citation")?.ranges.map((range) => range.toString())).toEqual([
-    "nhánh",
-  ]);
+  expect(registry.has("memoryos-citation")).toBe(false);
   for (const property of Object.keys(laidOut))
     Reflect.deleteProperty(HTMLElement.prototype, property);
   vi.unstubAllGlobals();
@@ -455,10 +520,11 @@ it("marks a question opened on a CSV without a citation by its words, not by the
   );
 
   await waitFor(() =>
-    expect(registry.get("memoryos-citation")?.ranges.map((range) => range.toString())).toEqual([
-      "bán hàng",
-    ]),
+    expect(registry.get("memoryos-citation-term")?.ranges.map((range) => range.toString())).toEqual(
+      ["bán hàng"],
+    ),
   );
+  expect(registry.has("memoryos-citation")).toBe(false);
   const marked = container.querySelectorAll("td[data-marked]");
   expect(Array.from(marked, (cell) => cell.textContent)).toEqual([
     "Quán cà phê bán hàng tại Hà Nội",

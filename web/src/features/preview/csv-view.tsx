@@ -13,7 +13,6 @@ import {
   nameMarkedCells,
   paintCitations,
   placeQuery,
-  wordsOnly,
   type CitationPlacement,
 } from "./citation-highlight";
 import type { QueryTerms } from "./preview-highlight";
@@ -104,13 +103,7 @@ export function CsvView({
     release.current = undefined;
     if (!found.length) return;
     release.current = paintCitations(
-      [
-        {
-          confidence: "exact",
-          marks: found.flatMap((one) => one.marks ?? []),
-          focus: found.flatMap((one) => one.focus ?? []),
-        },
-      ],
+      [{ confidence: "exact", marks: found.flatMap((one) => one.marks ?? []) }],
       0,
     );
   }, []);
@@ -242,7 +235,7 @@ const SheetRow = memo(function SheetRow({
       setMarked(false);
       return undefined;
     }
-    const placement = wordsOnly(placeQuery(node, terms));
+    const placement = placeQuery(node, terms);
     const found = Boolean(placement.marks?.length);
     setMarked(found);
     if (!found) return undefined;

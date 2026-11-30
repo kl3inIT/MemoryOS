@@ -9,9 +9,10 @@ import { cn } from "@/lib/utils";
 
 /**
  * The three marks an opened original draws, strongest first, as the Search card draws them: the whole question,
- * a word of it found alone, and what is related to it. Each viewer draws a mark its own way (a text original
- * paints ranges, a PDF page lays boxes over its text, a scan strokes its lines), so a mark found is shown with
- * the samples of the viewers that drew it.
+ * a word of it found alone, and what stands for a passage that holds neither: the sentence closest in meaning, or,
+ * without a question, the passage itself. Each viewer draws a mark its own way (a text original paints ranges, a PDF
+ * page lays boxes over its text, a scan strokes its lines), so a mark found is shown with the samples of the viewers
+ * that drew it.
  */
 const LEVELS = ["whole", "word", "related"] as const;
 type Level = (typeof LEVELS)[number];
@@ -44,8 +45,11 @@ const DRAWN: readonly [string, Level, Swatch][] = [
   ['g[data-mark="whole"]', "whole", "scan-whole"],
   ['[data-slot="pdf-citation-mark"][data-whole="false"]', "word", "pdf-word"],
   ['g[data-mark="word"]', "word", "scan-word"],
-  ['[data-slot="pdf-citation-focus"]', "related", "region-related"],
-  ['[data-slot$="citation-box"]:not([data-variant])', "related", "region-related"],
+  [
+    '[data-slot$="citation-box"]:not([data-variant], [data-shape="marks"])',
+    "related",
+    "region-related",
+  ],
 ];
 
 /** The marks drawn in `scope` now: ranges from the page's highlight registry, boxes and strokes from its elements. */
@@ -72,7 +76,8 @@ function everyLevel(surface: "text" | "region", searched: boolean): Found {
       ? [
           ["whole", [text ? "text-whole" : "pdf-whole"]],
           ["word", [text ? "text-word" : "pdf-word"]],
-          ["related", [related]],
+          // A page or a picture only outlines a passage that shares no word.
+          ...(text ? [["related", [related]] as [Level, Swatch[]]] : []),
         ]
       : [["related", [related]]],
   );
@@ -87,10 +92,8 @@ function levelCopy(ui: AppTranslate, level: Level, searched: boolean) {
     case "related":
       return searched
         ? {
-            label: ui("Vùng liên quan"),
-            detail: ui(
-              "Câu chứa từ bạn tìm; khi đoạn không trùng chữ nào, câu gần nghĩa nhất nếu có.",
-            ),
+            label: ui("Liên quan về nghĩa"),
+            detail: ui("Câu gần nghĩa nhất, khi đoạn không trùng chữ nào."),
           }
         : {
             label: ui("Đoạn được trích dẫn"),
@@ -256,7 +259,13 @@ export function HighlightLegend({
   const [found, setFound] = useState<Found>();
   const shown = found?.size ? found : everyLevel(surface, searched);
   const notes = searched
-    ? [ui("Tìm theo cả từ khóa và nghĩa, nên có đoạn được tô dù không trùng chữ nào.")]
+    ? [
+        surface === "text"
+          ? ui(
+              "Tìm theo cả từ khóa và nghĩa: đoạn không trùng chữ nào được tô nhạt câu gần nghĩa nhất, nếu có.",
+            )
+          : ui("Tìm theo cả từ khóa và nghĩa: đoạn không trùng chữ nào chỉ được khoanh viền."),
+      ]
     : [];
   return (
     <LegendPopover

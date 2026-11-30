@@ -12,9 +12,9 @@ import {
   lineMarks,
   linesInBox,
   markedLinesOf,
-  narrowRegion,
+  questionMarks,
   wordCount,
-  type NarrowedRegion,
+  type QuestionMark,
   type ScanLine,
 } from "./scan-line-marks";
 import { useObjectUrl } from "./use-object-url";
@@ -27,7 +27,9 @@ type DrawnRegion = {
   outline?: PlacedOutline;
   style: CSSProperties;
   variant: "fill" | "hidden" | "outline";
-} & Partial<NarrowedRegion>;
+  lines?: PlacedOutline[];
+  marks?: QuestionMark[];
+};
 
 const NO_BOXES: readonly PdfHighlight[] = [];
 const NO_LINES: readonly ScanLine[] = [];
@@ -44,9 +46,8 @@ const regionKey = (rect: { left: number; top: number; width: number; height: num
  * the picture the OCR read; it is drawn only on a picture of exactly that size, because a picture decoded
  * to another size or orientation is not known to be the one the box was measured in.
  *
- * Given the text lines the OCR located in the cited blocks and the reader's question, the question is marked
- * where it lies in its line, and only the lines that hold it take the light mark; where its words lie along the line
- * is read from the picture's ink once it has loaded. With a question a region is never filled whole: one that holds
+ * Given the text lines the OCR located in the cited blocks and the reader's question, the question alone is marked
+ * where it lies in its line; where its words lie along the line is read from the picture's ink once it has loaded. With a question a region is never filled whole: one that holds
  * none of it is not drawn, or only outlined when none of the citation's regions holds any.
  */
 export function ImageView({
@@ -73,7 +74,7 @@ export function ImageView({
   lines?: readonly ScanLine[];
   /** Those lines are still being read. */
   linesPending?: boolean;
-  /** The reader's question, which narrows a region to the lines that hold it. */
+  /** The reader's question, marked in the lines of a region that hold it. */
   terms?: QueryTerms;
   /** How the citation being read answers the question; one that holds none of it is not searched for its words. */
   kind?: MatchKind;
@@ -252,7 +253,8 @@ export function ImageView({
       variant: "fill",
     };
     if (!searching) return { ...region, lines: bands };
-    if (marked.length) return { ...region, ...narrowRegion(bands, marked, aspect) };
+    const marks = questionMarks(bands, marked, aspect);
+    if (marks.length) return { ...region, marks };
     const variant = located || reading ? "hidden" : "outline";
     return { ...region, variant } satisfies DrawnRegion;
   });

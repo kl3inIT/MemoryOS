@@ -2222,13 +2222,14 @@ Object.assign(vietnameseUi, {
   "Có nguyên câu bạn tìm.": "Holds your whole question.",
   "Khớp vài từ": "Matches some words",
   "Chỉ có một số từ của câu tìm.": "Holds only some words of your question.",
-  "Vùng liên quan": "Related text",
-  "Câu chứa từ bạn tìm; khi đoạn không trùng chữ nào, câu gần nghĩa nhất nếu có.":
-    "The sentence holding your words; when the passage shares none, its closest sentence in meaning, if any.",
+  "Câu gần nghĩa nhất, khi đoạn không trùng chữ nào.":
+    "The closest sentence, when the passage shares no word.",
   "Đoạn được trích dẫn": "Cited passage",
   "Đoạn mà câu trả lời dẫn tới.": "The passage the answer points to.",
-  "Tìm theo cả từ khóa và nghĩa, nên có đoạn được tô dù không trùng chữ nào.":
-    "Search matches both words and meaning, so a passage may be marked without sharing a word.",
+  "Tìm theo cả từ khóa và nghĩa: đoạn không trùng chữ nào được tô nhạt câu gần nghĩa nhất, nếu có.":
+    "Search matches both words and meaning: a passage that shares no word has its closest sentence lightly marked, when there is one.",
+  "Tìm theo cả từ khóa và nghĩa: đoạn không trùng chữ nào chỉ được khoanh viền.":
+    "Search matches both words and meaning: a passage that shares no word is only outlined.",
   "Cách đọc kết quả": "How to read the results",
   "Tài liệu có nguyên câu bạn tìm.": "The document holds your whole question.",
   "Chỉ có một số từ, được gạch chân.": "Only some words appear, underlined.",

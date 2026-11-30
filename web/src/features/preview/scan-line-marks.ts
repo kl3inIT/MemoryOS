@@ -25,7 +25,10 @@ export type LineTone = "focus" | "faint";
  */
 export type QuestionSpan = { start: number; end: number; whole: boolean };
 
-/** The question inside one cited region: the part of a marked line it takes, and that line's stroke when read. */
+/**
+ * The question inside one cited region: the part of a line it takes, and that line's stroke when read. It is all that
+ * is drawn of the region.
+ */
 export type QuestionMark = {
   /** The part of the line's quadrilateral the question takes, as fractions of the region. */
   slab: PlacedOutline;
@@ -39,14 +42,6 @@ export type QuestionMark = {
 export type MarkedLine = {
   quad: PlacedOutline;
   slabs: { slab: PlacedOutline; whole: boolean }[];
-};
-
-/** A cited region narrowed to the question. */
-export type NarrowedRegion = {
-  /** The lines that hold the question, as fractions of the placed region: the only ones drawn. */
-  lines: PlacedOutline[];
-  /** The question itself, drawn over its line. */
-  marks: QuestionMark[];
 };
 
 /**
@@ -240,30 +235,22 @@ export function bandTones(
 }
 
 /**
- * One region of a citation whose question was found in its lines: only the lines holding it are drawn, light, and the
- * question itself over them, following the stroke inside the slab of the line it takes. A marked line no stroke was
- * matched to, or a region whose pixels were not read, draws the line's quadrilateral and the slab as the mark, so the
- * question is never left unmarked. The region's other lines are not drawn, as no text original draws them.
+ * The question of one region in the lines that hold it, each part following its line's stroke inside the slab it
+ * takes. Where no stroke was matched to a line, or the region's pixels were not read, the slab itself is the mark, so
+ * the question is never left unmarked.
  */
-export function narrowRegion(
-  bands: readonly PlacedOutline[] | undefined,
+export function questionMarks(
+  bands: readonly PlacedOutline[] = [],
   marked: readonly MarkedLine[],
   aspect: number,
-): NarrowedRegion {
-  const lines: PlacedOutline[] = [];
-  const marks: QuestionMark[] = [];
-  const focus = (quads: readonly PlacedOutline[]) => {
-    const tones = bandTones(bands ?? [], quads, aspect);
-    return (bands ?? []).filter((_, index) => tones[index] === "focus");
-  };
-  lines.push(...focus(marked.map(({ quad }) => quad)));
-  for (const { quad, slabs } of marked) {
-    const [band] = focus([quad]);
-    if (!band) lines.push(quad);
-    for (const { slab: part, whole } of slabs)
-      marks.push(band ? { slab: part, band, whole } : { slab: part, whole });
-  }
-  return { lines, marks };
+): QuestionMark[] {
+  return marked.flatMap(({ quad, slabs }) => {
+    const tones = bandTones(bands, [quad], aspect);
+    const band = bands.find((_, index) => tones[index] === "focus");
+    return slabs.map(({ slab: part, whole }) =>
+      band ? { slab: part, band, whole } : { slab: part, whole },
+    );
+  });
 }
 
 /** Points spread evenly along a closed outline, by length, starting at its first corner. */
