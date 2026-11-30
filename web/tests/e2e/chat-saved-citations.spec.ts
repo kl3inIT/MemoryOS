@@ -493,18 +493,23 @@ async function savedConversation(
 }
 
 /**
- * Errors the page itself raised. A failed request the test answered with 404 is the reader's own state, and
- * Chromium's note on a touch handler it made passive is logged on main too for any tap on the conversation.
+ * Errors the page itself raised. A failed request the test answered with 404 is the reader's own state. Two are
+ * raised on main too and are not this change's: Chromium's note on a touch handler it made passive, for any tap on
+ * the conversation, and pdf.js rejecting a load when the shared reader worker stops as a PDF reader unmounts
+ * (`pdf-reader-worker.ts`; main's "source panel switches documents" test raises it as well).
  */
 function watchErrors(page: Page) {
   const errors: string[] = [];
-  page.on("pageerror", (error) => errors.push(`pageerror: ${error.message}`));
+  page.on("pageerror", (error) => {
+    if (error.message !== "Worker was destroyed") errors.push(`pageerror: ${error.message}`);
+  });
   page.on("console", (message) => {
     const text = message.text();
     if (
       message.type() === "error" &&
       !text.startsWith("Failed to load resource") &&
-      text !== "Unable to preventDefault inside passive event listener invocation."
+      text !== "Unable to preventDefault inside passive event listener invocation." &&
+      text !== "Worker was destroyed"
     )
       errors.push(`console: ${text}`);
   });
@@ -741,12 +746,16 @@ test("each version of a regenerated answer reads its own citation", async ({ pag
   const panel = page.getByRole("complementary", { name: "Nguồn" });
   await panel.getByRole("tab", { name: "Tệp gốc" }).click();
   await markdown.drawn(panel, page, "panel");
+  // The pointer still rests on the mark, whose hover card would cover the version buttons.
+  await page.mouse.move(0, 0);
   await page.getByRole("button", { name: "Phiên bản trước" }).click();
   await expect(page.getByText("Bản đầu: doanh thu thuần")).toBeVisible();
   await page.getByRole("button", { name: `Mở nguồn 1: ${markdown.title}` }).click();
   await panel.getByRole("tab", { name: "Tệp gốc" }).click();
   await markdown.undrawn(panel, page);
   await page.screenshot({ path: `${SHOTS}/version-moved-desktop.png` });
+  await page.mouse.move(0, 0);
+  await expect(page.locator("[data-radix-popper-content-wrapper]")).toHaveCount(0);
   await page.getByRole("button", { name: "Phiên bản sau" }).click();
   await expect(page.getByText("Bản sau: doanh thu thuần")).toBeVisible();
   await page.getByRole("button", { name: `Mở nguồn 1: ${markdown.title}` }).click();

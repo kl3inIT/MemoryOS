@@ -36,7 +36,7 @@ and deletes no document, so the integration tests are the only evidence for thos
 | Fast switching, tab changes, close, reopen, reload | No earlier mark stays | After 1→2→1→2, nothing of 1 is drawn; 1 draws only itself through tab switches; closing, reopening and a reload leave nothing behind | `switching quickly between citations …` |
 | Hover preview (comment) | The passage the reader marks, only when confirmed; otherwise title and details | As expected; on main the card quoted the window from `startOrdinal`, the neighbour row included | `* on desktop` hover checks; `chat-citation-reading.test.tsx` |
 | Phone (comment) | Touch opens the panel without a hover card over the tabs | Tap opens the panel with no card; tabs tap; a mouse click on a 390 px screen closes the card before the panel opens | `on a phone with touch`, `a mouse on a narrow screen …` |
-| Console | No new errors | No page error in any test; only Chromium's passive-listener note on taps, which main logs too | every test (`watchErrors`) |
+| Console | No new errors | No new page error in any test. Two are raised on main too and are excluded by name: Chromium's passive-listener note on taps, and pdf.js's `Worker was destroyed` when a PDF reader unmounts mid-load (main's "source panel switches documents" raises it) | every test (`watchErrors`) |
 
 ## Failing first
 
@@ -129,3 +129,5 @@ Taken by `chat-saved-citations.spec.ts` at 1440×900 and, with touch, 390×844.
 - A plain-text original in the expanded dialog, and on a phone, is not scrolled to its marked line (Markdown is).
 - Thirteen other properties declare `null` in a type array beside an enum without it, as `citation` did.
 - `chat.spec.ts` "recovers slow with one inference …" failed once under two workers on this node and passed alone.
+- pdf.js rejects a pending load with `Worker was destroyed`, unhandled, when the shared reader worker stops as a PDF
+  reader unmounts mid-load (`pdf-reader-worker.ts`); main's "source panel switches documents" test raises it too.
