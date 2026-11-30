@@ -3485,11 +3485,11 @@ export const zChatToolApp = z.object({
 });
 
 export const zFileLocation = z.object({
-    offset: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }).optional(),
-    count: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }).optional(),
-    generation: z.uuid().optional(),
-    ordinal: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }).optional(),
-    fingerprint: z.string().optional()
+    offset: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }).nullish(),
+    count: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }).nullish(),
+    generation: z.uuid().nullish(),
+    ordinal: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }).nullish(),
+    fingerprint: z.string().nullish()
 });
 
 export const zGeneratedFileRef = z.object({
@@ -3516,7 +3516,7 @@ export const zInterval = z.object({
 export const zProvenance = z.object({
     ordinal: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
     provenanceJson: z.string(),
-    fingerprint: z.string().optional()
+    fingerprint: z.string().nullish()
 });
 
 export const zReadingDocument = z.object({
@@ -3611,24 +3611,24 @@ export const zWebLocation = z.object({
 
 export const zChatSource = z.object({
     citationId: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
-    documentId: z.uuid().optional(),
-    generation: z.uuid().optional(),
+    documentId: z.uuid().nullish(),
+    generation: z.uuid().nullish(),
     title: z.string(),
     startOrdinal: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
     endOrdinal: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
-    matchingOrdinal: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }).optional(),
+    matchingOrdinal: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }).nullish(),
     provenance: z.array(zProvenance),
-    fileId: z.uuid().optional(),
-    fileLocation: zFileLocation.optional(),
-    web: zWebLocation.optional(),
-    mediaType: z.string().optional(),
+    fileId: z.uuid().nullish(),
+    fileLocation: zFileLocation.nullish(),
+    web: zWebLocation.nullish(),
+    mediaType: z.string().nullish(),
     sourceTypes: z.array(z.enum([
         'FILE',
         'GOOGLE_DRIVE',
         'SHAREPOINT',
         'LARK'
     ])),
-    providerUrl: z.string().optional()
+    providerUrl: z.string().nullish()
 });
 
 export const zChatMessage = z.object({

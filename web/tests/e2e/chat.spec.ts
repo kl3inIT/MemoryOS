@@ -486,6 +486,7 @@ test("grounds prose citations in message sources, opens the cited document unmar
   await expect(panel).toBeHidden();
   await expect(citation).toBeFocused();
   await expect(page.getByRole("button", { name: "Dừng trả lời" })).toHaveCount(0);
+  const readsBeforeReload = documentReads.length;
   await page.reload();
   await expect(citation).toHaveCount(1);
   await page.getByRole("button", { name: "Nguồn 1", exact: true }).click();
@@ -505,9 +506,16 @@ test("grounds prose citations in message sources, opens the cited document unmar
   await expect(page.getByRole("alert")).toContainText("không còn khả dụng hoặc đã thay đổi");
   await page.getByRole("button", { name: "Đóng nguồn" }).click();
   await expect(page.getByText("17 days", { exact: true })).toBeVisible();
+  // Each opening checks its citation once (#1005): one read naming the cited passage (3), from its window (1), whose
+  // answer is not drawn. Every other read is the document's first window, of the saved generation.
+  const checks = (reads: URL[]) =>
+    reads
+      .filter((url) => url.searchParams.has("ordinal"))
+      .map((url) => [url.searchParams.get("ordinal"), url.searchParams.get("from")]);
+  expect(checks(documentReads.slice(0, readsBeforeReload))).toEqual([["3", "1"]]);
+  expect(checks(documentReads.slice(readsBeforeReload))).toEqual([["3", "1"]]);
   for (const url of documentReads) {
     expect(url.searchParams.get("generation")).toBe(fixtureSource.generation);
-    // The reader shows the first window; #1005's check names the cited passage and reads its window.
     if (!url.searchParams.has("ordinal")) expect(url.searchParams.get("from")).toBe("0");
   }
 });

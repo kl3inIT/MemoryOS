@@ -32551,10 +32551,14 @@ components:
           type: integer
           format: int32
         documentId:
-          type: string
+          type:
+          - string
+          - "null"
           format: uuid
         generation:
-          type: string
+          type:
+          - string
+          - "null"
           format: uuid
         title:
           type: string
@@ -32565,7 +32569,9 @@ components:
           type: integer
           format: int32
         matchingOrdinal:
-          type: integer
+          type:
+          - integer
+          - "null"
           format: int32
           description: The passage search matched inside the cited range; null for
             file and Web citations and for answers saved before it was recorded
@@ -32574,14 +32580,22 @@ components:
           items:
             $ref: "#/components/schemas/Provenance"
         fileId:
-          type: string
+          type:
+          - string
+          - "null"
           format: uuid
         fileLocation:
-          $ref: "#/components/schemas/FileLocation"
+          oneOf:
+          - $ref: "#/components/schemas/FileLocation"
+          - type: "null"
         web:
-          $ref: "#/components/schemas/WebLocation"
+          oneOf:
+          - $ref: "#/components/schemas/WebLocation"
+          - type: "null"
         mediaType:
-          type: string
+          type:
+          - string
+          - "null"
         sourceTypes:
           type: array
           items:
@@ -32592,7 +32606,9 @@ components:
             - SHAREPOINT
             - LARK
         providerUrl:
-          type: string
+          type:
+          - string
+          - "null"
       required:
       - citationId
       - endOrdinal
@@ -32620,19 +32636,29 @@ components:
       type: object
       properties:
         offset:
-          type: integer
-          format: int32
+          oneOf:
+          - type: integer
+            format: int32
+          - type: "null"
         count:
-          type: integer
-          format: int32
+          oneOf:
+          - type: integer
+            format: int32
+          - type: "null"
         generation:
-          type: string
-          format: uuid
+          oneOf:
+          - type: string
+            format: uuid
+          - type: "null"
         ordinal:
-          type: integer
-          format: int32
+          oneOf:
+          - type: integer
+            format: int32
+          - type: "null"
         fingerprint:
-          type: string
+          oneOf:
+          - type: string
+          - type: "null"
     GeneratedFileRef:
       type: object
       properties:
@@ -32699,7 +32725,9 @@ components:
         provenanceJson:
           type: string
         fingerprint:
-          type: string
+          type:
+          - string
+          - "null"
           description: "SHA-256 of the passage body the model read, 64 lowercase hex\
             \ characters; null for answers saved before it was recorded"
       required:

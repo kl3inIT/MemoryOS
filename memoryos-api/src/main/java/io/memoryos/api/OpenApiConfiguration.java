@@ -102,6 +102,16 @@ class OpenApiConfiguration {
                     }
                     configureNullableProperty(components, "SourceRun", "trigger",
                             new StringSchema()._enum(Arrays.stream(SourceRunTrigger.values()).map(Enum::name).toList()));
+                    // A saved Chat source is written with Jackson's defaults: a core location without a value is
+                    // JSON null, a legacy citation's fingerprint included (#1005).
+                    configureNullableProperty(components, "ChatSource", "fileLocation",
+                            new Schema<>().$ref("#/components/schemas/FileLocation"));
+                    configureNullableProperty(components, "ChatSource", "web",
+                            new Schema<>().$ref("#/components/schemas/WebLocation"));
+                    for (String property : List.of("offset", "count", "ordinal"))
+                        configureNullableProperty(components, "FileLocation", property, new IntegerSchema().format("int32"));
+                    configureNullableProperty(components, "FileLocation", "generation", new StringSchema().format("uuid"));
+                    configureNullableProperty(components, "FileLocation", "fingerprint", new StringSchema());
                     configureNullableProperty(components, "ChatCitedDocument", "citation",
                             new StringSchema()._enum(Arrays.stream(CitationState.values()).map(Enum::name).toList()));
                     configureNullableProperty(components, "UserListItem", "role",
