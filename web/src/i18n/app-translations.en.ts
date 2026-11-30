@@ -884,6 +884,9 @@ export const vietnameseUi: Record<string, string> = {
   "Đã đánh dấu": "Highlighted",
   "Gần đúng": "Approximate",
   "Không tìm thấy": "Not found",
+  "Chưa xem": "Not viewed yet",
+  "Chưa định vị được từ": "Words not located",
+  "Chỉ khoanh đoạn": "Outlined only",
   "Không có lớp văn bản": "No text layer",
   "Đoạn trước": "Previous passage",
   "Đoạn sau": "Next passage",
@@ -2220,19 +2223,20 @@ Object.assign(vietnameseUi, {
   "Khớp vài từ": "Matches some words",
   "Chỉ có một số từ của câu tìm.": "Holds only some words of your question.",
   "Vùng liên quan": "Related text",
-  "Nên đọc vùng này, kể cả khi chỉ giống về nghĩa.":
-    "Worth reading, even when it only shares the meaning.",
+  "Câu chứa từ bạn tìm, tô mờ; khi đoạn không trùng chữ nào, câu gần nghĩa nhất nếu có.":
+    "The sentence holding your words, faintly marked; when the passage shares none, its closest sentence in meaning, if any.",
+  "Câu hoặc dòng chứa từ bạn tìm, tô mờ.":
+    "The sentence or line holding your words, faintly marked.",
   "Đoạn được trích dẫn": "Cited passage",
   "Đoạn mà câu trả lời dẫn tới.": "The passage the answer points to.",
-  "Đoạn đang xem": "Passage you are reading",
-  "Vạch bên lề chỉ đoạn bạn chọn trong danh sách trích dẫn.":
-    "The bar in the margin marks the passage you picked in the citation list.",
   "Tìm theo cả từ khóa và nghĩa, nên có đoạn được tô dù không trùng chữ nào.":
     "Search matches both words and meaning, so a passage may be marked without sharing a word.",
+  "Tìm theo cả từ khóa và nghĩa: đoạn không trùng chữ nào chỉ được khoanh viền.":
+    "Search matches both words and meaning: a passage that shares no word is only outlined.",
   "Cách đọc kết quả": "How to read the results",
   "Tài liệu có nguyên câu bạn tìm.": "The document holds your whole question.",
   "Chỉ có một số từ, được gạch chân.": "Only some words appear, underlined.",
-  "Không trùng chữ nhưng cùng ý, nên không tô.":
-    "No shared words but the same meaning, so nothing is marked.",
+  "Không trùng chữ nhưng cùng ý; khi mở tài liệu, câu gần nghĩa nhất được tô nhạt.":
+    "No shared words but the same meaning; the opened document lightly marks the closest sentence.",
   "Kết quả chỉ gồm tài liệu bạn được phép xem.": "Results include only documents you may read.",
 });

@@ -96,6 +96,7 @@ export function useDocumentReading(
       sections: matches.map((match) =>
         citedSection(results[windows.indexOf(match.from)]?.data, match),
       ),
+      pending: matches.map((match) => results[windows.indexOf(match.from)]?.isPending ?? false),
     }),
   });
 
@@ -108,6 +109,8 @@ export function useDocumentReading(
     citations: cited.citations,
     /** The heading trail each citation sits under, shown beside it rather than searched for. */
     sections: cited.sections,
+    /** Whether each citation's text is still being read; read, or not readable, it is not. */
+    pending: cited.pending,
     select: (index: number) => {
       setActiveMatchIndex(index);
       setFrom(matches[index]?.from ?? 0);

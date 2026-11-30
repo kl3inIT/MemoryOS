@@ -14,7 +14,7 @@ import org.jspecify.annotations.Nullable;
 public record DocumentChunk(int ordinal, String content, List<String> headings,
         int blockIndex, int part, String provenanceJson, String contentSha256, int tokenCount,
         @Nullable String linesJson) {
-    public static final String CONVENTION = "structured-cl100k-768-v5";
+    public static final String CONVENTION = "structured-cl100k-768-v6";
     /** The most cl100k tokens one passage holds. */
     public static final int MAX_TOKENS = 768;
     /** The most characters a passage's lines take: some 300 lines, far more than 768 tokens hold. */

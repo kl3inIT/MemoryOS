@@ -1,5 +1,6 @@
 package io.memoryos.retrieval.settings;
 
+import io.memoryos.BusinessException;
 import io.memoryos.document.DocumentChunk;
 import io.memoryos.document.DocumentChunkPort;
 import io.memoryos.iam.IamAuthorization;
@@ -18,6 +19,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -45,6 +47,10 @@ public class SearchSettingsService {
     public static final Duration RETENTION = Duration.ofDays(7);
     /** Failed index deletions before a PAST generation is shown as blocked. */
     static final int CLEANUP_BLOCK_AFTER = 3;
+    /** The wait before an automatic rebuild that could not start is tried again; it doubles after each failure. */
+    static final Duration AUTOMATIC_RETRY_FIRST = Duration.ofSeconds(30);
+    /** The longest wait between two tries to start an automatic rebuild. */
+    static final Duration AUTOMATIC_RETRY_LONGEST = Duration.ofMinutes(15);
 
     private final JdbcSearchSettingsRepository settings;
     private final SearchGenerations generations;
@@ -57,6 +63,10 @@ public class SearchSettingsService {
     private final SearchProperties properties;
     private final TransactionTemplate transactions;
     private final Clock clock;
+    /** When this process tries again to start the automatic rebuild it could not start; none when nothing is owed. */
+    private final AtomicReference<@Nullable AutomaticRetry> automaticRetry = new AtomicReference<>();
+
+    private record AutomaticRetry(Instant at, int failures) { }
 
     @Autowired
     public SearchSettingsService(JdbcSearchSettingsRepository settings, SearchGenerations generations,
@@ -405,17 +415,42 @@ public class SearchSettingsService {
     /**
      * A release whose chunk convention differs from PRESENT's rebuilds the index in the background with the same model
      * and switches itself when complete, so search keeps serving PRESENT meanwhile. The api and the worker both start;
-     * the Tenant lock and the one-FUTURE constraint leave one rebuild.
+     * the Tenant lock and the one-FUTURE constraint leave one rebuild. A start that fails, as when the search cluster
+     * cannot be reached during a deployment, is tried again by {@link #retryAutomaticRebuild}.
      */
     @EventListener(ApplicationReadyEvent.class)
     public void rebuildForChunkConvention() {
+        startAutomaticRebuild(0);
+    }
+
+    /**
+     * Tries again to start the automatic rebuild this process could not start, once its wait has passed: 30 seconds
+     * after the first failure, twice as long after each next one, at most {@link #AUTOMATIC_RETRY_LONGEST}. Nothing
+     * is owed once this process's start succeeds, or a try finds a FUTURE or PRESENT with the release's convention.
+     * Until that try the start stays owed, so a FUTURE another process started and an administrator cancelled in the
+     * meantime is started again. The worker calls it on every rebuild tick; returns whether a start was tried.
+     */
+    public boolean retryAutomaticRebuild() {
+        var retry = automaticRetry.get();
+        if (retry == null || clock.instant().isBefore(retry.at())) return false;
+        startAutomaticRebuild(retry.failures());
+        return true;
+    }
+
+    private void startAutomaticRebuild(int failures) {
         try {
             var operating = tenants.operatingTenant();
-            if (operating.isEmpty()) return;
+            if (operating.isEmpty()) {
+                automaticRetry.set(null);
+                return;
+            }
             UUID tenant = operating.orElseThrow().value();
             var present = settings.present(tenant);
             if (present.isEmpty() || DocumentChunk.CONVENTION.equals(present.orElseThrow().chunkConvention())
-                    || settings.future(tenant).isPresent()) return;
+                    || settings.future(tenant).isPresent()) {
+                automaticRetry.set(null);
+                return;
+            }
             var current = present.orElseThrow();
             UUID id = UUID.randomUUID();
             var generation = new SearchGeneration(id, tenant, current.providerId(), current.model(), current.dimensions(),
@@ -423,18 +458,41 @@ public class SearchSettingsService {
                     SearchGeneration.identityFor(properties.indexPrefix(), id), SearchGeneration.Status.FUTURE, true,
                     clock.instant(), null, null);
             begin(generation, () -> { });
+            automaticRetry.set(null);
             LOGGER.atInfo().addKeyValue("event", "search.generation.rebuild_started").addKeyValue("generation", id)
                     .addKeyValue("identity", generation.identity()).addKeyValue("model", generation.model())
                     .addKeyValue("automatic", true).addKeyValue("previous_convention", current.chunkConvention())
-                    .addKeyValue("release_convention", DocumentChunk.CONVENTION)
+                    .addKeyValue("release_convention", DocumentChunk.CONVENTION).addKeyValue("attempt", failures + 1)
                     .log("The chunk convention changed; rebuilding the search index in the background");
         } catch (SearchSettingsException alreadyStarted) {
+            automaticRetry.set(null);
             LOGGER.atDebug().addKeyValue("event", "search.generation.rebuild_exists").log("Another process started the rebuild");
         } catch (RuntimeException failure) {
-            LOGGER.atWarn().addKeyValue("event", "search.generation.automatic_rebuild_failed")
-                    .addKeyValue("error_type", failure.getClass().getName())
-                    .log("Could not start the rebuild for the new chunk convention; PRESENT keeps serving");
+            int failed = failures + 1;
+            var wait = automaticRetryWait(failed);
+            automaticRetry.set(new AutomaticRetry(clock.instant().plus(wait), failed));
+            var event = LOGGER.atWarn().addKeyValue("event", "search.generation.automatic_rebuild_failed")
+                    .addKeyValue("error_type", failure.getClass().getName()).addKeyValue("cause_type", rootCause(failure))
+                    .addKeyValue("attempt", failed).addKeyValue("retry_in_seconds", wait.toSeconds());
+            if (failure instanceof BusinessException business) event = event.addKeyValue("error_code", business.code());
+            event.log("Could not start the rebuild for the new chunk convention; PRESENT keeps serving and the start is retried");
         }
+    }
+
+    /** The wait after the given number of failed starts: 30 seconds, doubled each time, at most 15 minutes. */
+    static Duration automaticRetryWait(int failures) {
+        var wait = AUTOMATIC_RETRY_FIRST;
+        for (int failed = 1; failed < failures && wait.compareTo(AUTOMATIC_RETRY_LONGEST) < 0; failed++) {
+            wait = wait.multipliedBy(2);
+        }
+        return wait.compareTo(AUTOMATIC_RETRY_LONGEST) > 0 ? AUTOMATIC_RETRY_LONGEST : wait;
+    }
+
+    /** The class of the deepest cause, so a failed start names what failed without the dependency's message. */
+    private static String rootCause(Throwable failure) {
+        Throwable cause = failure;
+        while (cause.getCause() != null && cause.getCause() != cause) cause = cause.getCause();
+        return cause == failure ? "none" : cause.getClass().getName();
     }
 
     /** Deletes the indexes of PAST generations whose retention ended; returns how many were removed. */

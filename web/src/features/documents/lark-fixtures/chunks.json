@@ -1,0 +1,109 @@
+{
+  "docx" : {
+    "title" : "Quy chế chi tiêu nội bộ",
+    "mediaType" : "application/vnd.memoryos.lark-docx+json",
+    "passages" : [ {
+      "ordinal" : 0,
+      "content" : "Title: Quy chế chi tiêu nội bộ\nSection: Quy chế chi tiêu nội bộ > 1. Phạm vi áp dụng\nQuy chế chi tiêu nội bộ\n\n1. Phạm vi áp dụng\n\nCác khoản nợ phải trả người bán ngắn hạn được đối chiếu mỗi quý. Công nợ quá hạn báo cáo Ban Giám đốc.\n\nĐơn xin nghỉ\nphép gửi trưởng phòng trước ba ngày làm việc.\n\nChi phí quản lý doanh nghiệp tăng 12% so với cùng kỳ.",
+      "provenanceJson" : "[null,null,null]"
+    }, {
+      "ordinal" : 1,
+      "content" : "Title: Quy chế chi tiêu nội bộ\nSection: Quy chế chi tiêu nội bộ > 1. Phạm vi áp dụng > 2. Định mức công tác phí\n2. Định mức công tác phí\n\nMức trần một chuyến là 1.234.567 đồng, theo mục VI.6 của phụ lục.\n\nHạng A được đi máy bay, hạng B đi tàu hỏa. Mẫu đề nghị tạm ứng",
+      "provenanceJson" : "[null,null]"
+    }, {
+      "ordinal" : 2,
+      "content" : "Title: Quy chế chi tiêu nội bộ\nSection: Quy chế chi tiêu nội bộ > 1. Phạm vi áp dụng > 2. Định mức công tác phí\nKhoản chi: Tiền phòng nghỉ\nMức tối đa: 1.200.000 đồng/đêm",
+      "provenanceJson" : "{\"source\":null,\"tableRow\":1}"
+    }, {
+      "ordinal" : 3,
+      "content" : "Title: Quy chế chi tiêu nội bộ\nSection: Quy chế chi tiêu nội bộ > 1. Phạm vi áp dụng > 2. Định mức công tác phí\nKhoản chi: Đi lại nội thành\nMức tối đa: 300.000 đồng/ngày",
+      "provenanceJson" : "{\"source\":null,\"tableRow\":2}"
+    }, {
+      "ordinal" : 4,
+      "content" : "Title: Quy chế chi tiêu nội bộ\nSection: Quy chế chi tiêu nội bộ > 1. Phạm vi áp dụng > 3. Số liệu\n3. Số liệu\n\n[A1] Tiền gửi ngân hàng\n[B1] 11.063.864.240",
+      "provenanceJson" : "{\"source\":null,\"tableRow\":0}"
+    }, {
+      "ordinal" : 5,
+      "content" : "Title: Quy chế chi tiêu nội bộ\nSection: Quy chế chi tiêu nội bộ > 1. Phạm vi áp dụng > 3. Số liệu\n[A2] Tiền mặt\n[B2] 1.418.536.380",
+      "provenanceJson" : "{\"source\":null,\"tableRow\":1}"
+    }, {
+      "ordinal" : 6,
+      "content" : "Title: Quy chế chi tiêu nội bộ\nSection: Quy chế chi tiêu nội bộ > 1. Phạm vi áp dụng > 3. Số liệu\n[A1] Nguyên giá tài sản\n[B1] 799.759.838",
+      "provenanceJson" : "{\"source\":null,\"tableRow\":0}"
+    }, {
+      "ordinal" : 7,
+      "content" : "Title: Quy chế chi tiêu nội bộ\nSection: Quy chế chi tiêu nội bộ > 1. Phạm vi áp dụng > 3. Số liệu\n[A1] Mục\n[B1] Đơn giá",
+      "provenanceJson" : "{\"source\":null,\"tableRow\":0}"
+    }, {
+      "ordinal" : 8,
+      "content" : "Title: Quy chế chi tiêu nội bộ\nSection: Quy chế chi tiêu nội bộ > 1. Phạm vi áp dụng > 3. Số liệu\n[A2] Thuê xe\n[B2] 850000",
+      "provenanceJson" : "{\"source\":null,\"tableRow\":1}"
+    }, {
+      "ordinal" : 9,
+      "content" : "Title: Quy chế chi tiêu nội bộ\nSection: Quy chế chi tiêu nội bộ > 1. Phạm vi áp dụng > 4. Chu kỳ sản xuất kinh doanh thông thường\n4. Chu kỳ sản xuất kinh doanh thông thường\n\nHoạt động của Công ty thường không quá 12 tháng. Kỳ kế toán bắt đầu từ ngày 01 tháng 01.",
+      "provenanceJson" : "null"
+    }, {
+      "ordinal" : 10,
+      "content" : "Title: Quy chế chi tiêu nội bộ\nSection: Quy chế chi tiêu nội bộ > 1. Phạm vi áp dụng > 5. Thanh toán\n5. Thanh\ntoán\n\nHồ sơ nộp phòng Tài chính trong vòng mười ngày.",
+      "provenanceJson" : "null"
+    }, {
+      "ordinal" : 11,
+      "content" : "Title: Quy chế chi tiêu nội bộ\nSection: Quy chế chi tiêu nội bộ > 1. Phạm vi áp dụng > 5. Thanh toán\n[A1] Mục\n[B1] Đơn giá",
+      "provenanceJson" : "{\"source\":null,\"tableRow\":0}"
+    }, {
+      "ordinal" : 12,
+      "content" : "Title: Quy chế chi tiêu nội bộ\nSection: Quy chế chi tiêu nội bộ > 1. Phạm vi áp dụng > 5. Thanh toán\n[A2] Thuê xe\n[B2] 850000",
+      "provenanceJson" : "{\"source\":null,\"tableRow\":1}"
+    } ]
+  },
+  "recordedDocx" : {
+    "title" : "Báo cáo doanh thu Q3 2026",
+    "mediaType" : "application/vnd.memoryos.lark-docx+json",
+    "passages" : [ {
+      "ordinal" : 0,
+      "content" : "Title: Báo cáo doanh thu Q3 2026\nSection: Báo cáo doanh thu Q3 2026 > Báo cáo doanh thu Q3 2026\nBáo cáo doanh thu Q3 2026\n\nBáo cáo doanh thu Q3 2026\n\nDoanh thu quý 3 năm 2026 đạt 18,4 tỷ đồng, tăng 12% so với cùng kỳ năm trước và đạt 96% kế hoạch quý.",
+      "provenanceJson" : "null"
+    }, {
+      "ordinal" : 1,
+      "content" : "Title: Báo cáo doanh thu Q3 2026\nSection: Báo cáo doanh thu Q3 2026 > Báo cáo doanh thu Q3 2026\n[A1] Khu vực\n[B1] Doanh thu (tỷ đồng)\n[C1] So với Q3 2025",
+      "provenanceJson" : "{\"source\":null,\"tableRow\":0}"
+    }, {
+      "ordinal" : 2,
+      "content" : "Title: Báo cáo doanh thu Q3 2026\nSection: Báo cáo doanh thu Q3 2026 > Báo cáo doanh thu Q3 2026\n[A2] Hà Nội\n[B2] 7,9\n[C2] +15%",
+      "provenanceJson" : "{\"source\":null,\"tableRow\":1}"
+    }, {
+      "ordinal" : 3,
+      "content" : "Title: Báo cáo doanh thu Q3 2026\nSection: Báo cáo doanh thu Q3 2026 > Báo cáo doanh thu Q3 2026\n[A3] TP. Hồ Chí Minh\n[B3] 8,1\n[C3] +11%",
+      "provenanceJson" : "{\"source\":null,\"tableRow\":2}"
+    }, {
+      "ordinal" : 4,
+      "content" : "Title: Báo cáo doanh thu Q3 2026\nSection: Báo cáo doanh thu Q3 2026 > Báo cáo doanh thu Q3 2026\n[A4] Đà Nẵng\n[B4] 2,4\n[C4] +6%",
+      "provenanceJson" : "{\"source\":null,\"tableRow\":3}"
+    }, {
+      "ordinal" : 5,
+      "content" : "Title: Báo cáo doanh thu Q3 2026\nSection: Báo cáo doanh thu Q3 2026 > Báo cáo doanh thu Q3 2026 > Nhận xét\nNhận xét\n\nKhu vực Hà Nội tăng mạnh nhất nhờ hợp đồng với hai khách hàng ngân hàng mới. Đà Nẵng chưa đạt kế hoạch do dự án khách sạn lùi sang Q4.",
+      "provenanceJson" : "null"
+    } ]
+  },
+  "sheet" : {
+    "title" : "Bảng giá dịch vụ 2026",
+    "mediaType" : "application/vnd.memoryos.lark-sheet+json",
+    "passages" : [ {
+      "ordinal" : 0,
+      "content" : "Title: Bảng giá dịch vụ 2026\nSection: Bảng giá\n[A1] Dịch vụ\n[B1] Mã số\n[C1] Đơn giá\n[D1] Ghi chú",
+      "provenanceJson" : "{\"source\":{\"sheetIndex\":0},\"tableRow\":0}"
+    }, {
+      "ordinal" : 1,
+      "content" : "Title: Bảng giá dịch vụ 2026\nSection: Bảng giá\n[A2] Tư vấn triển khai\n[B2] VI.6\n[C2] 1.234.567\n[D2] Báo giá theo yêu cầu của người mua",
+      "provenanceJson" : "{\"source\":{\"sheetIndex\":0},\"tableRow\":1}"
+    }, {
+      "ordinal" : 2,
+      "content" : "Title: Bảng giá dịch vụ 2026\nSection: Bảng giá\n[A3] Đào tạo người dùng\n[B3] VI.7\n[C3] 6500000\n[D3] Xem hợp đồng mẫu",
+      "provenanceJson" : "{\"source\":{\"sheetIndex\":0},\"tableRow\":2}"
+    }, {
+      "ordinal" : 3,
+      "content" : "Title: Bảng giá dịch vụ 2026\nSection: Bảng giá\n[A4] Bảo trì hệ thống\n[B4] A\n[C4] 11.234.567",
+      "provenanceJson" : "{\"source\":{\"sheetIndex\":0},\"tableRow\":3}"
+    } ]
+  }
+}

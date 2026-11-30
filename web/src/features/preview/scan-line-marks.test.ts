@@ -7,6 +7,7 @@ import {
   markedLinesOf,
   markShares,
   narrowRegion,
+  readAccents,
   passageRows,
   slab,
   wordCount,
@@ -72,6 +73,264 @@ describe("lineMarks", () => {
   });
 });
 
+describe("a line's diacritics", () => {
+  /** What a question marks in the lines of a passage, as "line: words"; `*` before the whole question. */
+  const marked = (texts: readonly string[], passage: string, question: string) => {
+    const read = readAccents(
+      texts.map((text, index) => line(text, 110 + index * 50)),
+      passage,
+    );
+    return [...lineMarks(read, terms(question))].flatMap(([index, spans]) =>
+      spans.map(
+        ({ start, end, whole }) =>
+          `${whole ? "*" : ""}${index}: ${texts[index]!.slice(start, end)}`,
+      ),
+    );
+  };
+
+  // A page of a scanned report, where the OCR read some lines with their diacritics and dropped them in others.
+  const passage = [
+    "Chủ tịch báo cáo về chu kỳ hoạt động, kết quả và bảo hành.",
+    "Chu kỳ hoạt động của Công ty thường không quá 12 tháng.",
+    "Nguyên tắc thẳng hàng: phải trả người bán ngắn hạn 311.",
+    "Ban Giám đốc thông qua. No provision was made; total assets 1.234.567, VI.6.",
+  ].join("\n");
+  const texts = [
+    "Chủ tịch báo cáo về chu kỳ hoạt động, kết quả và bảo hành.",
+    "Chu ky hoat dong cua Cong ty thuong khong qua 12 thang.",
+    "Nguyen tac thang hang: phai tra nguoi ban ngan han 311.",
+    "Ban Giám đốc thông qua. No provision was made;",
+    "total assets 1.234.567, VI.6.",
+  ];
+
+  it.each([
+    ["chủ", ["*0: Chủ"]],
+    ["chu", ["*0: Chủ", "*0: chu", "*1: Chu"]],
+    ["quả", ["*0: quả"]],
+    ["quá", ["*1: qua"]],
+    ["thẳng", ["*2: thang"]],
+    ["tháng", ["*1: thang"]],
+    ["bảo", ["*0: bảo"]],
+    ["báo", ["*0: báo"]],
+    ["bán", ["*2: ban"]],
+  ])("marks %s where the page reads it, not where it reads another word", (question, expected) => {
+    expect(marked(texts, passage, question)).toEqual(expected);
+  });
+
+  it("marks a whole phrase in a line read without diacritics", () => {
+    expect(marked(texts, passage, "phải trả người bán")).toEqual(["*2: phai tra nguoi ban"]);
+    expect(marked(texts, passage, "không quá 12 tháng")).toEqual(["*1: khong qua 12 thang"]);
+  });
+
+  it("marks a phrase broken over a line read with its diacritics and one read without", () => {
+    expect(
+      marked(
+        ["hai bên được chấp thuận về", "nguyen tac, hai ben ky hop dong."],
+        "hai bên được chấp thuận về nguyên tắc, hai bên ký hợp đồng.",
+        "về nguyên tắc",
+      ),
+    ).toEqual(["*0: về", "*1: nguyen tac"]);
+  });
+
+  it("keeps the words of a line read with its diacritics as the OCR read them", () => {
+    // "Chu" is not "Chủ" in a line whose other words kept theirs, whatever the passage says.
+    expect(marked(["Chu tịch báo cáo"], "Chủ tịch báo cáo.", "chủ")).toEqual([]);
+  });
+
+  it("reads numbers, codes and English lines as they are", () => {
+    expect(marked(texts, passage, "nợ")).toEqual([]);
+    expect(marked(texts, passage, "1.234.567")).toEqual(["*4: 1.234.567"]);
+    expect(marked(texts, passage, "VI.6")).toEqual(["*4: VI.6"]);
+    expect(marked(texts, passage, "total assets")).toEqual(["*4: total assets"]);
+    // An English line of the block that the passage does not hold is not read as Vietnamese.
+    expect(marked(["No further claims"], "Không có nợ quá hạn.", "nợ")).toEqual([]);
+    expect(marked(["311 1.234.567"], passage, "thẳng")).toEqual([]);
+  });
+
+  it("leaves a word unread where the passage reads it in two ways and its neighbours do not tell which", () => {
+    expect(marked(["ban"], "Người bán và Ban Giám đốc.", "bán")).toEqual([]);
+    expect(marked(["nguoi ban"], "Người bán và Ban Giám đốc.", "bán")).toEqual(["*0: ban"]);
+  });
+
+  it("keeps the lines as they are without a passage", () => {
+    const lines = [line("Phai tra nguoi ban", 110)];
+    expect(readAccents(lines, "")).toBe(lines);
+  });
+});
+
+describe("a scan's lines read against the passage's own text", () => {
+  /** What a question marks in the lines of a passage, as "line: words"; `*` before the whole question. */
+  const marked = (texts: readonly string[], passage: string, question: string) =>
+    [
+      ...lineMarks(
+        readAccents(
+          texts.map((text, index) => line(text, 110 + index * 50)),
+          passage,
+        ),
+        terms(question),
+        passage,
+      ),
+    ]
+      .sort(([one], [other]) => one - other)
+      .flatMap(([index, spans]) =>
+        spans.map(
+          ({ start, end, whole }) =>
+            `${whole ? "*" : ""}${index}: ${texts[index]!.slice(start, end)}`,
+        ),
+      );
+
+  // A page of a letter: the layout reading is the passage; the line reading misreads a diacritic in its second line.
+  const letter =
+    "Trong thời hạn 06 tháng kể từ ngày được chấp thuận về nguyên tắc, đề nghị Công ty hoàn tất hồ sơ.";
+  const letterLines = [
+    "Trong thời hạn 06 tháng kể từ ngày được chấp thuận về",
+    "nguyên tác, đề nghị Công ty hoàn tất hồ sơ.",
+  ];
+
+  it("marks a phrase broken over two lines though the OCR misread a diacritic of it", () => {
+    expect(marked(letterLines, letter, "về nguyên tắc")).toEqual(["*0: về", "*1: nguyên tác"]);
+    expect(marked(letterLines, letter, "nguyên tắc")).toEqual(["*1: nguyên tác"]);
+    expect(marked(letterLines, letter, "tắc nghẽn")).toEqual(["1: tác"]);
+  });
+
+  it("does not mark the word the OCR misread a word as", () => {
+    expect(marked(letterLines, letter, "tác")).toEqual([]);
+    expect(marked(letterLines, letter, "công tác")).toEqual(["1: Công"]);
+  });
+
+  const statement = [
+    "Chủ tịch báo cáo về chu kỳ hoạt động và kết quả kinh doanh.",
+    "Chu kỳ hoạt động của Công ty thường không quá 12 tháng.",
+    "Nguyên tắc thẳng hàng áp dụng cho mọi khoản nợ phải trả.",
+  ].join("\n");
+  // Every word of a pair is misread as the other: "Chú" for "Chủ", "kết quá" for "kết quả", "thắng" for "thẳng".
+  const misread = [
+    "Chú tịch báo cáo về chủ kỳ hoạt động và kết quá kinh doanh.",
+    "Chủ kỳ hoạt động của Công ty thường không quả 12 thẳng.",
+    "Nguyên tắc tháng hàng áp dụng cho mọi khoản nợ phải trả.",
+  ];
+  it.each([
+    ["chủ", ["*0: Chú"]],
+    ["chu", ["*0: Chú", "*0: chủ", "*1: Chủ"]],
+    ["chu kỳ", ["*0: chủ kỳ", "*1: Chủ kỳ"]],
+    ["quả", ["*0: quá"]],
+    ["quá", ["*1: quả"]],
+    ["thẳng", ["*2: tháng"]],
+    ["tháng", ["*1: thẳng"]],
+  ])("marks %s where the passage holds it, whatever the OCR read there", (question, expected) => {
+    expect(marked(misread, statement, question)).toEqual(expected);
+  });
+
+  it("marks a whole sentence one word of which the OCR misread by a letter or two", () => {
+    const sentence = "Chu kỳ hoạt động của Công ty thường không quá 12 tháng";
+    expect(
+      marked(["Chu kỳ hoạt động của Công ty thuờnq không quá 12 tháng."], `${sentence}.`, sentence),
+    ).toEqual(["*0: Chu kỳ hoạt động của Công ty thuờnq không quá 12 tháng"]);
+    // Another word altogether is not a misreading: its line is marked around it, and it is not the passage's word.
+    expect(
+      marked(["Chu kỳ hoạt động của Công ty ABCXYZ không quá 12 tháng."], `${sentence}.`, "thường"),
+    ).toEqual([]);
+  });
+
+  it("marks a phrase in a line that lost every diacritic", () => {
+    expect(
+      marked(
+        ["Trong thoi han 06 thang ke tu ngay duoc chap thuan ve", "nguyen tac, de nghi Cong ty."],
+        "Trong thời hạn 06 tháng kể từ ngày được chấp thuận về nguyên tắc, đề nghị Công ty.",
+        "về nguyên tắc",
+      ),
+    ).toEqual(["*0: ve", "*1: nguyen tac"]);
+  });
+
+  it("follows the passage over a word the OCR added or left out", () => {
+    expect(
+      marked(
+        ["kể từ ngày được chấp thuận về các nguyên", "tác, đề nghị Công ty hoàn tất hồ sơ."],
+        letter,
+        "về nguyên tắc",
+      ),
+    ).toEqual(["*0: về các nguyên", "*1: tác"]);
+    expect(
+      marked(
+        ["kể từ ngày được chấp thuận về tác,", "đề nghị Công ty hoàn tất hồ sơ."],
+        letter,
+        "về nguyên tắc",
+      ),
+    ).toEqual(["*0: về tác"]);
+  });
+
+  it("follows a passage of several blocks over two pages", () => {
+    const passage = [
+      "1. Căn cứ pháp lý",
+      "Hai bên thống nhất các nội dung được chấp thuận về",
+      "nguyên tắc như sau, và chịu trách nhiệm trước pháp luật.",
+    ].join("\n\n");
+    const texts = [
+      "1. Căn cứ pháp lý",
+      "Hai bên thông nhất các nội dung được chấp thuận vê",
+      "nguyên tác như sau, và chịu trách nhiệm",
+      "trước pháp luật.",
+    ];
+    expect(marked(texts, passage, "về nguyên tắc")).toEqual(["*1: vê", "*2: nguyên tác"]);
+    const pages = texts.map((text, index) => ({
+      ...line(text, 110 + (index % 2) * 50),
+      page: index < 2 ? 1 : 2,
+    }));
+    expect([...lineMarks(pages, terms("thống nhất"), passage).keys()]).toEqual([1]);
+  });
+
+  it("marks each of two passages that read the same, and neither by the other's reading", () => {
+    const once = "Giá trị hợp đồng được hai bên xác định theo nguyên tắc thị trường.";
+    const heard = "Giá trị hợp đồng được hai bên xác định theo nguyên tác thị trường.";
+    // Both are in the passage: each line is its own.
+    expect(marked([heard, heard], `${once}\n\n${once}`, "nguyên tắc")).toEqual([
+      "*0: nguyên tác",
+      "*1: nguyên tác",
+    ]);
+    // One is: the other line is compared as the OCR read it.
+    expect(marked([once, heard], once, "nguyên tắc")).toEqual(["*0: nguyên tắc"]);
+  });
+
+  it("reads a scanned table's row by its long cell, and its short cells as the OCR read them", () => {
+    const rows = [
+      "Row: Giá trị hao mòn lũy kế",
+      "TÀI SẢN: Giá trị hao mòn lũy kế",
+      "Mã số: 229",
+      "Số cuối năm: (120.000.000)",
+      "",
+      "TÀI SẢN: Nguyên giá",
+      "Mã số: 228",
+      "Số cuối năm: 799.759.838",
+    ].join("\n");
+    const texts = [
+      "TÀI SẢN Mã số Số cuối năm",
+      "Giá trị hao mòn luỹ kê 229 (120.000.000)",
+      "Nguyên giá 228 799.759.838",
+    ];
+    expect(marked(texts, rows, "lũy kế")).toEqual(["*1: luỹ kê"]);
+    expect(marked(texts, rows, "nguyên giá")).toEqual(["*2: Nguyên giá"]);
+    expect(marked(texts, rows, "số cuối năm")).toEqual(["*0: Số cuối năm"]);
+    expect(marked(texts, rows, "799.759.838")).toEqual(["*2: 799.759.838"]);
+    // Two words alone do not place a misread cell.
+    expect(marked(["Nguyên giả 228"], rows, "nguyên giá")).toEqual(["0: Nguyên"]);
+  });
+
+  it("compares a line the passage does not read with its diacritics, and guesses nothing", () => {
+    // A block longer than its passage carries lines of its other parts.
+    const texts = [...letterLines, "Phụ lục kèm theo: quy tác ứng xử và nguyên tắc chung."];
+    expect(marked(texts, letter, "nguyên tắc")).toEqual(["*1: nguyên tác", "*2: nguyên tắc"]);
+    expect(marked(["quy tác"], "Quy tắc.", "quy tắc")).toEqual(["0: quy"]);
+    // A number is never a misreading of another.
+    expect(
+      marked(
+        ["Tổng cộng tài sản của Công ty là 1.234.568 đồng."],
+        "Tổng cộng tài sản của Công ty là 1.234.567 đồng.",
+        "1.234.567",
+      ),
+    ).toEqual([]);
+  });
+});
+
 describe("markShares", () => {
   const text = "trên bản scan: đoạn văn thẳng, dòng chữ";
   const question = [{ start: 15, end: 29, whole: true }];
@@ -89,6 +348,25 @@ describe("markShares", () => {
     ];
     expect(wordCount(text)).toBe(8);
     expect(markShares(text, question, spans)).toEqual([{ from: 0.4, to: 0.75, whole: true }]);
+  });
+
+  it("reaches the end of the last word by the width of its letters when the ink did not show every space", () => {
+    // Advance widths of Times, in thousandths of an em; a letter with diacritics is as wide as without.
+    const WIDTHS: Record<string, number> = { " ": 250, ",": 250, ".": 250, i: 278, t: 278, r: 333 };
+    for (const narrow of "aceo") WIDTHS[narrow] = 444;
+    const times = (value: string) =>
+      Array.from(value.normalize("NFD").replace(/\p{M}/gu, "")).reduce(
+        (width, letter) => width + (WIDTHS[letter.toLowerCase()] ?? 500),
+        0,
+      );
+    const broken = "nguyên tắc, hai bên ký hợp đồng.";
+    const phrase = [{ start: 0, end: "nguyên tắc".length, whole: true }];
+    const [share] = markShares(broken, phrase, undefined, times);
+    const end = times("nguyên tắc") / times(broken);
+    expect(share).toEqual({ from: 0, to: end, whole: true });
+    // By the count of characters the mark would stop before half of the last "c".
+    const letter = times("c") / times(broken);
+    expect(markShares(broken, phrase, undefined)[0]!.to).toBeLessThan(end - letter / 2);
   });
 
   it("falls back to the share of the text's characters when the ink did not show every space", () => {
@@ -237,34 +515,21 @@ describe("narrowRegion", () => {
     [0.01, 0.32],
   ];
 
-  it("makes the marked line's stroke the focus and lays the question over it, following the stroke", () => {
+  it("keeps the marked line's stroke alone and lays the question over it, following the stroke", () => {
     const part = slab(near, 0.2, 0.5);
-    expect(narrowRegion([band], [{ quad: near, slabs: [{ slab: part, whole: true }] }], 4)).toEqual(
-      {
-        lines: [band],
-        tones: ["focus"],
-        marks: [{ slab: part, band, whole: true }],
-      },
-    );
+    expect(
+      narrowRegion([band, far], [{ quad: near, slabs: [{ slab: part, whole: true }] }], 4),
+    ).toEqual({ lines: [band], marks: [{ slab: part, band, whole: true }] });
   });
 
   it("draws a marked line no stroke matched as its quadrilateral, with its slab over it", () => {
     const part = slab(far, 0, 0.5);
     expect(narrowRegion([band], [{ quad: far, slabs: [{ slab: part, whole: false }] }], 4)).toEqual(
-      {
-        lines: [band, far],
-        tones: ["faint", "focus"],
-        marks: [{ slab: part, whole: false }],
-      },
+      { lines: [far], marks: [{ slab: part, whole: false }] },
     );
     expect(
       narrowRegion(undefined, [{ quad: far, slabs: [{ slab: part, whole: true }] }], 4),
-    ).toEqual({ lines: [far], tones: ["focus"], marks: [{ slab: part, whole: true }] });
-  });
-
-  it("makes a region holding none of the question faint", () => {
-    expect(narrowRegion(undefined, [], 4)).toEqual({ tone: "faint" });
-    expect(narrowRegion([band], [], 4)).toEqual({ lines: [band], tones: ["faint"] });
+    ).toEqual({ lines: [far], marks: [{ slab: part, whole: true }] });
   });
 });
 

@@ -59,7 +59,7 @@ it("marks the cited region as a share of the picture, in a layer that takes the 
 
   const region = screen.getByRole("img", { name: "Vùng được trích dẫn trên ảnh" });
   expect(region).toHaveStyle({ left: "10%", top: "15%", width: "40%", height: "30%" });
-  expect(onMarked).toHaveBeenCalledExactlyOnceWith(true);
+  expect(onMarked).toHaveBeenCalledExactlyOnceWith("exact");
   const picture = screen.getByRole("img", { name: "hoa-don.png" });
   expect(region.parentElement?.style.transform).toBe(picture.style.transform);
 
@@ -77,7 +77,7 @@ it("draws nothing on a picture that is not the size the region was measured in, 
   load(2000, 1000);
 
   expect(screen.queryByRole("img", { name: "Vùng được trích dẫn trên ảnh" })).toBeNull();
-  expect(onMarked).toHaveBeenCalledExactlyOnceWith(false);
+  expect(onMarked).toHaveBeenCalledExactlyOnceWith("none");
 });
 
 it("draws only framed regions of the picture's one page and reports nothing when there are none", () => {
@@ -119,7 +119,21 @@ it("draws a tilted block in its outline and an upright one as its box", () => {
   expect(upright).toHaveAttribute("data-slot", "image-citation-box");
 });
 
-it("marks the question in its line, the line lighter and the citation's other block faint", () => {
+const lineAt = (text: string, top: number): ScanLine => ({
+  page: 1,
+  text,
+  origin: "TOPLEFT",
+  frame: { width: 1000, height: 2000 },
+  points: [
+    [120, top],
+    [480, top],
+    [480, top + 40],
+    [120, top + 40],
+  ],
+});
+const REGION = { name: "Vùng được trích dẫn trên ảnh" };
+
+it("marks the question in its line alone, and draws nothing of the citation's other block", () => {
   const tilted: PdfHighlight = {
     ...box,
     outline: [
@@ -130,20 +144,8 @@ it("marks the question in its line, the line lighter and the citation's other bl
     ],
   };
   const below: PdfHighlight = { ...box, top: 1000, bottom: 1200 };
-  const line = (text: string, top: number): ScanLine => ({
-    page: 1,
-    text,
-    origin: "TOPLEFT",
-    frame: { width: 1000, height: 2000 },
-    points: [
-      [120, top],
-      [480, top],
-      [480, top + 40],
-      [120, top + 40],
-    ],
-  });
-  const lines = [line("Điều 5. Nghỉ phép năm", 400), line("Điều 6. Nghỉ ốm", 1050)];
-  const { rerender } = render(
+  const lines = [lineAt("Điều 5. Nghỉ phép năm", 400), lineAt("Điều 6. Nghỉ ốm", 1050)];
+  const { container, rerender } = render(
     <ImageView
       blob={blob}
       alt="hoa-don.png"
@@ -158,11 +160,12 @@ it("marks the question in its line, the line lighter and the citation's other bl
 
   // jsdom reads no pixels, so the marked line is drawn as its quadrilateral, cut to the block's outline, and the
   // question over it from the share of the line's characters it takes.
-  const [cited, other] = screen.getAllByRole("img", { name: "Vùng được trích dẫn trên ảnh" });
+  const [cited, other] = [
+    ...container.querySelectorAll<HTMLElement>('[data-slot="image-citation-box"]'),
+  ];
   expect(cited).toHaveAttribute("data-shape", "lines");
-  const bands = cited!.querySelectorAll("polygon[data-band]");
+  const bands = cited!.querySelectorAll("g[data-faint] polygon[data-band]");
   expect(bands).toHaveLength(1);
-  expect(bands[0]).toHaveAttribute("data-tone", "focus");
   expect(bands[0]?.getAttribute("points")).toBe(
     `0.05,${100 / 600} 0.95,${100 / 600} 0.95,${140 / 600} 0.05,${140 / 600}`,
   );
@@ -175,7 +178,9 @@ it("marks the question in its line, the line lighter and the citation's other bl
   expect(Math.min(...xs)).toBeCloseTo(0.05 + (0.9 * 8) / 21, 6);
   expect(Math.max(...xs)).toBeCloseTo(0.95, 6);
   expect(cited!.querySelector('[data-mark="whole"] polyline')).not.toBeNull();
-  expect(other).toHaveAttribute("data-tone", "faint");
+  expect(other).toHaveAttribute("data-variant", "hidden");
+  expect(other).toBeEmptyDOMElement();
+  expect(container.querySelector('[data-variant="bar"]')).toBeNull();
 
   // Without a question nothing is narrowed: the regions are drawn as recorded.
   rerender(
@@ -188,7 +193,92 @@ it("marks the question in its line, the line lighter and the citation's other bl
       lines={lines}
     />,
   );
-  const [whole, plain] = screen.getAllByRole("img", { name: "Vùng được trích dẫn trên ảnh" });
+  const [whole, plain] = screen.getAllByRole("img", REGION);
   expect(whole).toHaveAttribute("data-shape", "outline");
-  expect(plain).not.toHaveAttribute("data-tone");
+  expect(plain?.className).toContain("bg-pdf-highlight");
+});
+
+it("marks a phrase broken over two lines in its own block, and draws nothing of the other blocks", () => {
+  const blocks = [box, { ...box, top: 1000, bottom: 1200 }, { ...box, top: 1300, bottom: 1500 }];
+  const { container } = render(
+    <ImageView
+      blob={blob}
+      alt="hoa-don.png"
+      zoom={100}
+      rotation={0}
+      boxes={blocks}
+      lines={[
+        lineAt("5. Hai bên thống nhất về nguyên tắc.", 400),
+        lineAt("Công ty thông báo.", 500),
+        lineAt("được chấp thuận về", 1050),
+        lineAt("nguyên tắc, hai bên ký hợp đồng.", 1100),
+        lineAt("6. Công ty chịu trách nhiệm", 1350),
+      ]}
+      terms={{ phrase: "về nguyên tắc", words: ["về", "nguyên", "tắc"] }}
+    />,
+  );
+  load(1000, 2000);
+
+  const regions = [...container.querySelectorAll('[data-slot="image-citation-box"]')];
+  expect(regions.map((region) => region.querySelectorAll("polygon[data-band]").length)).toEqual([
+    1, 2, 0,
+  ]);
+  expect(regions.map((region) => region.querySelectorAll('[data-mark="whole"]').length)).toEqual([
+    1, 2, 0,
+  ]);
+  expect(regions[2]).toHaveAttribute("data-variant", "hidden");
+  expect(regions[2]).toBeEmptyDOMElement();
+});
+
+it.each([
+  ["no line holds any of its words", "partial", [lineAt("Điều 6. Nghỉ ốm", 400)], "unmatched"],
+  ["the OCR located no line", "exact", [], "unmatched"],
+  ["it was found by its meaning", "none", [lineAt("Điều 5. Nghỉ phép năm", 400)], "outlined"],
+  ["it was found by its title", "title", [], "outlined"],
+] as const)("only outlines the citation when %s", (_, kind, lines, found) => {
+  const onMarked = vi.fn();
+  const { container } = render(
+    <ImageView
+      blob={blob}
+      alt="hoa-don.png"
+      zoom={100}
+      rotation={0}
+      boxes={[box, { ...box, top: 1000, bottom: 1200 }]}
+      lines={lines}
+      terms={{ phrase: "phép năm", words: ["phép", "năm"] }}
+      kind={kind}
+      onMarked={onMarked}
+    />,
+  );
+  load(1000, 2000);
+
+  for (const region of screen.getAllByRole("img", REGION))
+    expect(region).toHaveAttribute("data-variant", "outline");
+  expect(container.innerHTML).not.toMatch(/(bg|fill)-pdf-highlight[" ]/);
+  expect(onMarked).toHaveBeenCalledExactlyOnceWith(found);
+});
+
+it("says nothing of a citation while its lines are still being read, and draws nothing yet", () => {
+  const onMarked = vi.fn();
+  const { container } = render(
+    <ImageView
+      blob={blob}
+      alt="hoa-don.png"
+      zoom={100}
+      rotation={0}
+      boxes={[box]}
+      linesPending
+      terms={{ phrase: "phép năm", words: ["phép", "năm"] }}
+      kind="exact"
+      onMarked={onMarked}
+    />,
+  );
+  load(1000, 2000);
+
+  expect(container.querySelector('[data-slot="image-citation-box"]')).toHaveAttribute(
+    "data-variant",
+    "hidden",
+  );
+  expect(screen.queryByRole("img", REGION)).toBeNull();
+  expect(onMarked).not.toHaveBeenCalled();
 });

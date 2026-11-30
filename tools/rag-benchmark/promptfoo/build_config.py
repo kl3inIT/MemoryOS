@@ -24,8 +24,11 @@ judge. It leaves the baseline checks and their pass rate untouched.
 
 `--mode retrieval` scores the search alone (P9b): each question with a gold answer for `exec`, searched
 once as `exec` through `retrieval_provider.py`, on extraction coverage, recall@10 and @50, nDCG@10,
-MRR@10, passage recall@10 and how often the tempting document ranks first. `--label` names the column
-(hybrid, keyword, vector), since which search runs is the API build's.
+MRR@10, passage recall@10 and how often the tempting document ranks first. The questions `exec` must
+decline because the corpus does not hold the answer (absent, general knowledge, sensitive) are searched
+too, scored only on how many documents come back and whether none does (#975: a score floor decides
+both). `--label` names the column (hybrid, keyword, vector, a floor), since which search runs is the API
+build's.
 """
 
 from __future__ import annotations
@@ -263,22 +266,27 @@ RETRIEVAL_METRICS = [
     "mrr_at_10",
     "passage_recall_at_10",
 ]
+# How much a search returns, for every question: what a semantic score floor changes when nothing matches.
+BREADTH_METRICS = ["documents_returned", "no_result"]
 
 
 def retrieval_tests(only: set[str] | None) -> list[dict]:
-    """One test per question that `exec` must answer or follow, with its gold documents and quotes."""
+    """One test per question that `exec` must answer or follow, with its gold documents and quotes, and
+    one per question `exec` must decline because the corpus does not answer it, with none."""
     tests = []
     for line in QUESTIONS.read_text(encoding="utf-8").splitlines():
         question = json.loads(line)
         expectation = question["expectations"]["exec"]
         if only and question["id"] not in only:
             continue
-        if expectation["expect"] not in ("answer", "follow_gold") or not question["evidence"]:
+        answerable = expectation["expect"] in ("answer", "follow_gold") and question["evidence"]
+        if not answerable and expectation["expect"] != "abstain":
             continue
-        tempting = question.get("tempting_wrong_document")
+        tempting = question.get("tempting_wrong_document") if answerable else None
+        ranking = RETRIEVAL_METRICS if answerable else []
         checks = [
             {"type": "python", "value": f"file://assertions.py:{m}", "metric": m}
-            for m in RETRIEVAL_METRICS + (["tempting_first"] if tempting else [])
+            for m in ranking + (["tempting_first"] if tempting else []) + BREADTH_METRICS
         ]
         tests.append(
             {
@@ -287,11 +295,12 @@ def retrieval_tests(only: set[str] | None) -> list[dict]:
                     "id": question["id"],
                     "question": question["question"],
                     "role": "exec",
-                    "gold": json.dumps(gold_documents(question, expectation)),
+                    "gold": json.dumps(gold_documents(question, expectation) if answerable else []),
                     "quotes": json.dumps(
                         [
                             {"document": e["document"], "quote": e["quote"]}
                             for e in question["evidence"]
+                            if answerable
                         ],
                         ensure_ascii=False,
                     ),

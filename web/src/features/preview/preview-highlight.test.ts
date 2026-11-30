@@ -62,6 +62,169 @@ describe("locatePassage", () => {
     });
   });
 
+  it("finds a table row the chunker wrote as labelled cells by its cells' values", () => {
+    // An income statement as a Word table renders it: the header once, then each row's values.
+    const raw =
+      "CHỈ TIÊU Mã số Thuyết minh Năm nay Năm trước\n" +
+      "7. Chi phí tài chính 22 VI.7 1.020.000 980.000\n" +
+      "8. Chi phí bán hàng 25 VI.8 1.234.567 1.111.111\n" +
+      "9. Chi phí quản lý doanh nghiệp 26 VI.9 2.000.000 1.800.000";
+    const passage = [
+      "CHỈ TIÊU: 8. Chi phí bán hàng",
+      "Mã số: 25",
+      "Thuyết minh: VI.8",
+      "Năm nay: 1.234.567",
+      "Năm trước: 1.111.111",
+    ].join("\n");
+    expect(highlighted(raw, passage)).toEqual({
+      confidence: "exact",
+      text: "8. Chi phí bán hàng 25 VI.8 1.234.567 1.111.111",
+    });
+    // A row header line repeats a cell, and a column without a header cell reads `Column N`; neither is rendered.
+    const unlabelled = [
+      "Row: 8. Chi phí bán hàng",
+      "Column 1: 8. Chi phí bán hàng",
+      "Column 2: 25",
+      "Column 3: VI.8",
+      "",
+      "Row: 9. Chi phí quản lý doanh nghiệp",
+      "Column 1: 9. Chi phí quản lý doanh nghiệp",
+      "Column 2: 26",
+    ].join("\n");
+    expect(
+      highlighted(
+        "8. Chi phí bán hàng 25 VI.8\n9. Chi phí quản lý doanh nghiệp 26 VI.9",
+        unlabelled,
+      ),
+    ).toEqual({
+      confidence: "exact",
+      text: "8. Chi phí bán hàng 25 VI.8\n9. Chi phí quản lý doanh nghiệp 26",
+    });
+  });
+
+  it("finds a table's rows merged with the prose around them", () => {
+    // Adjacent passages merged, abridged from the committed Word fixture.
+    const raw =
+      "Chuyến công tác dưới nửa ngày được phụ cấp một nửa mức lưu trú.\n" +
+      "Khoản chi Mức tối đa Chứng từ\n" +
+      "Vé máy bay Hạng phổ thông Thẻ lên máy bay\n" +
+      "Đi lại nội thành 300.000 đồng/ngày Hóa đơn taxi\n" +
+      "3. Thanh toán\nHồ sơ thanh toán nộp cho phòng Kế toán.";
+    expect(
+      highlighted(
+        raw,
+        "Khoản chi: Đi lại nội thành\nMức tối đa: 300.000 đồng/ngày\nChứng từ: Hóa đơn taxi\n3. Thanh toán",
+      ),
+    ).toEqual({
+      confidence: "exact",
+      text: "Đi lại nội thành 300.000 đồng/ngày Hóa đơn taxi\n3. Thanh toán",
+    });
+    // The header row stands between the prose and the first row, so the ends are what is found.
+    const found = highlighted(
+      raw,
+      "Chuyến công tác dưới nửa ngày được phụ cấp một nửa mức lưu trú.\n" +
+        "Khoản chi: Vé máy bay\nMức tối đa: Hạng phổ thông\nChứng từ: Thẻ lên máy bay\n" +
+        "Khoản chi: Đi lại nội thành\nMức tối đa: 300.000 đồng/ngày\nChứng từ: Hóa đơn taxi",
+    );
+    expect(found.confidence).toBe("approximate");
+    expect(found.text?.startsWith("Chuyến công tác")).toBe(true);
+    expect(found.text?.endsWith("Hóa đơn taxi")).toBe(true);
+  });
+
+  // A Word table without a header row, as a staging report gave its passage: the chunker labels each row's cells with
+  // the first row's, and the passage opens with the heading the table stands under.
+  const board = {
+    raw: "BAN KIỂM SOÁT\n- Bà Bùi Thị Như Quỳnh\nTrưởng ban\n- Ông Ngô Hòa\nThành viên\nBAN TỔNG GIÁM ĐỐC",
+    passage: "BAN KIỂM SOÁT\n\n- Bà Bùi Thị Như Quỳnh: - Ông Ngô Hòa\nTrưởng ban: Thành viên",
+    text: "BAN KIỂM SOÁT\n- Bà Bùi Thị Như Quỳnh\nTrưởng ban\n- Ông Ngô Hòa\nThành viên",
+  };
+
+  it("finds a table without a header row by its first row, then the row's values", () => {
+    expect(highlighted(board.raw, board.passage)).toEqual({
+      confidence: "exact",
+      text: board.text,
+    });
+  });
+
+  it("finds several rows and three columns of a table without a header row", () => {
+    const rows = [
+      "- Bà Bùi Thị Như Quỳnh Trưởng ban Bổ nhiệm ngày 01/04/2023",
+      "- Ông Ngô Hòa Thành viên Bổ nhiệm ngày 01/04/2023",
+      "- Bà Trần Thu Hà Thành viên Miễn nhiệm ngày 30/06/2025",
+    ];
+    const raw = `BAN KIỂM SOÁT\n${rows.join("\n")}\nBAN TỔNG GIÁM ĐỐC`;
+    const cells = (name: string, post: string, date: string) =>
+      [
+        `- Bà Bùi Thị Như Quỳnh: ${name}`,
+        `Trưởng ban: ${post}`,
+        `Bổ nhiệm ngày 01/04/2023: ${date}`,
+      ].join("\n");
+    const second = cells("- Ông Ngô Hòa", "Thành viên", "Bổ nhiệm ngày 01/04/2023");
+    const third = cells("- Bà Trần Thu Hà", "Thành viên", "Miễn nhiệm ngày 30/06/2025");
+    expect(highlighted(raw, `BAN KIỂM SOÁT\n\n${second}\n${third}`)).toEqual({
+      confidence: "exact",
+      text: `BAN KIỂM SOÁT\n${rows.join("\n")}`,
+    });
+    // A later row alone is found by its values, as before.
+    expect(highlighted(raw, third)).toEqual({ confidence: "exact", text: rows[2] });
+  });
+
+  it("tells two tables that read the same by the heading they stand under, and places neither without it", () => {
+    const table = board.raw.slice("BAN KIỂM SOÁT\n".length, -"BAN TỔNG GIÁM ĐỐC".length);
+    const raw = `NHIỆM KỲ 2020\n${table}NHIỆM KỲ 2025\n${table}KẾT THÚC`;
+    const cells = "- Bà Bùi Thị Như Quỳnh: - Ông Ngô Hòa\nTrưởng ban: Thành viên";
+    expect(highlighted(raw, cells)).toEqual({ confidence: "none" });
+    const found = locatePassage(normalizeForMatch(raw), cells, "NHIỆM KỲ 2025");
+    expect(found.confidence).toBe("approximate");
+    expect(found.confidence !== "none" && found.start).toBeGreaterThan(raw.indexOf("2025"));
+    // Under the heading it opens with, the table is one.
+    expect(highlighted(raw, `NHIỆM KỲ 2025\n\n${cells}`)).toEqual({
+      confidence: "exact",
+      text: `NHIỆM KỲ 2025\n${table}`.trim(),
+    });
+  });
+
+  it("does not read the column without a header as a word of the table's first row", () => {
+    expect(
+      highlighted(
+        "BAN KIỂM SOÁT\n- Bà Bùi Thị Như Quỳnh\n- Ông Ngô Hòa Thành viên",
+        "BAN KIỂM SOÁT\n\n- Bà Bùi Thị Như Quỳnh: - Ông Ngô Hòa\nColumn 2: Thành viên",
+      ),
+    ).toEqual({
+      confidence: "exact",
+      text: "BAN KIỂM SOÁT\n- Bà Bùi Thị Như Quỳnh\n- Ông Ngô Hòa Thành viên",
+    });
+  });
+
+  it("keeps prose with a colon as prose beside a table without a header row", () => {
+    const raw = `Địa điểm: Hà Nội\n${board.raw}`;
+    expect(highlighted(raw, `Địa điểm: Hà Nội\n${board.passage}`)).toEqual({
+      confidence: "exact",
+      text: `Địa điểm: Hà Nội\n${board.text}`,
+    });
+    expect(highlighted("Họp tại: phòng số 2\nKết luận: thông qua", "Họp tại: phòng số 3")).toEqual({
+      confidence: "none",
+    });
+  });
+
+  it("keeps a labelled line the document holds, which is prose and not a cell", () => {
+    const raw = "Địa điểm: Hà Nội\nVé máy bay Hạng phổ thông Thẻ lên máy bay";
+    expect(
+      highlighted(
+        raw,
+        "Địa điểm: Hà Nội\nKhoản chi: Vé máy bay\nMức tối đa: Hạng phổ thông\nChứng từ: Thẻ lên máy bay",
+      ),
+    ).toEqual({ confidence: "exact", text: raw });
+  });
+
+  it("does not read a passage as table cells when no line is labelled or its values are too short", () => {
+    const raw = "Mã số 25 VI.8 Doanh thu thuần 1.234.567";
+    expect(highlighted(raw, "Mã số: 25")).toEqual({ confidence: "none" });
+    expect(highlighted(raw, "Mã số: 25\nDoanh thu thuần 1.234.567 tăng")).toEqual({
+      confidence: "none",
+    });
+  });
+
   it("anchors on the ends when the rendered text carries words the extraction dropped", () => {
     const raw =
       "Doanh thu hợp nhất quý 3 năm 2026 của công ty mẹ và các công ty con đạt 412 tỷ đồng, " +
@@ -176,6 +339,23 @@ function marked(
     (mark) => `${mark.whole ? "*" : ""}${raw.slice(mark.start, mark.end)}`,
   );
 }
+
+describe("markQuery on numbers", () => {
+  const found = (text: string, phrase: string) =>
+    markQuery(normalizeForMatch(text), { phrase, words: [phrase] }).map(({ start, end }) =>
+      text.slice(start, end),
+    );
+
+  it("finds a number only where it is not part of a longer one", () => {
+    expect(found("Mức trần 1.234.567 đồng", "1.234.567")).toEqual(["1.234.567"]);
+    expect(found("Mức trần 1.234.567 đồng", "1.234")).toEqual([]);
+    expect(found("Mức trần 1.234.567 đồng", "234.567")).toEqual([]);
+    expect(found("Mức trần 11.234.567 đồng", "1.234.567")).toEqual([]);
+    // A year in a date, a decimal and the end of a sentence are not groups of a longer number.
+    expect(found("Ngày 31.12.2026, tăng 12,5 và 2026.", "2026")).toEqual(["2026", "2026"]);
+    expect(found("Theo mục VI.6.1 của phụ lục", "VI.6")).toEqual(["VI.6"]);
+  });
+});
 
 describe("markQuery", () => {
   it("marks only the whole question where it occurs, whatever its capitals", () => {

@@ -1,9 +1,11 @@
 import type { PdfHighlight, PlacedOutline } from "./pdf-pages";
+import { alignWords, tokens, words, type Word } from "./scan-line-align";
 import { markQuery, normalizeForMatch, type QueryTerms } from "./preview-highlight";
 
 /**
- * One text line the OCR located in a cited block of a scan: its page, its text and its quadrilateral, corner by
- * corner, in the space and origin of the block's own box.
+ * One text line the OCR located in a cited block of a scan: its page, its text as the OCR read it (or with the
+ * passage's diacritics, see `readAccents`) and its quadrilateral, corner by corner, in the space and origin of the
+ * block's own box.
  */
 export type ScanLine = {
   page: number;
@@ -16,7 +18,7 @@ export type ScanLine = {
 /** Points a stroke's outline is sampled at to tell whose line it is. */
 const SAMPLES = 64;
 
-/** How a stroke or a region is drawn once the question's lines are known: the line holding the question, or not. */
+/** Whose line a stroke is, once the question's lines are known: one holding the question, or another. */
 export type LineTone = "focus" | "faint";
 
 /**
@@ -43,26 +45,68 @@ export type MarkedLine = {
 
 /** A cited region narrowed to the question. */
 export type NarrowedRegion = {
-  /** Shapes to draw, as fractions of the placed region, each with its tone; none draws the region whole. */
-  lines?: PlacedOutline[];
-  tones?: LineTone[];
-  /** The question itself, drawn at full strength over its line. */
-  marks?: QuestionMark[];
-  /** The tone of the whole region when it holds no stroke or line to draw. */
-  tone?: LineTone;
+  /** The lines that hold the question, as fractions of the placed region: the only ones drawn. */
+  lines: PlacedOutline[];
+  /** The question itself, drawn over its line. */
+  marks: QuestionMark[];
 };
 
 /**
- * Where the question lies in each line, by line index: offsets into the line's text, under its phrase wherever it
- * occurs, or under its words when the phrase occurs nowhere, with the passage marker's own comparison. The lines
- * are read as one text in their order, so a phrase broken across two lines marks its part in each.
+ * Where the question lies in each line, by line index: offsets into the line's text. It is looked for in the passage's
+ * own text (`passage`), which the result's label was judged on, under its phrase wherever it occurs or under its words
+ * when the phrase occurs nowhere, and marked on the words of the lines that are certainly the passage's
+ * (`alignWords`), however the OCR read them: "nguyên tác" where the passage reads "nguyên tắc", and not "chủ" where it
+ * reads "chu". A word that is not certainly one of the passage's is compared as the OCR read it, diacritics included,
+ * with the passage marker's own comparison. The lines are read as one text in their order, so a phrase broken across
+ * two lines marks its part in each.
  */
 export function lineMarks(
   lines: readonly ScanLine[],
   terms: QueryTerms | undefined,
+  passage = "",
 ): ReadonlyMap<number, QuestionSpan[]> {
   const marked = new Map<number, QuestionSpan[]>();
   if (!lines.length || !terms?.phrase.trim()) return marked;
+  const heard = lines.flatMap((line, index) =>
+    tokens(line.text).map((word) => ({ ...word, line: index })),
+  );
+  const read = tokens(passage);
+  const aligned = alignWords(heard, read);
+  const placed = read.length
+    ? markQuery(normalizeForMatch(passage), terms).flatMap(({ start, end, whole }) => {
+        // The words of one line the mark takes run from its first to its last, over any the OCR added between.
+        const held = new Map<number, QuestionSpan & { line: number }>();
+        for (const [at, word] of heard.entries()) {
+          const place = aligned[at];
+          if (place === undefined || read[place]!.start >= end || read[place]!.end <= start)
+            continue;
+          const from = held.get(word.line)?.start ?? word.start;
+          held.set(word.line, { line: word.line, start: from, end: word.end, whole });
+        }
+        return [...held.values()];
+      })
+    : [];
+  // The passage says what its words are; the others, and all of them without a passage, are the OCR's own reading.
+  const known = heard.filter((_, at) => aligned[at] !== undefined);
+  const own = readMarks(lines, terms).filter(
+    (mark) =>
+      (!placed.length || mark.whole === placed[0]!.whole) &&
+      ![...known, ...placed].some(
+        (word) => word.line === mark.line && word.start < mark.end && word.end > mark.start,
+      ),
+  );
+  const all = [...placed, ...own].sort(
+    (one, other) => one.line - other.line || one.start - other.start,
+  );
+  for (const { line, ...span } of all) marked.set(line, [...(marked.get(line) ?? []), span]);
+  return marked;
+}
+
+/** Where the question lies in the lines as the OCR read them. */
+function readMarks(
+  lines: readonly ScanLine[],
+  terms: QueryTerms,
+): (QuestionSpan & { line: number })[] {
   const starts: number[] = [];
   let joined = "";
   for (const line of lines) {
@@ -70,17 +114,22 @@ export function lineMarks(
     starts.push(joined.length);
     joined += line.text;
   }
-  for (const { start, end, whole } of markQuery(normalizeForMatch(joined), terms)) {
-    for (let index = 0; index < lines.length; index += 1) {
+  return markQuery(normalizeForMatch(joined), terms).flatMap(({ start, end, whole }) =>
+    lines.flatMap((line, index) => {
       const from = starts[index]!;
-      const to = from + lines[index]!.text.length;
-      if (start >= to || end <= from) continue;
-      const ranges = marked.get(index) ?? [];
-      ranges.push({ start: Math.max(start, from) - from, end: Math.min(end, to) - from, whole });
-      marked.set(index, ranges);
-    }
-  }
-  return marked;
+      const to = from + line.text.length;
+      return start >= to || end <= from
+        ? []
+        : [
+            {
+              line: index,
+              start: Math.max(start, from) - from,
+              end: Math.min(end, to) - from,
+              whole,
+            },
+          ];
+    }),
+  );
 }
 
 /**
@@ -100,13 +149,59 @@ export function passageRows(lines: readonly ScanLine[], passage: string): readon
   return kept.length ? kept : lines;
 }
 
-/** A text's words, case folded, combining marks composed then removed, `đ` read as `d`. */
+/**
+ * The lines with the diacritics the OCR dropped in them ("Phai tra nguoi ban" for "Phải trả người bán"), read from the
+ * passage, whose text is what the result's label was judged on. A line that carries any diacritic keeps the OCR's
+ * reading, so a question is compared with it as it stands. In a line that carries none, a word takes the reading the
+ * passage gives it where the words beside it are the passage's too, and the place whose neighbours agree most tells
+ * two readings apart ("người bán" from "Ban Giám đốc"). A word the passage reads without diacritics, or in two ways
+ * its neighbours do not tell apart, or not at all, stays as it is: a number, a code, an English line.
+ */
+export function readAccents(lines: readonly ScanLine[], passage: string): readonly ScanLine[] {
+  const read = words(passage);
+  if (!read.length) return lines;
+  const places = new Map<string, number[]>();
+  for (const [index, { folded }] of read.entries())
+    places.set(folded, [...(places.get(folded) ?? []), index]);
+  return lines.map((line) => {
+    const heard = words(line.text);
+    if (heard.some(({ text, folded }) => text !== folded)) return line;
+    let text = "";
+    let copied = 0;
+    for (const [index, word] of heard.entries()) {
+      const reading = readingOf(heard, index, read, places.get(word.folded) ?? []);
+      if (reading === undefined) continue;
+      text += line.text.slice(copied, word.start) + reading;
+      copied = word.end;
+    }
+    return copied ? { ...line, text: text + line.text.slice(copied) } : line;
+  });
+}
+
+/** How the passage reads a word of a line, when it reads it in one way alone where its neighbours agree most. */
+function readingOf(
+  heard: readonly Word[],
+  index: number,
+  read: readonly Word[],
+  places: readonly number[],
+): string | undefined {
+  const beside = (place: number) =>
+    [-1, 1].filter(
+      (step) => heard[index + step] && heard[index + step]!.folded === read[place + step]?.folded,
+    ).length;
+  const most = Math.max(0, ...places.map(beside));
+  // A word of a longer line whose neighbours are nowhere beside it in the passage was not read from there.
+  if (!most && heard.length > 1) return undefined;
+  const readings = new Set(
+    places.filter((place) => beside(place) === most).map((place) => read[place]!.text),
+  );
+  const [reading] = readings;
+  return readings.size === 1 && reading !== heard[index]!.folded ? reading : undefined;
+}
+
+/** A text's words without their diacritics. */
 function foldedWords(text: string): string[] {
-  const folded = normalizeForMatch(text)
-    .text.normalize("NFD")
-    .replace(/\p{M}/gu, "")
-    .replace(/đ/g, "d");
-  return folded.match(/[\p{L}\p{N}]+/gu) ?? [];
+  return words(normalizeForMatch(text).text).map(({ folded }) => folded);
 }
 
 /** The number of words of a line's text, as its spaces separate them. */
@@ -117,12 +212,14 @@ export function wordCount(text: string) {
 /**
  * Where the question lies along a line, as shares of its quadrilateral from its left side: each occurrence from the
  * start of its first word to the end of its last. Read from the line's word spans (`wordSpans`) when they were
- * read and there are as many as the text has words; in proportion to the text's characters otherwise.
+ * read and there are as many as the text has words; in proportion to the width of its letters otherwise (`measure`,
+ * their number when it cannot be measured), or a word of wide letters would lose the last of them.
  */
 export function markShares(
   text: string,
   ranges: readonly QuestionSpan[],
   spans: readonly (readonly [number, number])[] | undefined,
+  measure: (text: string) => number = (value) => value.length,
 ): { from: number; to: number; whole: boolean }[] {
   const words = [...text.matchAll(/\S+/g)].map(
     (word) => [word.index, word.index + word[0].length] as const,
@@ -130,7 +227,18 @@ export function markShares(
   const read = spans && spans.length === words.length;
   return ranges.flatMap(({ start, end, whole }) => {
     if (!text.length || end <= start) return [];
-    if (!read) return [{ from: start / text.length, to: end / text.length, whole }];
+    if (!read) {
+      const width = measure(text);
+      return width > 0
+        ? [
+            {
+              from: measure(text.slice(0, start)) / width,
+              to: measure(text.slice(0, end)) / width,
+              whole,
+            },
+          ]
+        : [];
+    }
     const first = words.findIndex(([, wordEnd]) => wordEnd > start);
     const last = words.findLastIndex(([wordStart]) => wordStart < end);
     if (first < 0 || last < first) return [];
@@ -170,6 +278,7 @@ export function markedLinesOf(
   marks: ReadonlyMap<number, readonly QuestionSpan[]>,
   spans: ReadonlyMap<number, readonly (readonly [number, number])[] | undefined> | undefined,
   place: (outlined: PdfHighlight) => PlacedOutline | undefined,
+  measure?: (text: string) => number,
 ): MarkedLine[] {
   return linesInBox(box, lines).flatMap((index) => {
     const ranges = marks.get(index);
@@ -179,10 +288,9 @@ export function markedLinesOf(
     return [
       {
         quad,
-        slabs: markShares(line.text, ranges, spans?.get(index)).map(({ from, to, whole }) => ({
-          slab: slab(quad, from, to),
-          whole,
-        })),
+        slabs: markShares(line.text, ranges, spans?.get(index), measure).map(
+          ({ from, to, whole }) => ({ slab: slab(quad, from, to), whole }),
+        ),
       },
     ];
   });
@@ -239,41 +347,30 @@ export function bandTones(
 }
 
 /**
- * One region of a citation whose question was found in its lines. The stroke of a line holding the question is its
- * focus, light, and the question itself is drawn at full strength over it, following the stroke inside the slab of
- * the line it takes; the region's other strokes are faint. A marked line no stroke was matched to, or a region whose
- * pixels were not read, draws the line's quadrilateral as the focus and the slab as the mark, so the question is
- * never left unmarked. A region holding none of the question is faint.
+ * One region of a citation whose question was found in its lines: only the lines holding it are drawn, light, and the
+ * question itself over them, following the stroke inside the slab of the line it takes. A marked line no stroke was
+ * matched to, or a region whose pixels were not read, draws the line's quadrilateral and the slab as the mark, so the
+ * question is never left unmarked. The region's other lines are not drawn, as no text original draws them.
  */
 export function narrowRegion(
   bands: readonly PlacedOutline[] | undefined,
   marked: readonly MarkedLine[],
   aspect: number,
 ): NarrowedRegion {
-  if (!marked.length)
-    return bands?.length
-      ? { lines: [...bands], tones: bands.map((): LineTone => "faint") }
-      : { tone: "faint" };
-  const lines = [...(bands ?? [])];
-  const tones = bandTones(
-    lines,
-    marked.map(({ quad }) => quad),
-    aspect,
-  );
+  const lines: PlacedOutline[] = [];
   const marks: QuestionMark[] = [];
+  const focus = (quads: readonly PlacedOutline[]) => {
+    const tones = bandTones(bands ?? [], quads, aspect);
+    return (bands ?? []).filter((_, index) => tones[index] === "focus");
+  };
+  lines.push(...focus(marked.map(({ quad }) => quad)));
   for (const { quad, slabs } of marked) {
-    const band = lines.find(
-      (candidate, index) =>
-        index < (bands?.length ?? 0) && bandTones([candidate], [quad], aspect)[0] === "focus",
-    );
-    if (!band) {
-      lines.push(quad);
-      tones.push("focus");
-    }
+    const [band] = focus([quad]);
+    if (!band) lines.push(quad);
     for (const { slab: part, whole } of slabs)
       marks.push(band ? { slab: part, band, whole } : { slab: part, whole });
   }
-  return { lines, tones, marks };
+  return { lines, marks };
 }
 
 /** Points spread evenly along a closed outline, by length, starting at its first corner. */

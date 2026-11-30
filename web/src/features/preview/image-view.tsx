@@ -1,22 +1,34 @@
 import { Crop, RotateCcw, RotateCw, ZoomIn, ZoomOut } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { IconButton } from "@/components/ui/icon-button";
 import { useAppTranslation } from "@/i18n/use-app-translation";
 import { cn } from "@/lib/utils";
+import type { CitationConfidence } from "./citation-highlight";
 import { CitationRegion } from "./citation-region";
 import { placedInkLines, placedWordSpans } from "./ink-outline";
+import { measurePrinted } from "./measure-text";
 import { frameBoxRect, type PdfHighlight, type PlacedOutline } from "./pdf-pages";
-import type { QueryTerms } from "./preview-highlight";
+import { wordsExpected, type MatchKind, type QueryTerms } from "./preview-highlight";
 import {
   lineMarks,
+  linesInBox,
   markedLinesOf,
   narrowRegion,
   wordCount,
+  type NarrowedRegion,
   type ScanLine,
 } from "./scan-line-marks";
 import { useObjectUrl } from "./use-object-url";
 
 type Layout = { left: number; top: number; width: number; height: number };
+
+/** A cited region as it is drawn on the picture. */
+type DrawnRegion = {
+  key: string;
+  outline?: PlacedOutline;
+  style: CSSProperties;
+  variant: "fill" | "hidden" | "outline";
+} & Partial<NarrowedRegion>;
 
 const NO_BOXES: readonly PdfHighlight[] = [];
 const NO_LINES: readonly ScanLine[] = [];
@@ -34,8 +46,9 @@ const regionKey = (rect: { left: number; top: number; width: number; height: num
  * to another size or orientation is not known to be the one the box was measured in.
  *
  * Given the text lines the OCR located in the cited blocks and the reader's question, the question is marked
- * where it lies in its line, over the citation's lines in the one light mark. Where the question's
- * words lie along the line is read from the picture's ink once it has loaded.
+ * where it lies in its line, and only the lines that hold it take the light mark; where its words lie along the line
+ * is read from the picture's ink once it has loaded. With a question a region is never filled whole: one that holds
+ * none of it is not drawn, or only outlined when none of the citation's regions holds any.
  */
 export function ImageView({
   blob,
@@ -45,7 +58,10 @@ export function ImageView({
   onZoom,
   boxes = NO_BOXES,
   lines = NO_LINES,
+  passage,
+  linesPending = false,
   terms,
+  kind,
   onMarked,
 }: {
   blob: Blob;
@@ -57,10 +73,21 @@ export function ImageView({
   boxes?: readonly PdfHighlight[];
   /** The text lines the OCR located in the cited blocks, in the space of their boxes. */
   lines?: readonly ScanLine[];
+  /** The text of the citation being read, which says what its lines' words are. */
+  passage?: string;
+  /** Those lines are still being read. */
+  linesPending?: boolean;
   /** The reader's question, which narrows a region to the lines that hold it. */
   terms?: QueryTerms;
-  /** Whether the regions were drawn, once the picture has loaded; not called when there are none. */
-  onMarked?: (marked: boolean) => void;
+  /** How the citation being read answers the question; one that holds none of it is not searched for its words. */
+  kind?: MatchKind;
+  /**
+   * What became of the regions, once the picture has loaded and, with a question, the lines are read: `exact` when
+   * they were drawn and words of the question located in them, `unmatched` when none were and `outlined` when the
+   * citation holds none, so they are only outlined, and `none` when the picture is not the one they were measured in.
+   * Not called when there are none.
+   */
+  onMarked?: (found: CitationConfidence) => void;
 }) {
   const ui = useAppTranslation();
   const frame = useRef<HTMLDivElement>(null);
@@ -87,8 +114,27 @@ export function ImageView({
         })
     : [];
   const regions = placed.map(({ rect }) => rect);
-  const questionLines = useMemo(() => lineMarks(lines, terms), [lines, terms]);
-  const marked = natural && cited.length ? regions.length > 0 : undefined;
+  const searching = Boolean(terms?.phrase.trim());
+  // A citation whose label says it holds none of the question is not searched for its words.
+  const sought = searching && wordsExpected(kind) ? terms : undefined;
+  const questionLines = useMemo(() => lineMarks(lines, sought, passage), [lines, sought, passage]);
+  // Words of the question are located in one of the citation's regions: the others are then not drawn.
+  const located = placed.some(({ box }) =>
+    linesInBox(box, lines).some((index) => questionLines.has(index)),
+  );
+  const reading = Boolean(sought) && linesPending;
+  const found: CitationConfidence | undefined =
+    !natural || !cited.length
+      ? undefined
+      : !regions.length
+        ? "none"
+        : !searching || located
+          ? "exact"
+          : !sought
+            ? "outlined"
+            : reading
+              ? undefined
+              : "unmatched";
   // A region with an outline is drawn around the ink of its lines once the picture's pixels have been read.
   const [inked, setInked] = useState<{ src: string; lines: Record<string, PlacedOutline[]> }>();
   const outlined = regions.filter((rect) => rect.outline);
@@ -145,13 +191,10 @@ export function ImageView({
     return () => clearTimeout(timer);
   }, [natural, questionLines, lines]);
   const spans = words && words.src === src && words.lines === lines ? words.spans : undefined;
-  const report = useRef(onMarked);
+  // Told again for every new callback, which a caller makes for each citation it reads.
   useEffect(() => {
-    report.current = onMarked;
-  }, [onMarked]);
-  useEffect(() => {
-    if (marked !== undefined) report.current?.(marked);
-  }, [marked]);
+    if (found) onMarked?.(found);
+  }, [found, onMarked]);
   useEffect(() => {
     const node = frame.current;
     if (!node || !onZoom) return;
@@ -188,6 +231,44 @@ export function ImageView({
     measure();
     return () => observer.disconnect();
   }, [natural]);
+  const drawn = placed.map(({ box, rect }, index) => {
+    const bands = inked && inked.src === src ? inked.lines[regionKey(rect)] : undefined;
+    const marked =
+      questionLines.size && natural
+        ? markedLinesOf(
+            box,
+            lines,
+            questionLines,
+            spans,
+            (outlined) => frameBoxRect(outlined)?.outline,
+            measurePrinted,
+          )
+        : [];
+    const aspect = natural ? (rect.width * natural.width) / (rect.height * natural.height) : 1;
+    const region: DrawnRegion = {
+      key: `${rect.left}:${rect.top}:${index}`,
+      outline: rect.outline,
+      style: {
+        left: `${rect.left * 100}%`,
+        top: `${rect.top * 100}%`,
+        width: `${rect.width * 100}%`,
+        height: `${rect.height * 100}%`,
+      },
+      variant: "fill",
+    };
+    if (!searching) return { ...region, lines: bands };
+    if (marked.length) return { ...region, ...narrowRegion(bands, marked, aspect) };
+    const variant = located || reading ? "hidden" : "outline";
+    return { ...region, variant } satisfies DrawnRegion;
+  });
+  const draw = ({ key, ...region }: DrawnRegion) => (
+    <CitationRegion
+      key={key}
+      slot="image-citation-box"
+      label={ui("Vùng được trích dẫn trên ảnh")}
+      {...region}
+    />
+  );
   return (
     <div
       ref={frame}
@@ -231,49 +312,26 @@ export function ImageView({
           }
         />
       )}
-      {/* One multiplying layer for every region, as on a PDF page: overlapping regions stay one yellow. */}
+      {/*
+        One multiplying layer for every region, as on a PDF page: overlapping regions stay one yellow. The outline of
+        a region that is not filled sits at full strength over it.
+      */}
       {regions.length && layout ? (
-        <div
-          data-slot="image-citation-layer"
-          className="pointer-events-none absolute opacity-55 mix-blend-multiply transition-transform duration-300 ease-in-out"
-          style={{ ...layout, transform }}
-        >
-          {placed.map(({ box, rect }, index) => {
-            const bands = inked && inked.src === src ? inked.lines[regionKey(rect)] : undefined;
-            const narrowed =
-              questionLines.size && natural
-                ? narrowRegion(
-                    bands,
-                    markedLinesOf(
-                      box,
-                      lines,
-                      questionLines,
-                      spans,
-                      (outlined) => frameBoxRect(outlined)?.outline,
-                    ),
-                    (rect.width * natural.width) / (rect.height * natural.height),
-                  )
-                : undefined;
-            return (
-              <CitationRegion
-                key={`${rect.left}:${rect.top}:${index}`}
-                slot="image-citation-box"
-                label={ui("Vùng được trích dẫn trên ảnh")}
-                outline={rect.outline}
-                lines={narrowed ? narrowed.lines : bands}
-                tones={narrowed?.tones}
-                marks={narrowed?.marks}
-                tone={narrowed?.tone}
-                style={{
-                  left: `${rect.left * 100}%`,
-                  top: `${rect.top * 100}%`,
-                  width: `${rect.width * 100}%`,
-                  height: `${rect.height * 100}%`,
-                }}
-              />
-            );
-          })}
-        </div>
+        <>
+          <div
+            data-slot="image-citation-layer"
+            className="pointer-events-none absolute opacity-55 mix-blend-multiply transition-transform duration-300 ease-in-out"
+            style={{ ...layout, transform }}
+          >
+            {drawn.map((region) => (region.variant === "fill" ? draw(region) : null))}
+          </div>
+          <div
+            className="pointer-events-none absolute mix-blend-multiply transition-transform duration-300 ease-in-out"
+            style={{ ...layout, transform }}
+          >
+            {drawn.map((region) => (region.variant !== "fill" ? draw(region) : null))}
+          </div>
+        </>
       ) : null}
     </div>
   );

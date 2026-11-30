@@ -1,5 +1,5 @@
 import { Download, Maximize2, Minimize2, X } from "lucide-react";
-import { useCallback, useEffect, useState, type RefObject } from "react";
+import { useCallback, useEffect, useMemo, useState, type RefObject } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -12,7 +12,7 @@ import { IconButton } from "@/components/ui/icon-button";
 import type { CitationConfidence } from "@/features/preview/file-preview";
 import { LazyOriginalView } from "@/features/preview/lazy-original-view";
 import type { MatchKind, QueryTerms } from "@/features/preview/preview-highlight";
-import { previewKind, previewSize } from "@/features/preview/preview-kind";
+import { downloadOnly, previewKind, previewSize } from "@/features/preview/preview-kind";
 import { warmOriginal } from "@/features/preview/warm-original";
 import { useAppTranslation } from "@/i18n/use-app-translation";
 import { CitationRail } from "./citation-rail";
@@ -87,6 +87,7 @@ export function DocumentPreviewDialog({
     : documentOriginalReader(variant, selection.documentId, selection.generation);
   const cited = readSourceLocation(reading.activeMatch?.provenance ?? []);
   const places = selection.matches.map((match) => readSourceLocation(match.provenance ?? []));
+  const kinds = useMemo(() => selection.matches.map((match) => match.kind), [selection.matches]);
   const [placed, setPlaced] = useState<readonly CitationConfidence[]>([]);
   // A reader reports what it found on every repaint; only a different answer is worth another render.
   const onPlaced = useCallback((found: readonly CitationConfidence[]) => {
@@ -96,29 +97,55 @@ export function DocumentPreviewDialog({
         : found,
     );
   }, []);
+  // Read in its passages, a match is found to be something only once it is selected, and keeps it afterwards.
+  const [read, setRead] = useState<ReadonlyMap<number, CitationConfidence>>(() => new Map());
+  const { activeMatchIndex } = reading;
+  const onListed = useCallback(
+    (found: CitationConfidence) =>
+      setRead((known) =>
+        known.get(activeMatchIndex) === found ? known : new Map(known).set(activeMatchIndex, found),
+      ),
+    [activeMatchIndex],
+  );
   const [full, setFull] = useState(false);
-  const [passages, setPassages] = useState(!reader || view === "passages");
+  // A Search match in a file that can only be downloaded (a Lark document, say) is read in its passages.
+  const listed = variant === "search" && selection.matches.length > 0 && downloadOnly(kind);
+  const [passages, setPassages] = useState(!reader || view === "passages" || listed);
   // The readers' code, and a PDF's first bytes, start with the dialog rather than after its own code has run.
   const originalUrl = passages ? undefined : reader?.url;
   useEffect(() => {
     if (originalUrl) warmOriginal(selection.title, selection.mediaType, originalUrl);
   }, [originalUrl, selection.title, selection.mediaType]);
 
-  // A PDF citation is drawn from its recorded region, so its rail entry reports what provenance recorded.
+  // A PDF citation is drawn from its recorded region, so its rail entry reports what the view drew of it: marked
+  // only once the original opened and the region was placed on its page, never for an original that failed. One that
+  // recorded its pages and no region is looked for in their text, and reports approximate where it was drawn.
   // A picture's is too, once the view has said whether the picture is the one the regions were measured
-  // in; until the citation being read has a region to check, the others report what was recorded.
+  // in; until the citation being read has a region to check, the others report what was recorded, or, with a
+  // question, that they have not been read.
   const framed = (place: SourceLocation) => place.boxes.some((box) => box.frame);
-  const confidence: readonly (CitationConfidence | undefined)[] =
-    kind === "pdf"
-      ? places.map((place) => (place.boxes.length ? "exact" : "none"))
+  const confidence: readonly (CitationConfidence | undefined)[] = listed
+    ? places.map((_, index) =>
+        index === reading.activeMatchIndex ? read.get(index) : (read.get(index) ?? "unread"),
+      )
+    : kind === "pdf"
+      ? places.map((place, index) =>
+          place.boxes.length || place.pages.length ? placed[index] : "none",
+        )
       : kind === "image"
         ? places.map((place, index) =>
-            !framed(place) ? "none" : framed(cited) ? placed[index] : "exact",
+            !framed(place)
+              ? "none"
+              : framed(cited)
+                ? placed[index]
+                : selection.terms?.phrase.trim()
+                  ? (placed[index] ?? "unread")
+                  : "exact",
           )
         : placed;
-  // A scan's regions are narrowed to the lines that hold the question, which only the Search reader asks; a table's
-  // to the lines of the rows its passage holds.
-  const lines = usePassageLines({
+  // A scan's question is marked in the lines that hold it, which only the Search reader asks; a table's in the lines of
+  // the rows its passage holds.
+  const { lines, pending: linesPending } = usePassageLines({
     documentId: selection.documentId,
     generation: selection.generation,
     ordinal: reading.activeMatch?.matchingOrdinal,
@@ -128,7 +155,9 @@ export function DocumentPreviewDialog({
       (kind === "pdf" || kind === "image") &&
       cited.boxes.length > 0 &&
       Boolean(selection.terms?.phrase.trim()),
-    rows: cited.table ? (reading.citations[reading.activeMatchIndex] ?? "") : undefined,
+    passage: reading.citations[reading.activeMatchIndex] ?? "",
+    passagePending: reading.pending[reading.activeMatchIndex] ?? false,
+    table: Boolean(cited.table),
   });
   // A passage that holds none of the question is pointed at by its sentences closest in meaning, when some are.
   const meaning = usePassageSentences({
@@ -142,11 +171,12 @@ export function DocumentPreviewDialog({
       (reading.activeMatch?.kind === "none" || reading.activeMatch?.kind === "title"),
   });
   const located =
-    kind === "pdf"
-      ? cited.boxes.length > 0
+    listed ||
+    (kind === "pdf"
+      ? cited.boxes.length > 0 || cited.pages.length > 0
       : kind === "image"
         ? places.some(framed)
-        : SEARCHABLE.has(kind);
+        : SEARCHABLE.has(kind));
 
   return (
     <Dialog
@@ -191,12 +221,15 @@ export function DocumentPreviewDialog({
                 pages={cited.pages}
                 boxes={cited.boxes}
                 lines={lines}
+                linesPending={linesPending}
                 rows={places.map((place) =>
                   place.row === undefined ? undefined : { sheet: place.sheet, row: place.row },
                 )}
                 texts={reading.citations}
+                pending={reading.pending}
                 sections={reading.sections}
                 terms={selection.terms}
+                kinds={kinds}
                 meaning={meaning}
                 active={reading.activeMatchIndex}
                 onPlaced={onPlaced}
@@ -210,6 +243,7 @@ export function DocumentPreviewDialog({
                 reading={reading}
                 meaning={meaning}
                 hideMatches={Boolean(reader)}
+                onPlaced={listed ? onListed : undefined}
               />
             )}
           </div>
