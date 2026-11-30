@@ -480,7 +480,8 @@ test("grounds prose citations in message sources, opens the cited document unmar
   await expect(page.getByText("17 days", { exact: true })).toBeVisible();
   for (const url of documentReads) {
     expect(url.searchParams.get("generation")).toBe(fixtureSource.generation);
-    expect(url.searchParams.get("from")).toBe("0");
+    // The reader shows the first window; #1005's check names the cited passage and reads its window.
+    if (!url.searchParams.has("ordinal")) expect(url.searchParams.get("from")).toBe("0");
   }
 });
 

@@ -217,10 +217,11 @@ for (const viewport of viewports) {
         await shot(page, testInfo, `${viewport.name}-${kind}-passages`);
         await closePanel(page, panel);
       }
-      // Every window read is the document's first, of the saved generation.
+      // Every window the reader shows is the document's first, of the saved generation; the one read naming the cited
+      // passage is #1005's check, whose answer is not drawn.
       expect(reads.passages.length).toBeGreaterThan(0);
       for (const url of reads.passages) {
-        expect(url.searchParams.get("from")).toBe("0");
+        if (!url.searchParams.has("ordinal")) expect(url.searchParams.get("from")).toBe("0");
         expect(url.searchParams.get("generation")).toBe(citedGeneration);
       }
     });
