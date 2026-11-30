@@ -21,6 +21,19 @@ own hash and access checks are proven only by the integration tests above. No br
 before the merge; after it, the owner's signed-in staging test covers the normal flow, and it changes no permission
 and deletes no document, so the integration tests are the only evidence for those cases.
 
+## Review of `42ec3145e`
+
+- **One check per opening.** The read checks in `chat-document-citation.spec.ts` and `chat.spec.ts` expect, for each
+  opening of a citation, exactly one read naming its cited passage (the expected ordinal, from that passage's window),
+  and the first window for every other read. With the reviewer's extra read injected before the assertions
+  (`[from=27, ordinal=29]` for the PDF, `[from=2, ordinal=4]` in the grounded answer), the desktop, phone and grounded
+  tests all fail (`pdf: one check of its cited passage`: received an extra `["29", "27"]`; grounded: an extra
+  `["4", "2"]`); without it they pass.
+- **Null members of a saved source.** Jackson writes a legacy citation's fingerprint, a Document citation's file
+  fields and a character range's ordinal as JSON null; the contract now declares them nullable (`OpenApiContractTest`
+  fails first on `ChatSource.documentId`), and the generated `zChatSource` parses a legacy Document citation and a
+  legacy file citation (`chat-source-contract.test.ts`, failing first with "expected string, received null").
+
 ## The merge with #1011 (PR #1014, on main)
 
 Main, with #1014, was merged into this branch with a merge commit. #1011's behaviour is kept: a Document
@@ -51,8 +64,8 @@ card, the panel's header, the source list) show no page or sheet from the cited 
 | Shared conversation | The same, under the viewer's own access | PDF confirmed and Word moved both unmarked on `/shared/{id}` | `a shared conversation opens …`; `ChatCitationApiIntegrationTest` (another member reads CITED, then 404 without access) |
 | Versions of a regenerated answer | Each version reads its own citation | The older version's changed file shows the note, the newer one's confirmed citation none; nothing drawn in either | `each version of a regenerated answer …` |
 | Fast switching, tab changes, close, reopen, reload | Nothing of another citation stays | After 1→2→1→2, no note of 1 on 2 and nothing drawn; 1 keeps its note through tab switches; closing, reopening and a reload leave nothing behind | `switching quickly between citations …` |
-| Hover preview (comment) | Under the rule: title and details, no excerpt, no saved page or sheet | As expected, and no passage is read for the card |
-| Details and source list (#1011's rule, review of `013221704`) | No page or sheet from the cited passage in the hover card, the panel's header or the source list | As expected; before the fix "Trang 2" and "Trang tính Kết quả" showed | `* on desktop`, `* on a phone`, `the source list and the panel show no saved page or sheet …` (desktop and phone), `chat-citation-reading.test.tsx` | `* on desktop` hover checks; `chat-citation-reading.test.tsx` ("quotes nothing and reads nothing …") |
+| Hover preview (comment) | Under the rule: title and details, no excerpt, no saved page or sheet | As expected, and no passage is read for the card | `* on desktop` hover checks; `chat-citation-reading.test.tsx` ("quotes nothing and reads nothing …") |
+| Details and source list (#1011's rule, review of `013221704`) | No page or sheet from the cited passage in the hover card, the panel's header or the source list | As expected; before the fix "Trang 2" and "Trang tính Kết quả" showed | `* on desktop`, `* on a phone`, `the source list and the panel show no saved page or sheet …` (desktop and phone), `chat-citation-reading.test.tsx` |
 | Phone (comment) | No hover card over the panel's tabs | Touch: a tap opens the panel with no card. Mouse: the card stayed open when its opening ran after the click (below), fixed | `on a phone with touch`, `a mouse on a narrow screen …`, `a mark's hover card stays closed …` |
 | Console | No new errors | No page error in any test; only Chromium's passive-listener note on taps, which main logs too | every test (`watchErrors`) |
 
