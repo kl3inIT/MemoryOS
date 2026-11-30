@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { DocumentPreviewContent } from "@/features/documents/document-preview-content";
 import { documentOriginalReader } from "@/features/documents/document-original-reader";
 import type { DocumentSelection } from "@/features/documents/document-preview-dialog";
@@ -12,6 +12,8 @@ import { useTranslation } from "react-i18next";
 import { citationOpening, useCitationCheck } from "./chat-citation-check";
 import { useEvidenceConfirmed, type OccurrenceEvidence } from "./chat-citation-evidence";
 import type { ChatSource } from "./chat-evidence";
+
+const NONE: readonly never[] = [];
 
 /**
  * One document citation inside the narrow panel: its passages and its stored original share the reading
@@ -79,19 +81,34 @@ function CitedEvidence({
   // Evidence whose text the server has not confirmed draws nothing, and the original does not open at its page.
   const confirmed = !verified || Boolean(reading.citations[active]);
   const [placed, setPlaced] = useState<readonly CitationConfidence[]>([]);
-  const onPlaced = useCallback((found: readonly CitationConfidence[]) => setPlaced(found), []);
+  // A view reports what it placed on every repaint; only a different answer is worth another render.
+  const onPlaced = useCallback(
+    (found: readonly CitationConfidence[]) =>
+      setPlaced((known) =>
+        known.length === found.length && known.every((one, index) => one === found[index])
+          ? known
+          : found,
+      ),
+    [],
+  );
+  // One array for one selection, so the workbook's rows are not placed again on every render.
+  const rows = useMemo(
+    () =>
+      selection.matches.map((each) => {
+        const place = readSourceLocation(each.provenance ?? []);
+        return place.row === undefined ? undefined : { sheet: place.sheet, row: place.row };
+      }),
+    [selection.matches],
+  );
   const quoted = verified && confirmed && placed[active] === "none";
   const original = source.documentId
     ? {
         reader: documentOriginalReader("chat", source.documentId, selection.generation),
         filename: source.title,
         mediaType: source.mediaType,
-        pages: confirmed ? location.pages : [],
-        boxes: verified ? [] : location.boxes,
-        rows: selection.matches.map((each) => {
-          const place = readSourceLocation(each.provenance ?? []);
-          return place.row === undefined ? undefined : { sheet: place.sheet, row: place.row };
-        }),
+        pages: confirmed ? location.pages : NONE,
+        boxes: verified ? NONE : location.boxes,
+        rows,
         citations: reading.citations,
         pending: reading.pending,
         sections: reading.sections,
