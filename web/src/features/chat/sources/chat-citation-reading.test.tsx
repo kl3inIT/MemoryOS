@@ -285,31 +285,45 @@ describe("a saved conversation file citation", () => {
 });
 
 describe("the excerpt of a saved citation", () => {
+  // The hover card and the source list show the passage the reader would mark, and only while it is the cited
+  // text; otherwise the card keeps the document's title and details, with no excerpt (#1005).
   function excerpt(source: ChatSource) {
-    render(
+    return render(
       <QueryClientProvider client={client()}>
         <SourceExcerpt source={source} />
       </QueryClientProvider>,
-    );
+    ).container;
+  }
+  async function settled(container: HTMLElement) {
+    await waitFor(() => expect(asked.length).toBeGreaterThan(0));
+    await waitFor(() => expect(container).not.toHaveTextContent("Đang tải trích đoạn…"));
   }
 
-  it("quotes the cited passage only when the server confirms it", async () => {
+  it("quotes the passage the reader marks, not the window's first, when the server confirms it", async () => {
     serve(unchanged);
-    excerpt(documentSource());
+    const container = excerpt(documentSource());
     expect(await screen.findByText(REVENUE, { exact: false })).toBeVisible();
+    expect(container).not.toHaveTextContent("Đoạn số 3");
   });
 
-  it("never quotes the passage now at the ordinal", async () => {
+  it("shows no excerpt when another passage is now at the ordinal", async () => {
     serve(renumbered);
-    excerpt(documentSource());
-    expect(await screen.findByText("Mở tài liệu để đọc ngữ cảnh.")).toBeVisible();
-    expect(screen.queryByText(INCOME, { exact: false })).toBeNull();
+    const container = excerpt(documentSource());
+    await settled(container);
+    expect(container).toBeEmptyDOMElement();
   });
 
-  it("says the document changed when the file has a newer version", async () => {
+  it("shows no excerpt for an answer saved before fingerprints", async () => {
+    serve(unchanged);
+    const container = excerpt(legacySource);
+    await settled(container);
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it("says the document changed when the file has a newer version, and quotes nothing", async () => {
     serve(replaced);
-    excerpt(documentSource());
+    const container = excerpt(documentSource());
     expect(await screen.findByText(NOTE)).toBeVisible();
-    expect(screen.queryByText(REVENUE, { exact: false })).toBeNull();
+    expect(container).not.toHaveTextContent(REVENUE);
   });
 });
