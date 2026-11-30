@@ -172,6 +172,7 @@ export function FilePreview({
           terms={terms}
           kind={kinds[active]}
           lines={lines}
+          passage={texts[active]}
           linesPending={linesPending}
           thumbnails={thumbnails}
           total={texts.length}
@@ -189,6 +190,7 @@ export function FilePreview({
           image={image}
           boxes={boxes}
           lines={lines}
+          passage={texts[active]}
           linesPending={linesPending}
           terms={terms}
           kind={kinds[active]}
@@ -353,6 +355,7 @@ function PdfOriginal({
   terms?: QueryTerms;
   kind?: MatchKind;
   lines: readonly ScanLine[];
+  passage?: string;
   linesPending: boolean;
   thumbnails: boolean;
   total: number;
@@ -376,6 +379,7 @@ type CitedImage = {
   alt: string;
   boxes: readonly PdfHighlight[];
   lines: readonly ScanLine[];
+  passage?: string;
   linesPending: boolean;
   terms?: QueryTerms;
   kind?: MatchKind;

@@ -1,4 +1,5 @@
 import type { PdfHighlight, PlacedOutline } from "./pdf-pages";
+import { alignWords, tokens, words, type Word } from "./scan-line-align";
 import { markQuery, normalizeForMatch, type QueryTerms } from "./preview-highlight";
 
 /**
@@ -51,16 +52,61 @@ export type NarrowedRegion = {
 };
 
 /**
- * Where the question lies in each line, by line index: offsets into the line's text, under its phrase wherever it
- * occurs, or under its words when the phrase occurs nowhere, with the passage marker's own comparison, diacritics
- * included. The lines are read as one text in their order, so a phrase broken across two lines marks its part in each.
+ * Where the question lies in each line, by line index: offsets into the line's text. It is looked for in the passage's
+ * own text (`passage`), which the result's label was judged on, under its phrase wherever it occurs or under its words
+ * when the phrase occurs nowhere, and marked on the words of the lines that are certainly the passage's
+ * (`alignWords`), however the OCR read them: "nguyên tác" where the passage reads "nguyên tắc", and not "chủ" where it
+ * reads "chu". A word that is not certainly one of the passage's is compared as the OCR read it, diacritics included,
+ * with the passage marker's own comparison. The lines are read as one text in their order, so a phrase broken across
+ * two lines marks its part in each.
  */
 export function lineMarks(
   lines: readonly ScanLine[],
   terms: QueryTerms | undefined,
+  passage = "",
 ): ReadonlyMap<number, QuestionSpan[]> {
   const marked = new Map<number, QuestionSpan[]>();
   if (!lines.length || !terms?.phrase.trim()) return marked;
+  const heard = lines.flatMap((line, index) =>
+    tokens(line.text).map((word) => ({ ...word, line: index })),
+  );
+  const read = tokens(passage);
+  const aligned = alignWords(heard, read);
+  const placed = read.length
+    ? markQuery(normalizeForMatch(passage), terms).flatMap(({ start, end, whole }) => {
+        // The words of one line the mark takes run from its first to its last, over any the OCR added between.
+        const held = new Map<number, QuestionSpan & { line: number }>();
+        for (const [at, word] of heard.entries()) {
+          const place = aligned[at];
+          if (place === undefined || read[place]!.start >= end || read[place]!.end <= start)
+            continue;
+          const from = held.get(word.line)?.start ?? word.start;
+          held.set(word.line, { line: word.line, start: from, end: word.end, whole });
+        }
+        return [...held.values()];
+      })
+    : [];
+  // The passage says what its words are; the others, and all of them without a passage, are the OCR's own reading.
+  const known = heard.filter((_, at) => aligned[at] !== undefined);
+  const own = readMarks(lines, terms).filter(
+    (mark) =>
+      (!placed.length || mark.whole === placed[0]!.whole) &&
+      ![...known, ...placed].some(
+        (word) => word.line === mark.line && word.start < mark.end && word.end > mark.start,
+      ),
+  );
+  const all = [...placed, ...own].sort(
+    (one, other) => one.line - other.line || one.start - other.start,
+  );
+  for (const { line, ...span } of all) marked.set(line, [...(marked.get(line) ?? []), span]);
+  return marked;
+}
+
+/** Where the question lies in the lines as the OCR read them. */
+function readMarks(
+  lines: readonly ScanLine[],
+  terms: QueryTerms,
+): (QuestionSpan & { line: number })[] {
   const starts: number[] = [];
   let joined = "";
   for (const line of lines) {
@@ -68,17 +114,22 @@ export function lineMarks(
     starts.push(joined.length);
     joined += line.text;
   }
-  for (const { start, end, whole } of markQuery(normalizeForMatch(joined), terms)) {
-    for (let index = 0; index < lines.length; index += 1) {
+  return markQuery(normalizeForMatch(joined), terms).flatMap(({ start, end, whole }) =>
+    lines.flatMap((line, index) => {
       const from = starts[index]!;
-      const to = from + lines[index]!.text.length;
-      if (start >= to || end <= from) continue;
-      const ranges = marked.get(index) ?? [];
-      ranges.push({ start: Math.max(start, from) - from, end: Math.min(end, to) - from, whole });
-      marked.set(index, ranges);
-    }
-  }
-  return marked;
+      const to = from + line.text.length;
+      return start >= to || end <= from
+        ? []
+        : [
+            {
+              line: index,
+              start: Math.max(start, from) - from,
+              end: Math.min(end, to) - from,
+              whole,
+            },
+          ];
+    }),
+  );
 }
 
 /**
@@ -148,29 +199,9 @@ function readingOf(
   return readings.size === 1 && reading !== heard[index]!.folded ? reading : undefined;
 }
 
-type Word = { start: number; end: number; text: string; folded: string };
-
-/** A text's words: where each stands in it, its text composed and case folded, and that without its diacritics. */
-function words(text: string): Word[] {
-  return Array.from(text.matchAll(/[\p{L}\p{M}\p{N}]+/gu), (found) => {
-    const word = normalizeForMatch(found[0]).text;
-    return {
-      start: found.index,
-      end: found.index + found[0].length,
-      text: word,
-      folded: fold(word),
-    };
-  });
-}
-
 /** A text's words without their diacritics. */
 function foldedWords(text: string): string[] {
   return words(normalizeForMatch(text).text).map(({ folded }) => folded);
-}
-
-/** A normalized text without its diacritics, `đ` read as `d`. */
-function fold(text: string) {
-  return text.normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/g, "d");
 }
 
 /** The number of words of a line's text, as its spaces separate them. */

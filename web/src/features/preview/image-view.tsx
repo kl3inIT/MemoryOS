@@ -57,6 +57,7 @@ export function ImageView({
   onZoom,
   boxes = NO_BOXES,
   lines = NO_LINES,
+  passage,
   linesPending = false,
   terms,
   kind,
@@ -71,6 +72,8 @@ export function ImageView({
   boxes?: readonly PdfHighlight[];
   /** The text lines the OCR located in the cited blocks, in the space of their boxes. */
   lines?: readonly ScanLine[];
+  /** The text of the citation being read, which says what its lines' words are. */
+  passage?: string;
   /** Those lines are still being read. */
   linesPending?: boolean;
   /** The reader's question, which narrows a region to the lines that hold it. */
@@ -113,7 +116,7 @@ export function ImageView({
   const searching = Boolean(terms?.phrase.trim());
   // A citation whose label says it holds none of the question is not searched for its words.
   const sought = searching && wordsExpected(kind) ? terms : undefined;
-  const questionLines = useMemo(() => lineMarks(lines, sought), [lines, sought]);
+  const questionLines = useMemo(() => lineMarks(lines, sought, passage), [lines, sought, passage]);
   // Words of the question are located in one of the citation's regions: the others are then not drawn.
   const located = placed.some(({ box }) =>
     linesInBox(box, lines).some((index) => questionLines.has(index)),

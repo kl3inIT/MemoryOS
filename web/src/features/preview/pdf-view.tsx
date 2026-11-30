@@ -148,6 +148,7 @@ export function PdfView({
   terms,
   kind,
   lines = NO_LINES,
+  passage,
   linesPending = false,
   thumbnails = false,
   steps,
@@ -170,6 +171,8 @@ export function PdfView({
    * text layer does not hold it, or that has none, has the question marked in the lines that do.
    */
   lines?: readonly ScanLine[];
+  /** The text of the citation being read, which says what its lines' words are. */
+  passage?: string;
   /** Those lines are still being read, so a page without text of its own cannot tell yet. */
   linesPending?: boolean;
   /** A page rail beside the document, for a reader wide enough to hold one. */
@@ -310,7 +313,7 @@ export function PdfView({
     }
     return found;
   }, [sought, boxes, pageViews, pageTexts, renderedWidth, linesPending]);
-  const questionLines = useMemo(() => lineMarks(lines, sought), [lines, sought]);
+  const questionLines = useMemo(() => lineMarks(lines, sought, passage), [lines, sought, passage]);
   // Words of the question are located in the citation, on whichever of its pages: its other regions, which hold none,
   // are then not drawn.
   const holds = (box: PdfHighlight) => {
