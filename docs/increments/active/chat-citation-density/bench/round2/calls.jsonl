@@ -1,0 +1,10 @@
+{"at": "2026-12-01T00:09:14+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "answer try1 vi-rule-list grounded r1"}
+{"at": "2026-12-01T00:09:14+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "answer try1 vi-rule-list standard r1"}
+{"at": "2026-12-01T00:09:18+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "answer try1 vi-partial grounded r1"}
+{"at": "2026-12-01T00:09:20+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "answer try1 vi-partial standard r1"}
+{"at": "2026-12-01T00:09:22+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "answer try1 vi-web grounded r1"}
+{"at": "2026-12-01T00:09:22+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "answer try1 vi-web standard r1"}
+{"at": "2026-12-01T00:09:26+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "answer try1 en-rule-list grounded r1"}
+{"at": "2026-12-01T00:09:28+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "answer try1 en-rule-list standard r1"}
+{"at": "2026-12-01T00:09:29+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "answer try1 vi-heldout-security-rules grounded r1"}
+{"at": "2026-12-01T00:09:31+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "answer try1 vi-heldout-security-rules standard r1"}

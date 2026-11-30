@@ -66,11 +66,13 @@ class ChatCitationPromptTest {
         assertTrue(rule.contains("Do not cite introductions, connecting sentences, or your own calculations and conclusions"));
         assertTrue(rule.contains("Never cite a figure you derived as if the evidence stated it"));
         // 3. different facts keep their marks, in a list too; a paragraph on the same evidence may share one
-        assertTrue(rule.contains("Different facts keep their own citations, also in a list and when the number is the same"));
+        assertTrue(rule.contains("Each different fact keeps its own citation, also in a list, also when one list item holds several facts"));
         assertTrue(rule.contains("may share one citation at the end"));
         // 4. a table from one source once, on a source line; several sources by row or cell
         assertTrue(rule.contains("A table drawn from one source cites it once, on a source line"));
         assertTrue(rule.contains("cites each row or cell"));
+        // round 2: the single source line belongs to tables; a list keeps a citation per fact
+        assertTrue(rule.contains("A source line is for tables only, never for a list"));
         // 5. a second source only when it adds evidence
         assertTrue(rule.contains("Add a second source to a fact only when it adds evidence"));
         // the format and the numbers of this turn stay as Onyx wrote them

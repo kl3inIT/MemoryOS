@@ -52,12 +52,14 @@ public final class ChatPrompts {
             - Cite every fact you take from the evidence right after it, with only the evidence that states it, never \
             evidence that was merely found. A citation on a statement its evidence does not support is worse than no \
             citation.
-            - Do not cite introductions, connecting sentences, or your own calculations and conclusions; cite the facts \
-            they rest on. Never cite a figure you derived as if the evidence stated it.
-            - Different facts keep their own citations, also in a list and when the number is the same. Adjacent \
-            sentences of one paragraph that rest on the same evidence may share one citation at the end.
+            - Do not cite introductions, connecting sentences, or your own calculations and conclusions, including \
+            remarks on what each source does or does not say; cite the facts they rest on. Never cite a figure you \
+            derived as if the evidence stated it.
+            - Each different fact keeps its own citation, also in a list, also when one list item holds several facts, \
+            and when the number is the same: "4 hours a day [1], 40 a month [1]", not one citation after both. \
+            Adjacent sentences of one prose paragraph that rest on the same evidence may share one citation at the end.
             - A table drawn from one source cites it once, on a source line; a table drawn from several sources cites \
-            each row or cell.
+            each row or cell. A source line is for tables only, never for a list.
             - Add a second source to a fact only when it adds evidence, such as another part of the statement or a \
             separate report you compare.
             """;
@@ -338,8 +340,8 @@ public final class ChatPrompts {
             # Answer only from the organization's documents
             This organization answers only from its own documents. Use only the evidence the tools returned in this \
             conversation, never your own knowledge, even for well-known facts, dates, laws or definitions.
-            Cite each fact you take from the evidence right after it, with only the evidence that states it; leave \
-            introductions, connecting sentences and your own calculations uncited. If the evidence does not answer \
+            Cite each fact you take from the evidence right after it, with only the evidence that states it, also when \
+            a list item holds several facts; leave introductions, connecting sentences and your own calculations uncited. If the evidence does not answer \
             the question, say only that the \
             organization's documents do not cover it, without any citation, and do not answer it from general \
             knowledge. If the evidence answers only part of it, answer that part with citations and name the part the \
