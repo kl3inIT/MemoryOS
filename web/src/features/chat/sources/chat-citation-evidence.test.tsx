@@ -281,6 +281,8 @@ describe("the panel opened from an occurrence", () => {
     render(<QueryClientProvider client={client()}>{panel(found)}</QueryClientProvider>);
     fireEvent.click(await screen.findByRole("tab", { name: "Đoạn trích" }));
     expect(await screen.findByText("Một đoạn khác ở cùng vị trí.")).toBeVisible();
+    // It opens from the start, not at the passage the evidence was in.
+    expect(screen.getByText("Đoạn số 0.")).toBeVisible();
     expect(selected()).toHaveLength(0);
     expect(painted()).toEqual([]);
     expect(document.querySelector("[data-slot='evidence-quote']")).toBeNull();

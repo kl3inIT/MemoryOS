@@ -389,6 +389,8 @@ test("grounds prose citations in message sources, opens the cited range, and pre
               },
             ],
           },
+          // "[99]" names no source; the server numbers it too and leaves it unchecked.
+          { index: 1, citationId: 99, outcome: "UNCHECKED", sourceCitationId: null, segments: [] },
         ],
       },
     }),
