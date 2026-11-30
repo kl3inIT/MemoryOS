@@ -21,6 +21,8 @@ export type OriginalEvidence = {
   pending?: readonly boolean[];
   /** The heading trail each citation was read under, which tells two identical passages apart. */
   sections: readonly (string | undefined)[];
+  /** Opened with no citation on purpose (a Chat document citation, #1011): no way back to a cited page. */
+  uncited?: boolean;
 };
 
 const panel = "flex min-h-0 flex-1 flex-col";
@@ -98,6 +100,7 @@ export function EvidenceViewSwitch({
           texts={original.citations}
           pending={original.pending}
           sections={original.sections}
+          uncited={original.uncited}
         />
       </TabsContent>
     </Tabs>

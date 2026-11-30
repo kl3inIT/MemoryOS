@@ -7,7 +7,7 @@ import { DocumentMeta } from "@/features/documents/provider-link";
 import { useAppTranslation } from "@/i18n/use-app-translation";
 import type { ChatSource } from "./chat-evidence";
 import { SourceExcerpt } from "./chat-source-excerpt";
-import { sourceLocationLabels, sourceMeta, webDisplayUrl } from "./chat-source-meta";
+import { sourceMeta, webDisplayUrl } from "./chat-source-meta";
 
 /** File-kind tile for documents and files; site favicon (globe when unavailable) for Web pages. */
 function SourceTile({ source }: { source: ChatSource }) {
@@ -114,7 +114,6 @@ export function ChatSourceHeader({
             ) : (
               <DocumentMeta
                 lead={[t("sourceNumber", { number: source.citationId })]}
-                trail={sourceLocationLabels(source, ui)}
                 mediaType={source.mediaType}
                 sourceTypes={source.sourceTypes}
                 providerUrl={source.providerUrl}
