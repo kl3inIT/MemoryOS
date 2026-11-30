@@ -32,6 +32,9 @@ build's.
 
 `--mode access` searches each question as every role of the layout, and scores what the search showed a role
 it may not read, and recall@10 on the evidence it may.
+
+`--mode speed` asks for the first page of each question as `exec`, once and then `--repeats` times more, and
+scores nothing: the rows carry the time of each call.
 """
 
 from __future__ import annotations
@@ -39,6 +42,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import sys
 from pathlib import Path
 
@@ -50,6 +54,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from memoryos_bench.provision import readable_documents  # noqa: E402
+from memoryos_bench.search import DEPTH, PAGE_SIZE  # noqa: E402
 
 QUESTIONS = ROOT / "corpus" / "questions.jsonl"
 MANIFEST = ROOT / "corpus" / "manifest.json"
@@ -403,14 +408,67 @@ def access_tests(only: set[str] | None) -> list[dict]:
     return tests
 
 
+def speed_tests(only: set[str] | None, repeats: int) -> list[dict]:
+    """One test per question, whatever it asks for: a search takes its time on an unanswerable one too."""
+    tests = []
+    for line in QUESTIONS.read_text(encoding="utf-8").splitlines():
+        question = json.loads(line)
+        if only and question["id"] not in only:
+            continue
+        tests.append(
+            {
+                "description": f"{question['id']} · speed",
+                "vars": {
+                    "id": question["id"],
+                    "question": question["question"],
+                    "role": "exec",
+                    "mode": "speed",
+                    "repeats": str(repeats),
+                    "gold": "[]",
+                },
+                "assert": [],
+                "metadata": {
+                    "id": question["id"],
+                    "department": question["department"],
+                    "category": question["category"],
+                    "split": question["split"],
+                    "role": "exec",
+                    "expect": question["expectations"]["exec"]["expect"],
+                    "mode": "speed",
+                    "variant": variants.ASKED,
+                },
+            }
+        )
+    return tests
+
+
+SEARCH_MODES = ["retrieval", "access", "speed"]
+
+
+def budget(tests: list[dict]) -> str:
+    """What a search run asks of the API: searches at most, and the questions it makes the API embed. A
+    question is embedded once per reader and text; its other pages and repeats reuse the vector."""
+    pages = math.ceil(DEPTH / PAGE_SIZE)
+    searches = sum(1 + int(t["vars"].get("repeats", pages - 1)) for t in tests)
+    texts = {(t["vars"]["role"], t["vars"]["question"]) for t in tests}
+    line = f"at most {searches} searches; {len(texts)} question vectors"
+    line += f" ({sum(len(text) for _, text in texts)} characters)"
+    gold = {d for t in tests if "quotes" in t["vars"] for d in json.loads(t["vars"]["gold"])}
+    return line + (f"; {len(gold)} gold documents also looked up by file name" if gold else "")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument(
-        "--mode", choices=["standard", "grounded", "retrieval", "access"], required=True
-    )
+    parser.add_argument("--mode", choices=["standard", "grounded", *SEARCH_MODES], required=True)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--only", help="comma-separated question ids, for a smoke run")
     parser.add_argument("--label", default="hybrid", help="retrieval: the search the API runs")
+    parser.add_argument(
+        "--concurrency", type=int, default=2, help="search modes: tests run at once (default 2)"
+    )
+    parser.add_argument(
+        "--repeats", type=int, default=2, help="speed: times the same page is asked again"
+    )
     parser.add_argument(
         "--typing",
         action="store_true",
@@ -433,7 +491,15 @@ def main() -> None:
     if args.checks == "stage" and not args.replay:
         parser.error("--checks stage scores stored replies; add --replay")
     only = set(args.only.split(",")) if args.only else None
-    if args.mode in ("retrieval", "access"):
+    if args.mode in SEARCH_MODES:
+        if args.mode == "access":
+            tests = access_tests(only)
+        elif args.mode == "speed":
+            tests = speed_tests(only, args.repeats)
+        else:
+            tests = retrieval_tests(only, args.typing)
+        for test in tests:
+            test["metadata"]["concurrency"] = args.concurrency
         write(
             args.out,
             {
@@ -441,12 +507,11 @@ def main() -> None:
                 "prompts": ["{{question}}"],
                 "providers": [{"id": "file://retrieval_provider.py", "label": args.label}],
                 # 4 concurrent searches raced on refreshing the offline token (`tokens.tmp`).
-                "evaluateOptions": {"maxConcurrency": 2},
-                "tests": access_tests(only)
-                if args.mode == "access"
-                else retrieval_tests(only, args.typing),
+                "evaluateOptions": {"maxConcurrency": args.concurrency},
+                "tests": tests,
             },
         )
+        print(budget(tests))
         return
     tests = []
     for line in QUESTIONS.read_text(encoding="utf-8").splitlines():

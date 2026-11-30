@@ -82,6 +82,8 @@ def load(path: Path, layers: dict[str, str]) -> list[Row]:
                 "scores": scores,
                 "passes": passes,
                 "seconds": output.get("seconds") if isinstance(output, dict) else None,
+                "calls": output.get("calls") if isinstance(output, dict) else None,
+                "concurrency": meta.get("concurrency"),
             }
         )
     return rows
@@ -165,6 +167,12 @@ def _strata(strata: list[str]) -> list[tuple[str, str]]:
 
 
 def latency(rows: list[Row]) -> list[str]:
+    """The time of the search calls where a run recorded them, otherwise of the Chat turns."""
+    import search_time  # it reads this module's bootstrap and percentiles
+
+    searched = search_time.lines(rows)
+    if searched:
+        return searched
     clusters = by_question(
         rows, lambda r: r["seconds"] if isinstance(r["seconds"], int | float) else None
     )

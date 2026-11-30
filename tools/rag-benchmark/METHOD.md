@@ -16,6 +16,7 @@ history are in [MEM-230](../../docs/increments/active/mem-230-rag-bench-promptfo
 | When a reply is wrong, which stage lost the evidence: text extraction, search, the documents given to the model, or the answer itself? | Stage metrics (sections 7.1 to 7.3) |
 | Does each step of the RAG flow earn its place? | Step ablation (section 9) |
 | What does a turn cost in time and tokens? | Operation (section 7.5) |
+| How long does one search take, and how much of it is embedding the question? | Search time (section 7.8) |
 | Does the search still find the document when the question is typed without diacritics or with an error? | Typing variants (section 7.6) |
 
 A score is only comparable with another score measured on the same corpus fingerprint, the same question set and
@@ -367,6 +368,23 @@ Recall is there to read the zero by: a role whose account is in no Group, or an 
 nothing, and shows recall 0. `outsider` has no evidence it may read, so its zero rests on the other roles' recall and
 on `check` (README).
 
+### 7.8 Search time
+
+The time of one `POST /api/search`, from sending the request to reading the whole answer. Percentiles are nearest
+rank, with the interval of section 8 over questions; the maximum is the longest call.
+
+| Term | Definition |
+| --- | --- |
+| First call | The API held no vector of this question for this account, so the call also embeds it |
+| Repeat | The same account searched the same text less than ten minutes after it was embedded, so the API reuses the vector (`QUERY_VECTOR_TTL`). In a speed run it is the same page again; in the other search runs it is also the next pages |
+| Configured concurrency | The tests promptfoo was told to run at once, recorded on every row |
+| Most calls in flight | The largest number of the run's own calls that overlapped, computed from their start times: promptfoo's Python worker may run fewer at once than configured |
+
+Which call is first is computed from the start times, not assumed: when two runs given together asked the same
+question within ten minutes, the second run's call is a repeat. Access tokens are renewed before the clock starts.
+Every call opens its own connection, so the TLS handshake is inside the time. A call the API answers 401 is asked again
+within its time; a call that fails has no time and ends in an error row, so error rows are read beside the times.
+
 ## 8. Uncertainty
 
 Every rate carries a 95% bootstrap interval: draw the questions with replacement 10,000 times (seed 230), recompute the
@@ -426,6 +444,10 @@ Earlier variants of 2026-10-06 (P8a) are in the increment plan.
 - **Source and time inference are not measured:** every benchmark upload has one date and one source type.
 - **Retrieval is measured as `exec` without the rewrite**, so it measures the index, not what Chat searches for.
 - **Staging is shared:** other staging traffic can affect turn time.
+- **Search time is the client's view, on a shared server.** It holds the proxy, the handshake and whatever else staging
+  was doing; the calls in flight count this run's calls only. It is not a load test. A question searched as the same
+  account outside the given files within ten minutes, by hand or by another run, makes a first call look like a
+  repeat's time, and an API restart does the opposite.
 - **Search access is measured on the layout, not on every grant.** It shows that these seven roles do not see the
   other roles' benchmark documents through `POST /api/search` without filters. It does not cover Auto Sync and
   per-document access, the document reader and original endpoints, a membership that changes while a person searches,
@@ -472,6 +494,8 @@ completeness and document recall in EnterpriseRAG-Bench).
 | Tempting first | The weakest category is answering from another period or company (near miss 23 to 30%); this shows whether search or the model causes it | |
 | Search leakage by code, on every page and every count | Access is enforced before ranking, so one listed or counted document is a defect whatever its rank; a count tells a reader that something exists | Sampling a few questions, or the first page only: a leak in the last results or in a facet would be missed |
 | Recall of a role only over what it may read | A role cannot be expected to find what it may not read, and a zero leak means nothing for a search that finds nothing | Recall over all evidence: it would measure the layout, not the search |
+| First and repeated calls reported apart | One includes a call to the embedding provider and the other does not; their mix depends on how often people page and filter, which the benchmark does not know | One percentile over all calls: it would move with the number of repeats |
+| Concurrency computed from start times | The configured number is what was asked for, not what ran | Recording only the setting |
 | Typing variants made by code, paired with their question | The search treats a question with and without diacritics differently (it halves the accent-folded fields for an accented one), so what that costs has to be measured on the same questions | Writing new questions without diacritics: another question, so the difference would hold the question too. Random errors at each run: no two runs could be compared |
 | Context recall and precision | Whether the model actually had the evidence, as in RAGAS, computed by code from the documents it was given | promptfoo's and RAGAS's judge-graded versions: a model would guess what the code knows exactly |
 | Correctness by `factuality` | Replies are worded differently from the gold (units, number formats, order), so string matching fails; promptfoo's built-in check classifies agreement and contradiction | Exact match or word F1 (SQuAD style): fails "0,35 tỷ đồng" against "350.000.000 đồng" |

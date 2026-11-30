@@ -54,6 +54,7 @@ def rows(path: Path) -> list[dict]:
                 "seconds": output.get("seconds"),
             }
             | _access(output)
+            | _timing(meta, output)
         )
     return out
 
@@ -64,6 +65,13 @@ def _access(output: dict) -> dict:
     if not search:
         return {}
     return {"search": {k: search[k] for k in ("listed", "complete", "denied")}}
+
+
+def _timing(meta: dict, output: dict) -> dict:
+    """The time of each search call behind a row, for rows that recorded it."""
+    if "calls" not in output:
+        return {}
+    return {"calls": output["calls"], "concurrency": meta.get("concurrency")}
 
 
 def _failed(row: dict) -> bool:

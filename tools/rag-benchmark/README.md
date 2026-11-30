@@ -122,6 +122,23 @@ python promptfoo/build_config.py --mode access --label release --out promptfoo/a
 python promptfoo/summary.py access.json --by role=exec,role=finance,role=legal,role=governance,role=ir,role=hr,role=outsider
 ```
 
+### Search time
+
+Every search row records its calls: when each started and how long it took. `seconds` of a row is its first page's
+time; rows recorded before this have none. `--mode speed` measures time alone: the first page of each of the 120
+questions as `exec`, once and then `--repeats` times more (2 by default), with no gold lookups beside it
+([method](METHOD.md#78-search-time)). `summary.py` prints p50, p95 and the maximum of the first calls and of the
+repeats, with the concurrency.
+
+```bash
+python promptfoo/build_config.py --mode speed --concurrency 1 --label release --out promptfoo/speed.yaml
+python promptfoo/summary.py speed.json
+```
+
+Wait ten minutes after any other search run as `exec` before a speed run: the API keeps a question's vector that long,
+so a question searched just before is not a first call. Leave out `-j` when running it, since `-j` overrides the
+concurrency the config records.
+
 ## Recorded results and the reference workbook
 
 `results/` keeps every reported run as compact JSON lines (one row per question and role: each metric's score

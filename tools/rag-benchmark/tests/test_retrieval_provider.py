@@ -25,6 +25,9 @@ class FakeApi:
         self.searches: list[dict] = []
         self.reads: list[str] = []
 
+    def sign_in(self) -> None:
+        return None
+
     def post(self, path: str, body: dict) -> dict:
         assert path == "/api/search"
         self.searches.append(body)

@@ -3,8 +3,9 @@
 Retrieval asks as `exec` and returns the ranked documents to depth 50, the section texts of the first 10, and
 the full indexed text of the question's gold documents, so the assertions can score ranking and extraction
 from the same reply. Access asks as each role and returns the ranking without any text, with every document
-the pages listed and what they counted. Which search runs (hybrid, or keyword or vector alone on the probe
-build) is the API's, not the provider's.
+the pages listed and what they counted. Speed asks for the first page alone, several times. Every row carries
+the time of its calls. Which search runs (hybrid, or keyword or vector alone on the probe build) is the API's,
+not the provider's.
 """
 
 from __future__ import annotations
@@ -20,7 +21,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from memoryos_bench.api import Api  # noqa: E402
 from memoryos_bench.auth import RoleSession, TokenStore  # noqa: E402
 from memoryos_bench.chat import manifest_id  # noqa: E402
-from memoryos_bench.search import DEPTH, PAGE_SIZE, Listing, search  # noqa: E402
+from memoryos_bench.search import (  # noqa: E402
+    DEPTH,
+    PAGE_SIZE,
+    Listing,
+    first_page,
+    search,
+)
 
 ORIGIN = os.environ.get("MEMORYOS_ORIGIN", "https://memoryos.72-62-193-33.nip.io")
 HOME = Path(os.environ.get("MEMORYOS_BENCH_HOME", Path.home() / ".memoryos-bench"))
@@ -86,11 +93,22 @@ def indexed_text(api: Api, document: str) -> str:
     return text
 
 
+def timed(listing: Listing) -> dict:
+    """What a person waits for, the first page of a question, and every call behind the row."""
+    return {
+        "seconds": listing.calls[0]["seconds"] if listing.calls else None,
+        "calls": listing.calls,
+    }
+
+
 def call_api(prompt: str, options: dict, context: dict) -> dict:
     variables = context.get("vars", {})
     access = variables.get("mode") == "access"
     try:
         api = _api(variables.get("role", ROLE))
+        if variables.get("mode") == "speed":
+            listing = first_page(api, variables["question"], int(variables["repeats"]))
+            return {"output": {"ranked": []} | timed(listing)}
         # A typing variant and an access row are scored on ranking only: the question's own retrieval row
         # reads the indexed text.
         gold = [] if access or variables.get("variant") else json.loads(variables["gold"])
@@ -111,6 +129,7 @@ def call_api(prompt: str, options: dict, context: dict) -> dict:
                 "goldText": texts,
                 "missingGold": missing,
             }
+            | timed(listing)
             | ({"search": listing.record()} if access else {})
         }
     except Exception as error:
