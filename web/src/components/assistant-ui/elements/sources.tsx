@@ -48,7 +48,8 @@ export function Sources({
     >
       <span
         data-slot="source-icon-stack"
-        className="flex items-center -space-x-1.5"
+        // `isolate` keeps the icons' overlap order inside the stack, so a sticky composer still covers them.
+        className="isolate flex items-center -space-x-1.5"
         aria-hidden="true"
       >
         {icons.map(([key, icon], index) => (
