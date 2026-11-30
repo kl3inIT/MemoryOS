@@ -512,7 +512,13 @@ test("grounds prose citations in message sources, opens the cited document unmar
     reads
       .filter((url) => url.searchParams.has("ordinal"))
       .map((url) => [url.searchParams.get("ordinal"), url.searchParams.get("from")]);
-  expect(checks(documentReads.slice(0, readsBeforeReload))).toEqual([["3", "1"]]);
+  // This occurrence has verified evidence (#1006), drawn only from a window the server answers `CITED`: the hover
+  // card, the opening and the return to the evidence after paging away each read that window once.
+  expect(checks(documentReads.slice(0, readsBeforeReload))).toEqual([
+    ["3", "1"],
+    ["3", "1"],
+    ["3", "1"],
+  ]);
   expect(checks(documentReads.slice(readsBeforeReload))).toEqual([["3", "1"]]);
   for (const url of documentReads) {
     expect(url.searchParams.get("generation")).toBe(fixtureSource.generation);

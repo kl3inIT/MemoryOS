@@ -112,3 +112,14 @@ Redis 6 in place of Testcontainers. The temporary fixture changes are excluded f
 See [measurement](measurement/README.md#shipped-request-independent-review-round-2026-11-30) for the shipped
 request on Opus 5.5: the held-out set 3 times (0 wrong, 0 missed of 15 occurrences per run) and the 39 tuned cases
 once (1 wrong highlight of 85, explained case by case; today 55), 75 calls. The 153 earlier refused attempts are kept.
+
+## Merge of #1005's review round (`96563cadd`)
+
+#1005 now asserts one check of the cited passage per opening. Its grounded-chat browser case here has verified
+evidence, which is drawn only from a window the server answers `CITED`. The hover card, the opening and the return to
+the evidence after paging away each read that window once, so `chat.spec.ts` expects three such reads before the reload
+and one after. Unverified citations keep #1005's single check (`chat-document-citation.spec.ts`). After the merge:
+`pnpm check` passed with 231 files and 1,567 tests. `chat-saved-citations`, `chat-document-citation` and `chat.spec.ts`
+ran in Chromium with one worker: 188 passed, and the one #1005 assertion above failed before this change and passed
+after it. `OpenApiContractTest` passed against local PostgreSQL. `ChatCitationApiIntegrationTest` needs Docker for Redis
+and was left to CI.
