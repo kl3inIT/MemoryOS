@@ -18,6 +18,15 @@ Nothing was run against staging or production.
 | `pnpm --dir web check` (API and route stability, i18n audit, Oxlint, oxfmt, `tsc -b`, Vitest) | exit 0; 224 files, 1499 tests passed |
 | `pnpm exec knip` | no findings |
 
+## Review round (2026-11-30)
+
+| Command | Result |
+| --- | --- |
+| `vitest run src/features/documents/document-preview-dialog.test.tsx` with `main`'s dialog | the new Chat case fails (Chat shows "…selected match highlighted"), the Search case passes |
+| same, with the fix (the line is hidden for a Chat dialog with no match only) | 4 passed |
+| `pnpm --dir web check` | exit 0; 224 files, 1501 tests |
+| `chat-document-citation`, `search`, `library-hub`, `chat` specs (2 workers) | 64 passed, 1 failed: the composer-remount case of `chat.spec.ts`, which passed when rerun alone |
+
 ## Browser cases
 
 Screenshots are in [`e2e/`](e2e/), taken by `chat-document-citation.spec.ts`. Each "nothing marked" check asserts no

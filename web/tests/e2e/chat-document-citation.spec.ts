@@ -231,7 +231,9 @@ for (const viewport of viewports) {
       const reads = await serveDocuments(page);
       const session = await seeded(page);
       await page.goto(`/chat/${session.id}`);
-      await expect(chip(page, "text")).toBeVisible();
+      // The answer has rendered: its Sources action and all six citation chips are there.
+      await expect(page.getByRole("button", { name: "Nguồn 6", exact: true })).toBeVisible();
+      await expect(page.locator('[data-slot="inline-citation"]')).toHaveCount(6);
       if (!phone) {
         for (const kind of kinds) {
           await chip(page, kind).hover();

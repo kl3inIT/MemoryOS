@@ -205,6 +205,7 @@ export function DocumentPreviewDialog({
       >
         <DocumentPreviewHeader
           selection={selection}
+          variant={variant}
           download={reader?.url}
           full={full}
           onFull={() => setFull((open) => !open)}
@@ -292,11 +293,14 @@ export function DocumentPreviewDialog({
 /** What the document is and where it lives, and the commands on the whole dialog. */
 function DocumentPreviewHeader({
   selection,
+  variant,
   download,
   full,
   onFull,
 }: {
   selection: DocumentSelection;
+  /** A Chat citation of a document marks no match (#1011), so it does not say one is highlighted. */
+  variant: "search" | "chat";
   /** Where the stored original is downloaded from; absent, there is no original. */
   download?: string;
   full: boolean;
@@ -322,9 +326,9 @@ function DocumentPreviewHeader({
                   providerUrl={selection.providerUrl}
                   title={selection.title}
                 />
-              ) : selection.matches.length > 0 ? (
+              ) : variant === "chat" && selection.matches.length === 0 ? null : (
                 ui("Extracted document text with the selected match highlighted.")
-              ) : null}
+              )}
             </div>
           </DialogDescription>
         </div>

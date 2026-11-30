@@ -772,7 +772,7 @@ export async function handleChatFixture(
     }
     const branch = create(input.title ?? state.session.title, "normal", state.session.personaId);
     branch.session.branchedFromSessionId = state.session.id;
-    branch.session.branchedFromMessageId = state.messages[last]!.id;
+    branch.session.branchedFromMessageId = segments[6]!;
     const ids = new Map<string, string>([
       [state.session.rootMessageId, branch.session.rootMessageId],
     ]);

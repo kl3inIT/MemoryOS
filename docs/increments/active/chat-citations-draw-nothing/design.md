@@ -34,8 +34,8 @@ regions, rows or pages, and no rail. A Chat document citation is opened that way
   trích dẫn". It now offers that only when a page was cited (`pdf-view.tsx`); a Library original, also opened with
   none, loses the same misleading button. Search always passes its cited pages and is unchanged.
 - The dialog's toggle between the original and *Toàn bộ đoạn trích* lived in the citation rail. With no rail, a
-  Chat dialog shows the same toggle on its own bar, so it keeps both views. Its description no longer claims a
-  highlighted match when there is none.
+  Chat dialog shows the same toggle on its own bar, so it keeps both views. A Chat dialog with no match no longer
+  says a match is highlighted when it lacks type and provider details; Search and Library keep that line as before.
 - `SourceExcerpt` renders nothing for a document source, so the hover card and source list show title and details
   only and no passage is requested for them (the 30-second excerpt cache goes with it). Web and file excerpts stay.
 - The details (`sourceMeta`, hover card and header `DocumentMeta`) drop the page and sheet read from the cited
