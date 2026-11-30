@@ -48,8 +48,6 @@ export const vi = {
     download: "Tải bản gốc",
     fileExcerpt: "Tệp đính kèm · Mở đoạn trích dẫn.",
     wholeFile: "Tệp đính kèm · Trích dẫn toàn tệp.",
-    loadingExcerpt: "Đang tải trích đoạn…",
-    unavailable: "Nguồn không còn khả dụng hoặc đã thay đổi.",
     documentChanged: "Tài liệu đã thay đổi sau câu trả lời này.",
   },
   feedback: {

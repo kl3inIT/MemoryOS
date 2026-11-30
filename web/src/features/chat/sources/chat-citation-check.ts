@@ -6,6 +6,7 @@ import {
   citationReading,
   citationSelection,
   citedPassage,
+  drawsPassage,
   type CitationState,
 } from "./chat-citation-selection";
 
@@ -42,8 +43,8 @@ export function useCitationCheck(source: ChatSource): CitationCheck {
 }
 
 /**
- * What a saved citation opens on once the server has answered: the cited passage when its text is still there,
- * otherwise the document with nothing drawn. A reader the server refused opens on the saved generation, so it
+ * What a saved citation opens on once the server has answered: a conversation file's cited passage when its text is
+ * still there, otherwise the document with nothing drawn (see {@link citationReading}). A reader the server refused opens on the saved generation, so it
  * shows the reader's own unavailable state.
  */
 export function citationOpening(
@@ -56,7 +57,7 @@ export function citationOpening(
       : citationReading(source, check.state, check.generation);
   return {
     selection,
-    cited: check.state === "CITED" ? citedPassage(source) : undefined,
+    cited: drawsPassage(source, check.state) ? citedPassage(source) : undefined,
     changed: check.state === "DOCUMENT_CHANGED",
   };
 }
