@@ -21,7 +21,7 @@
 8. Spec `docs/specs/chat.md`, matrix `docs/tests/chat.md`, roadmap row. Done.
 9. Isolated-stack end-to-end check of the exact head before merging (web, API, Worker, PostgreSQL, OpenSearch, stub
    model): the new text reaches the model in both modes, answers stream and their marks open, `CitationGate` still
-   refuses an uncited grounded answer. Not started; it follows the measurement and the Bot's go-ahead.
+   refuses an uncited grounded answer. Done on `9489ee451` with a stub model ([verification](verification.md#isolated-stack-end-to-end-2026-11-30-head-9489ee451)); to be repeated on the head that is finally measured if the instructions change.
 
 Acceptance: the measurement meets the design's decision rule, the review passes, CI is green and the MemoryOS Bot gives
 its go-ahead for the exact head; then the pull request merges and this increment moves to `completed/`.

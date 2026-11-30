@@ -55,11 +55,43 @@ says the grader wrote the answers.
 Left to CI: the rest of `clean check`, including `ChatSessionApiIntegrationTest` (its turn asserts the new reminder),
 which needs PostgreSQL through Testcontainers; this node has no Docker access.
 
+## Isolated stack, end to end (2026-11-30, head `9489ee451`)
+
+A stack of its own on this node, without Docker and without any staging or production service: PostgreSQL 18
+(fresh cluster, port 55491), Redis 7.0 (56491), MinIO RELEASE.2025-04-22 taken from the repository's pinned image
+(59591, its own bucket), OpenSearch 3.8.0 single node (59291, index prefix `bench1007`), Keycloak 26.8.1 in dev mode
+(58491, a throwaway realm `memoryos`, clients and user `bench-owner`), the API and Worker boot jars built from
+`9489ee451` (`ChatPrompts.class` in the jar carries the new rule), the web on Vite (58080), and a stub
+OpenAI-compatible model with stub embeddings (57491) that logs every request it receives. The stub calls
+`search_knowledge` first, then streams an answer with `[1]` marks, or without any mark when the question starts with
+`UNCITED`. One synthetic document (the `vi-single-fact` passage) was uploaded to a FILE Source and indexed by the
+Worker (Tika extraction, stub embeddings, OpenSearch). Headless Chromium signed in through Keycloak and asked in the
+real web app, desktop 1440x900 and phone 390x844.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| The new instructions reach the model, grounded mode | The answer inference after the search carries the grounded block with "Cite the facts you take from the evidence as the citation rules of the final reminder say." and the final `<system-reminder>` with the shared rule; none of the replaced wordings is in the request | [`e2e/grounded-request.json`](e2e/grounded-request.json) |
+| The new instructions reach the model, standard mode | Same final reminder; no grounded block; no replaced wording | [`e2e/standard-request.json`](e2e/standard-request.json) |
+| The answer streams | Grounded: the screenshot taken while the stub streamed shows the first sentence and its mark, the Stop button active; standard the same | `e2e/grounded-cited-streaming.png`, `e2e/standard-cited-streaming.png` (and `-phone`) |
+| Its marks open | Clicking mark 1 opens the source panel on the cited passage, with the hover card | `e2e/grounded-cited-mark-open.png`, `e2e/standard-cited-mark-open.png` (and `-phone`) |
+| Repeated marks stay | Both `[1]` of the stub's answer are shown | `e2e/*-cited-answer.png` |
+| `CitationGate` refuses an uncited grounded answer | The stub's answer without a mark is replaced by "Tài liệu của tổ chức chưa có thông tin để trả lời câu hỏi này."; the stored message has `refusal_reason = uncited` | `e2e/grounded-uncited-answer.png` (and `-phone`); `select refusal_reason from chat_message` |
+
+![Grounded answer streaming](e2e/grounded-cited-streaming.png)
+![Grounded mark opened](e2e/grounded-cited-mark-open.png)
+![Grounded uncited answer refused](e2e/grounded-uncited-answer.png)
+![Standard mark opened, phone](e2e/standard-cited-mark-open-phone.png)
+
+Setup faults met on the way, all of the local stack, none of the change: Tika needs the Worker run from its extracted
+layout with `MEMORYOS_EXTRACTION_CLASSPATH`, as the image does; OpenSearch's k-NN needs its native library path; a
+seeded minimum semantic score of 0 is refused by OpenSearch (`[knn] requires minScore to be greater than 0`), so the
+first grounded turn ended as `no_evidence` until the score was set to 0.01.
+
+Not tested end to end, and why: an attached-file citation and a Web citation (no Web search provider on an isolated
+stack; both are in `ChatCitationPromptTest` and in the measured cases); Deep Research (unchanged and outside the
+change); the real model's citation quality (the measurement, blocked above).
+
 ## Not done yet
 
 - The Sonnet measurement and its grading, the hand-checked sample, the held-out results and the before-and-after
   tables: blocked on the key, above.
-- The isolated-stack end-to-end check of the exact head (web, API, Worker, PostgreSQL, OpenSearch, stub model; the new
-  instructions reaching the model in both modes, streaming answers whose marks open, `CitationGate` refusing an
-  uncited grounded answer). It comes after the measurement, because the measured head is the one to check, and this
-  node cannot start the containers it needs (no Docker access).
