@@ -379,7 +379,7 @@ rank, with the interval of section 8 over questions; the maximum is the longest 
 | Term | Definition |
 | --- | --- |
 | First call | The API held no vector of this question for this account, so the call also embeds it |
-| Repeat | The same account searched the same text less than ten minutes after it was embedded, so the API reuses the vector (`QUERY_VECTOR_TTL`). In a speed run it is the same page again; in the other search runs it is also the next pages |
+| Repeat | The same account searched the same text less than ten minutes after it was embedded, so the API reuses the vector (`QUERY_VECTOR_TTL`; at most 16 MiB of vectors a process). In a speed run it is the same page again; in the other search runs it is also the next pages |
 | Configured concurrency | The tests promptfoo was told to run at once, recorded on every row |
 | Most calls in flight | The largest number of the run's own calls that overlapped, computed from their start times: promptfoo's Python worker may run fewer at once than configured |
 
@@ -392,8 +392,8 @@ within its time; a call that fails has no time and ends in an error row, so erro
 
 Two runs of one build on one index, compared row by row to the same depth: how many rankings changed, only in order or
 in which documents, how often the first result changed, and how many rows moved a metric (a change among documents
-that are not gold moves none). Rows that failed or are in one run only are counted and not compared. A difference
-between two builds that is not larger than this is not a difference.
+that are not gold moves none). Rows that failed or are in one run only are counted and not compared. A change of this
+size between two builds is noise.
 
 The second run repeats the search, not always the embedding: within ten minutes of the first, the API reuses the kept
 vectors, so identical rankings then say nothing about the embedding model's own variation. Two runs more than ten
@@ -472,8 +472,8 @@ Earlier variants of 2026-10-06 (P8a) are in the increment plan.
   forbidden by the layout, and are not counted.
 - **A leak is matched by title.** A copy of a benchmark file under the same name in a Source everyone reads would be
   reported as a leak, so a non-zero result is first checked by hand.
-- **One typing error per question, often in a common word** ("nhiêu", "được"), where search loses little. The typo
-  variant measures a light slip, not what happens when the one distinctive word of a question is mistyped, and it does
+- **One typing error per question, often in a common word** ("nhiêu", "được"), which may matter less to a search. The
+  typo variant measures a light slip, not what happens when the one distinctive word of a question is mistyped, and it does
   not cover typing without a Vietnamese keyboard's tone keys or a wrong diacritic. The 28 questions written without
   diacritics are measured only as asked.
 

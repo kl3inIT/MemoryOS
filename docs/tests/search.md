@@ -139,3 +139,15 @@ Retrieval only on staging (`tools/rag-benchmark --mode retrieval`, 97 answerable
 | Convention v6 with the heading in its passage's text, before the #997 fix (`0fe827f6`), 2026-11-30: no overall interval entirely below zero against the release measured three times (nDCG@10 −1.9 [−5.3, 1.5], −2.2 [−5.5, 1.1]); passage recall@10 +6.2 [1.8, 10.6] and +7.2 [3.7, 11.3]; scanned nDCG@10 −6.8 [−12.6, −2.1] and −6.4 [−11.8, −2.0]; a gold document's own heading missing from a returned section 71.5% → 48.0%; 6,332 chunks instead of 9,927. Mixed under the rule fixed before measuring | `candidate1`/`candidate2` against `release1`/`release2`/`release3` ([verification](../increments/active/search-ranking-consolidation/verification.md#heading-in-the-passage-text-2026-11-30-retrieval-only)) |
 | Convention v6 with the #997 fix (`c4ea6579`), 2026-11-30, against the release `23555a73` measured three times: no overall interval entirely below zero (nDCG@10 −0.6 [−3.8, 2.7], MRR@10 −2.1 [−6.3, 1.9]); passage recall@10 +7.4 [2.0, 12.9]; scanned nDCG@10 +3.0 [−2.3, 9.5], `governance-001`, `legal-003` and `hr-003` at rank 1; mixed nDCG@10 −4.8 [−9.7, −0.2], MRR@10 −9.4 [−18.7, −0.8]; a gold document's own heading missing from a returned section 71.8% → 30.7%; 6,331 chunks, 0 with heading-path text in `body()` against 5,333 of 9,927 on v5. Merge recommended under the rule fixed before measuring | `candidate1`/`candidate2` against `release1`/`release2`/`release3` of the second session ([verification](../increments/active/search-ranking-consolidation/verification.md#after-the-997-fix-2026-11-30-retrieval-only-second-session)) |
 | The benchmark scores the unanswerable questions on breadth (`documents_returned`, `no_result`) and reports paired differences per stratum | `tools/rag-benchmark/tests/test_stage_metrics.py` |
+
+## Search benchmark measures — 2026-11-30
+
+What `tools/rag-benchmark` can measure of the search alone ([method](../../tools/rag-benchmark/METHOD.md#76-how-a-question-is-typed), [plan](../increments/active/search-benchmark-measures/plan.md)). These tests cover the tool, offline; **no run on staging has been made, so no result is recorded here.**
+
+| Contract of the tool | Evidence (`tools/rag-benchmark/tests/`) |
+| --- | --- |
+| The 92 accented questions have an `unaccented` and a `typo` variant, the same on every machine; the frozen questions are unchanged; a variant is paired with its own question | `test_typing_variants.py` |
+| Every role searches every question as itself, on every page to depth 50; a forbidden document listed, or counted and not listed, is a leak; a refused first page is a denial and any other failure an error row | `test_search_access.py`, `test_search_pipeline.py` |
+| A call is timed without the token renewal; first and repeated calls follow from the start times; files recorded before have no time and read as before | `test_search_time.py` |
+| Two runs are compared per question, role and variant; failed and one-sided rows are counted | `test_stability.py` |
+| The report reads the recorded results, names each run's build and corpus, and says what was not measured | `test_search_report.py` |
