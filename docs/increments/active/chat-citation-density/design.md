@@ -1,0 +1,145 @@
+# Chat cites the facts taken from documents, not every sentence
+
+[#1007](https://github.com/kl3inIT/MemoryOS/issues/1007). Owner decision of 2026-11-30 on the rules; Sonnet for the
+measurement (owner, 2026-11-30).
+
+## Problem
+
+Chat answers carry more citation marks than a reader needs. On staging, 24 cited answers of one evening held 123
+marks, about 5 an answer or one every 37 words, and 57 times a mark or group of marks repeated the one just before it.
+That is not 57 mistakes, since one source can support different facts, but some are plainly redundant: a table whose
+value cells all carry the same mark with the sentences above and below citing it again, or a sentence that only says
+where the table's figures come from beside text that already cites that source. A second source on a fact is redundant
+only when it adds nothing; one document cited after each of several different rules is not redundant (that every mark
+opens the same passage is #1006, another Run).
+
+## What the model is told today
+
+Read in the code on `main` (`0dc6e1780`) and in the requests the measurement builds from it
+([`bench/requests-old.json`](bench/requests-old.json)):
+
+- The final reminder of every inference after evidence arrived, both modes, knowledge, files and Web alike
+  (`ChatPrompts.java:41-46`, `:365`): Onyx's `CITATION_GUIDANCE`, "cite relevant statements INLINE", then "Remember to
+  provide inline citations for the supplied evidence."
+- The knowledge-base block, whenever `search_knowledge` is callable, both modes (`ChatPrompts.java:81-82`): "Cite every
+  document whose facts appear in the answer, and cite no document whose facts do not appear: a citation on a statement
+  its document does not support is worse than no citation."
+- Grounded mode only (`ChatPrompts.java:323-332`): "Cite every statement with its inline citation. Cite only evidence
+  that supports the statement it follows, never evidence that was merely found." "Every statement" also covers
+  connecting sentences, calculations and conclusions.
+
+So a grounded answer reads three citation rules in three wordings, a standard one two. They do not contradict each
+other outright, but "every statement" asks for the marks the issue counts as redundant.
+
+Found while building the requests: the knowledge-base block is in the system message twice, once from
+`ChatPrompts.resolve` (`ChatTurnPersistence.java:302`) and once from `forInference`'s tool guidance
+(`ChatPrompts.java:208`). It is not a citation instruction and stays as it is here; with this change neither copy
+carries a citation rule any longer.
+
+## References
+
+Read in their source code (issue #1007):
+
+| Product | Rule |
+|---|---|
+| RAGFlow `70ed4c9` (`internal/rag/prompts/citation_prompt.md`) | Cite data, dates, comparisons and other claims that need checking. Do not cite transitions, introductions or the model's own analysis. Cite each item in a list; at most 4 citations per sentence |
+| Onyx `40eb240df` (`backend/onyx/prompts/chat_prompts.py`, `chat/citation_processor.py`) | "Cite relevant statements INLINE". Its processor skips repeated citation *records*, but keeps the repeated marks in the answer |
+| Dust `3a1e97b` (`front/lib/api/assistant/citations.ts`) | Cite all the information used from documents, as close to it as possible |
+| kotaemon `9ad3e4e` (`indices/qa/citation_qa_inline.py`) | Try to add a number after each fact or statement, with no limit on how many |
+
+Rules 1, 2 and the list part of rule 3 follow RAGFlow; keeping repeated marks matches Onyx. The shared mark in a
+paragraph, the single source line for a table and the rule for a second source are our own choices; they were not
+found in the rules above. RAGFlow's file was reread at `70ed4c9` for this design: "What MUST Be Cited" (quantitative
+data, temporal claims, comparisons; item 9, "cite EACH element" of a list) and "What Should NOT Be Cited" (transitional
+phrases, general introductions, "your own analysis or synthesis").
+
+## Rules (owner decision, 2026-11-30)
+
+1. Cite every fact taken from a document, right after the fact, and only with evidence that supports it.
+2. Do not cite introductions, connecting sentences, or the model's own calculations and conclusions. The facts they are
+   based on still need a citation. Never mark a derived figure as if a document stated it.
+3. Different facts keep their own marks, including in a list, even when the number is the same. Within one paragraph,
+   adjacent sentences supported by the same evidence can share one mark at the end.
+4. When one source supports a whole table, cite it once, on a source line. When the sources differ, cite by row or by
+   cell.
+5. Add another source only when it adds evidence, such as another part of the statement or a separate report that the
+   answer compares.
+6. Code does not remove repeated marks: two `[1]` can support different facts. `CitationGate` does not change.
+
+## Design
+
+One citation rule, in one place: the final reminder's `CITATION_GUIDANCE`. It is the only citation text every answer
+with evidence receives, in grounded and standard mode, whether the evidence came from the knowledge base, an attached
+file or the Web (`ChatPrompts.forInference`, `hasEvidence`), and it is where Onyx keeps its own. The other two places
+stop restating it:
+
+- The knowledge-base block drops its citation paragraph; its "worse than no citation" clause, the MEM-141 lesson, moves
+  into the shared rule.
+- The grounded block keeps what is grounded-only (only the documents, the uncited "not covered" reply of MEM-317, the
+  partial answer) and points to the shared rule instead of "cite every statement".
+
+Old and new text:
+
+| Where | Old | New |
+| --- | --- | --- |
+| Final reminder, both modes | CRITICAL: If referencing supplied files or knowledge from searches, cite relevant statements INLINE using the format [1], [2], [3], etc. to reference the numbered evidence supplied in context or returned by tools. DO NOT provide any links following the citations. Cite inline as opposed to leaving all citations until the very end of the response. Use only numbers returned in this turn. Remember to provide inline citations for the supplied evidence. | CRITICAL: cite the numbered evidence supplied in context or returned by tools INLINE, as [1] or [1][2], using only numbers returned in this turn. DO NOT provide any links following the citations, and do not leave citations until the end of the response. Then the five rules (see `ChatPrompts.CITATION_GUIDANCE`) |
+| Knowledge-base block, both modes | Cite every document whose facts appear in the answer, and cite no document whose facts do not appear: a citation on a statement its document does not support is worse than no citation. | (removed; the clause is in the shared rule) |
+| Grounded block | Cite every statement with its inline citation. Cite only evidence that supports the statement it follows, never evidence that was merely found. | Cite the facts you take from the evidence as the citation rules of the final reminder say. |
+
+What does not change: `CitationGate` (a grounded answer is still held until its first valid mark and refused as
+`uncited` without one; repeated marks pass through), retrieval, highlighting, saved citations, the reader, and Deep
+Research, whose agents skip `ChatPrompts.forInference` (`ModelGuard.java:279-280`, `researchPrompts`) and drop the
+conversation's system message (`ResearchExecutor.java:149`).
+
+One consequence to watch, not a change of the gate: a grounded answer whose only mark is a table's source line under
+the table is held until that line, so the table appears at once rather than streaming. The rule does not say where the
+source line goes.
+
+## Measurement
+
+Prompt assertions and stub-model tests check only the text and the flow; citation quality needs a real model.
+
+- **Cases.** [`tools/rag-benchmark/citation_density/cases.json`](../../../../tools/rag-benchmark/citation_density/cases.json):
+  18 synthetic questions with fixed evidence (Contoso and Fabrikam are fictitious, figures invented): a single fact, a
+  list of different rules from one document, a table from one source and one from several, a calculation, a
+  comparison of two reports, duplicate evidence, a partly covered and an uncovered question, an attached file and Web
+  results; 13 Vietnamese, 5 English. Each case labels the facts the evidence states with the numbers that support them,
+  what an answer may derive, the uncovered part and verbatim duplicates. 13 cases are the ones the new text was written
+  against; 5 are held out and reported apart: `vi-heldout-security-rules`, `vi-heldout-inventory-table`,
+  `en-heldout-budget-vs-actual`, `vi-heldout-calc-partial`, `en-heldout-uncovered`. The labels were written from the
+  evidence before any answer was seen.
+- **Requests.** `CitationBenchRequestsTest` builds every case in grounded and standard mode with the code itself:
+  `ChatPrompts.resolve` and `withUserInformation` for the default instructions, the evidence as `SearchTool`,
+  `WebTools` and an inlined attachment write it, numbered in registration order, then `ChatPrompts.forInference` for
+  the answer inference with its final reminder. The old prompt's 36 requests were written from `main` and committed
+  before the prompt changed ([`bench/requests-old.json`](bench/requests-old.json)); the new ones are
+  [`bench/requests-new.json`](bench/requests-new.json).
+- **Answers.** `python -m citation_density answer` sends each request to `claude-subscription/claude-sonnet-5-5`
+  through the Hypomnema gateway, both prompts with the same evidence, model and settings (4,096 output tokens, tools
+  declared, `tool_choice` none so the model answers this inference), the prompts interleaved inside each repeat, at
+  most 2 calls at a time. Every attempt, retries and trials included, goes to a ledger that refuses the call after the
+  400th Sonnet call; a rate limit stops the run and keeps the rows.
+- **Grading.** `python -m citation_density grade` sends every answer, in a seeded random order and without the prompt
+  that wrote it, to one grader: `codex-subscription/gpt-6-luna`, or Sonnet if the gateway refuses Luna (then the grader
+  wrote the answers, which the report must say). It returns a verdict per mark (needed, redundant, unsupported) under
+  the six rules, whether each labelled fact is stated and cited, other facts taken from the evidence and whether they
+  are cited, and whether the answer is wrong. A seeded sample is checked by hand (`sample`).
+- **Numbers**, by mode, old against new, tuned and held-out cases apart, each with its spread over repeats: redundant
+  marks; facts from documents with no citation; marks whose source does not support them; wrong answers; `uncited`
+  refusals (grounded, computed as `CitationGate` decides: no mark naming registered evidence), apart for covered and
+  uncovered questions; marks per answer; marks repeating the group before (the issue's staging count); input and output
+  tokens; seconds. `tools/rag-benchmark`'s `citation` check only tests that each number names a source and is not this
+  measurement.
+- **Budget.** 18 cases x 2 modes x 2 prompts x 3 repeats = 216 Sonnet answers with Luna grading; if Sonnet must grade,
+  2 repeats (144 answers + 144 grades). Trials and retries count.
+- **Decision rule, fixed before any run.** Recommend merging only if, in each mode, on tuned and on held-out cases,
+  redundant marks fall and none of missing citations, unsupported marks, wrong answers or `uncited` refusals on covered
+  questions rises by more than one row per repeat; otherwise, or if the spread makes it unclear, the pull request stays
+  a draft.
+
+## Status of the measurement
+
+Not run. On 2026-11-30 the gateway refused this Task's key for both models: `403 permission_error: this key may not
+use model "claude-subscription/claude-sonnet-5-5"` and the same for `codex-subscription/gpt-6-luna` (the key lists
+only `claude-subscription/claude-opus-5-5`, which the owner excluded from the measurement). The pull request is a
+draft; [verification.md](verification.md) gives the exact commands.

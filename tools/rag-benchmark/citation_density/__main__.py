@@ -1,0 +1,72 @@
+"""python -m citation_density {answer,grade,report,sample} — see README.md."""
+
+from __future__ import annotations
+
+import argparse
+from pathlib import Path
+
+from . import gateway, grade, report, run
+
+SONNET = "claude-subscription/claude-sonnet-5-5"
+GRADER = "codex-subscription/gpt-6-luna"
+
+
+def _variants(values: list[str]) -> dict[str, Path]:
+    pairs = dict(value.split("=", 1) for value in values)
+    return {name: Path(path) for name, path in pairs.items()}
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(prog="citation_density")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    answer = sub.add_parser("answer", help="ask the measured model every request of each variant")
+    answer.add_argument("--variant", action="append", required=True, help="name=requests.json, e.g. old=requests-old.json")
+    answer.add_argument("--out", type=Path, required=True)
+    answer.add_argument("--repeats", type=int, default=3)
+    answer.add_argument("--model", default=SONNET)
+    answer.add_argument("--only", nargs="*", help="case ids")
+    answer.add_argument("--tool-choice", default="none", choices=["none", "auto"])
+    answer.add_argument("--ledger", type=Path, required=True)
+    answer.add_argument("--cap", type=int, default=400, help="calls allowed for the model, counted in the ledger")
+
+    judge = sub.add_parser("grade", help="grade every answer blind with one grader")
+    judge.add_argument("--answers", type=Path, nargs="+", required=True)
+    judge.add_argument("--variant", action="append", required=True, help="name=requests.json (for the evidence)")
+    judge.add_argument("--cases", type=Path, required=True)
+    judge.add_argument("--out", type=Path, required=True)
+    judge.add_argument("--model", default=GRADER)
+    judge.add_argument("--wire", default="openai", choices=["openai", "anthropic"])
+    judge.add_argument("--ledger", type=Path, required=True)
+    judge.add_argument("--cap", type=int, default=400)
+
+    tables = sub.add_parser("report", help="print the before-and-after tables")
+    tables.add_argument("--answers", type=Path, nargs="+", required=True)
+    tables.add_argument("--grades", type=Path, nargs="*", default=[])
+    tables.add_argument("--cases", type=Path, required=True)
+    tables.add_argument("--variants", nargs="+", default=["old", "new"])
+
+    hand = sub.add_parser("sample", help="print a seeded sample of graded rows for a hand check")
+    hand.add_argument("--answers", type=Path, nargs="+", required=True)
+    hand.add_argument("--grades", type=Path, nargs="+", required=True)
+    hand.add_argument("--cases", type=Path, required=True)
+    hand.add_argument("--count", type=int, default=12)
+
+    args = parser.parse_args()
+    if args.command == "answer":
+        written = run.run(_variants(args.variant), args.out, model=args.model, repeats=args.repeats,
+                          ledger=gateway.Ledger(args.ledger, args.cap), only=set(args.only or []) or None,
+                          tool_choice=args.tool_choice)
+        print(f"{written} rows written to {args.out}")
+    elif args.command == "grade":
+        written = grade.grade(args.answers, args.cases, _variants(args.variant), args.out, model=args.model,
+                              wire=args.wire, ledger=gateway.Ledger(args.ledger, args.cap))
+        print(f"{written} grades written to {args.out}")
+    elif args.command == "report":
+        print(report.report(report.load(args.answers, args.grades, args.cases), args.variants))
+    else:
+        print(report.sample(report.load(args.answers, args.grades, args.cases), args.count))
+
+
+if __name__ == "__main__":
+    main()
