@@ -20,6 +20,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
+import { ASSISTANTS_SHOWN } from "@/lib/assistants-shown";
 import type { GroupCapability, GroupSummary } from "@/lib/hey-api/types.gen";
 
 type CapabilityId = GroupCapability["id"];
@@ -40,6 +41,9 @@ const ICONS: Partial<Record<CapabilityId, ComponentType<ComponentProps<"svg">>>>
 
 // What the Basic group may hold beside Basic access, switched by a full administrator (the server enforces it).
 const BASIC_OPTIONAL: readonly CapabilityId[] = ["AGENTS_CREATE"];
+
+// Hidden with the assistants; what the group holds of them stays in `selected`, so saving keeps it.
+const HIDDEN: readonly CapabilityId[] = ASSISTANTS_SHOWN ? [] : ["AGENTS_CREATE", "AGENTS_MANAGE"];
 
 function permissionSection(id: CapabilityId) {
   if (id === "SYSTEM_ADMIN" || id === "SYSTEM_BASIC") return "access";
@@ -73,10 +77,12 @@ export function GroupPermissionsSection({
   const systemGrant =
     systemKey === "ADMIN" ? "SYSTEM_ADMIN" : systemKey === "BASIC" ? "SYSTEM_BASIC" : null;
   const optional = systemKey === "BASIC" ? BASIC_OPTIONAL : [];
-  const rows = registry.filter((capability) =>
-    systemGroup
-      ? capability.id === systemGrant || optional.includes(capability.id)
-      : capability.editable,
+  const rows = registry.filter(
+    (capability) =>
+      !HIDDEN.includes(capability.id) &&
+      (systemGroup
+        ? capability.id === systemGrant || optional.includes(capability.id)
+        : capability.editable),
   );
 
   return (

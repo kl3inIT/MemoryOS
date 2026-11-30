@@ -17,6 +17,7 @@ import type {
 } from "@/features/identity/application-session-context";
 import { ApplicationSessionProvider } from "@/features/identity/application-session-provider";
 import { ThemeProvider } from "@/features/theme/theme-provider";
+import { ASSISTANTS_SHOWN } from "@/lib/assistants-shown";
 import { AppShell } from "./app-shell";
 
 function session(
@@ -116,6 +117,21 @@ it("lists every administration section open, with no control to fold one", async
   expect(within(navigation).getByRole("group", { name: "Monitoring" })).toBeInTheDocument();
   expect(within(navigation).queryByRole("button")).not.toBeInTheDocument();
 });
+
+it.skipIf(ASSISTANTS_SHOWN)(
+  "lists no agents page and names its section for the tools left",
+  async () => {
+    await renderShell("/admin/audit", ["AUDIT_READ", "AGENTS_MANAGE", "MCP_MANAGE"]);
+
+    const navigation = await screen.findByRole("navigation", { name: "Administration navigation" });
+    const tools = within(navigation).getByRole("group", { name: "Tools" });
+    expect(
+      within(tools)
+        .getAllByRole("link")
+        .map((link) => link.getAttribute("href")),
+    ).toEqual(["/admin/mcp", "/admin/mcp-endpoint"]);
+  },
+);
 
 it("names the person on the account button and keeps the role in its menu", async () => {
   const user = userEvent.setup();
