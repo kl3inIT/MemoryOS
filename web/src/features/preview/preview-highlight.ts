@@ -41,7 +41,10 @@ const LENGTH_TOLERANCE = 0.4;
 const ROW_HEADER_LINE = /^Row: /;
 
 /** A line the chunker writes for a table cell: its column's header (or `Column N`), a colon, then the cell's value. */
-const LABELLED_CELL = /^[^:\n]{1,200}: (.+)$/;
+const LABELLED_CELL = /^([^:\n]{1,200}): (.+)$/;
+
+/** The label of a column that has no header cell, which the original does not show. */
+const UNNAMED_COLUMN = /^Column \d+$/;
 
 /**
  * Case-folded, NFC-composed text with runs of whitespace collapsed to one space and layout characters
@@ -91,43 +94,81 @@ export function normalizeForMatch(raw: string): NormalizedText {
  * Where `passage` sits in `document`, as offsets into the source `document` was normalized from, or `none`
  * when it cannot be placed with confidence. Table rows the chunker wrote as labelled cells, which the original
  * shows as the bare cell values under a header row, are looked for by their cells' values when the passage's own
- * text is not found, alone or merged with the prose around them.
+ * text is not found, alone or merged with the prose around them; and, when those are not found either, with the labels
+ * before the first row's values, as the original shows a table whose first row the chunker read as its header.
  */
 export function locatePassage(
   document: NormalizedText,
   passage: string,
   section?: string,
 ): CitationLocation {
-  const found = locateText(document, passage, section);
-  if (found.confidence !== "none") return found;
-  const cells = tableCells(document, passage);
-  return cells === undefined ? found : locateText(document, cells, section);
+  for (const text of [passage, ...tableReadings(document, passage)]) {
+    const found = locateText(document, text, section);
+    if (found.confidence !== "none") return found;
+  }
+  return NOT_FOUND;
 }
 
 /**
- * A passage holding table rows, read as its original renders it: the values of their cells in order, without the
- * `Row:` line and the column labels the chunker writes before each value ([StructuredDocumentChunker]), since the
- * original shows a header once above its rows (and nothing for a `Column N`). The other lines of a passage merged
- * from rows and the prose around them are kept, and so is a labelled line the document holds as it is written, which
- * is prose. `undefined` when nothing is left out, or what is left is too short to identify one place in a document.
+ * The heading a passage sits under, the last of its trail, when the document holds it once and not inside a longer
+ * word: where a passage that is not found can be looked for.
  */
-function tableCells(document: NormalizedText, passage: string): string | undefined {
-  const kept: string[] = [];
+export function locateHeading(
+  document: NormalizedText,
+  section: string | undefined,
+): { start: number; end: number } | undefined {
+  const heading = normalizeForMatch((section ?? "").split(HEADING_SEPARATOR).at(-1) ?? "").text;
+  const at = heading ? document.text.indexOf(heading) : -1;
+  if (at < 0 || document.text.indexOf(heading, at + 1) >= 0) return undefined;
+  const end = at + heading.length;
+  if (
+    WORD_CHARACTER.test(document.text.charAt(at - 1)) ||
+    WORD_CHARACTER.test(document.text.charAt(end))
+  )
+    return undefined;
+  const found = span(document, at, end, "exact");
+  return found.confidence === "none" ? undefined : found;
+}
+
+/**
+ * A passage holding table rows, read as its original may render it: the values of their cells in order, without the
+ * `Row:` line and the column labels the chunker writes before each value ([StructuredDocumentChunker]), since the
+ * original shows a header once above its rows (and nothing for a `Column N`); and the labels of each run of rows once,
+ * then the values, since a table without a header row has its first row for labels, which the original shows where it
+ * stands. The other lines of a passage merged from rows and the prose around them are kept, and so is a labelled line
+ * the document holds as it is written, which is prose. None when nothing is left out, or the values are too short to
+ * identify one place in a document.
+ */
+function tableReadings(document: NormalizedText, passage: string): string[] {
+  const values: string[] = [];
+  const rows: string[] = [];
+  let run: { labels: string[]; values: string[] } | undefined;
   let cells = false;
+  const endRun = () => {
+    if (run) rows.push(...run.labels, ...run.values);
+    run = undefined;
+  };
   for (const raw of passage.split("\n")) {
     const line = raw.trim();
     if (!line) continue;
-    const cell = LABELLED_CELL.exec(line)?.[1];
-    if (!cell || document.text.includes(normalizeForMatch(line).text)) {
-      kept.push(line);
+    const [, label, value] = LABELLED_CELL.exec(line) ?? [];
+    if (!label || !value || document.text.includes(normalizeForMatch(line).text)) {
+      endRun();
+      values.push(line);
+      rows.push(line);
       continue;
     }
     cells = true;
-    if (!ROW_HEADER_LINE.test(line)) kept.push(cell);
+    if (ROW_HEADER_LINE.test(line)) continue;
+    values.push(value);
+    run ??= { labels: [], values: [] };
+    if (!run.labels.includes(label) && !UNNAMED_COLUMN.test(label)) run.labels.push(label);
+    run.values.push(value);
   }
-  const joined = kept.join("\n");
+  endRun();
+  const joined = values.join("\n");
   const words = normalizeForMatch(joined).text.split(" ").filter(Boolean);
-  return cells && words.length >= MIN_ANCHOR_WORDS ? joined : undefined;
+  return cells && words.length >= MIN_ANCHOR_WORDS ? [joined, rows.join("\n")] : [];
 }
 
 function locateText(

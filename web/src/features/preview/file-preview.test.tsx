@@ -364,6 +364,55 @@ it.each([
   },
 );
 
+it("opens a Word passage that is not found at its heading, with its words marked and never as marked", async () => {
+  const registry = new Map<string, { ranges: Range[] }>();
+  vi.stubGlobal(
+    "Highlight",
+    class {
+      priority = 0;
+      ranges: Range[];
+      constructor(...ranges: Range[]) {
+        this.ranges = ranges;
+      }
+    },
+  );
+  vi.stubGlobal("CSS", { highlights: registry });
+  document.adoptedStyleSheets = [];
+  const scrolled: Element[] = [];
+  const watched = vi.spyOn(HTMLElement.prototype, "scrollIntoView").mockImplementation(function (
+    this: HTMLElement,
+  ) {
+    scrolled.push(this);
+  });
+  const onPlaced = vi.fn();
+  const citations: PreviewCitations = {
+    texts: ["BAN KIỂM SOÁT\n\n- Bà Bùi Thị Như Quỳnh: - Ông Ngô Hòa\nTrưởng ban: Thành viên"],
+    sections: ["BAN KIỂM SOÁT"],
+    terms: { phrase: "ban hang", words: ["ban", "hang"] },
+    kinds: ["partial"],
+    onPlaced,
+  };
+  render(
+    <FilePreview
+      content={{
+        kind: "docx",
+        blob: new Blob(["SVC\nBAN KIỂM SOÁT\n- Bà Lê Thị Mai\nChánh văn phòng"]),
+      }}
+      filename="bao-cao.docx"
+      download="/api/files/1/content"
+      citations={citations}
+    />,
+  );
+
+  await waitFor(() => expect(onPlaced).toHaveBeenLastCalledWith(["approximate"]));
+  expect(scrolled.at(-1)?.textContent).toBe("BAN KIỂM SOÁT");
+  expect(registry.get("memoryos-citation-word")?.ranges.map(String)).toEqual(["BAN"]);
+  expect(registry.has("memoryos-citation")).toBe(false);
+  expect(registry.has("memoryos-citation-outline")).toBe(false);
+  watched.mockRestore();
+  vi.unstubAllGlobals();
+});
+
 it("steps between the cited passages of a PDF from the reader's own toolbar", async () => {
   const onActive = vi.fn();
   render(
