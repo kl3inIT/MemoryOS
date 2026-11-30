@@ -37,6 +37,7 @@ import io.memoryos.shared.TenantId;
 import io.memoryos.retrieval.opensearch.OpenSearchIndexService;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import io.micrometer.observation.ObservationRegistry;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -235,12 +236,14 @@ class DocumentSearchServiceTest {
     @Test
     void anUpdateWindowKeepsWhatTheProviderChangedInsideItAndShowsThatDate() {
         UUID recent = UUID.randomUUID(), old = UUID.randomUUID(), undated = UUID.randomUUID();
-        var changed = Instant.parse("2026-09-20T08:00:00Z");
+        // The window is judged against the real clock: one older than ASSUMED_DOCUMENT_AGE also admits undated documents.
+        var now = Instant.now();
+        var changed = now.minus(Duration.ofDays(10));
         var scope = givenOrigins(Map.of(
                 recent, List.of(dated(SourceType.GOOGLE_DRIVE, changed)),
                 old, List.of(dated(SourceType.GOOGLE_DRIVE, Instant.parse("2020-01-01T00:00:00Z"))),
                 undated, List.of(dated(SourceType.SHAREPOINT, null))), recent, old, undated);
-        var from = Instant.parse("2026-09-01T00:00:00Z");
+        var from = now.minus(Duration.ofDays(30));
 
         var page = service.search(actor, new SearchRequest("báo cáo", List.of(), from, null, 0, 10, List.of(), List.of()));
 
