@@ -17,8 +17,9 @@ import org.junit.jupiter.api.Test;
  */
 class CitationEvidenceCasesTest {
     private final List<CitationEvidenceCases.Case> tuned = CitationEvidenceCases.load();
-    private final List<CitationEvidenceCases.Case> cases = Stream.concat(tuned.stream(),
-            CitationEvidenceCases.load("held-out").stream()).toList();
+    private final List<CitationEvidenceCases.Case> cases = Stream.of(tuned.stream(),
+            CitationEvidenceCases.load("held-out").stream(), CitationEvidenceCases.load("held-out-2").stream())
+            .flatMap(set -> set).toList();
 
     @Test
     void everyLabelledMarkIsAnOccurrenceInOrder() {
