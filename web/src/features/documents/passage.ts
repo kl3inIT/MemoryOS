@@ -11,13 +11,16 @@ export function stripGeneratedTitlePrefix(content: string, title: string): strin
  * The passage without the header `StructuredDocumentChunker` writes in front of it: a `Title:` line and,
  * when the block sits under headings, a `Section:` line. The original document contains neither, so a
  * citation is located and shown without them. A long header is truncated at indexing time, so the lines are
- * recognised by how they start rather than by their whole value.
+ * recognised by how they start rather than by their whole value. A table row whose own header is too long is
+ * written under an empty title with the whole header as its trail, so a second `Section:` line follows the first.
  */
 export function passageBody(content: string): string {
   let body = content;
   if (body.startsWith("Title: ")) body = afterFirstLine(body);
   else return content;
+  const nested = body.startsWith("Section: Title: ");
   if (body.startsWith("Section: ")) body = afterFirstLine(body);
+  if (nested && body.startsWith("Section: ")) body = afterFirstLine(body);
   return body;
 }
 
