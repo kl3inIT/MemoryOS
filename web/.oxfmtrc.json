@@ -10,6 +10,7 @@
     "src/routeTree.gen.ts",
     "src/lib/cn-tables.ts",
     "src/features/chat/sources/citation-fixtures/**",
+    "src/features/documents/lark-fixtures/**",
     "test-results/**"
   ],
   "sortTailwindcss": {

@@ -76,10 +76,17 @@ function extension(filename: string): string {
   return dot < 0 ? "" : filename.slice(dot + 1).toLowerCase();
 }
 
+/**
+ * Documents a provider keeps in its own format (a Lark Docx or Sheet, a SharePoint page, a native Google document):
+ * what is stored is the provider's snapshot, never a file of the kind its name may end in.
+ */
+const PROVIDER_SNAPSHOT = /^application\/vnd\.(memoryos|google-apps)\./;
+
 export function previewKind(filename: string, mediaType: string): PreviewKind {
   const ext = extension(filename);
   const [essence = ""] = mediaType.split(";");
   const type = essence.trim().toLowerCase();
+  if (PROVIDER_SNAPSHOT.test(type)) return "unsupported";
   if (CODE_LANGUAGES[ext]) return "code";
   if (["image/png", "image/jpeg", "image/webp", "image/gif"].includes(type)) return "image";
   if (type === "application/pdf") return "pdf";
@@ -103,6 +110,11 @@ export function previewKind(filename: string, mediaType: string): PreviewKind {
   )
     return "pptx";
   return "unsupported";
+}
+
+/** A kind the app can only offer for download, so a document of it is read in its passages. */
+export function downloadOnly(kind: PreviewKind): kind is "doc" | "pptx" | "unsupported" {
+  return kind === "doc" || kind === "pptx" || kind === "unsupported";
 }
 
 /** Shiki language for a code, markdown or text preview. */

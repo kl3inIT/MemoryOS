@@ -456,7 +456,8 @@ public class JdbcSourceDocumentRepository {
 
     /**
      * The stored source object each readable, eligible Document was extracted from, whatever its media type. Documents
-     * the actor cannot read through an active searchable Source, or whose current version no longer matches, are absent.
+     * the actor cannot read through a searchable Source that Search still serves (active, or indexing during a sync or
+     * reindex), or whose current version no longer matches, are absent.
      */
     public Map<UUID, StoredObjectReference> originals(TenantId tenant, ActorId actor,
             Set<UUID> documents) {
@@ -474,7 +475,7 @@ public class JdbcSourceDocumentRepository {
                 WHERE m.tenant_id=:tenant AND m.document_id IN (:documents) AND m.retrieval_eligible=TRUE
                     AND d.status='ELIGIBLE'
                     AND d.source_content_sha256=v.content_sha256
-                    AND c.status='ACTIVE' AND %s AND p.status='ACTIVE' AND %s
+                    AND c.status='ACTIVE' AND %s AND p.status IN ('ACTIVE','INDEXING') AND %s
                 ORDER BY m.document_id,p.id,i.id
                 """.formatted(SEARCHABLE_SOURCE, DOCUMENT_READ_SCOPE)).param("tenant", tenant.value()).param("documents", documents).param("actor", actor.value())
                 .query((r, _) -> {

@@ -720,6 +720,21 @@ class StructuredDocumentChunkerTest {
     }
 
     @Test
+    void aHeadingOfSeveralLinesKeepsTheHeaderToItsOwnLines() {
+        var chunks = chunker.chunk("Báo cáo\nquý 3", """
+                {"schema":"memoryos-extraction-v2","blocks":[
+                  {"index":0,"kind":"HEADING","headingLevel":1,"text":"5. Thanh\\ntoán"},
+                  {"index":1,"kind":"PARAGRAPH","text":"Nộp hóa đơn trong vòng\\n07 ngày."}]}
+                """);
+        // Convention v6: the heading opens its passage's text rather than being a passage of its own.
+        assertEquals(1, chunks.size());
+        assertEquals("Title: Báo cáo quý 3\nSection: 5. Thanh toán\n5. Thanh\ntoán\n\nNộp hóa đơn trong vòng\n07 ngày.",
+                chunks.getFirst().content());
+        // The heading and the paragraph read as the document writes them; no header line is left in the body.
+        assertEquals("5. Thanh\ntoán\n\nNộp hóa đơn trong vòng\n07 ngày.", DocumentChunk.body(chunks.getFirst().content()));
+    }
+
+    @Test
     void reportsTypedCodesForContentRejections() {
         var invalid = assertThrows(DocumentContentException.class,
                 () -> chunker.chunk("A", "{\"schema\":\"other\",\"blocks\":[]}"));

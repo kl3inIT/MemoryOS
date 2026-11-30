@@ -1,4 +1,4 @@
-import { passageSection, withoutColumnLabels } from "@/features/documents/passage";
+import { passageBody, passageSection, withoutColumnLabels } from "@/features/documents/passage";
 import { readSourceLocation } from "@/features/documents/source-provenance";
 import {
   markQuery,
@@ -42,21 +42,23 @@ export function queryTerms(query: string): QueryTerms {
 /**
  * The passage a card shows: the matching chunk's text without the `Title:` and `Section:` lines the chunker wrote
  * in front of it; the heading is shown beside the excerpt instead. Every chunk of a document carries those lines,
- * so a question that names the document would otherwise find itself in each of them.
+ * so a question that names the document would otherwise find itself in each of them. They are the first lines of the
+ * chunk whatever the title says now: it may be stored with combining marks, renamed since it was indexed, trimmed or
+ * cut short. A header repeated inside a joined passage is recognised by the first one, or by the title shown.
  */
 function passageText(content: string, title: string): string {
-  const header = `Title: ${title}`;
-  const lines = content.split("\n");
+  const headers = new Set([headerLine(`Title: ${title}`)]);
+  if (content.startsWith("Title: ")) headers.add(headerLine(content.split("\n", 1)[0]!));
   const kept: string[] = [];
+  const lines = passageBody(content).split("\n");
   for (let index = 0; index < lines.length; index += 1) {
-    if (lines[index]?.replace(/\r$/, "") !== header) {
-      kept.push(lines[index] ?? "");
-      continue;
-    }
-    if (lines[index + 1]?.startsWith("Section: ")) index += 1;
+    if (!headers.has(headerLine(lines[index]!))) kept.push(lines[index]!);
+    else if (lines[index + 1]?.startsWith("Section: ")) index += 1;
   }
   return withoutColumnLabels(kept.join("\n")).trim();
 }
+
+const headerLine = (line: string) => line.normalize("NFC").trim();
 
 export function createSearchSnippet(
   content: string,

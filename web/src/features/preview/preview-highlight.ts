@@ -37,6 +37,12 @@ const HEADING_SEPARATOR = " > ";
 /** How far an anchored span may differ in length from the passage before it is not the passage. */
 const LENGTH_TOLERANCE = 0.4;
 
+/** The line the chunker writes for a table row's header cells, which it writes again as labelled cells. */
+const ROW_HEADER_LINE = /^Row: /;
+
+/** A line the chunker writes for a table cell: its column's header (or `Column N`), a colon, then the cell's value. */
+const LABELLED_CELL = /^[^:\n]{1,200}: (.+)$/;
+
 /**
  * Case-folded, NFC-composed text with runs of whitespace collapsed to one space and layout characters
  * dropped, so the extraction's text and the renderer's text can be compared directly.
@@ -83,12 +89,51 @@ export function normalizeForMatch(raw: string): NormalizedText {
 
 /**
  * Where `passage` sits in `document`, as offsets into the source `document` was normalized from, or `none`
- * when it cannot be placed with confidence.
+ * when it cannot be placed with confidence. Table rows the chunker wrote as labelled cells, which the original
+ * shows as the bare cell values under a header row, are looked for by their cells' values when the passage's own
+ * text is not found, alone or merged with the prose around them.
  */
 export function locatePassage(
   document: NormalizedText,
   passage: string,
   section?: string,
+): CitationLocation {
+  const found = locateText(document, passage, section);
+  if (found.confidence !== "none") return found;
+  const cells = tableCells(document, passage);
+  return cells === undefined ? found : locateText(document, cells, section);
+}
+
+/**
+ * A passage holding table rows, read as its original renders it: the values of their cells in order, without the
+ * `Row:` line and the column labels the chunker writes before each value ([StructuredDocumentChunker]), since the
+ * original shows a header once above its rows (and nothing for a `Column N`). The other lines of a passage merged
+ * from rows and the prose around them are kept, and so is a labelled line the document holds as it is written, which
+ * is prose. `undefined` when nothing is left out, or what is left is too short to identify one place in a document.
+ */
+function tableCells(document: NormalizedText, passage: string): string | undefined {
+  const kept: string[] = [];
+  let cells = false;
+  for (const raw of passage.split("\n")) {
+    const line = raw.trim();
+    if (!line) continue;
+    const cell = LABELLED_CELL.exec(line)?.[1];
+    if (!cell || document.text.includes(normalizeForMatch(line).text)) {
+      kept.push(line);
+      continue;
+    }
+    cells = true;
+    if (!ROW_HEADER_LINE.test(line)) kept.push(cell);
+  }
+  const joined = kept.join("\n");
+  const words = normalizeForMatch(joined).text.split(" ").filter(Boolean);
+  return cells && words.length >= MIN_ANCHOR_WORDS ? joined : undefined;
+}
+
+function locateText(
+  document: NormalizedText,
+  passage: string,
+  section: string | undefined,
 ): CitationLocation {
   const needle = normalizeForMatch(passage).text;
   if (!needle || !document.text) return NOT_FOUND;
@@ -157,9 +202,20 @@ export type QueryMark = { start: number; end: number; whole: boolean };
  */
 export type MatchKind = "exact" | "partial" | "title" | "none";
 
+/** Whether a passage of this kind holds words of the question to mark; without a kind, they are looked for. */
+export function wordsExpected(kind: MatchKind | undefined): boolean {
+  return kind !== "title" && kind !== "none";
+}
+
 type Span = { start: number; end: number };
 
 const WORD_CHARACTER = /[\p{L}\p{M}\p{N}]/u;
+
+/** A number as it is typed, and the thousands groups that make what stands beside it a longer number. */
+const NUMBER = /^\d[\d.,]*$/;
+const GROUP_BEFORE = /\d[.,]$/;
+const GROUP_AFTER = /^[.,]\d{3}(?!\d)/;
+const LEADING_GROUP = /^\d{3}(?!\d)/;
 const folded = new WeakMap<NormalizedText, string>();
 
 /**
@@ -180,15 +236,23 @@ function fold(text: string): string {
  * Where the reader's question occurs in `document`, in reading order and without overlap, as offsets into the
  * source it was normalized from. The whole question is marked wherever it occurs; only when it occurs nowhere
  * in the span are its words marked, each on its own, the longer first where two start together. An occurrence
- * starts and ends at a word boundary. The comparison is the passage locator's (capitals, combining marks, soft
+ * starts and ends at a word boundary, and a number is not found inside a longer one ("1.234" in "1.234.567").
+ * The comparison is the passage locator's (capitals, combining marks, soft
  * hyphens and line breaks do not hide a word), and a question typed without any diacritic is compared with the
  * text's diacritics removed, as the index's folded analyzer matched it. `within` limits the search to a span of
- * the source, such as a located passage.
+ * the source, such as a located passage. A text whose own diacritics cannot be trusted, such as the OCR's reading
+ * of a scanned line, which may drop or misread them, is compared without diacritics whatever the question's
+ * (`foldAccents`); a text layer or a rendered Word file keeps the strict comparison.
  */
-export function markQuery(document: NormalizedText, terms: QueryTerms, within?: Span): QueryMark[] {
+export function markQuery(
+  document: NormalizedText,
+  terms: QueryTerms,
+  within?: Span,
+  { foldAccents = false }: { foldAccents?: boolean } = {},
+): QueryMark[] {
   const phrase = normalizeForMatch(terms.phrase).text;
   if (!phrase || !document.text) return [];
-  const loose = fold(phrase) === phrase;
+  const loose = foldAccents || fold(phrase) === phrase;
   const prepare = (value: string) => {
     const normalized = normalizeForMatch(value).text;
     return loose ? fold(normalized) : normalized;
@@ -225,13 +289,18 @@ function occurrences(
   let at = within ? firstFrom(document.sources, within.start) : 0;
   const bounded = (from: number, to: number) =>
     !WORD_CHARACTER.test(text.charAt(from - 1)) && !WORD_CHARACTER.test(text.charAt(to));
+  const inLongerNumber = (number: string, from: number, to: number) =>
+    NUMBER.test(number) &&
+    (GROUP_AFTER.test(text.slice(to, to + 5)) ||
+      (LEADING_GROUP.test(number) && GROUP_BEFORE.test(text.slice(Math.max(0, from - 2), from))));
   while (at < stop) {
     const from = at;
     const needle = needles.find(
       (candidate) =>
         from + candidate.length <= stop &&
         text.startsWith(candidate, from) &&
-        bounded(from, from + candidate.length),
+        bounded(from, from + candidate.length) &&
+        !inLongerNumber(candidate, from, from + candidate.length),
     );
     const start = document.sources[from];
     const end = needle ? document.ends[from + needle.length - 1] : undefined;

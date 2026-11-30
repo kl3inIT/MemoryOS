@@ -107,19 +107,23 @@ it("paints the reader's words over the located passage, above the related mark",
     />,
   );
 
-  await waitFor(() => expect(registry.has("memoryos-citation-word")).toBe(true));
+  // "Doanh thu" is in the file but outside the cited passage, so it is left alone. The marks are placed again when the
+  // highlighter's rendering takes the place of the plain one.
+  await waitFor(() => {
+    expect(registry.get("memoryos-citation-word")?.ranges.map((range) => range.toString())).toEqual(
+      ["quản", "lý"],
+    );
+    // The passage is pointed at by the sentence holding the words, and the words sit over it.
+    expect(registry.get("memoryos-citation")?.ranges.map((range) => range.toString())).toEqual([
+      "Chi phí quản lý tăng 12%.",
+    ]);
+  });
   const words = registry.get("memoryos-citation-word");
-  // "Doanh thu" is in the file but outside the cited passage, so it is left alone.
-  expect(words?.ranges.map((range) => range.toString())).toEqual(["quản", "lý"]);
-  // The passage is pointed at by the sentence holding the words, and the words sit over it.
-  expect(registry.get("memoryos-citation")?.ranges.map((range) => range.toString())).toEqual([
-    "Chi phí quản lý tăng 12%.",
-  ]);
   expect(words?.priority).toBeGreaterThan(registry.get("memoryos-citation")?.priority ?? 0);
   vi.unstubAllGlobals();
 });
 
-it("draws only the citation being read, and the whole passage of a match by meaning", async () => {
+it("draws only the citation being read, and only edges a passage that holds none of the question", async () => {
   const registry = new Map<string, { ranges: Range[] }>();
   vi.stubGlobal(
     "Highlight",
@@ -147,8 +151,11 @@ it("draws only the citation being read, and the whole passage of a match by mean
     />,
   );
 
-  // The passage holds nothing of the question, so the whole of it is the related mark; the other is not drawn.
-  await waitFor(() => expect(painted("memoryos-citation")).toEqual(["Chi phí quản lý tăng 12%."]));
+  // The passage holds nothing of the question, so it is edged and never filled; the other is not drawn.
+  await waitFor(() =>
+    expect(painted("memoryos-citation-outline")).toEqual(["Chi phí quản lý tăng 12%."]),
+  );
+  expect(registry.has("memoryos-citation")).toBe(false);
   expect(registry.has("memoryos-citation-term")).toBe(false);
   expect(registry.has("memoryos-citation-word")).toBe(false);
   vi.unstubAllGlobals();
@@ -328,3 +335,133 @@ it("marks a picture's cited region and reports the citations as located, or not 
   Reflect.deleteProperty(URL, "createObjectURL");
   Reflect.deleteProperty(URL, "revokeObjectURL");
 });
+
+it("places a CSV citation on its row however far down the file, and marks the words of the one drawn", async () => {
+  const laidOut = { offsetHeight: 600, offsetWidth: 800, clientHeight: 600, clientWidth: 800 };
+  for (const [property, value] of Object.entries(laidOut))
+    Object.defineProperty(HTMLElement.prototype, property, { configurable: true, value });
+  // A row below the window is drawn once scrolled to, which jsdom does not do, so only its placement is checked.
+  const registry = new Map<string, { ranges: Range[] }>();
+  vi.stubGlobal(
+    "Highlight",
+    class {
+      priority = 0;
+      ranges: Range[];
+      constructor(...ranges: Range[]) {
+        this.ranges = ranges;
+      }
+    },
+  );
+  vi.stubGlobal("CSS", { highlights: registry });
+  const body = Array.from({ length: 400 }, (_, index) => `Chi nhánh ${index + 1},${index * 7}`);
+  const text = ["Khu vực,Doanh thu", ...body].join("\n");
+  const onPlaced = vi.fn();
+  render(
+    <FilePreview
+      content={{ kind: "csv", text, truncated: false, bytes: text.length }}
+      filename="doanh-thu.csv"
+      download="/api/files/4/content"
+      citations={{
+        texts: [
+          "Column 1: Chi nhánh 2\nColumn 2: 7",
+          "Column 1: Chi nhánh 390\nColumn 2: 2723",
+          "Column 1: Không có\nColumn 2: 1",
+        ],
+        terms: { phrase: "nhánh", words: ["nhánh"] },
+        onPlaced,
+      }}
+    />,
+  );
+
+  await waitFor(() => expect(onPlaced).toHaveBeenLastCalledWith(["exact", "exact", "none"]));
+  await waitFor(() =>
+    expect(registry.get("memoryos-citation-term")?.ranges.map((range) => range.toString())).toEqual(
+      ["nhánh"],
+    ),
+  );
+  expect(registry.get("memoryos-citation")?.ranges.map((range) => range.toString())).toEqual([
+    "nhánh",
+  ]);
+  for (const property of Object.keys(laidOut))
+    Reflect.deleteProperty(HTMLElement.prototype, property);
+  vi.unstubAllGlobals();
+});
+
+it("marks a question opened on a CSV without a citation by its words, not by the cells around them", async () => {
+  const laidOut = { offsetHeight: 600, offsetWidth: 800, clientHeight: 600, clientWidth: 800 };
+  for (const [property, value] of Object.entries(laidOut))
+    Object.defineProperty(HTMLElement.prototype, property, { configurable: true, value });
+  const registry = new Map<string, { ranges: Range[] }>();
+  vi.stubGlobal(
+    "Highlight",
+    class {
+      priority = 0;
+      ranges: Range[];
+      constructor(...ranges: Range[]) {
+        this.ranges = ranges;
+      }
+    },
+  );
+  vi.stubGlobal("CSS", { highlights: registry });
+  const text = "Khu vực,Ghi chú\nHà Nội,Quán cà phê bán hàng tại Hà Nội\n";
+  const { container } = render(
+    <FilePreview
+      content={{ kind: "csv", text, truncated: false, bytes: text.length }}
+      filename="doanh-thu.csv"
+      download="/api/files/4/content"
+      citations={{ texts: [], terms: { phrase: "bán hàng", words: ["bán", "hàng"] } }}
+    />,
+  );
+
+  await waitFor(() =>
+    expect(registry.get("memoryos-citation")?.ranges.map((range) => range.toString())).toEqual([
+      "bán hàng",
+    ]),
+  );
+  const marked = container.querySelectorAll("td[data-marked]");
+  expect(Array.from(marked, (cell) => cell.textContent)).toEqual([
+    "Quán cà phê bán hàng tại Hà Nội",
+  ]);
+  for (const property of Object.keys(laidOut))
+    Reflect.deleteProperty(HTMLElement.prototype, property);
+  vi.unstubAllGlobals();
+});
+
+it.each([
+  ["the row holds it", "Xi măng", "exact", "exact"],
+  ["its column names hold it", "đơn giá", "exact", "exact"],
+  ["neither the row nor its column names hold it", "thép cuộn", "partial", "unmatched"],
+  ["the passage holds none of it", "thép cuộn", "none", "outlined"],
+] as const)(
+  "says of a workbook's cited row what its sheet marks of the question, and never fills it: %s",
+  async (_, phrase, kind, found) => {
+    const laidOut = { offsetHeight: 600, offsetWidth: 800, clientHeight: 600, clientWidth: 800 };
+    for (const [property, value] of Object.entries(laidOut))
+      Object.defineProperty(HTMLElement.prototype, property, { configurable: true, value });
+    const onPlaced = vi.fn();
+    const { container } = render(
+      <FilePreview
+        content={{
+          kind: "xlsx",
+          sheets: [{ name: "Giá", csv: "Mặt hàng,Đơn giá\nXi măng,1.234.567\n", truncated: false }],
+        }}
+        filename="bang-gia.xlsx"
+        download="/api/files/5/content"
+        citations={{
+          texts: ["Mặt hàng: Xi măng\nĐơn giá: 1.234.567"],
+          rows: [{ sheet: "Giá", row: 1 }],
+          terms: { phrase, words: phrase.split(" ") },
+          kinds: [kind],
+          onPlaced,
+        }}
+      />,
+    );
+
+    await waitFor(() => expect(onPlaced).toHaveBeenLastCalledWith([found]));
+    const row = container.querySelector('tr[aria-current="true"]');
+    expect(row).not.toBeNull();
+    expect(row?.className).not.toContain("bg-evidence-highlight-surface");
+    for (const property of Object.keys(laidOut))
+      Reflect.deleteProperty(HTMLElement.prototype, property);
+  },
+);

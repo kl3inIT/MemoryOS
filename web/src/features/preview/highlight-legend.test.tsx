@@ -47,7 +47,7 @@ it("reads a scan's strokes and ignores the marks of another viewer on the page",
       <span data-slot="pdf-citation-mark" data-whole="true" />
       <div data-highlight-scope="">
         <svg data-slot="image-citation-box">
-          <polygon data-band="" data-tone="focus" />
+          <polygon data-band="" />
           <g data-mark="word" />
         </svg>
         <HighlightLegend searched surface="region" />

@@ -354,10 +354,7 @@ function SourceRow<T extends SourceListItem>({ source, row }: { source: T; row: 
     <TableRow id={`source-${source.id}`} className="h-15">
       <TableCell className="px-4 py-2.5">
         <div className="flex items-start gap-3">
-          <ProviderIcon
-            className="mt-0.5 size-4 shrink-0 text-content-secondary"
-            aria-hidden="true"
-          />
+          <ProviderIcon className="size-5 shrink-0 text-content-secondary" aria-hidden="true" />
           <div className="min-w-0 flex-1">
             {row.renderName(source)}
             {source.managerName ? (

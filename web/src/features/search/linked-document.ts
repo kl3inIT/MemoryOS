@@ -2,14 +2,11 @@ import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { getRouteApi } from "@tanstack/react-router";
 import type { DocumentSelection } from "@/features/documents/document-preview-dialog";
-import { previewKind, type PreviewKind } from "@/features/preview/preview-kind";
+import { downloadOnly, previewKind } from "@/features/preview/preview-kind";
 import { getSearchDocumentOptions } from "@/lib/hey-api/@tanstack/react-query.gen";
 import { queryTerms } from "./search-presentation";
 
 const searchRoute = getRouteApi("/_authenticated/search");
-
-/** Originals the reader can only offer for download; a link carries no citation to switch to the text from. */
-const DOWNLOAD_ONLY: ReadonlySet<PreviewKind> = new Set(["doc", "pptx", "unsupported"]);
 
 /**
  * The document a `/search?doc=<id>` link names, read at its current generation with the reader's own access. MemoryOS
@@ -45,7 +42,7 @@ export function useLinkedDocument() {
   const kind = selection && previewKind(selection.title, selection.mediaType ?? "");
   return {
     selection,
-    view: kind && DOWNLOAD_ONLY.has(kind) ? ("passages" as const) : undefined,
+    view: kind && downloadOnly(kind) ? ("passages" as const) : undefined,
     unavailable: doc !== undefined && document.isError,
     close: () =>
       void navigate({

@@ -48,10 +48,11 @@ describe("DocumentPreviewContent", () => {
     expect(passage).toHaveTextContent("Selected passage");
   });
 
-  it("says a passage holding none of the question was found by the title, with a light fill", () => {
+  it("says a passage holding none of the question was found by the title, outlined and not filled", () => {
     const passage = show("nghỉ phép", "Quy chế nghỉ phép", 1);
     expect(passage).not.toHaveAttribute("data-marked");
-    expect(passage.className).toContain("bg-evidence-highlight-surface/50");
+    expect(passage.className).toContain("border-evidence-highlight-border");
+    expect(passage.className).not.toContain("bg-evidence-highlight-surface");
     expect(passage).toHaveTextContent("Title match");
   });
 
