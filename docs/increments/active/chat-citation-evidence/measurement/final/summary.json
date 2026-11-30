@@ -1,0 +1,50 @@
+{
+  "model" : "claude-subscription/claude-opus-5-5",
+  "runs" : 3,
+  "cases" : 39,
+  "occurrencesPerRun" : 85,
+  "today" : {
+    "ONLY_SUPPORT" : 2,
+    "TOO_MUCH" : 28,
+    "UNSUPPORTED" : 55
+  },
+  "run1" : {
+    "ONLY_SUPPORT" : 66,
+    "NO_HIGHLIGHT" : 19,
+    "calls_ok" : 39,
+    "moved_right" : 5,
+    "outcome_MOVED_as_MOVED" : 5,
+    "outcome_SUPPORTED_as_SUPPORTED" : 61,
+    "outcome_NONE_as_NONE" : 16,
+    "outcome_SEVERAL_as_SEVERAL" : 3,
+    "mean_ms" : 1539,
+    "mean_input_tokens" : 1481,
+    "mean_output_tokens" : 94
+  },
+  "run2" : {
+    "ONLY_SUPPORT" : 66,
+    "NO_HIGHLIGHT" : 19,
+    "calls_ok" : 39,
+    "moved_right" : 5,
+    "outcome_MOVED_as_MOVED" : 5,
+    "outcome_SUPPORTED_as_SUPPORTED" : 61,
+    "outcome_NONE_as_NONE" : 16,
+    "outcome_SEVERAL_as_SEVERAL" : 3,
+    "mean_ms" : 1559,
+    "mean_input_tokens" : 1481,
+    "mean_output_tokens" : 97
+  },
+  "run3" : {
+    "ONLY_SUPPORT" : 66,
+    "NO_HIGHLIGHT" : 19,
+    "calls_ok" : 39,
+    "moved_right" : 5,
+    "outcome_MOVED_as_MOVED" : 5,
+    "outcome_SUPPORTED_as_SUPPORTED" : 61,
+    "outcome_NONE_as_NONE" : 16,
+    "outcome_SEVERAL_as_SEVERAL" : 3,
+    "mean_ms" : 1470,
+    "mean_input_tokens" : 1481,
+    "mean_output_tokens" : 86
+  }
+}
