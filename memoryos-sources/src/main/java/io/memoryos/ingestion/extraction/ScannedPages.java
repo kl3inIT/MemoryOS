@@ -3,21 +3,20 @@ package io.memoryos.ingestion.extraction;
 import io.memoryos.document.ExtractedDocument.Block;
 import io.memoryos.document.ExtractedDocument.Line;
 import io.memoryos.document.ExtractedDocument.Location;
+import io.memoryos.document.ExtractedDocument.Page;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.jspecify.annotations.Nullable;
 
 /**
- * A PDF whose text pages are read from their text layer and whose scanned pages by the OCR reader (#976): the scanned
- * pages are copied into a PDF of their own for the OCR reader, and its blocks are put back on their pages among the
- * text layer's.
+ * A PDF whose text pages are read from their text layer and whose scanned pages by the OCR reader (#976): each kind
+ * of page is copied into a PDF of its own for its reader, and both readers' blocks are put back on their pages.
  */
 final class ScannedPages {
     private ScannedPages() {}
@@ -47,34 +46,16 @@ final class ScannedPages {
     record Combined(List<Block> blocks, List<Line> lines) {}
 
     /**
-     * @param text the text layer's blocks of the whole document; a block that lies only on scanned pages is the
-     *        text layer's reading of a scan's margin and is dropped
+     * @param text Docling's blocks on the text pages' own PDF, page {@code k} being {@code texts.get(k - 1)}
+     * @param texts the text page numbers, from 1 and ascending
      * @param scans the scanned page numbers, from 1 and ascending
      * @param ocr the OCR reader's blocks and lines on the scanned pages' own PDF, page {@code k} being
      *        {@code scans.get(k - 1)}; null when those pages hold no text
      */
-    static Combined combine(List<Block> text, List<Integer> scans, OcrReader.@Nullable Reading ocr) {
-        var scanned = new HashSet<>(scans);
+    static Combined combine(List<Block> text, List<Integer> texts, List<Integer> scans, OcrReader.@Nullable Reading ocr) {
         var placed = new ArrayList<Placed>(text.size() + (ocr == null ? 0 : ocr.blocks().size()));
-        int page = 1;
-        for (Block block : text) {
-            Integer first = firstPage(block.locations());
-            if (first != null && block.locations().stream().allMatch(l -> l.pageNo() == null || scanned.contains(l.pageNo()))) {
-                continue;
-            }
-            if (first != null) page = first;
-            placed.add(new Placed(page, placed.size(), block, false));
-        }
-        if (ocr != null) {
-            page = scans.getFirst();
-            for (Block block : ocr.blocks()) {
-                var locations = block.locations().stream().map(l -> onPage(l, scans)).toList();
-                Integer first = firstPage(locations);
-                if (first != null) page = first;
-                placed.add(new Placed(page, placed.size(), new Block(block.index(), block.kind(), block.text(),
-                        block.headingLevel(), locations, block.table(), block.sheetName(), block.image()), true));
-            }
-        }
+        place(text, texts, false, placed);
+        if (ocr != null) place(ocr.blocks(), scans, true, placed);
         placed.sort(Comparator.comparingInt(Placed::page).thenComparingInt(Placed::order));
         var blocks = new ArrayList<Block>(placed.size());
         Map<Integer, Integer> renumbered = new HashMap<>();
@@ -95,17 +76,43 @@ final class ScannedPages {
         return new Combined(blocks, lines);
     }
 
+    /**
+     * Each page's size: Docling's for the text pages it read, as it does for a text PDF, and the admission pass's for
+     * the scanned pages, as the OCR reader's document has.
+     *
+     * @param docling Docling's pages of the text pages' own PDF
+     * @param sizes every page of the document, from {@link PdfLayout#sizes()}
+     */
+    static List<Page> pages(List<Page> docling, List<Integer> texts, List<Page> sizes) {
+        var result = new ArrayList<>(sizes);
+        for (Page page : docling) {
+            if (page.pageNo() < 1 || page.pageNo() > texts.size()) continue;
+            int number = texts.get(page.pageNo() - 1);
+            result.set(number - 1, new Page(number, page.width(), page.height()));
+        }
+        return result;
+    }
+
+    /** A block keeps its reader's order; one without a page follows the block before it. */
+    private static void place(List<Block> read, List<Integer> numbers, boolean scanned, List<Placed> placed) {
+        int page = numbers.isEmpty() ? 1 : numbers.getFirst();
+        for (Block block : read) {
+            var locations = block.locations().stream().map(l -> onPage(l, numbers)).toList();
+            Integer first = locations.stream().map(Location::pageNo).filter(p -> p != null).min(Integer::compare)
+                    .orElse(null);
+            if (first != null) page = first;
+            placed.add(new Placed(page, placed.size(), new Block(block.index(), block.kind(), block.text(),
+                    block.headingLevel(), locations, block.table(), block.sheetName(), block.image()), scanned));
+        }
+    }
+
     /** {@code scanned} is whether the block came from the OCR reader, whose line numbers name its own blocks. */
     private record Placed(int page, int order, Block block, boolean scanned) {}
 
-    private static @Nullable Integer firstPage(List<Location> locations) {
-        return locations.stream().map(Location::pageNo).filter(p -> p != null).min(Integer::compare).orElse(null);
-    }
-
-    private static Location onPage(Location location, List<Integer> scans) {
+    private static Location onPage(Location location, List<Integer> numbers) {
         Integer page = location.pageNo();
-        if (page == null || page < 1 || page > scans.size()) return location;
-        return new Location(scans.get(page - 1), location.bbox(), location.sheetIndex(), location.sheetName(),
+        if (page == null || page < 1 || page > numbers.size()) return location;
+        return new Location(numbers.get(page - 1), location.bbox(), location.sheetIndex(), location.sheetName(),
                 location.visibility(), location.tabId(), location.section(), location.startIndex(), location.endIndex());
     }
 }

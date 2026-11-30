@@ -122,13 +122,16 @@ public final class DoclingSourceContentExtractor implements AutoCloseable {
         int pages = layout == null ? 0 : layout.pages();
         if (ocr != null && layout != null && layout.mixed()) {
             var docling = bounded();
+            var texts = new ByteArrayOutputStream();
             var scans = new ByteArrayOutputStream();
             try (var pdf = Loader.loadPDF(bytes)) {
+                ScannedPages.write(pdf, layout.texts(), texts);
                 ScannedPages.write(pdf, layout.scans(), scans);
             } catch (IOException e) { throw failure(ExtractionFailure.MALFORMED); }
+            byte[] textPages = texts.toByteArray();
             return mixed(layout, ocr, PaddleOcrVlClient.Input.of(scans.toByteArray()), filename, mediaType,
                     ObjectUploadSpecification.MAX_SIZE_BYTES, true,
-                    () -> doclingRequest(docling, bytes, mediaType, false));
+                    () -> doclingRequest(docling, textPages, mediaType, false));
         }
         if (!usesDocling(mediaType)) {
             if (!Set.of("text/plain", "text/markdown", "text/x-markdown").contains(mediaType)) {
@@ -148,6 +151,12 @@ public final class DoclingSourceContentExtractor implements AutoCloseable {
         }
         return fallBack(serviceFailure, mediaType, pages,
                 () -> nativeReader.extract(new ByteArrayInputStream(bytes), bytes.length, filename, input));
+    }
+
+    /** A page PDF written beside the spool; one left behind is removed with the spool's directory. */
+    private static void remove(@Nullable Path part) {
+        if (part == null) return;
+        try { Files.deleteIfExists(part); } catch (IOException ignored) { /* the spool directory is removed with it */ }
     }
 
     private BoundedDoclingClient bounded() throws ExtractionException {
@@ -170,10 +179,12 @@ public final class DoclingSourceContentExtractor implements AutoCloseable {
     private interface DoclingRead { BoundedDoclingClient.CanonicalResponse read() throws IOException; }
 
     /**
-     * A PDF with text pages and scanned pages: Docling reads the whole document from its text layer, without OCR, and
-     * the OCR reader reads the scanned pages alone, given as a PDF of their own. The scanned pages' blocks take the
-     * place of whatever the text layer held there. Either reader's failure stands: a native read would publish the
-     * document without its scanned pages, and an OCR read of the text pages is what this route exists to avoid.
+     * A PDF with text pages and scanned pages: Docling reads the text pages from their text layer, without OCR, and
+     * the OCR reader reads the scanned pages, each given as a PDF of their own, so neither spends time on the other's
+     * pages (Docling takes about 25 s a page on staging's CPU, #976). Their blocks are put back on their pages. Either
+     * reader's failure stands: a native read would publish the document without its scanned pages, and an OCR read
+     * of the text pages is what this route exists to avoid. Docling's orientation record is not kept: it describes
+     * the pages of the PDF it was given, and without OCR it corrects none.
      */
     private DocumentContent mixed(PdfLayout layout, OcrReader ocr, PaddleOcrVlClient.Input scans, String filename,
             String mediaType, long maxInput, boolean lines, DoclingRead docling) throws ExtractionException {
@@ -186,7 +197,7 @@ public final class DoclingSourceContentExtractor implements AutoCloseable {
             throw requestFailure(e);
         }
         var scanned = ocr.readPages(scans, layout.ofScans(), maxInput, lines);
-        var combined = ScannedPages.combine(text.blocks(), layout.scans(), scanned);
+        var combined = ScannedPages.combine(text.blocks(), layout.texts(), layout.scans(), scanned);
         var metadata = new HashMap<String, String>();
         metadata.put("parser", "docling");
         metadata.put("parser_configuration", properties.parserConfiguration(maxInput, false));
@@ -198,8 +209,9 @@ public final class DoclingSourceContentExtractor implements AutoCloseable {
         LOG.atInfo().addKeyValue("event", "extraction.pages.routed").addKeyValue("page_count", layout.pages())
                 .addKeyValue("scan_page_count", layout.scans().size())
                 .log("Text pages read from their text layer and scanned pages by OCR");
-        return DocumentAssembly.publish(mapper, combined.blocks(), text.pages().isEmpty() ? layout.sizes() : text.pages(),
-                combined.lines(), text.orientation(), mediaType, filename, Map.copyOf(metadata), "docling");
+        return DocumentAssembly.publish(mapper, combined.blocks(),
+                ScannedPages.pages(text.pages(), layout.texts(), layout.sizes()), combined.lines(), null, mediaType,
+                filename, Map.copyOf(metadata), "docling");
     }
 
     /**
@@ -232,21 +244,26 @@ public final class DoclingSourceContentExtractor implements AutoCloseable {
             return ocr.extract(PaddleOcrVlClient.Input.of(file), layout, filename, mediaType, 262_144_000, false);
         }
         if (ocr != null && layout != null && layout.mixed()) {
+            Path texts = null;
             Path scans = null;
             try {
-                // Beside the spool, so the scanned pages of a 250 MiB file never sit on the heap.
-                scans = Files.createTempFile(file.toAbsolutePath().getParent(), "scanned-pages-", ".pdf");
-                try (var pdf = Loader.loadPDF(file.toFile()); var out = Files.newOutputStream(scans)) {
-                    ScannedPages.write(pdf, layout.scans(), out);
+                // Beside the spool, so the pages of a 250 MiB file never sit on the heap.
+                var spool = file.toAbsolutePath().getParent();
+                texts = Files.createTempFile(spool, "text-pages-", ".pdf");
+                scans = Files.createTempFile(spool, "scanned-pages-", ".pdf");
+                try (var pdf = Loader.loadPDF(file.toFile()); var textOut = Files.newOutputStream(texts);
+                        var scanOut = Files.newOutputStream(scans)) {
+                    ScannedPages.write(pdf, layout.texts(), textOut);
+                    ScannedPages.write(pdf, layout.scans(), scanOut);
                 }
+                Path textPages = texts;
                 return mixed(layout, ocr, PaddleOcrVlClient.Input.of(scans), filename, mediaType, 262_144_000, false,
-                        () -> bounded.convertFile(file, FORMATS.get(mediaType), properties, false));
+                        () -> bounded.convertFile(textPages, FORMATS.get(mediaType), properties, false));
             } catch (IOException e) {
                 throw failure(ExtractionFailure.MALFORMED);
             } finally {
-                if (scans != null) {
-                    try { Files.deleteIfExists(scans); } catch (IOException ignored) { /* the spool directory is removed with it */ }
-                }
+                remove(texts);
+                remove(scans);
             }
         }
         int pages = layout == null ? 0 : layout.pages();

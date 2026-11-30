@@ -4,6 +4,7 @@ import io.memoryos.document.ExtractedDocument.Page;
 import java.io.IOException;
 import java.io.InterruptedIOException;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.text.PDFTextStripper;
@@ -49,6 +50,14 @@ record PdfLayout(int pages, List<Frame> frames, List<Integer> scans) {
 
     /** Some pages carry a text layer and some do not: each is read by the reader of its kind. */
     boolean mixed() { return !scans.isEmpty() && scans.size() < pages; }
+
+    /** The numbers, from 1 and ascending, of the pages that are not scans. */
+    List<Integer> texts() {
+        var scanned = new HashSet<>(scans);
+        var texts = new ArrayList<Integer>(pages - scans.size());
+        for (int page = 1; page <= pages; page++) if (!scanned.contains(page)) texts.add(page);
+        return texts;
+    }
 
     /** The scanned pages alone, renumbered from 1 in their order, as a document of their own is laid out. */
     PdfLayout ofScans() {
