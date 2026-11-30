@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
-import { passageRows, type ScanLine } from "@/features/preview/scan-line-marks";
+import { passageRows, readAccents, type ScanLine } from "@/features/preview/scan-line-marks";
 import { readSearchPassageLinesOptions } from "@/lib/hey-api/@tanstack/react-query.gen";
 import type { SearchPassageLines } from "@/lib/hey-api/types.gen";
 
@@ -10,22 +10,28 @@ const MAX_LINES = 600;
 /**
  * The text lines the OCR located in the blocks a Search citation's matching passage cites. Asked for only where
  * they can narrow a mark — the Search reader, a PDF or a picture with cited regions, and a question — and read
- * once per passage of a generation, which never changes. Anything the reader cannot place is left out. A passage of
- * a table holds some of its rows but carries all of its lines, so given that passage's text (`rows`) only the lines
- * of the rows it holds are kept. `pending` until the answer is read or could not be.
+ * once per passage of a generation, which never changes. Anything the reader cannot place is left out. The passage's
+ * own text gives a line the diacritics the OCR dropped in it, and a passage of a `table`, which holds some of its rows
+ * but carries all of its lines, keeps only those of the rows it holds. `pending` until the answer and the passage are
+ * read or could not be.
  */
 export function usePassageLines({
   documentId,
   generation,
   ordinal,
   enabled,
-  rows,
+  passage,
+  passagePending,
+  table,
 }: {
   documentId: string;
   generation: string;
   ordinal: number | undefined;
   enabled: boolean;
-  rows?: string;
+  /** The passage's text, empty until it is read. */
+  passage: string;
+  passagePending: boolean;
+  table: boolean;
 }): { lines: readonly ScanLine[]; pending: boolean } {
   const asked = enabled && ordinal !== undefined;
   const query = useQuery({
@@ -40,10 +46,10 @@ export function usePassageLines({
   });
   const lines = asked && query.data ? query.data : NONE;
   const kept = useMemo(
-    () => (rows === undefined ? lines : passageRows(lines, rows)),
-    [lines, rows],
+    () => readAccents(table ? passageRows(lines, passage) : lines, passage),
+    [lines, passage, table],
   );
-  return { lines: kept, pending: asked && query.isPending };
+  return { lines: kept, pending: asked && (query.isPending || passagePending) };
 }
 
 /** The answer as lines the viewers draw: a page, text, a known origin, a frame with a size, and finite corners. */

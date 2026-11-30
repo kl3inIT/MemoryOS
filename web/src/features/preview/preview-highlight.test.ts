@@ -312,17 +312,6 @@ describe("markQuery", () => {
     expect(marked("Quy định nghỉ phép năm.", "nghỉ phẹp", ["phẹp"])).toEqual([]);
   });
 
-  it("compares without diacritics whatever the question's in a text whose own diacritics are unreliable", () => {
-    const ocr = "Phai tra nguoi ban ngan han";
-    const question = { phrase: "người bán", words: ["người", "bán"] };
-    // A real text layer keeps the strict comparison.
-    expect(markQuery(normalizeForMatch(ocr), question)).toEqual([]);
-    const folded = markQuery(normalizeForMatch(ocr), question, undefined, { foldAccents: true });
-    expect(folded.map((mark) => [ocr.slice(mark.start, mark.end), mark.whole])).toEqual([
-      ["nguoi ban", true],
-    ]);
-  });
-
   it("stays inside the span it is given", () => {
     const raw = "năm trước. Trong năm nay có 12 ngày. năm sau";
     const start = raw.indexOf("Trong");

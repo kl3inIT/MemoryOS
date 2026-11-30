@@ -2,8 +2,9 @@ import type { PdfHighlight, PlacedOutline } from "./pdf-pages";
 import { markQuery, normalizeForMatch, type QueryTerms } from "./preview-highlight";
 
 /**
- * One text line the OCR located in a cited block of a scan: its page, its text and its quadrilateral, corner by
- * corner, in the space and origin of the block's own box.
+ * One text line the OCR located in a cited block of a scan: its page, its text as the OCR read it (or with the
+ * passage's diacritics, see `readAccents`) and its quadrilateral, corner by corner, in the space and origin of the
+ * block's own box.
  */
 export type ScanLine = {
   page: number;
@@ -46,10 +47,8 @@ export type MarkedLine = {
 
 /**
  * Where the question lies in each line, by line index: offsets into the line's text, under its phrase wherever it
- * occurs, or under its words when the phrase occurs nowhere, with the passage marker's own comparison. The lines
- * are read as one text in their order, so a phrase broken across two lines marks its part in each. A line's text
- * is the OCR's reading, which may drop or misread a word's diacritics ("nguoi ban" for "người bán"), so it is
- * compared without diacritics whatever the question's, as `passageRows` compares it.
+ * occurs, or under its words when the phrase occurs nowhere, with the passage marker's own comparison, diacritics
+ * included. The lines are read as one text in their order, so a phrase broken across two lines marks its part in each.
  */
 export function lineMarks(
   lines: readonly ScanLine[],
@@ -64,9 +63,7 @@ export function lineMarks(
     starts.push(joined.length);
     joined += line.text;
   }
-  for (const { start, end, whole } of markQuery(normalizeForMatch(joined), terms, undefined, {
-    foldAccents: true,
-  })) {
+  for (const { start, end, whole } of markQuery(normalizeForMatch(joined), terms)) {
     for (let index = 0; index < lines.length; index += 1) {
       const from = starts[index]!;
       const to = from + lines[index]!.text.length;
@@ -96,13 +93,79 @@ export function passageRows(lines: readonly ScanLine[], passage: string): readon
   return kept.length ? kept : lines;
 }
 
-/** A text's words, case folded, combining marks composed then removed, `đ` read as `d`. */
+/**
+ * The lines with the diacritics the OCR dropped in them ("Phai tra nguoi ban" for "Phải trả người bán"), read from the
+ * passage, whose text is what the result's label was judged on. A line that carries any diacritic keeps the OCR's
+ * reading, so a question is compared with it as it stands. In a line that carries none, a word takes the reading the
+ * passage gives it where the words beside it are the passage's too, and the place whose neighbours agree most tells
+ * two readings apart ("người bán" from "Ban Giám đốc"). A word the passage reads without diacritics, or in two ways
+ * its neighbours do not tell apart, or not at all, stays as it is: a number, a code, an English line.
+ */
+export function readAccents(lines: readonly ScanLine[], passage: string): readonly ScanLine[] {
+  const read = words(passage);
+  if (!read.length) return lines;
+  const places = new Map<string, number[]>();
+  for (const [index, { folded }] of read.entries())
+    places.set(folded, [...(places.get(folded) ?? []), index]);
+  return lines.map((line) => {
+    const heard = words(line.text);
+    if (heard.some(({ text, folded }) => text !== folded)) return line;
+    let text = "";
+    let copied = 0;
+    for (const [index, word] of heard.entries()) {
+      const reading = readingOf(heard, index, read, places.get(word.folded) ?? []);
+      if (reading === undefined) continue;
+      text += line.text.slice(copied, word.start) + reading;
+      copied = word.end;
+    }
+    return copied ? { ...line, text: text + line.text.slice(copied) } : line;
+  });
+}
+
+/** How the passage reads a word of a line, when it reads it in one way alone where its neighbours agree most. */
+function readingOf(
+  heard: readonly Word[],
+  index: number,
+  read: readonly Word[],
+  places: readonly number[],
+): string | undefined {
+  const beside = (place: number) =>
+    [-1, 1].filter(
+      (step) => heard[index + step] && heard[index + step]!.folded === read[place + step]?.folded,
+    ).length;
+  const most = Math.max(0, ...places.map(beside));
+  // A word of a longer line whose neighbours are nowhere beside it in the passage was not read from there.
+  if (!most && heard.length > 1) return undefined;
+  const readings = new Set(
+    places.filter((place) => beside(place) === most).map((place) => read[place]!.text),
+  );
+  const [reading] = readings;
+  return readings.size === 1 && reading !== heard[index]!.folded ? reading : undefined;
+}
+
+type Word = { start: number; end: number; text: string; folded: string };
+
+/** A text's words: where each stands in it, its text composed and case folded, and that without its diacritics. */
+function words(text: string): Word[] {
+  return Array.from(text.matchAll(/[\p{L}\p{M}\p{N}]+/gu), (found) => {
+    const word = normalizeForMatch(found[0]).text;
+    return {
+      start: found.index,
+      end: found.index + found[0].length,
+      text: word,
+      folded: fold(word),
+    };
+  });
+}
+
+/** A text's words without their diacritics. */
 function foldedWords(text: string): string[] {
-  const folded = normalizeForMatch(text)
-    .text.normalize("NFD")
-    .replace(/\p{M}/gu, "")
-    .replace(/đ/g, "d");
-  return folded.match(/[\p{L}\p{N}]+/gu) ?? [];
+  return words(normalizeForMatch(text).text).map(({ folded }) => folded);
+}
+
+/** A normalized text without its diacritics, `đ` read as `d`. */
+function fold(text: string) {
+  return text.normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/g, "d");
 }
 
 /** The number of words of a line's text, as its spaces separate them. */
