@@ -1,17 +1,19 @@
 # Search ranking consolidation — plan
 
-See the [design](design.md) and the [verification](verification.md). Issues #971, #972, #975; pull requests #969 (in first), #980, #981.
+See the [design](design.md) and the [verification](verification.md). Issues #971, #972, #975 and #966; pull requests #969 (in first), #980, #981 and #984 (merged on 2026-11-29 while this ran).
 
 ## Steps
 
-- [x] Read #969, #980, #981, the #972 and #975 bot branches and the references they cite (Onyx `0794d920` read for this increment).
-- [x] Branch on #969 (merged into this branch) and on #978 (the spec's Tuning values table, docs only).
-- [x] Take the two `tools/rag-benchmark` changes of the bot branches: paired differences per stratum (#972, `27898f374`) and the unanswerable questions' breadth measures (#975, `2e5f24d62`).
-- [x] Probe image on staging (never merged): `body` field, clause variants, floor and packed page-table layout chosen by environment.
-- [ ] Phase 1 on staging: release; probe `p1` (rows as now) with each clause at the served floor; `main` again for drift.
-- [ ] Phase 2 on staging: floors 0.55, 0.60, 0.70, 0.75 with the best clause; probe `p2` (packed rows) with `main` and the best clause; release restored and measured again; Deploy staging enabled.
-- [ ] Ship the combination the numbers support; record the decision and the numbers in design, verification, the Search and Document specs (Tuning values) and the test matrices.
+- [x] Read #969, #980, #981, the #972 and #975 bot branches, and the references they cite (Onyx `0794d920` read for this increment: `opensearch/search.py`, `chunk_content_enrichment.py`, `indexing/chunker.py`).
+- [x] Branch on #969 and on #978 (the spec's Tuning values table, docs only); take the two `tools/rag-benchmark` changes of the bot branches: paired differences per stratum (#972, `27898f374`) and the unanswerable questions' breadth measures (#975, `2e5f24d62`).
+- [x] First probe on main `720f98bd` + #969: built, never measured, because #984 merged meanwhile and became the release.
+- [x] Merge `main` (#984): #984's packed page tables and #969's headings together as chunk convention `structured-cl100k-768-v6`; citation fixtures regenerated.
+- [x] Second probe (never merged): `main` `45f6aa6c` + #969, clause, floor and table layout chosen by environment.
+- [x] Staging, retrieval only, under the bench lock: the release twice; `p1` (packed) with seven clauses and the release clause again; floors 0.55, 0.60, 0.70, 0.72, 0.75; `p2` (a row a chunk) with two clauses; the release restored and measured; Deploy staging enabled.
+- [x] Decision: no change to the query or the floors; ship #969 as v6 (see the design).
+- [x] Documents: Search and Document specs (Tuning values), test matrices, roadmap, #969's increment.
+- [ ] Owner review and merge; then move this increment and [heading-path-only](../heading-path-only/design.md) to `completed/`.
 
 ## Staging rules
 
-Every staging step holds `flock /home/dat/.memoryos-bench.lock` (held by a `benchrank.hold` holder), runs with Deploy staging disabled, and ends with the release restored (`deployments/current.*`, unchanged) before the lock is released. Scripts: `/home/dat/.benchrank/{lib,phase1,phase2}.sh` on zm.
+Every staging step held `flock /home/dat/.memoryos-bench.lock` (a `benchrank.hold` holder), ran with Deploy staging disabled, and ended with the release restored from `deployments/current.*` before the lock was released. Scripts: `/home/dat/.benchrank/{lib,phase0,phase1b,phase2b,phase2c}.sh` on zm.

@@ -34,7 +34,7 @@ A trail of glued headings holds at most eight entries, the eight heading levels;
 
 **A document of headings alone** (a cover page, a picture with only a title) keeps its last heading as one chunk under the trail, as before, instead of failing with `SEARCH_INDEX_NO_TEXT`; this is the case Docling's `always_emit_headings` exists for.
 
-Everything else is unchanged: the 768-token cl100k bound, the context line, table rows, provenance, located lines and the 10,000-chunk cap. `DocumentChunk.CONVENTION` moves to `structured-cl100k-768-v5`, so each environment rebuilds every Document's chunks from its stored extraction artifact (MEM-135), without OCR.
+Everything else is unchanged: the 768-token cl100k bound, the context line, table rows, provenance, located lines and the 10,000-chunk cap. `DocumentChunk.CONVENTION` moves to `structured-cl100k-768-v5` on this branch, and to `structured-cl100k-768-v6` once merged with #984, which took v5 for packed page tables ([search-ranking-consolidation](../search-ranking-consolidation/design.md)), so each environment rebuilds every Document's chunks from its stored extraction artifact (MEM-135), without OCR.
 
 ## Effect on `svc-bc-bks-2025.pdf`
 

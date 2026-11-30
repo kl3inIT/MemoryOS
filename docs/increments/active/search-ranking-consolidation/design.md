@@ -1,84 +1,95 @@
 # Search ranking consolidation — design
 
-Issues: [#971](https://github.com/kl3inIT/MemoryOS/issues/971) (title boost), [#972](https://github.com/kl3inIT/MemoryOS/issues/972) (table rows), [#975](https://github.com/kl3inIT/MemoryOS/issues/975) (semantic floor). Pull requests it consolidates: [#980](https://github.com/kl3inIT/MemoryOS/pull/980) (Phạm Nhật Anh), [#981](https://github.com/kl3inIT/MemoryOS/pull/981) (Nguyen Duc Anh), built on [#969](https://github.com/kl3inIT/MemoryOS/pull/969) ([heading-path-only](../heading-path-only/design.md), convention v5). See the [plan](plan.md) and the [verification](verification.md).
+Issues: [#971](https://github.com/kl3inIT/MemoryOS/issues/971) (title boost), [#972](https://github.com/kl3inIT/MemoryOS/issues/972) (table rows), [#975](https://github.com/kl3inIT/MemoryOS/issues/975) (semantic floor), and [#966](https://github.com/kl3inIT/MemoryOS/issues/966) through [#969](https://github.com/kl3inIT/MemoryOS/pull/969). Pull requests compared: [#980](https://github.com/kl3inIT/MemoryOS/pull/980) (Phạm Nhật Anh), [#981](https://github.com/kl3inIT/MemoryOS/pull/981) (Nguyễn Đức Anh) and [#984](https://github.com/kl3inIT/MemoryOS/pull/984) (Phạm Nhật Anh, which combines the two). See the [plan](plan.md) and the [verification](verification.md).
 
 ## Problem
 
-Three open pull requests and three audit issues change the same Search ranking in different ways, none of them measured:
+Several changes moved Search ranking in different directions, none of them measured:
 
-- #969 stops writing a chunk per heading (convention v5). It goes in first.
-- #981 matches BM25 on a new `body` field, the chunk without its `Title:` and `Section:` header, with Onyx's weights (title 0.1, title phrase 0.2, body 1, body phrase 1.5), and packs the rows of a page table into passages of up to 768 tokens (also called v5 there).
+- #969 stops writing a chunk per heading ([heading-path-only](../heading-path-only/design.md)), convention `structured-cl100k-768-v5`. It goes in first.
+- #981 matches BM25 on a new `body` field, the chunk without its `Title:` and `Section:` header, with Onyx's weights (title 0.1, title phrase 0.2, body 1, body phrase 1.5), and packs the rows of a page table into passages of up to 768 tokens, also as convention v5 ([search-passage-ranking](../search-passage-ranking/design.md)).
 - #980 lowers the title boost from 2 to 1.1, adds a `match_phrase` should-clause on `content`, halves the accent-folded fields when the question carries a Vietnamese diacritic, and raises the default semantic floor from 0.70 to 0.72 (V204).
+- #984 combined #980 and #981 and **was merged into `main` on 2026-11-29 at 20:39 UTC**, while this increment was waiting for staging: #981's `body` clause with the body phrase at boost 1, #980's diacritic halving on `body.folded` and `title.folded`, #981's packed page tables (v5), the floor default 0.72 and V204. Staging has served it (`45f6aa6c`) since 21:12 UTC.
 - #971, #972 and #975 ask for the options their references support to be measured with `tools/rag-benchmark`.
 
-The owner asked on 2026-11-29 to bring the options together and optimise coarsely ("tổng hợp các phương án rồi tối ưu thô"): a small set of combinations measured on retrieval only, the best shipped in one pull request.
+The owner asked on 2026-11-29 to bring the options together and optimise coarsely ("tổng hợp các phương án rồi tối ưu thô"): a small set of combinations measured on retrieval only, and one pull request with the best. Since #984 is the release, every option below is measured against it, and #969 is measured on top of it.
 
 ## Options per decision
 
-Each row names where the option comes from. "Unmeasured" means nobody measured it before this increment.
+Each row names where the option comes from. "Unmeasured" means nobody had measured it before this increment.
 
 ### 1. What BM25 matches and how much the title weighs
 
-| Option | Clause | Source |
+| Option (probe name) | Clause | Source |
 | --- | --- | --- |
-| `main` (today, and #969) | `multi_match` best fields on `title^2`, `title.folded^2`, `content`, `content.folded`; `content` holds the header, so a title match counts twice | `aed6ac4da` (MEM-46), no reason, no reference ([#971](https://github.com/kl3inIT/MemoryOS/issues/971)) |
-| `onyx-content` | `bool.should`, `minimum_should_match` 1: `content` 1.0, `content` phrase (slop 1) 1.5, `title` 0.1, `title` phrase (slop 1) 0.2; folded subfields beside each | Onyx `0794d920`, `backend/onyx/document_index/opensearch/search.py:1236-1296` ("The title fields are strongly discounted as they are included in the content"). Onyx's `content` does hold the title: `chunk_content_enrichment.py:7-8` writes `title_prefix + … + content` into the indexed text |
-| `onyx-body` (#981) | the same weights on `body`, the chunk without its header | #981, `docs/increments/active/search-passage-ranking/design.md` on its branch. Departs from Onyx by taking the title out of the matched text |
-| `pr980-plain` | `must` `multi_match` best fields on `title^1.1`, `title.folded^1.1`, `content`, `content.folded`, plus a `should` `match_phrase` on `content` (boost 1, slop 0) | #980 (owner's items 3–5), no reference |
-| `body-only` | `multi_match` on `body`, `body.folded`; the title is not matched | #971's option "title dropped from the keyword query" |
-| `body-title1` | `multi_match` best fields on `title`, `title.folded`, `body`, `body.folded`, all boost 1 | #971's option "title boost 1 with best_fields" |
+| `old` (main before #984, and #969 alone) | `multi_match` best fields on `title^2`, `title.folded^2`, `content`, `content.folded`; `content` holds the header, so a title match counts twice | `aed6ac4da` (MEM-46), no reason, no reference ([#971](https://github.com/kl3inIT/MemoryOS/issues/971)) |
+| `release` (#984, on `main`) | `bool.should`: `body`, `body.folded` 1; their phrase, slop 1, boost 1; `title`, `title.folded` 0.1; their phrase 0.2; a question with a diacritic halves every `.folded` field | #984, from #981 and #980 |
+| `onyx-body` (#981 as opened) | as `release` with the body phrase at 1.5 and no halving | #981; the weights are Onyx `0794d920`, `backend/onyx/document_index/opensearch/search.py:1237-1296` |
+| `onyx-content` (Onyx as it is) | Onyx's four clauses on `content`, header included | Onyx `search.py:1237-1296` ("The title fields are strongly discounted as they are included in the content"); Onyx's `content` holds the title, `backend/onyx/document_index/chunk_content_enrichment.py:7-8` writes `title_prefix + … + content` |
+| `pr980` (#980 as opened) | `must` `multi_match` best fields on `title^1.1`, `title.folded`, `content`, `content.folded`, plus `should` `match_phrase` on `content`; a question with a diacritic gives `title.folded^0.55`, `content.folded^0.5` | #980, no reference |
+| `body-only` | `release` without its two title clauses | #971's option "title dropped from the keyword query" |
 
-### 2. A phrase clause
+### 2. The phrase clause's weight
 
 | Option | Source |
 | --- | --- |
-| none (`main`) | `aed6ac4da` |
-| `match_phrase` on `content`, boost 1, slop 0, as a `should` beside the `must` | #980 |
-| phrase on the text 1.5 and on the title 0.2, slop 1, inside the `should` | Onyx `search.py:1256-1288`, #981 |
-
-The phrase clause is not measured alone: it travels with its clause shape (`pr980-plain` against `main`, `onyx-*` against `body-only`).
+| body phrase at 1 (`release`) | #984 |
+| body phrase at 1.5 (`onyx-body`, `onyx-body-accent`) | Onyx `search.py:1278-1288`, #981 |
+| `match_phrase` on `content`, slop 0, beside a `must` (`pr980`) | #980 |
 
 ### 3. Diacritic-aware folded weights
 
 | Option | Source |
 | --- | --- |
-| folded and accented fields weigh the same (`main`, Onyx has no folded field) | `aed6ac4da`; Onyx `search.py` |
-| a question with a Vietnamese diacritic (an NFD combining mark, or `đ`/`Đ`) halves the folded fields: `title.folded^0.55`, `content.folded^0.5` | #980, no reference |
-
-Measured as `pr980` against `pr980-plain`, and as `onyx-body-accent` (the halving applied to the folded subfields of `onyx-body`) against `onyx-body`.
+| folded fields at full weight (`onyx-body`, `p984-noaccent`) | Onyx has no folded field; #981 |
+| a question with a diacritic (an NFD combining mark, or `đ`/`Đ`) halves the folded fields (`release`, `onyx-body-accent`) | #980, kept by #984; no reference |
 
 ### 4. Table rows
 
 | Option | Source |
 | --- | --- |
-| one chunk per row, each cell labelled with its column (`main`, #969) | `aed6ac4da`, no reference ([#972](https://github.com/kl3inIT/MemoryOS/issues/972)) |
-| rows of a table on a page packed into one passage up to 768 tokens, a blank line between rows, the row header as a `Row:` line; the passage cites its first row as `tableRow` and its last as `tableRowEnd`; workbook, Google Docs and SharePoint tables keep one row a chunk because their row is their citation | #981 |
-| every non-workbook table: whole when it fits 768 tokens, else consecutive rows packed up to 768, the provenance an array of the rows' locations | #972's bot branch `hyp/tsk_nazgxowmycxvdijlj62a2wfeca` (`863bdccf3`), from Docling `HybridChunker` (`repeat_table_header=True`) and Onyx `workbook_chunks.py:515-528` |
-| whole table up to 0.625 of a chunk, else row groups up to 0.375 | LightRAG `71ff75c`, `lightrag/chunker/paragraph_semantic.py:18-33,87`; the #972 branch's variant `c` |
+| one chunk per row, each cell labelled with its column (main before #984) | `aed6ac4da`, no reference ([#972](https://github.com/kl3inIT/MemoryOS/issues/972)) |
+| rows of a table on a page packed into one passage up to 768 tokens; the passage cites `tableRow` and `tableRowEnd`; workbook, Google Docs and SharePoint tables keep one row a chunk because their row is their citation (`release`) | #981, merged by #984; packing as Docling `HybridChunker` (`repeat_table_header`) and Onyx `workbook_chunks.py:515-528` do |
+| every non-workbook table whole when it fits 768 tokens, else packed; the provenance an array of row locations | the #972 bot branch `hyp/tsk_nazgxowmycxvdijlj62a2wfeca` (`863bdccf3`); not measured, since `main` already packs page tables and a third layout would have been a third re-index |
+| whole table up to 0.625 of a chunk, else row groups up to 0.375 | LightRAG `71ff75c`, `lightrag/chunker/paragraph_semantic.py:18-33,87` (#972's variant `c`); not measured, same reason |
 
-Every table row of a page records the table's own box ([Document contract](../../../specs/document.md)), so a row a chunk buys no citation precision on a page; on a sheet the row number is the citation. A table-layout option needs a re-index, so only one packed layout is measured: #981's, because it changes only page tables and keeps one provenance object (the reader already reads `source` and ignores `tableRow` on a page, `web/src/features/documents/source-provenance.ts:76-80`).
+A row of a table on a page records the table's own box ([Document contract](../../../specs/document.md)), so a row a chunk buys no citation precision there; on a sheet the row number is the citation.
 
 ### 5. Semantic floor
 
-The floor is the `min_score` of the radial k-NN branch: score `(1 + cosine) / 2`. A generation records its own; the deployment default (0.70) seeds a new generation. Staging and production serve `text-embedding-3-large` at 0.65.
+The floor is the `min_score` of the radial k-NN branch, a score of `(1 + cosine) / 2`. Each generation records its own; the deployment default seeds a new generation. Staging and production serve `text-embedding-3-large` at 0.65.
 
 | Option | Source |
 | --- | --- |
 | 0.65, the served generation's | entered on the Search settings page, `de9e78b4a`, no reason |
-| 0.70, the default | MEM-46 verification on three documents (`c8474dc06`) |
-| 0.72 default, and V204 moving generations still on 0.70 | #980, no measurement |
+| 0.55 | #975's sweep |
 | 0.60 | LightRAG's cosine threshold 0.2 (= 0.60 here), as #975 cites it |
-| 0.55, 0.75 | #975's sweep |
-| no floor | Onyx and Dust (top-k only). Not measurable with this branch: without `min_score` the radial query returns every chunk, so "no floor" is a different query (`k`), left out |
+| 0.70, the default before #984 | MEM-46 verification on three documents (`c8474dc06`) |
+| 0.72, the default since #984 (V204 moves generations still on 0.70) | #980, no measurement |
+| 0.75 | #975's sweep |
+| no floor | Onyx and Dust (top-k). Not measured: without `min_score` the radial query returns every chunk, so "no floor" is a different query (`k`) |
 
-0.72 cannot be measured here: it is a value for the Qwen default, and staging serves only `text-embedding-3-large`.
+The floor sweep measures `text-embedding-3-large`. The 0.72 default seeds Qwen3-Embedding-4B generations, which staging does not serve, so this increment cannot measure it.
 
 ## How the options are measured
 
-[Verification](verification.md) has the runs, the numbers and the commands. The method is METHOD.md's retrieval stage (section 7.2): one `POST /api/search` per question as `exec` to depth 50, no rewrite, no Chat; recall@10, nDCG@10, MRR@10, passage recall@10 over the 97 questions `exec` must answer, tempting first over the 25 that have a tempting document, and (from #975's branch) the documents returned and the share with no result over the 23 questions the corpus cannot answer. Every difference is paired with the same-day baseline on the same index, 95% bootstrap intervals over questions (10,000 resamples, seed 230), METHOD.md section 8; an interval that includes zero is no measured difference.
+The method is METHOD.md's retrieval stage (section 7.2): one `POST /api/search` per question as `exec` to depth 50, no rewrite, no Chat run; recall@10, nDCG@10, MRR@10 and passage recall@10 over the 97 questions `exec` must answer, tempting first over the 25 that have a tempting document, and, from #975's branch, `documents_returned` (share of the depth filled, over all 120 rows) and `no_result` over the 23 questions the corpus cannot answer. Every difference is paired, the same questions resampled for both runs, with 95% bootstrap intervals (10,000 resamples, seed 230), per text layer as well (#972's branch); an interval that includes zero is no measured difference (METHOD.md section 8).
 
-One probe image, never merged ([ADR 0002](../../../decisions/0002-no-speculative-operational-surfaces.md), as METHOD.md section 9's probe images): #969 plus a `body` field, the clause variants above chosen by `MEMORYOS_PROBE_QUERY`, the floor by `MEMORYOS_PROBE_FLOOR`, and the packed table layout by `MEMORYOS_PROBE_TABLES` with its own chunk convention (`p1` rows as now, `p2` packed), so each layout rebuilds the index once. Query-time options are swept on one index by recreating the API only.
+One probe image, never merged ([ADR 0002](../../../decisions/0002-no-speculative-operational-surfaces.md), as METHOD.md section 9's probes): `main` at `45f6aa6c` plus #969, with the clause chosen by `MEMORYOS_PROBE_QUERY`, the floor by `MEMORYOS_PROBE_FLOOR`, and the table layout by `MEMORYOS_PROBE_TABLES` under its own chunk convention (`p1` packed page tables, `p2` one row a chunk), so each layout rebuilt the index once. Query-time options were swept on the `p1` index by recreating the API alone. The release was measured before (twice) and after.
 
 ## Decision
 
-Filled in from the measurement; see below.
+From the [verification](verification.md), all on 2026-11-29 on the same 61 documents and 120 questions:
+
+1. **Clause: keep `release` (#984).** No clause beats it beyond noise on the packed index. `pr980` has the best point estimates (nDCG@10 +1.4 [−2.0, 4.9], recall@10 +2.6 [−2.1, 7.6], passage recall@10 +2.9 [−1.3, 7.6]) all within their intervals. `onyx-content` (Onyx's clause on the header-carrying `content`) raises MRR@10 on the 31 questions over mixed documents, +11.3 [1.0, 22.2], but not overall (+2.8 [−2.4, 8.0]), so one stratum of 31 questions does not decide it. `body-only` is slightly worse (nDCG@10 −1.2 [−2.4, −0.0]), so the title clauses stay.
+2. **Phrase weight: keep 1 (#984).** 1 and 1.5 give the same ranking on every question without a diacritic, and differences within noise with one.
+3. **Diacritic halving: keep it (#984).** No measured difference either way (`onyx-body` against `onyx-body-accent`).
+4. **Table rows: keep the packed page tables (#981 through #984).** One chunk a row (`p2`) is worse than packed (`p1`): nDCG@10 −3.7 [−6.9, −0.6], MRR@10 −4.8 [−9.0, −0.9], with 20,806 chunks instead of 6,295. With rows unpacked, #980's clause would win (nDCG@10 +3.7 [0.6, 7.1] over `release` on `p2`), which is why #980 looked better on the old index; with packed rows the clause no longer matters.
+5. **Floor: keep 0.65 for `text-embedding-3-large`.** 0.55, 0.60, 0.70 and 0.72 give no measured difference from 0.65; 0.75 is worse (nDCG@10 −3.0 [−5.9, −0.2], passage recall@10 −3.5 [−7.3, −0.3]). No floor makes a question the corpus cannot answer return nothing (`no_result` 0% at every floor): the BM25 branch always matches some of its words, so the floor does not decide "nothing found". The 0.72 default (#984, V204) is left as it is: it applies to the Qwen model and this increment has no measurement for it.
+6. **Headings (#969) on top of #984: ship, with its cost named.** Chunks fall from 9,932 to 6,295 (−37%); no measured difference overall (nDCG@10 −0.5 [−3.7, 2.8], passage recall@10 +1.9 [−2.9, 6.6]); on the 23 questions over scanned documents nDCG@10 is lower, −5.5 [−11.8, −0.3], the interval just below zero. Against the old release (v4, `title^2`, one chunk a row) the combination raises passage recall@10 by 10.7 [4.9, 16.7] with no measured change in recall, nDCG or MRR overall, and lowers nDCG@10 on scanned documents by 8.6 [−17.0, −0.7]. The scanned-document loss is the one cost this increment measured; the [verification](verification.md) lists the questions it comes from.
+
+So the shipped change is #969's chunker on `main` as chunk convention **`structured-cl100k-768-v6`** (#984 took v5 for the packed tables, so the two v5 conventions are told apart), no change to the query or the floors, the two `tools/rag-benchmark` changes the measurement needed, and the measurements recorded in the Search spec's Tuning values. #969's branch conflicts with `main` since #984; this branch resolves it.
+
+## What this leaves to the other pull requests
+
+#984 merged everything of #980 and #981 that touches ranking; this increment keeps all of it, now measured. It takes nothing else of them: #980's highlighting, its sentences endpoint and MCP `q` links, #981's `matchingContent` card text and its PaddleOCR table lines are unchanged here (all already on `main` through #984). #969's own pull request and the open #980 and #981 are left for the owner to close.

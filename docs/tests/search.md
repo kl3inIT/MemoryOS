@@ -124,3 +124,15 @@ The following acceptance evidence remains distinct: approved OpenAI embeddings o
 | --- | --- |
 | The document read returns the original's `mediaType` from the index's header hit | `OpenApiContractTest`; `DocumentSearchServiceTest` fixtures |
 | `/search?doc=<id>` opens a PDF on its pages, as a Chat citation does; an original that can only be downloaded opens on its extracted text | `search-page.test.tsx` ("opens an uploaded PDF a doc link names…", "opens the document a doc link names…"), `search.spec.ts` ("opens the pages of an uploaded PDF that a MemoryOS MCP document link names", captures at 1280 and 390 px reviewed) |
+
+## Search ranking consolidation (#971, #972, #975) — 2026-11-29
+
+Retrieval only on staging (`tools/rag-benchmark --mode retrieval`, 97 answerable and 23 unanswerable questions, paired 95% intervals); every run, eval id and number is in the [verification](../increments/active/search-ranking-consolidation/verification.md).
+
+| Contract | Evidence |
+| --- | --- |
+| #984's keyword clause (`body` 1 and its phrase 1, title 0.1 and 0.2, folded fields halved for an accented question) is not beaten beyond noise by `title^2` on `content`, Onyx's clause on `content`, #981's phrase 1.5, #980's `title^1.1` with a `content` phrase, or the clause without the halving; dropping the title clauses is worse (nDCG@10 −1.2 [−2.4, −0.0]) | `p1-*` runs against `p1-release` |
+| Packed page-table rows rank better than one chunk a row: nDCG@10 −3.7 [−6.9, −0.6], MRR@10 −4.8 [−9.0, −0.9] for a row a chunk | `p2-release` against `p1-release2` |
+| The served floor 0.65 of `text-embedding-3-large` is not beaten by 0.55–0.72; 0.75 is worse (nDCG@10 −3.0 [−5.9, −0.2]); no floor makes an unanswerable question return nothing | `p1-release-f*` against `p1-release2`, `no_result` |
+| Convention v6 (no heading chunk) on top of #984: no measured difference overall, nDCG@10 on scanned documents −5.5 [−11.8, −0.3], 6,295 chunks instead of 9,932 | `p1-release2` against `release2` |
+| The benchmark scores the unanswerable questions on breadth (`documents_returned`, `no_result`) and reports paired differences per stratum | `tools/rag-benchmark/tests/test_stage_metrics.py` |
