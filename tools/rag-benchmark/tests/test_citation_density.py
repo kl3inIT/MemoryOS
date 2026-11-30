@@ -159,3 +159,27 @@ def test_the_next_cycle_moves_the_same_reminder_after_the_search_that_found_noth
     # The earlier turn no longer carries the reminder, and the original request is left as it was.
     assert all(block.get("type") != "text" for block in following["messages"][2]["content"])
     assert request["messages"][-1]["content"][-1]["text"].startswith("<system-reminder>")
+
+
+def test_a_list_item_holding_two_labelled_facts_with_one_mark_is_a_rule_3_candidate() -> None:
+    from citation_density import regrade
+    row = {"variant": "new", "case": "vi-heldout-security-rules", "mode": "grounded", "repeat": 1,
+           "answer": "- Mật khẩu dài ít nhất 12 ký tự, có chữ hoa và chữ số [1].\n- Đổi sau mỗi 90 ngày [1].\n"
+                     "Mật khẩu dài 12 ký tự, có chữ hoa [1]."}
+    found = regrade.candidates([row])
+    assert len(found) == 1 and "facts=['F1', 'F2']|marks=1" in found[0]
+
+
+def test_the_hand_regrade_adds_uncited_facts_to_the_graded_row(fake_gateway: type[_Gateway], tmp_path: Path) -> None:
+    ledger = gateway.Ledger(tmp_path / "calls.jsonl", 400)
+    old = _requests(tmp_path / "requests.json")
+    answers, grades = tmp_path / "answers.jsonl", tmp_path / "grades.jsonl"
+    run.run({"old": old}, answers, model="sonnet", repeats=1, ledger=ledger, only={"vi-single-fact"})
+    grade.grade([answers], CASES, {"old": old}, grades, model="judge", wire="openai", ledger=ledger)
+    adjust = tmp_path / "hand-regrade.json"
+    adjust.write_text(json.dumps({"rows": [{"variant": "old", "case": "vi-single-fact", "mode": "grounded", "repeat": 1,
+                                            "uncited": ["F2"]}]}), encoding="utf-8")
+    rows = {r["mode"]: r for r in report.load([answers], [grades], CASES, adjust)}
+    assert rows["grounded"]["m_uncited_facts"] == 1 and rows["grounded"]["m_uncited_facts_grader"] == 0
+    assert rows["standard"]["m_uncited_facts"] == 0
+    assert "| grounded | 0 / 1 |" in report.uncited_overall(list(rows.values()), ["old"])

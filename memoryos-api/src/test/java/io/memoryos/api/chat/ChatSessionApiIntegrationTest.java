@@ -1695,7 +1695,7 @@ class ChatSessionApiIntegrationTest {
         assertTrue(reminder.contains("Do not cite introductions, connecting sentences, or your own calculations and conclusions"), reminder);
         assertTrue(reminder.contains("A table drawn from one source cites it once, on a source line"), reminder);
         assertEquals(grounded, system.contains("# Answer only from the organization's documents"), system);
-        assertEquals(grounded, system.contains("Cite the facts you take from the evidence as the citation rules of the final reminder say."), system);
+        assertEquals(grounded, system.contains("Cite each fact you take from the evidence right after it, with only the evidence that states it"), system);
         for (String replaced : List.of("Cite every statement", "Cite every document whose facts", "cite relevant statements INLINE",
                 "Remember to provide inline citations"))
             assertFalse(prompt.getContents().contains(replaced), replaced);

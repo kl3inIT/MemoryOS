@@ -1,7 +1,8 @@
 # Chat cites the facts taken from documents, not every sentence
 
-[#1007](https://github.com/kl3inIT/MemoryOS/issues/1007). Owner decision of 2026-11-30 on the rules; Sonnet for the
-measurement (owner, 2026-11-30).
+[#1007](https://github.com/kl3inIT/MemoryOS/issues/1007). Owner decision of 2026-11-30 on the rules. The measurement
+was to use Sonnet graded by Luna; the gateway refused this Task's key for both, and the owner then chose Opus for
+answers and grading (2026-11-30, "cứ làm đi opus cũng đc").
 
 ## Problem
 
@@ -76,7 +77,11 @@ stop restating it:
 - The knowledge-base block drops its citation paragraph; its "worse than no citation" clause, the MEM-141 lesson, moves
   into the shared rule.
 - The grounded block keeps what is grounded-only (only the documents, the uncited "not covered" reply of MEM-317, the
-  partial answer) and points to the shared rule instead of "cite every statement".
+  partial answer) and replaces "cite every statement" with one short sentence of the shared rule, so that an
+  inference without evidence (the first of a grounded turn, or a last cycle that found nothing) still has a citation
+  rule; it was a pointer to the final reminder in the measured version (review of the pull request).
+- The `open_url` reminder after a Web search said "answer with inline citations to the returned evidence"; it now
+  says "answer from them and cite each fact you take from them", in the shared rule's terms.
 
 Old and new text:
 
@@ -84,7 +89,8 @@ Old and new text:
 | --- | --- | --- |
 | Final reminder, both modes | CRITICAL: If referencing supplied files or knowledge from searches, cite relevant statements INLINE using the format [1], [2], [3], etc. to reference the numbered evidence supplied in context or returned by tools. DO NOT provide any links following the citations. Cite inline as opposed to leaving all citations until the very end of the response. Use only numbers returned in this turn. Remember to provide inline citations for the supplied evidence. | The shared rule below |
 | Knowledge-base block, both modes | Cite every document whose facts appear in the answer, and cite no document whose facts do not appear: a citation on a statement its document does not support is worse than no citation. | (removed; the clause is in the shared rule) |
-| Grounded block | Cite every statement with its inline citation. Cite only evidence that supports the statement it follows, never evidence that was merely found. | Cite the facts you take from the evidence as the citation rules of the final reminder say. |
+| Grounded block | Cite every statement with its inline citation. Cite only evidence that supports the statement it follows, never evidence that was merely found. | Cite each fact you take from the evidence right after it, with only the evidence that states it; leave introductions, connecting sentences and your own calculations uncited. (Measured version: "Cite the facts you take from the evidence as the citation rules of the final reminder say.") |
+| `open_url` reminder (Web) | If the snippets are sufficient, answer with inline citations to the returned evidence. | If the snippets are sufficient, answer from them and cite each fact you take from them. |
 
 The shared rule (`ChatPrompts.CITATION_GUIDANCE`):
 
@@ -128,14 +134,16 @@ Prompt assertions and stub-model tests check only the text and the flow; citatio
   the answer inference with its final reminder. The old prompt's 36 requests were written from `main` and committed
   before the prompt changed ([`bench/requests-old.json`](bench/requests-old.json)); the new ones are
   [`bench/requests-new.json`](bench/requests-new.json).
-- **Answers.** `python -m citation_density answer` sends each request to `claude-subscription/claude-sonnet-5-5` (Opus in the run, see below)
-  through the Hypomnema gateway, both prompts with the same evidence, model and settings (4,096 output tokens, tools
-  declared, `tool_choice` none so the model answers this inference), the prompts interleaved inside each repeat, at
-  most 2 calls at a time. Every attempt, retries and trials included, goes to a ledger that refuses the call after the
-  400th Sonnet call; a rate limit stops the run and keeps the rows.
+- **Answers.** `python -m citation_density answer` sends each request to `claude-subscription/claude-opus-5-5` (the
+  run; the planned model was Sonnet, refused by the gateway) through the Hypomnema gateway, both prompts with the same
+  evidence, model and settings (4,096 output tokens, tools declared, `tool_choice` none so the model answers this
+  inference), the prompts interleaved inside each repeat, at most 2 calls at a time. Every attempt, retries and trials
+  included, goes to a ledger that refuses the call after the 400th call of the model; a rate limit stops the run and
+  keeps the rows. Rows left empty because the model wanted another search are asked again with one more search cycle
+  (`again`).
 - **Grading.** `python -m citation_density grade` sends every answer, in a seeded random order and without the prompt
-  that wrote it, to one grader: `codex-subscription/gpt-6-luna`, or Sonnet if the gateway refuses Luna (then the grader
-  wrote the answers, which the report must say). It returns a verdict per mark (needed, redundant, unsupported) under
+  that wrote it, to one grader: Opus in the run (the planned Luna was refused), so the grader wrote the answers it
+  grades. It returns a verdict per mark (needed, redundant, unsupported) under
   the six rules, whether each labelled fact is stated and cited, other facts taken from the evidence and whether they
   are cited, and whether the answer is wrong. A seeded sample is checked by hand (`sample`).
 - **Numbers**, by mode, old against new, tuned and held-out cases apart, each with its spread over repeats: redundant
@@ -154,6 +162,8 @@ Prompt assertions and stub-model tests check only the text and the flow; citatio
 ## Status of the measurement
 
 Run on 2026-11-30 with Opus, by owner decision, after the gateway refused this Task's key for Sonnet and Luna:
-Opus wrote and graded every answer, 2 repeats (365 Opus calls of the 400 allowed). Results, method changes (the
+Opus wrote and graded every answer, 2 repeats (365 Opus calls of the 400 allowed); 2 repeats is the most that fits,
+since 3 would need 432 calls. After review the missing citations were regraded by hand under rule 3 (no new model
+call); with that regrade, missing citations got worse in grounded mode and the pull request is a draft. Results, method changes (the
 empty answers asked again with one more search cycle) and the decision are in [verification.md](verification.md#the-measurement-opus-2026-11-30).
 Opus graded its own answers and staging runs Sonnet, so the effect on Sonnet is not measured.

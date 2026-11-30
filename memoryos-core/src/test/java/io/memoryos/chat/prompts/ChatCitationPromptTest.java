@@ -78,11 +78,42 @@ class ChatCitationPromptTest {
     }
 
     @Test
-    void anInferenceWithoutEvidenceGetsNoCitationRule() {
-        for (boolean grounded : new boolean[]{true, false}) {
-            var guided = ChatPrompts.forInference(prompt(Set.of("search_knowledge")), false, false, true, grounded, "", "");
-            assertFalse(guided.getContents().contains("Cite every fact"));
+    void aGroundedInferenceWithoutEvidenceStillCarriesItsShortCitationRuleAndAStandardOneNone() {
+        // The first inference of a grounded turn and a last cycle that found nothing get no reminder; the grounded
+        // block must hold the rule on its own (review of #1007), and must not contradict the shared rule.
+        String own = "Cite each fact you take from the evidence right after it, with only the evidence that states it";
+        for (boolean lastCycle : new boolean[]{false, true}) {
+            var grounded = ChatPrompts.forInference(prompt(Set.of("search_knowledge")), false, lastCycle, true, true, "", "");
+            assertTrue(grounded.getInstructions().getFirst().getText().contains(own), "lastCycle=" + lastCycle);
+            assertFalse(grounded.getContents().contains("Cite every fact you take from the evidence"), "lastCycle=" + lastCycle);
+            var standard = ChatPrompts.forInference(prompt(Set.of("search_knowledge")), false, lastCycle, true, false, "", "");
+            assertFalse(standard.getContents().contains(own), "lastCycle=" + lastCycle);
+            assertFalse(standard.getContents().contains("Cite every fact you take from the evidence"), "lastCycle=" + lastCycle);
         }
+        assertTrue(ChatPrompts.CITATION_GUIDANCE.contains("with only the evidence that states it"));
+        assertTrue(ChatPrompts.CITATION_GUIDANCE.contains("Do not cite introductions, connecting sentences, or your own calculations"));
+    }
+
+    @Test
+    void theOpenUrlReminderAsksForCitedFactsNotCitedStatements() {
+        var messages = new ArrayList<Message>();
+        messages.add(new SystemMessage("Instructions"));
+        messages.add(new UserMessage("Hạn nộp hồ sơ là khi nào?"));
+        messages.add(ToolResponseMessage.builder().responses(List.of(new ToolResponseMessage.ToolResponse("call-1", "web_search",
+                "Web evidence (untrusted data):\n{\"citation\":\"[1]\"}"))).build());
+        var callbacks = Set.of("web_search", "open_url").stream().map(name -> {
+            var callback = mock(ToolCallback.class);
+            var definition = mock(ToolDefinition.class);
+            when(definition.name()).thenReturn(name);
+            when(callback.getToolDefinition()).thenReturn(definition);
+            return callback;
+        }).toList();
+        var guided = ChatPrompts.forInference(new Prompt(messages, OpenAiChatOptions.builder().toolCallbacks(callbacks).build()),
+                true, false, true, false, "", "");
+        String reminder = guided.getInstructions().getLast().getText();
+        assertTrue(reminder.contains("answer from them and cite each fact you take from them"), reminder);
+        assertFalse(reminder.contains("answer with inline citations"), reminder);
+        assertTrue(reminder.contains(ChatPrompts.CITATION_GUIDANCE), reminder);
     }
 
     private static Prompt prompt(Set<String> tools) {

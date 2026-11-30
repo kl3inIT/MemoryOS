@@ -52,6 +52,7 @@ def main() -> None:
     tables.add_argument("--grades", type=Path, nargs="*", default=[])
     tables.add_argument("--cases", type=Path, required=True)
     tables.add_argument("--variants", nargs="+", default=["old", "new"])
+    tables.add_argument("--adjust", type=Path, help="hand regrade adding uncited facts (hand-regrade.json)")
 
     hand = sub.add_parser("sample", help="print a seeded sample of graded rows for a hand check")
     hand.add_argument("--answers", type=Path, nargs="+", required=True)
@@ -73,7 +74,7 @@ def main() -> None:
                               wire=args.wire, ledger=gateway.Ledger(args.ledger, args.cap))
         print(f"{written} grades written to {args.out}")
     elif args.command == "report":
-        print(report.report(report.load(args.answers, args.grades, args.cases), args.variants))
+        print(report.report(report.load(args.answers, args.grades, args.cases, args.adjust), args.variants))
     else:
         print(report.sample(report.load(args.answers, args.grades, args.cases), args.count))
 

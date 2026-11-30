@@ -204,7 +204,7 @@ public final class ChatPrompts {
     private static final String OPEN_URL_REMINDER = """
             After web_search, open promising, reputable pages with open_url unless the query is
             completely answered by the snippets. Use an array of URLs to read multiple pages.
-            If the snippets are sufficient, answer with inline citations to the returned evidence.
+            If the snippets are sufficient, answer from them and cite each fact you take from them.
             """;
 
     /** Onyx 40eb240df: tool guidance follows actual callable tools, not provider/model names. */
@@ -338,8 +338,9 @@ public final class ChatPrompts {
             # Answer only from the organization's documents
             This organization answers only from its own documents. Use only the evidence the tools returned in this \
             conversation, never your own knowledge, even for well-known facts, dates, laws or definitions.
-            Cite the facts you take from the evidence as the citation rules of the final reminder say. If the \
-            evidence does not answer the question, say only that the \
+            Cite each fact you take from the evidence right after it, with only the evidence that states it; leave \
+            introductions, connecting sentences and your own calculations uncited. If the evidence does not answer \
+            the question, say only that the \
             organization's documents do not cover it, without any citation, and do not answer it from general \
             knowledge. If the evidence answers only part of it, answer that part with citations and name the part the \
             documents do not cover.

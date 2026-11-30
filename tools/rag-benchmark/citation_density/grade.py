@@ -47,9 +47,10 @@ that adds no evidence (R5).
 Decide unsupported before redundant.
 
 For each labelled fact: "stated" is true when the answer states it, in any wording or language; "cited" is true when, \
-where it is stated, a mark of a supporting source is attached to it as R1, R3 or R4 allow (its sentence, list item, \
-table cell or row, the single-source table's one mark, or a shared mark at the end of its paragraph resting on the \
-same evidence). A restatement in a closing summary needs no mark of its own when the fact was cited where first stated. \
+where it is stated, a mark of a supporting source is attached to it as R1, R3 or R4 allow: in prose, its sentence or a \
+shared mark at the end of its paragraph resting on the same evidence; in a list, its own mark (a list item holding \
+several labelled facts with one mark cites only one of them, R3); in a table, its cell or row, or the single-source \
+table's one mark (R4). A fact stated twice is cited when either statement carries its own mark. A restatement in a closing summary needs no mark of its own when the fact was cited where first stated. \
 A fact marked optional may be left out; leaving it out is not an error.
 "other_document_facts": facts the answer takes from the evidence that are not in the labelled list (not restatements \
 of labelled facts), each with "cited" as above.

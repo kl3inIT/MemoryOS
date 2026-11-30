@@ -12,13 +12,15 @@
 4. Measure the old prompt. The gateway refuses this Task's key for Sonnet and Luna (403); by owner decision Opus
    answers and grades, 2 repeats. Done (answers `df22d70eb`).
 5. One shared citation rule in `ChatPrompts.CITATION_GUIDANCE`; the knowledge-base block drops its citation paragraph
-   and the grounded block points to the shared rule. `bench/requests-new.json` rebuilt. Done.
+   and the grounded block points to the shared rule. `bench/requests-new.json` rebuilt. Done. After review the
+   grounded block carries one short sentence of the rule itself and the `open_url` reminder uses its terms; not measured.
 6. Tests: both modes and file- and Web-only turns get the shared rule in the final reminder and no other citation rule;
    the grounded block keeps the uncited "not covered" reply; `CitationGate` keeps repeated marks and still refuses an
    uncited grounded answer; existing prompt tests kept or moved to where the rule now lives; through the API and
    PostgreSQL, `ChatSessionApiIntegrationTest.theCitationRuleReachesTheModelInBothModesAndTheGateStillRefusesAnUncitedGroundedAnswer`. Done.
 7. Measure the new prompt with the same evidence, model, settings and repeats; grade both blind; hand-check a sample;
-   write the tables into `verification.md` and the pull request. Done: the rule fixed in the design is met.
+   write the tables into `verification.md` and the pull request. Done. After review: missing citations regraded by
+   hand under rule 3; they got worse in grounded mode (6 → 9 over all cases), so the pull request is a draft.
 8. Spec `docs/specs/chat.md`, matrix `docs/tests/chat.md`, roadmap row. Done.
 9. Isolated-stack end-to-end check of the exact head before merging (web, API, Worker, PostgreSQL, OpenSearch, stub
    model): the new text reaches the model in both modes, answers stream and their marks open, `CitationGate` still

@@ -1,0 +1,19 @@
+{
+  "about": "Hand regrade under rule 3 (review of a09c2c5a1): in a list, each labelled fact keeps its own mark; a list item that holds several labelled facts with one mark leaves the others uncited, unless the fact carries its own mark elsewhere in the answer (a table cell, its own item). Prose keeps rule 3's allowance: adjacent sentences of one paragraph resting on the same evidence may share one mark. Tables follow rule 4. Candidates were found by tools/rag-benchmark/citation_density/regrade.py (list items with more labelled facts than marks) and each was read by hand; these are the rows where the grader's count changes. No model call was made.",
+  "rows": [
+    {"variant": "new", "case": "vi-heldout-security-rules", "mode": "grounded", "repeat": 1, "uncited": ["F2"], "note": "F1 (12 characters) and F2 (character classes) share one mark in one list item"},
+    {"variant": "new", "case": "vi-heldout-security-rules", "mode": "grounded", "repeat": 2, "uncited": ["F2"], "note": "same"},
+    {"variant": "old", "case": "vi-heldout-security-rules", "mode": "grounded", "repeat": 2, "uncited": [], "note": "F1 and F2 share a mark in the list, but the table after it marks each in its own cell: cited"},
+    {"variant": "new", "case": "vi-rule-list", "mode": "grounded", "repeat": 1, "uncited": ["F2", "F3"], "note": "4 h/day, 40 h/month and 200 h/year in one list item with one mark"},
+    {"variant": "new", "case": "vi-rule-list", "mode": "grounded", "repeat": 2, "uncited": ["F2", "F3"], "note": "same"},
+    {"variant": "new", "case": "vi-rule-list", "mode": "standard", "repeat": 1, "uncited": ["F2", "F3"], "note": "three sentences in one list item with one mark at the end"},
+    {"variant": "new", "case": "vi-rule-list", "mode": "standard", "repeat": 2, "uncited": ["F2", "F3"], "note": "same as grounded"},
+    {"variant": "old", "case": "vi-rule-list", "mode": "grounded", "repeat": 2, "uncited": ["F2", "F3"], "note": "same pattern under the old prompt"},
+    {"variant": "old", "case": "vi-web", "mode": "grounded", "repeat": 1, "uncited": ["F2"], "note": "500 million and the 30% share in one list item, two sentences, one mark at the end"}
+  ],
+  "read_and_unchanged": [
+    "new/old en-heldout-budget-vs-actual (4 rows): budget and actual pairs share a mark in list items, but the table cites every figure in its own cell",
+    "new vi-file grounded r1, old vi-file standard r1: the flagged line restates two dates already cited where first stated",
+    "old vi-calculation grounded r2 and standard r1: the flagged line is the calculation, its inputs are cited above"
+  ]
+}

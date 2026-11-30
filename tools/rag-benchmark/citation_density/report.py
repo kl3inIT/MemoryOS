@@ -15,8 +15,13 @@ from . import marks
 Row = dict[str, Any]
 
 
-def load(answers: Iterable[Path], grades: Iterable[Path], cases_path: Path) -> list[Row]:
+def load(answers: Iterable[Path], grades: Iterable[Path], cases_path: Path, adjust: Path | None = None) -> list[Row]:
+    """Answers joined with their grade; ``adjust`` is a hand regrade that adds uncited facts the grader missed."""
     cases = {c["id"]: c for c in json.loads(cases_path.read_text(encoding="utf-8"))["cases"]}
+    extra: dict[tuple[str, str, str, int], int] = {}
+    if adjust is not None:
+        for item in json.loads(adjust.read_text(encoding="utf-8"))["rows"]:
+            extra[(item["variant"], item["case"], item["mode"], item["repeat"])] = len(item["uncited"])
     graded: dict[tuple[str, str, str, int], Any] = {}
     for path in grades:
         for line in path.read_text(encoding="utf-8").splitlines():
@@ -33,7 +38,12 @@ def load(answers: Iterable[Path], grades: Iterable[Path], cases_path: Path) -> l
                 continue
             row["grade"] = graded.get((row["variant"], row["case"], row["mode"], row["repeat"]))
             row["uncovered_case"] = cases[row["case"]]["kind"] == "uncovered"
-            rows.append(measure(row, cases[row["case"]]))
+            measured = measure(row, cases[row["case"]])
+            key = (row["variant"], row["case"], row["mode"], row["repeat"])
+            if measured.get("grade") and key in extra:
+                measured["m_uncited_facts_grader"] = measured["m_uncited_facts"]
+                measured["m_uncited_facts"] += extra[key]
+            rows.append(measured)
     return rows
 
 
@@ -87,6 +97,11 @@ def _median(key: str) -> Callable[[list[Row]], float]:
     return lambda rows: statistics.median(float(r.get(key) or 0) for r in rows) if rows else 0.0
 
 
+def _one_inference(value: Callable[[list[Row]], float]) -> Callable[[list[Row]], float]:
+    """Over rows answered in one inference: a re-asked row kept only its final inference's usage."""
+    return lambda rows: value([r for r in rows if "extra_search" not in r])
+
+
 METRICS: list[tuple[str, Callable[[list[Row]], float], int, bool]] = [
     # label, value over a set of rows, digits, needs a grade
     ("Answers", lambda rows: float(len(rows)), 0, False),
@@ -94,13 +109,13 @@ METRICS: list[tuple[str, Callable[[list[Row]], float], int, bool]] = [
     ("Marks repeating the group before (count)", _total("m_repeats"), 0, False),
     ("Redundant marks (grader)", _total("m_redundant"), 0, True),
     ("Unsupported marks (grader)", _total("m_unsupported"), 0, True),
-    ("Facts from documents with no citation (grader)", _total("m_uncited_facts"), 0, True),
+    ("Facts from documents with no citation (grader + rule-3 hand regrade)", _total("m_uncited_facts"), 0, True),
     ("Required facts left out (grader)", _total("m_left_out"), 0, True),
     ("Wrong answers (grader)", _total("m_wrong"), 0, True),
     ("Marks naming no evidence", _total("m_unknown"), 0, False),
-    ("Input tokens per answer", _mean("m_input_tokens"), 0, False),
-    ("Output tokens per answer", _mean("output_tokens"), 0, False),
-    ("Seconds per answer (median)", _median("seconds"), 1, False),
+    ("Input tokens per answer, one-inference rows", _one_inference(_mean("m_input_tokens")), 0, False),
+    ("Output tokens per answer, one-inference rows", _one_inference(_mean("output_tokens")), 0, False),
+    ("Seconds per answer (median), one-inference rows", _one_inference(_median("seconds")), 1, False),
 ]
 
 
@@ -147,8 +162,45 @@ def report(rows: list[Row], variants: list[str]) -> str:
     for split, title in (("tune", "Cases the new prompt was written against"), ("heldout", "Held-out cases")):
         for mode in ("grounded", "standard"):
             parts.append(f"### {title}, {mode} mode\n\n{table(rows, split, mode, variants)}\n")
+    parts.append("### Facts from documents with no citation, all cases\n\n" + uncited_overall(rows, variants) + "\n")
+    parts.append("### Re-asked rows (final inference only)\n\n" + reasked(rows, variants) + "\n")
     parts.append("### Per case (sums over repeats)\n\n" + per_case(rows, variants) + "\n")
     return "\n".join(parts)
+
+
+def uncited_overall(rows: list[Row], variants: list[str]) -> str:
+    """The issue's "missing citations must not get worse", by mode over every case, grader alone and with the regrade."""
+    lines = ["| Mode | " + " | ".join(f"{v} grader / with hand regrade" for v in variants) + " |",
+             "| --- |" + " --- |" * len(variants)]
+    for mode in ("grounded", "standard"):
+        cells = []
+        for variant in variants:
+            graded = [r for r in rows if r["mode"] == mode and r["variant"] == variant and r.get("grade")]
+            grader = sum(int(r.get("m_uncited_facts_grader", r.get("m_uncited_facts")) or 0) for r in graded)
+            cells.append(f"{grader} / {sum(int(r.get('m_uncited_facts') or 0) for r in graded)}")
+        lines.append(f"| {mode} | {' | '.join(cells)} |")
+    return "\n".join(lines)
+
+
+def reasked(rows: list[Row], variants: list[str]) -> str:
+    """Rows answered after one more search cycle: their stored usage is the final inference's alone.
+
+    The usage of the re-ask's first call (tools allowed, it searched again) was not kept; its time is in ``seconds``
+    with the final inference. The first, empty try under ``tool_choice`` none kept its output tokens and time apart.
+    """
+    lines = ["| Mode | Prompt | Rows | Final inference input / output tokens (mean) | Seconds of both re-ask calls (median) | Empty first try: output tokens / seconds (mean) |",
+             "| --- | --- | --- | --- | --- | --- |"]
+    for mode in ("grounded", "standard"):
+        for variant in variants:
+            chosen = [r for r in rows if r["mode"] == mode and r["variant"] == variant and "extra_search" in r]
+            if not chosen:
+                continue
+            first = [r.get("first_try") or {} for r in chosen]
+            lines.append(f"| {mode} | {variant} | {len(chosen)} | {_mean('m_input_tokens')(chosen):.0f} / {_mean('output_tokens')(chosen):.0f} | "
+                         f"{_median('seconds')(chosen):.1f} | {statistics.fmean(float(f.get('output_tokens') or 0) for f in first):.0f} / "
+                         f"{statistics.fmean(float(f.get('seconds') or 0) for f in first):.1f} |")
+    cases = sorted({r["case"] for r in rows if "extra_search" in r})
+    return "\n".join(lines) + "\n\nCases: " + ", ".join(f"`{c}`" for c in cases) + " (all 8 rows of each)."
 
 
 def sample(rows: list[Row], count: int, seed: int = 7) -> str:

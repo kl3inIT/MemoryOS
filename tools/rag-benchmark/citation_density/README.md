@@ -36,9 +36,11 @@ python -m citation_density report --answers $B/answers.jsonl --grades $B/grades.
 python -m citation_density sample --answers $B/answers.jsonl --grades $B/grades.jsonl --cases citation_density/cases.json --count 12
 ```
 
-`answer` uses `claude-subscription/claude-sonnet-5-5` and `grade` `codex-subscription/gpt-6-luna` (OpenAI wire) by
-default. If the gateway refuses Luna, grade with `--model claude-subscription/claude-sonnet-5-5 --wire anthropic`
-inside the same ledger and cap, and say that the grader wrote the answers. A rate limit stops either command and keeps
+`answer` defaults to `claude-subscription/claude-sonnet-5-5` and `grade` to `codex-subscription/gpt-6-luna` (OpenAI
+wire). The #1007 run used `--model claude-subscription/claude-opus-5-5` for both (`grade --wire anthropic`), because the
+gateway refused the Task's key for Sonnet and Luna; when one model answers and grades, say so.
+`report --adjust hand-regrade.json` adds the uncited facts a hand regrade found; `python -m citation_density.regrade
+answers.jsonl` prints the list items a rule-3 regrade must read. A rate limit stops either command and keeps
 the rows; running it again continues.
 
 The request declares the turn's tools and sets `tool_choice` to `none`, so the model answers the inference being
