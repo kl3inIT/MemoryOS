@@ -139,9 +139,14 @@ export const sourceSchema = z.union([
 export type ChatSource = z.infer<typeof sourceSchema>;
 // No citation count cap, as Onyx; the server bounds stored bytes.
 export const sourcesSchema = z.array(sourceSchema);
-/** Transform prose only; code and existing links keep their original meaning. */
+/**
+ * Transform prose only; code and existing links keep their original meaning. Each mark is numbered by its place among
+ * the answer's marks (`data-occurrence`) and carries the numbers of all of them in order (`data-marks`), which the
+ * server's citation check numbers by the same rule (#1006): a mark's evidence is used only when the two agree.
+ */
 export function remarkCitations() {
   return (tree: Root) => {
+    const marks: { id: number; data: { hProperties: Record<string, string> } }[] = [];
     function walk(parent: { children: RootContent[] }) {
       parent.children = parent.children.flatMap((node): RootContent[] => {
         if (node.type === "text") {
@@ -152,9 +157,14 @@ export function remarkCitations() {
             if (id < 1) continue;
             if (match.index > offset)
               parts.push({ type: "text", value: node.value.slice(offset, match.index) });
+            const data = {
+              hProperties: { dataOccurrence: String(marks.length) } as Record<string, string>,
+            };
+            marks.push({ id, data });
             parts.push({
               type: "link",
               url: `#citation-${id}`,
+              data,
               children: [{ type: "text", value: match[0] }],
             });
             offset = match.index + match[0].length;
@@ -168,6 +178,8 @@ export function remarkCitations() {
       });
     }
     walk(tree);
+    const numbers = marks.map((mark) => mark.id).join(",");
+    for (const mark of marks) mark.data.hProperties.dataMarks = numbers;
   };
 }
 

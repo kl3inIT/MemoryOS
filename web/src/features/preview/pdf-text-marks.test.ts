@@ -122,6 +122,38 @@ describe("markPdfRegions", () => {
 });
 
 describe("locatePdfPassage", () => {
+  it("draws a verified sentence as its own characters, and nothing where its text is not there once (#1006)", () => {
+    // The sentence ends mid-line: only its characters are drawn, not the line or the block it sits in.
+    const sentence = locatePdfPassage(
+      [{ ...page, page: 4 }],
+      "năm 12 ngày.",
+      undefined,
+      byCharacters,
+      true,
+    );
+    expect(sentence).toHaveLength(1);
+    expect(sentence?.[0]?.left).toBeCloseTo(72);
+    expect(sentence?.[0]?.right).toBeCloseTo(72 + 12 * 6);
+    // Twice on the page, it cannot be told apart: an exact place is not claimed and nothing is drawn.
+    const twice = {
+      ...page,
+      items: [...page.items, ...placeTextItems([item("năm 12 ngày.", 72, 560)], STYLES, VIEWPORT)],
+    };
+    expect(
+      locatePdfPassage([{ ...twice, page: 4 }], "năm 12 ngày.", undefined, byCharacters, true),
+    ).toBeUndefined();
+    // A scan's page has no text of its own: nothing is placed.
+    expect(
+      locatePdfPassage(
+        [{ items: [], width: 612, height: 792, page: 4 }],
+        "năm 12 ngày.",
+        undefined,
+        byCharacters,
+        true,
+      ),
+    ).toBeUndefined();
+  });
+
   it("draws a passage recorded with its page and no region over the lines that hold it", () => {
     const found = locatePdfPassage(
       [{ ...page, page: 4 }],

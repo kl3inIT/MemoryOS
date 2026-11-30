@@ -1,6 +1,10 @@
 // English for the Vietnamese source keys. Natural source keys are static UI copy, never document text, filenames or API identifiers.
 // Natural source keys are static UI copy, never document text, filenames or API identifiers.
 export const vietnameseUi: Record<string, string> = {
+  // #1006 verified citation evidence
+  "Câu trả lời ghi là nguồn {{number}}": "The answer cites source {{number}}",
+  "Đang tìm bằng chứng…": "Finding the evidence…",
+  "Bằng chứng": "Evidence",
   // MEM-148 large pastes collapse into composer tiles
   "Thu gọn đoạn dán dài": "Collapse large pastes",
   "Đoạn dán dài hơn 3 dòng hoặc 200 ký tự hiện thành thẻ gọn thay vì chèn vào ô nhập.":

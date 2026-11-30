@@ -9,7 +9,9 @@ import { SourceExcerpt } from "./chat-source-excerpt";
 import { ChatSourcePanel } from "./chat-source-panel";
 
 // #1005: a saved citation is drawn only where the server establishes that the passage still holds the cited
-// text. Every document, figure and name below is synthetic.
+// text. With #1006 (and #1011), a Document citation draws only verified evidence of an occurrence, which
+// chat-citation-evidence.test.tsx covers: opened without it, it draws nothing even when the passage is confirmed.
+// Every document, figure and name below is synthetic.
 const DOCUMENT = "4f7f8a4e-8f43-4a8e-9b1f-0d6a1c2b3e4f";
 const FILE = "7c3d4e5f-6a7b-4c8d-9e0f-1a2b3c4d5e6f";
 const CITED = "5a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
@@ -174,14 +176,16 @@ afterEach(() => {
 });
 
 describe("a saved Document citation", () => {
-  it("draws the cited passage when the server finds its text at the saved place", async () => {
+  it("opens unmarked from its start without verified evidence, even when the server confirms the passage", async () => {
     serve(unchanged);
     openPanel(documentSource());
 
-    const passage = await screen.findByRole("article", { name: "Đoạn được chọn" });
-    expect(passage).toHaveTextContent(REVENUE);
-    expect(marked()).toHaveLength(1);
+    expect(await screen.findByText("Đoạn số 0 của báo cáo.")).toBeVisible();
+    expect(screen.getByText(REVENUE)).toBeVisible();
+    expect(marked()).toHaveLength(0);
+    expect(screen.queryByRole("button", { name: "Về đoạn trích dẫn" })).toBeNull();
     expect(screen.queryByText(NOTE)).toBeNull();
+    // The window is still read with the passage named, so the server says which generation it serves.
     expect(asked[0]?.get("ordinal")).toBe("4");
     expect(asked[0]?.get("fingerprint")).toBe(REVENUE_PRINT);
   });
@@ -251,16 +255,16 @@ describe("a saved Document citation", () => {
     expect(within(dialog).queryByRole("complementary")).toBeNull();
   });
 
-  it("keeps the expanded dialog's citation when the text is still there", async () => {
+  it("marks nothing in the expanded dialog without verified evidence, even when the text is still there", async () => {
     serve(unchanged);
     const panel = openPanel(documentSource());
-    await screen.findByRole("article", { name: "Đoạn được chọn" });
+    await screen.findByText("Đoạn số 0 của báo cáo.");
 
     fireEvent.click(within(panel).getByRole("button", { name: "Mở rộng" }));
     const dialog = await screen.findByRole("dialog");
-    expect(
-      await within(dialog).findByRole("article", { name: "Đoạn được chọn" }),
-    ).toHaveTextContent(REVENUE);
+    expect(await within(dialog).findByText("Đoạn số 0 của báo cáo.")).toBeVisible();
+    expect(within(dialog).queryAllByRole("article", { name: "Đoạn được chọn" })).toHaveLength(0);
+    expect(within(dialog).queryByRole("complementary")).toBeNull();
   });
 });
 
@@ -285,8 +289,8 @@ describe("a saved conversation file citation", () => {
 });
 
 describe("the excerpt of a saved citation", () => {
-  // The hover card and the source list show the passage the reader would mark, and only while it is the cited
-  // text; otherwise the card keeps the document's title and details, with no excerpt (#1005).
+  // The hover card and the source list show a Document citation's title and details only: no passage is read to
+  // build an excerpt, and none is quoted, unless an occurrence has verified evidence (#1006, #1011).
   function excerpt(source: ChatSource) {
     return render(
       <QueryClientProvider client={client()}>
@@ -294,36 +298,23 @@ describe("the excerpt of a saved citation", () => {
       </QueryClientProvider>,
     ).container;
   }
-  async function settled(container: HTMLElement) {
-    await waitFor(() => expect(asked.length).toBeGreaterThan(0));
-    await waitFor(() => expect(container).not.toHaveTextContent("Đang tải trích đoạn…"));
-  }
 
-  it("quotes the passage the reader marks, not the window's first, when the server confirms it", async () => {
-    serve(unchanged);
-    const container = excerpt(documentSource());
-    expect(await screen.findByText(REVENUE, { exact: false })).toBeVisible();
-    expect(container).not.toHaveTextContent("Đoạn số 3");
-  });
+  for (const [name, served, source] of [
+    ["the passage is confirmed", unchanged, documentSource()],
+    ["another passage is now at the ordinal", renumbered, documentSource()],
+    ["the answer was saved before fingerprints", unchanged, legacySource],
+    ["the file has a newer version", replaced, documentSource()],
+  ] as const)
+    it(`quotes nothing and reads no passage when ${name}`, async () => {
+      serve(served);
+      const container = excerpt(source);
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(container).toBeEmptyDOMElement();
+      expect(asked).toHaveLength(0);
+    });
 
-  it("shows no excerpt when another passage is now at the ordinal", async () => {
-    serve(renumbered);
-    const container = excerpt(documentSource());
-    await settled(container);
-    expect(container).toBeEmptyDOMElement();
-  });
-
-  it("shows no excerpt for an answer saved before fingerprints", async () => {
-    serve(unchanged);
-    const container = excerpt(legacySource);
-    await settled(container);
-    expect(container).toBeEmptyDOMElement();
-  });
-
-  it("says the document changed when the file has a newer version, and quotes nothing", async () => {
-    serve(replaced);
-    const container = excerpt(documentSource());
-    expect(await screen.findByText(NOTE)).toBeVisible();
-    expect(container).not.toHaveTextContent(REVENUE);
+  it("keeps describing a conversation file citation", () => {
+    const container = excerpt(fileSource);
+    expect(container).not.toBeEmptyDOMElement();
   });
 });

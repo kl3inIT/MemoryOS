@@ -79,6 +79,12 @@ export type PreviewCitations = {
   linesPending?: boolean;
   /** The sheet and row recorded for each citation; workbooks only. */
   rows?: readonly (SheetCitation | undefined)[];
+  /**
+   * Draw a citation only where it is placed exactly, its text found once in the original, and nothing where it would
+   * be placed approximately (Chat's verified evidence, #1006): a PDF is then searched in its pages' own text, never
+   * filled by a recorded region.
+   */
+  exactOnly?: boolean;
   active?: number;
   /**
    * Where each citation ended up, in citation order, so the rail can say which ones were located. A format
@@ -145,6 +151,7 @@ export function FilePreview({
     linesPending = false,
     rows = NONE,
     active = 0,
+    exactOnly = false,
   } = citations;
   const highlighted = (
     children: (onRendered: Rendered) => ReactNode,
@@ -158,6 +165,7 @@ export function FilePreview({
       kinds={kinds}
       meaning={meaning}
       active={active}
+      exactOnly={exactOnly}
       onPlaced={citations.onPlaced}
       onActive={citations.onActive}
       rendered={rendered}
@@ -190,6 +198,7 @@ export function FilePreview({
           lines={lines}
           linesPending={linesPending}
           thumbnails={thumbnails}
+          exact={exactOnly}
           total={texts.length}
           active={active}
           onActive={citations.onActive}
@@ -373,6 +382,7 @@ function PdfOriginal({
   lines: readonly ScanLine[];
   linesPending: boolean;
   thumbnails: boolean;
+  exact: boolean;
   total: number;
   active: number;
   onActive?: (index: number) => void;
@@ -485,6 +495,7 @@ function HighlightedText({
   kinds,
   meaning,
   active,
+  exactOnly,
   rendered = false,
   replaced = false,
   onPlaced,
@@ -497,6 +508,8 @@ function HighlightedText({
   kinds: readonly (MatchKind | undefined)[];
   meaning: readonly string[];
   active: number;
+  /** Draws only a passage placed exactly; one placed approximately is left undrawn and reported unplaced. */
+  exactOnly: boolean;
   /** A view that renders synchronously is ready as soon as it is in the tree. */
   rendered?: boolean;
   /**
@@ -537,7 +550,7 @@ function HighlightedText({
       open(marks[0]?.range);
       return release;
     }
-    const placements = placeCitations(
+    const located = placeCitations(
       root,
       citations,
       sections,
@@ -545,6 +558,11 @@ function HighlightedText({
       { index: active, sentences: meaning },
       kinds,
     );
+    const placements = exactOnly
+      ? located.map((placement) =>
+          placement.confidence === "exact" ? placement : { confidence: "none" as const },
+        )
+      : located;
     // A range whose text left the document collapses onto where it was, and paints nothing.
     const swapped = replaced
       ? new MutationObserver(() => {
@@ -573,7 +591,7 @@ function HighlightedText({
       swapped?.disconnect();
       release();
     };
-  }, [citations, sections, terms, kinds, meaning, active, drawing, replaced, placed]);
+  }, [citations, sections, terms, kinds, meaning, active, exactOnly, drawing, replaced, placed]);
   return (
     <CitationSteps
       active={active}
