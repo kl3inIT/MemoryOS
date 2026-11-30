@@ -222,6 +222,33 @@ bash /home/dat/.benchhead2/analyze.sh   # read-only: cmp.sh, perq.py, rank.py, h
 
 Scripts, logs, chunk dumps and `analyze.out` are in `/home/dat/.benchhead2/` on zm; the analysis tools in `/apps/memoryos/promptfoo/bench-head2-tools/`; the exports, gzipped, in `/home/promptfoo/.promptfoo/bhead2/`.
 
+## Merged for review, 2026-11-30: what was measured and what is merged
+
+**The measured build is `c4ea6579` against release `23555a73`; the merged head was not measured.** Since then this branch merged #998's documents (`9a7c0930`) and `main` at `f9c48de1`, which brings #985 (`faf5ca42`, staging fixes; among them a chunk header written one line per title and heading trail, for Lark's soft line breaks) and #999 (a Source row's logo size).
+
+**Chunk text: no change from `c4ea6579`.**
+- `StructuredDocumentChunker` keeps this branch's `prefix()` and `oneLine()` (Unicode whitespace runs collapsed, each heading cleaned on its own, a cut inside `Section:` falling back to the title line). #985's version of the two (`String.lines()` joined, the trail cleaned as one string, no fallback) is dropped. The merged file equals `c4ea6579`'s (`git diff c4ea6579 HEAD -- …/StructuredDocumentChunker.java` is empty).
+- Nothing else that writes chunk text changed. Under `memoryos-core/src/main/java/io/memoryos/document`, `…/retrieval` and `memoryos-sources/src/main`, the only file that differs from `c4ea6579` is `retrieval/settings/SearchSettingsService.java` (#985's rebuild retry), which does not write chunk text.
+- The core citation fixture `chunks.json` is byte-for-byte `c4ea6579`'s.
+
+**Tests #985 brought, under v6.**
+- **Core.** `StructuredDocumentChunkerTest.aHeadingOfSeveralLinesKeepsTheHeaderToItsOwnLines` assumed a heading chunk. It now expects the one v6 passage, with the same three checks: the header holds one line each, and the heading and the paragraph keep their line breaks in the body.
+- **Lark fixture.** `web/src/features/documents/lark-fixtures/chunks.json` (written by `LarkCitationChunksTest`) was regenerated. Every change follows from v6:
+  - heading chunks are gone and their text opens the next passage;
+  - bare headings are glued into the trail (the page title above `1. Phạm vi áp dụng`, the recorded document's title twice);
+  - ordinals shift.
+
+  I added one block to its input `lark/citation-docx-blocks.json`: an embedded sheet under `5. Thanh\ntoán`. Under v6, a passage whose two-line heading is only in its header exists only below a table, and this keeps #985's case of such a heading.
+- **Lark marks.** `lark-marks.test.tsx` follows the new ordinals. Its cases where only the heading or only the title holds the question now use a passage the heading does not open, and it adds that a two-line heading in its own passage is marked across its line break.
+- **Citation locating.** In `citation-locating.test.tsx`, Word and PDF searches and Chat citations are all placed exactly (1.00). Their merged three-passage sections are all located, but 2 of 6 and 2 of 4 are only approximate: the sections that run from prose into a table's first rows, where the header row stands between them. #985 left that case approximate. With #985's v5 chunks the same two places are approximate too, as 2 of 12 and 2 of 10, so no highlight is lost. The section floors are now the measured shares, 0.66 and 0.5.
+
+**Checks on the merged head.**
+- Passed:
+  - `:memoryos-core:test` for `StructuredDocumentChunkerTest` (36), `ExtractionArtifactReaderTest` (16), `DocumentSearchServiceTest` (37), `CitationFixtureChunksTest`, `DocumentChunkServiceTest`, `ModulithArchitectureTest` and `CoreDependencyRulesTest`.
+  - `:memoryos-core:check -x test`.
+  - `:memoryos-sources:test` (324, `LarkCitationChunksTest` included, without the write variable).
+  - `pnpm check` in `web/` (222 files, 1,417 tests).
+
 ## Local checks
 
 See the pull request for the final list: `:memoryos-core:test` for the chunker, extraction-artifact, citation-fixture and keyword-query classes, the module boundary tests, `pnpm --dir web check` (citation-locating floors), and `uv run --extra dev pytest` in `tools/rag-benchmark`.
