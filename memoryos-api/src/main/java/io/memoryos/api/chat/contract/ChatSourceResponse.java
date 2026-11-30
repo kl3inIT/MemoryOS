@@ -11,22 +11,25 @@ import org.jspecify.annotations.Nullable;
 
 @Schema(name = "ChatSource")
 public record ChatSourceResponse(@Schema(requiredMode = REQUIRED) int citationId,
-                                 @Nullable UUID documentId,
-                                 @Nullable UUID generation,
+                                 @Schema(types = {"string", "null"}, format = "uuid") @Nullable UUID documentId,
+                                 @Schema(types = {"string", "null"}, format = "uuid") @Nullable UUID generation,
                                  @Schema(requiredMode = REQUIRED) String title,
                                  @Schema(requiredMode = REQUIRED) int startOrdinal,
                                  @Schema(requiredMode = REQUIRED) int endOrdinal,
-                                 @Schema(description = "The passage search matched inside the cited range; null for "
+                                 @Schema(types = {"integer", "null"}, format = "int32",
+                                         description = "The passage search matched inside the cited range; null for "
                                          + "file and Web citations and for answers saved before it was recorded")
                                  @Nullable Integer matchingOrdinal,
                                  @Schema(requiredMode = REQUIRED) List<Provenance> provenance,
-                                 @Nullable UUID fileId, ChatSource.@Nullable FileLocation fileLocation, ChatSource.@Nullable WebLocation web,
-                                 @Nullable String mediaType,
+                                 @Schema(types = {"string", "null"}, format = "uuid") @Nullable UUID fileId,
+                                 ChatSource.@Nullable FileLocation fileLocation, ChatSource.@Nullable WebLocation web,
+                                 @Schema(types = {"string", "null"}) @Nullable String mediaType,
                                  @Schema(requiredMode = REQUIRED) List<SourceType> sourceTypes,
-                                 @Nullable String providerUrl) {
+                                 @Schema(types = {"string", "null"}) @Nullable String providerUrl) {
     public record Provenance(@Schema(requiredMode = REQUIRED) int ordinal,
                              @Schema(requiredMode = REQUIRED) String provenanceJson,
-                             @Schema(description = "SHA-256 of the passage body the model read, 64 lowercase hex "
+                             @Schema(types = {"string", "null"},
+                                     description = "SHA-256 of the passage body the model read, 64 lowercase hex "
                                      + "characters; null for answers saved before it was recorded")
                              @Nullable String fingerprint) {}
     public static ChatSourceResponse from(ChatSource source) {

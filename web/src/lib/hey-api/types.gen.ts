@@ -3596,22 +3596,22 @@ export type ChatMessageResearchCitation = {
 
 export type ChatSource = {
     citationId: number;
-    documentId?: string;
-    generation?: string;
+    documentId?: string | null;
+    generation?: string | null;
     title: string;
     startOrdinal: number;
     endOrdinal: number;
     /**
      * The passage search matched inside the cited range; null for file and Web citations and for answers saved before it was recorded
      */
-    matchingOrdinal?: number;
+    matchingOrdinal?: number | null;
     provenance: Array<Provenance>;
-    fileId?: string;
-    fileLocation?: FileLocation;
-    web?: WebLocation;
-    mediaType?: string;
+    fileId?: string | null;
+    fileLocation?: FileLocation | null;
+    web?: WebLocation | null;
+    mediaType?: string | null;
     sourceTypes: Array<'FILE' | 'GOOGLE_DRIVE' | 'SHAREPOINT' | 'LARK'>;
-    providerUrl?: string;
+    providerUrl?: string | null;
 };
 
 export type ChatToolApp = {
@@ -3622,11 +3622,11 @@ export type ChatToolApp = {
 };
 
 export type FileLocation = {
-    offset?: number;
-    count?: number;
-    generation?: string;
-    ordinal?: number;
-    fingerprint?: string;
+    offset?: number | null;
+    count?: number | null;
+    generation?: string | null;
+    ordinal?: number | null;
+    fingerprint?: string | null;
 };
 
 export type GeneratedFileRef = {
@@ -3665,7 +3665,7 @@ export type Provenance = {
     /**
      * SHA-256 of the passage body the model read, 64 lowercase hex characters; null for answers saved before it was recorded
      */
-    fingerprint?: string;
+    fingerprint?: string | null;
 };
 
 export type ReadingDocument = {

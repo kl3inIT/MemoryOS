@@ -433,11 +433,11 @@ describe("MemoryOS ChatTransport using the generated HTTP/SSE clients", () => {
   it("captures the configuration ID before sending and forwards the accepted selection", async () => {
     const fetch = fixture(() => sse(delta + terminal()));
     const transport = new MemoryOsChatTransport(session);
-    transport.selectModel(fixtureSource.documentId);
+    transport.selectModel(fixtureSource.documentId!);
     const accepted = vi.fn();
     transport.listenModelSelection(accepted);
     const pending = send(transport);
-    transport.selectModel(fixtureSource.generation);
+    transport.selectModel(fixtureSource.generation!);
     await collect(await pending);
     const [input, init] = fetch.mock.calls[0] ?? [];
     assert.isDefined(input);
