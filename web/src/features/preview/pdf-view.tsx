@@ -18,6 +18,7 @@ import {
 } from "./pdf-pages";
 import { CitationRegion } from "./citation-region";
 import { HighlightLegend } from "./highlight-legend";
+import { measurePrinted, measureText } from "./measure-text";
 import { placedInkLines, placedWordSpans } from "./ink-outline";
 import {
   markPdfPage,
@@ -68,15 +69,6 @@ type TextPage = {
   getTextContent: () => Promise<{ items: unknown[]; styles: Record<string, object> }>;
   getViewport: (parameters: { scale: number }) => { transform: number[]; width: number };
 };
-
-let measuring: CanvasRenderingContext2D | null | undefined;
-/** A run's characters measured in its font family, so a mark covers its letters rather than a share of them. */
-function measureText(text: string, fontFamily: string): number {
-  measuring ??= document.createElement("canvas").getContext("2d");
-  if (!measuring) return text.length;
-  measuring.font = `100px ${fontFamily}`;
-  return measuring.measureText(text).width;
-}
 
 /**
  * Where a page's cited regions look for the question: not yet, while the page's text or the OCR's lines are read; in
@@ -556,6 +548,7 @@ export function PdfView({
             questionLines,
             spans,
             (outlined) => pdfBoxRect(outlined, view, renderedWidth)?.outline,
+            measurePrinted,
           )
         : [];
     if (marked.length)

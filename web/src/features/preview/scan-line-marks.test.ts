@@ -350,6 +350,25 @@ describe("markShares", () => {
     expect(markShares(text, question, spans)).toEqual([{ from: 0.4, to: 0.75, whole: true }]);
   });
 
+  it("reaches the end of the last word by the width of its letters when the ink did not show every space", () => {
+    // Advance widths of Times, in thousandths of an em; a letter with diacritics is as wide as without.
+    const WIDTHS: Record<string, number> = { " ": 250, ",": 250, ".": 250, i: 278, t: 278, r: 333 };
+    for (const narrow of "aceo") WIDTHS[narrow] = 444;
+    const times = (value: string) =>
+      Array.from(value.normalize("NFD").replace(/\p{M}/gu, "")).reduce(
+        (width, letter) => width + (WIDTHS[letter.toLowerCase()] ?? 500),
+        0,
+      );
+    const broken = "nguyên tắc, hai bên ký hợp đồng.";
+    const phrase = [{ start: 0, end: "nguyên tắc".length, whole: true }];
+    const [share] = markShares(broken, phrase, undefined, times);
+    const end = times("nguyên tắc") / times(broken);
+    expect(share).toEqual({ from: 0, to: end, whole: true });
+    // By the count of characters the mark would stop before half of the last "c".
+    const letter = times("c") / times(broken);
+    expect(markShares(broken, phrase, undefined)[0]!.to).toBeLessThan(end - letter / 2);
+  });
+
   it("falls back to the share of the text's characters when the ink did not show every space", () => {
     expect(markShares(text, question, [[0, 1]])).toEqual([
       { from: 15 / text.length, to: 29 / text.length, whole: true },

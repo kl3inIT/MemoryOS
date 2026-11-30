@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 import type { CitationConfidence } from "./citation-highlight";
 import { CitationRegion } from "./citation-region";
 import { placedInkLines, placedWordSpans } from "./ink-outline";
+import { measurePrinted } from "./measure-text";
 import { frameBoxRect, type PdfHighlight, type PlacedOutline } from "./pdf-pages";
 import { wordsExpected, type MatchKind, type QueryTerms } from "./preview-highlight";
 import {
@@ -240,6 +241,7 @@ export function ImageView({
             questionLines,
             spans,
             (outlined) => frameBoxRect(outlined)?.outline,
+            measurePrinted,
           )
         : [];
     const aspect = natural ? (rect.width * natural.width) / (rect.height * natural.height) : 1;

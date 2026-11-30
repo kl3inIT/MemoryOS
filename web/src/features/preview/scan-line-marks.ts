@@ -212,12 +212,14 @@ export function wordCount(text: string) {
 /**
  * Where the question lies along a line, as shares of its quadrilateral from its left side: each occurrence from the
  * start of its first word to the end of its last. Read from the line's word spans (`wordSpans`) when they were
- * read and there are as many as the text has words; in proportion to the text's characters otherwise.
+ * read and there are as many as the text has words; in proportion to the width of its letters otherwise (`measure`,
+ * their number when it cannot be measured), or a word of wide letters would lose the last of them.
  */
 export function markShares(
   text: string,
   ranges: readonly QuestionSpan[],
   spans: readonly (readonly [number, number])[] | undefined,
+  measure: (text: string) => number = (value) => value.length,
 ): { from: number; to: number; whole: boolean }[] {
   const words = [...text.matchAll(/\S+/g)].map(
     (word) => [word.index, word.index + word[0].length] as const,
@@ -225,7 +227,18 @@ export function markShares(
   const read = spans && spans.length === words.length;
   return ranges.flatMap(({ start, end, whole }) => {
     if (!text.length || end <= start) return [];
-    if (!read) return [{ from: start / text.length, to: end / text.length, whole }];
+    if (!read) {
+      const width = measure(text);
+      return width > 0
+        ? [
+            {
+              from: measure(text.slice(0, start)) / width,
+              to: measure(text.slice(0, end)) / width,
+              whole,
+            },
+          ]
+        : [];
+    }
     const first = words.findIndex(([, wordEnd]) => wordEnd > start);
     const last = words.findLastIndex(([wordStart]) => wordStart < end);
     if (first < 0 || last < first) return [];
@@ -265,6 +278,7 @@ export function markedLinesOf(
   marks: ReadonlyMap<number, readonly QuestionSpan[]>,
   spans: ReadonlyMap<number, readonly (readonly [number, number])[] | undefined> | undefined,
   place: (outlined: PdfHighlight) => PlacedOutline | undefined,
+  measure?: (text: string) => number,
 ): MarkedLine[] {
   return linesInBox(box, lines).flatMap((index) => {
     const ranges = marks.get(index);
@@ -274,10 +288,9 @@ export function markedLinesOf(
     return [
       {
         quad,
-        slabs: markShares(line.text, ranges, spans?.get(index)).map(({ from, to, whole }) => ({
-          slab: slab(quad, from, to),
-          whole,
-        })),
+        slabs: markShares(line.text, ranges, spans?.get(index), measure).map(
+          ({ from, to, whole }) => ({ slab: slab(quad, from, to), whole }),
+        ),
       },
     ];
   });
