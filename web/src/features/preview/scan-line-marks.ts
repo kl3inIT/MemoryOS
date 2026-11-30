@@ -16,7 +16,7 @@ export type ScanLine = {
 /** Points a stroke's outline is sampled at to tell whose line it is. */
 const SAMPLES = 64;
 
-/** How a stroke or a region is drawn once the question's lines are known: the line holding the question, or not. */
+/** Whose line a stroke is, once the question's lines are known: one holding the question, or another. */
 export type LineTone = "focus" | "faint";
 
 /**
@@ -43,19 +43,18 @@ export type MarkedLine = {
 
 /** A cited region narrowed to the question. */
 export type NarrowedRegion = {
-  /** Shapes to draw, as fractions of the placed region, each with its tone; none draws the region whole. */
-  lines?: PlacedOutline[];
-  tones?: LineTone[];
-  /** The question itself, drawn at full strength over its line. */
-  marks?: QuestionMark[];
-  /** The tone of the whole region when it holds no stroke or line to draw. */
-  tone?: LineTone;
+  /** The lines that hold the question, as fractions of the placed region: the only ones drawn. */
+  lines: PlacedOutline[];
+  /** The question itself, drawn over its line. */
+  marks: QuestionMark[];
 };
 
 /**
  * Where the question lies in each line, by line index: offsets into the line's text, under its phrase wherever it
  * occurs, or under its words when the phrase occurs nowhere, with the passage marker's own comparison. The lines
- * are read as one text in their order, so a phrase broken across two lines marks its part in each.
+ * are read as one text in their order, so a phrase broken across two lines marks its part in each. A line's text
+ * is the OCR's reading, which may drop or misread a word's diacritics ("nguoi ban" for "người bán"), so it is
+ * compared without diacritics whatever the question's, as `passageRows` compares it.
  */
 export function lineMarks(
   lines: readonly ScanLine[],
@@ -70,7 +69,9 @@ export function lineMarks(
     starts.push(joined.length);
     joined += line.text;
   }
-  for (const { start, end, whole } of markQuery(normalizeForMatch(joined), terms)) {
+  for (const { start, end, whole } of markQuery(normalizeForMatch(joined), terms, undefined, {
+    foldAccents: true,
+  })) {
     for (let index = 0; index < lines.length; index += 1) {
       const from = starts[index]!;
       const to = from + lines[index]!.text.length;
@@ -81,6 +82,32 @@ export function lineMarks(
     }
   }
   return marked;
+}
+
+/**
+ * The lines of a scanned table that belong to the passage being read. A table's passage holds only its rows
+ * `tableRow` to `tableRowEnd`, yet carries every line the OCR located in the table, so a question found in another
+ * row would mark a line the passage does not hold. A line is the passage's when each of its words is in the passage's
+ * text, compared without case or diacritics as the OCR may read a cell's accents differently; when no line is, the
+ * table was read too differently to tell and every line is kept.
+ */
+export function passageRows(lines: readonly ScanLine[], passage: string): readonly ScanLine[] {
+  if (!lines.length || !passage.trim()) return lines;
+  const held = new Set(foldedWords(passage));
+  const kept = lines.filter((line) => {
+    const words = foldedWords(line.text);
+    return words.length > 0 && words.every((word) => held.has(word));
+  });
+  return kept.length ? kept : lines;
+}
+
+/** A text's words, case folded, combining marks composed then removed, `đ` read as `d`. */
+function foldedWords(text: string): string[] {
+  const folded = normalizeForMatch(text)
+    .text.normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .replace(/đ/g, "d");
+  return folded.match(/[\p{L}\p{N}]+/gu) ?? [];
 }
 
 /** The number of words of a line's text, as its spaces separate them. */
@@ -213,41 +240,30 @@ export function bandTones(
 }
 
 /**
- * One region of a citation whose question was found in its lines. The stroke of a line holding the question is its
- * focus, light, and the question itself is drawn at full strength over it, following the stroke inside the slab of
- * the line it takes; the region's other strokes are faint. A marked line no stroke was matched to, or a region whose
- * pixels were not read, draws the line's quadrilateral as the focus and the slab as the mark, so the question is
- * never left unmarked. A region holding none of the question is faint.
+ * One region of a citation whose question was found in its lines: only the lines holding it are drawn, light, and the
+ * question itself over them, following the stroke inside the slab of the line it takes. A marked line no stroke was
+ * matched to, or a region whose pixels were not read, draws the line's quadrilateral and the slab as the mark, so the
+ * question is never left unmarked. The region's other lines are not drawn, as no text original draws them.
  */
 export function narrowRegion(
   bands: readonly PlacedOutline[] | undefined,
   marked: readonly MarkedLine[],
   aspect: number,
 ): NarrowedRegion {
-  if (!marked.length)
-    return bands?.length
-      ? { lines: [...bands], tones: bands.map((): LineTone => "faint") }
-      : { tone: "faint" };
-  const lines = [...(bands ?? [])];
-  const tones = bandTones(
-    lines,
-    marked.map(({ quad }) => quad),
-    aspect,
-  );
+  const lines: PlacedOutline[] = [];
   const marks: QuestionMark[] = [];
+  const focus = (quads: readonly PlacedOutline[]) => {
+    const tones = bandTones(bands ?? [], quads, aspect);
+    return (bands ?? []).filter((_, index) => tones[index] === "focus");
+  };
+  lines.push(...focus(marked.map(({ quad }) => quad)));
   for (const { quad, slabs } of marked) {
-    const band = lines.find(
-      (candidate, index) =>
-        index < (bands?.length ?? 0) && bandTones([candidate], [quad], aspect)[0] === "focus",
-    );
-    if (!band) {
-      lines.push(quad);
-      tones.push("focus");
-    }
+    const [band] = focus([quad]);
+    if (!band) lines.push(quad);
     for (const { slab: part, whole } of slabs)
       marks.push(band ? { slab: part, band, whole } : { slab: part, whole });
   }
-  return { lines, tones, marks };
+  return { lines, marks };
 }
 
 /** Points spread evenly along a closed outline, by length, starting at its first corner. */

@@ -81,6 +81,34 @@
       "date": "2026-10-31",
       "api": "probe image memoryos-api:p9-steps on dcdea3c5, MEMORYOS_SEARCH_ABLATION=rewrite",
       "evals": ["eval-L6N-2026-10-31T13:28:48", "eval-Xff-2026-10-31T14:31:14 (error rows asked again)"]
+    },
+    {
+      "file": "retrieval-976-release-as-held.jsonl",
+      "label": "Retrieval, release as staging held it before #976 read the 22 mixed PDFs again",
+      "date": "2026-11-30",
+      "api": "main at 45f6aa6c",
+      "evals": ["eval-45w-2026-11-30T00:15:39"]
+    },
+    {
+      "file": "retrieval-976-release-reread.jsonl",
+      "label": "Retrieval, release after reading the 22 mixed PDFs again (#976)",
+      "date": "2026-11-30",
+      "api": "main at 45f6aa6c",
+      "evals": ["eval-yvZ-2026-11-30T01:33:45"]
+    },
+    {
+      "file": "retrieval-976-pages.jsonl",
+      "label": "Retrieval, PDF routing by page (#976): text pages to Docling, thin pages to PaddleOCR-VL; the 4 annual reports Docling could not read keep the release's reading",
+      "date": "2026-11-30",
+      "api": "test images memoryos-api/worker:probe976q-45f6aa6c, 45f6aa6c with commit 07e8b0a9",
+      "evals": ["eval-Wa1-2026-11-30T02:52:38"]
+    },
+    {
+      "file": "retrieval-976-release-after.jsonl",
+      "label": "Retrieval, release after reading the 22 mixed PDFs again after the page-routing build (#976; its pair)",
+      "date": "2026-11-30",
+      "api": "main at 45f6aa6c",
+      "evals": ["eval-1CB-2026-11-30T03:42:39"]
     }
   ]
 }

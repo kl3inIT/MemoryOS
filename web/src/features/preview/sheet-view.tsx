@@ -2,8 +2,11 @@ import { useState } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAppTranslation } from "@/i18n/use-app-translation";
 import { CsvView } from "./csv-view";
+import type { QueryTerms } from "./preview-highlight";
 import type { Sheets } from "./preview-kind";
 import type { SheetPlacement } from "./sheet-citations";
+
+const NONE: readonly number[] = [];
 
 /**
  * A workbook, one tab per sheet. The cited rows are marked on their own sheet, and opening a citation brings
@@ -13,11 +16,17 @@ export function SheetView({
   sheets,
   placements = [],
   active = 0,
+  terms,
+  unsought = NONE,
 }: {
   sheets: Sheets;
   /** Where each citation was placed, in citation order; an entry is absent when it could not be placed. */
   placements?: readonly (SheetPlacement | undefined)[];
   active?: number;
+  /** The reader's question, marked inside the cited row being read. */
+  terms?: QueryTerms;
+  /** Citations whose passage holds none of the question, so their rows are not searched for it. */
+  unsought?: readonly number[];
 }) {
   const ui = useAppTranslation();
   const opened = placements[active];
@@ -50,6 +59,12 @@ export function SheetView({
                 .filter((placement) => placement?.sheetIndex === index)
                 .map((placement) => placement!.row)}
               active={opened?.sheetIndex === index ? opened.row : undefined}
+              terms={terms}
+              unsought={placements.flatMap((placement, citation) =>
+                placement?.sheetIndex === index && unsought.includes(citation)
+                  ? [placement.row]
+                  : [],
+              )}
             />
           </TabsContent>
         ))}

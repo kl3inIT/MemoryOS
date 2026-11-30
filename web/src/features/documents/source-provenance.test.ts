@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { matchingProvenance, readSourceLocation, textPagesOf } from "./source-provenance";
+import { matchingProvenance, readSourceLocation } from "./source-provenance";
 
 describe("matchingProvenance", () => {
   const chunks = [
@@ -145,15 +145,5 @@ describe("readSourceLocation", () => {
       '[{"page_no":-1},{"page_no":"2"},{"page_no":3,"bbox":{"l":"x"}}]',
     ]);
     expect(location).toEqual({ pages: [3], sheet: "Doanh thu", boxes: [], table: false });
-  });
-});
-
-describe("textPagesOf", () => {
-  it("names the pages of a passage recorded without a region, and none for a region or no page", () => {
-    const box = '{"page_no":2,"bbox":{"l":72,"t":700,"r":523,"b":664,"coord_origin":"BOTTOMLEFT"}}';
-    expect(textPagesOf(readSourceLocation(['[{"page_no":3},{"page_no":4}]']))).toEqual([3, 4]);
-    expect(textPagesOf(readSourceLocation([box]))).toBe(undefined);
-    // A Tika fallback records no page: there is nowhere to look, and reindexing is its fix.
-    expect(textPagesOf(readSourceLocation(["null"]))).toBe(undefined);
   });
 });

@@ -3,7 +3,7 @@ import { useAppTranslation } from "@/i18n/use-app-translation";
 import { DownloadView } from "./download-view";
 import { FilePreview, type PreviewCitations } from "./file-preview";
 import { readPreviewContent, type PreviewContent } from "./preview-content";
-import { previewKind, type Sheets } from "./preview-kind";
+import { downloadOnly, previewKind, type Sheets } from "./preview-kind";
 import { PreviewCanvas, PreviewSkeleton } from "./preview-surface";
 
 /** The three ways a reader reaches one stored original; a surface supplies the routes its authority allows. */
@@ -28,7 +28,7 @@ async function load(
   const kind = previewKind(filename, mediaType);
   if (kind === "pdf") return { kind, file: reader.url };
   if (kind === "xlsx") return { kind, sheets: await reader.sheets(signal) };
-  if (kind === "doc" || kind === "pptx" || kind === "unsupported") return { kind };
+  if (downloadOnly(kind)) return { kind };
   return readPreviewContent(await reader.bytes(signal), kind);
 }
 
@@ -58,6 +58,10 @@ export function OriginalView({
     retry: false,
     staleTime: 0,
     gcTime: 0,
+    // A generation never changes, and reading it again would redraw the file under the reader: its marks would
+    // go with the text they were drawn on, and the pages would move while being read.
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
   });
 
   if (loaded.isPending)

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { useAppForm } from "@/components/form/app-form";
 import type { GetGoogleDriveConfigurationResponse, SourceSummary } from "@/lib/hey-api/types.gen";
 import { zCreateGoogleDriveSourceRequest } from "@/lib/hey-api/zod.gen";
+import type { PickedItem } from "./google-drive-picker-selection";
 
 /** What the person has entered for the new Source so far; it outlives a step back. */
 type GoogleDriveSourceDraft = {
@@ -11,6 +12,8 @@ type GoogleDriveSourceDraft = {
   groupIds: ReadonlySet<string>;
   scopeMode: GetGoogleDriveConfigurationResponse["scopeMode"];
   linksText: string;
+  /** Roots ticked in the Drive picker, submitted before the pasted links. */
+  picked: PickedItem[];
 };
 
 const emptyDraft: GoogleDriveSourceDraft = {
@@ -19,6 +22,7 @@ const emptyDraft: GoogleDriveSourceDraft = {
   groupIds: new Set(),
   scopeMode: "SPECIFIC",
   linksText: "",
+  picked: [],
 };
 
 /**
@@ -43,6 +47,7 @@ export function useGoogleDriveSourceForm({
         groupIds: z.custom<ReadonlySet<string>>(),
         scopeMode: zCreateGoogleDriveSourceRequest.shape.scopeMode,
         linksText: z.string(),
+        picked: z.custom<PickedItem[]>(),
       }),
     },
     listeners: { onChange: onEdit },

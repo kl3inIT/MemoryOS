@@ -238,13 +238,16 @@ public class GoogleDriveSelectionOperationTest {
         fixture.mixedRoots(2,1);
         fixture.files.put("child",Fixture.file("child",false,List.of("root0")));
         var overlap=fixture.create(UUID.randomUUID(),List.of(Fixture.link("root0"),Fixture.link("child")));
-        assertEquals("SOURCE_GOOGLE_ROOTS_OVERLAP",fixture.finish(overlap).errorCode());
+        var overlapped=fixture.finish(overlap);
+        assertEquals("SOURCE_GOOGLE_ROOTS_OVERLAP",overlapped.errorCode());
+        assertEquals("child",overlapped.errorItemId());
         assertThrows(SourceException.class,() -> fixture.service.configuration(fixture.owner,overlap.sourceId()));
         UUID request=UUID.randomUUID();
         var revoked=fixture.create(request,List.of(Fixture.link("root1")));
         fixture.transactions.executeWithoutResult(_ -> fixture.credentials.delete(fixture.tenant,fixture.credential,1));
         assertEquals(SourceOperationStatus.CANCELLED, fixture.operation(revoked).status());
         assertEquals("SOURCE_GOOGLE_CREDENTIAL_CHANGED", fixture.operation(revoked).errorCode());
+        assertNull(fixture.operation(revoked).errorItemId());
         assertEquals(revoked.sourceId(),fixture.service.selectionRequest(fixture.owner,request).sourceId());
         assertThrows(SourceException.class,() -> fixture.service.configuration(fixture.owner,revoked.sourceId()));
     }
@@ -279,7 +282,47 @@ public class GoogleDriveSelectionOperationTest {
         var result=fixture.finish(receipt);
         assertEquals(SourceOperationStatus.SUPERSEDED,result.status());
         assertEquals("IAM_ACCESS_DENIED",result.errorCode());
+        assertNull(result.errorItemId());
         assertEquals(0,fixture.jdbc.sql("SELECT count(*) FROM connector_credential_pairs").query(Integer.class).single());
+    }
+
+    @Test
+    void aRootGoogleCannotFindIsNamedOnTheFailedOperation() throws Exception {
+        var fixture=fixture();
+        var links=new ArrayList<>(fixture.mixedRoots(3,1));
+        links.add(1,Fixture.link("missing"));
+        var result=fixture.finish(fixture.create(UUID.randomUUID(),links));
+        assertEquals(SourceOperationStatus.FAILED,result.status());
+        assertEquals("SOURCE_GOOGLE_NOT_FOUND",result.errorCode());
+        assertEquals("missing",result.errorItemId());
+        assertEquals("missing",fixture.service.selectionRequest(fixture.owner,
+                fixture.jdbc.sql("SELECT request_id FROM source_selection_operations").query(UUID.class).single())
+                .operation().errorItemId());
+    }
+
+    @Test
+    void aFailureThatIsNotAboutOneLinkNamesNoItem() throws Exception {
+        var fixture=fixture();
+        var receipt=fixture.create(UUID.randomUUID(),fixture.mixedRoots(2,1));
+        fixture.afterProviderRead=() -> {
+            throw new GoogleDriveProviderException(GoogleDriveProviderException.Failure.QUOTA);
+        };
+        fixture.batch(receipt);
+        var operation=fixture.operation(receipt);
+        assertEquals(SourceOperationStatus.NOT_STARTED,operation.status());
+        assertEquals("SOURCE_GOOGLE_QUOTA",operation.errorCode());
+        assertNull(operation.errorItemId());
+    }
+
+    @Test
+    void anEntireMyDriveSelectionNeverNamesAnItem() throws Exception {
+        var fixture=fixture();
+        fixture.files.put("root",Fixture.file("my-drive",true,List.of("elsewhere")));
+        var receipt=fixture.service.create(fixture.owner,UUID.randomUUID(),"Fixture",fixture.credential,
+                ScopeMode.GENERAL,List.of(),List.of(),null);
+        var result=fixture.finish(receipt);
+        assertEquals("SOURCE_GOOGLE_UNSUPPORTED",result.errorCode());
+        assertNull(result.errorItemId());
     }
 
     public static final class Fixture {
@@ -295,6 +338,7 @@ public class GoogleDriveSelectionOperationTest {
         public final CredentialId credential;
         public final Map<String,GoogleDriveGateway.FileMetadata> files=new HashMap<>();
         public final Map<String,GoogleDriveGateway.FilePage> pages=new HashMap<>();
+        public final Map<String,GoogleDriveGateway.SharedDrivePage> drives=new HashMap<>();
         public final List<String> listedParents=new ArrayList<>();
         public Runnable afterProviderRead=() -> {};
         public GoogleDriveSelectionAdapter processor;
@@ -336,6 +380,20 @@ public class GoogleDriveSelectionOperationTest {
                     listedParents.add(parent);
                     var page=pages.get(parent+"|"+(cursor==null?"":cursor));
                     if (page==null) throw new AssertionError("Unexpected folder enumeration: "+parent);
+                    afterProviderRead.run();
+                    return page;
+                }
+                @Override public GoogleDriveGateway.FilePage listDriveRoot(String driveId,String cursor) {
+                    if (TransactionSynchronizationManager.isActualTransactionActive()) throw new AssertionError("Provider call held a transaction");
+                    var page=pages.get("drive:"+driveId+"|"+(cursor==null?"":cursor));
+                    if (page==null) throw new AssertionError("Unexpected drive enumeration: "+driveId);
+                    afterProviderRead.run();
+                    return page;
+                }
+                @Override public GoogleDriveGateway.SharedDrivePage sharedDrives(String cursor) {
+                    if (TransactionSynchronizationManager.isActualTransactionActive()) throw new AssertionError("Provider call held a transaction");
+                    var page=drives.get(cursor==null?"":cursor);
+                    if (page==null) throw new AssertionError("Unexpected Shared drive listing");
                     afterProviderRead.run();
                     return page;
                 }

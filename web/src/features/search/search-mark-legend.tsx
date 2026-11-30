@@ -13,7 +13,8 @@ export const WORD_MARK =
 
 /**
  * How to read a result: each match badge with the mark its excerpt carries. The whole question is filled, a lone
- * word underlined, and a match by meaning has nothing to mark.
+ * word underlined, and a match by meaning has nothing to mark on the card; the opened original lightly marks its
+ * sentences closest in meaning.
  */
 export function SearchMarkLegend() {
   const ui = useAppTranslation();
@@ -45,7 +46,9 @@ export function SearchMarkLegend() {
       <LegendRow
         sample={sample()}
         label={<MatchKindBadge kind="none" />}
-        detail={ui("Không trùng chữ nhưng cùng ý, nên không tô.")}
+        detail={ui(
+          "Không trùng chữ nhưng cùng ý; khi mở tài liệu, câu gần nghĩa nhất được tô nhạt.",
+        )}
       />
     </LegendPopover>
   );

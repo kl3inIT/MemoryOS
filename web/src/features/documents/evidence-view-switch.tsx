@@ -15,8 +15,6 @@ export type OriginalEvidence = {
   /** Pages and regions the extraction recorded for the citation; PDF only. */
   pages: readonly number[];
   boxes: readonly PdfHighlight[];
-  /** Per citation, the pages of a PDF passage recorded without a region, which is found in their text. */
-  textPages?: readonly (readonly number[] | undefined)[];
   /** The cited passage text, which the original view locates and paints. */
   citations: readonly string[];
   /** The heading trail each citation was read under, which tells two identical passages apart. */
@@ -95,7 +93,6 @@ export function EvidenceViewSwitch({
           mediaType={original.mediaType}
           pages={original.pages}
           boxes={original.boxes}
-          textPages={original.textPages}
           texts={original.citations}
           sections={original.sections}
         />

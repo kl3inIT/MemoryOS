@@ -25,6 +25,7 @@ import io.memoryos.document.DocumentChunkPort;
 import io.memoryos.document.DocumentId;
 import io.memoryos.document.ExtractedDocument;
 import io.memoryos.document.PassageLine;
+import io.memoryos.document.application.StructuredDocumentChunker;
 import io.memoryos.shared.ActorId;
 import io.memoryos.iam.Authority;
 import io.memoryos.iam.IamAccess;
@@ -37,6 +38,7 @@ import io.memoryos.shared.TenantId;
 import io.memoryos.retrieval.opensearch.OpenSearchIndexService;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import io.micrometer.observation.ObservationRegistry;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -49,6 +51,7 @@ import java.util.stream.IntStream;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
+import tools.jackson.databind.ObjectMapper;
 
 class DocumentSearchServiceTest {
     private final TenantAccessResolver tenants = mock(TenantAccessResolver.class);
@@ -120,7 +123,7 @@ class DocumentSearchServiceTest {
 
         assertEquals(.95, result.score());
         assertEquals(2, result.sections().size());
-        assertEquals(new SearchPage.Section(10, 11, 11, .95, "Passage 10\nPassage 11", List.of(
+        assertEquals(new SearchPage.Section(10, 11, 11, .95, "Passage 10\nPassage 11", "Passage 11", List.of(
                 new SearchPage.ChunkProvenance(10, "[{\"page\":10}]"),
                 new SearchPage.ChunkProvenance(11, "[{\"page\":11}]"))), result.sections().getFirst());
         assertEquals(40, result.sections().getLast().startOrdinal());
@@ -141,6 +144,47 @@ class DocumentSearchServiceTest {
 
         assertEquals("Title: Báo cáo\nSection: Vốn chủ sở hữu\nTrích quỹ khen thưởng, phúc\nlợi - - (493.414.967)"
                 + "\nChia cổ tức (66.620.064.000)", section.content());
+    }
+
+    @Test
+    void aSectionMergedAcrossAHeadingKeepsTheHeading() {
+        // governance-001's document: the item heading sat only in the second passage's header, which the merge drops.
+        var document = UUID.randomUUID();
+        var chunks = new StructuredDocumentChunker(new ObjectMapper()).chunk("Biên bản", """
+                {"schema":"memoryos-extraction-v2","blocks":[
+                  {"index":0,"kind":"PARAGRAPH","text":"Đại hội đủ điều kiện tiến hành."},
+                  {"index":1,"kind":"HEADING","headingLevel":1,"text":"6. Giới thiệu và thông qua Chương trình của Đại Hội"},
+                  {"index":2,"kind":"PARAGRAPH","text":"Ông Hồ Việt Hà đại diện Chủ tọa Đoàn trình bày chương trình."}]}
+                """);
+        givenHits(document, chunks.stream().map(chunk -> headed(document, chunk.ordinal(), chunk.content(), .9 - chunk.ordinal() / 10.0))
+                .toList());
+
+        var section = service.search(actor, new SearchRequest("chương trình", List.of(), null, null, 0, 10, List.of(), List.of()))
+                .results().getFirst().sections().getFirst();
+
+        assertEquals("Title: Biên bản\nĐại hội đủ điều kiện tiến hành.\n6. Giới thiệu và thông qua Chương trình của Đại Hội"
+                + "\n\nÔng Hồ Việt Hà đại diện Chủ tọa Đoàn trình bày chương trình.", section.content());
+    }
+
+    @Test
+    void aSectionMergedUnderAMultiLineHeadingHoldsNoneOfItsHeader() {
+        // #997: the second line of a heading in the Section: line was read as the passage's text.
+        var document = UUID.randomUUID();
+        var chunks = new StructuredDocumentChunker(new ObjectMapper()).chunk("Nghị quyết", """
+                {"schema":"memoryos-extraction-v2","blocks":[
+                  {"index":0,"kind":"HEADING","headingLevel":1,"text":"CÔNG TY CỔ PHẦN\\nDỊCH VỤ TỔNG HỢP SÀI GÒN"},
+                  {"index":1,"kind":"PARAGRAPH","text":"Căn cứ Điều lệ công ty."},
+                  {"index":2,"kind":"TABLE","text":"","locations":[{"page_no":1}],
+                   "table":{"cells":[{"row":0,"column":0,"text":"Cổ tức 5%"}]}}]}
+                """);
+        givenHits(document, chunks.stream().map(chunk -> headed(document, chunk.ordinal(), chunk.content(), .9 - chunk.ordinal() / 10.0))
+                .toList());
+
+        var section = service.search(actor, new SearchRequest("cổ tức", List.of(), null, null, 0, 10, List.of(), List.of()))
+                .results().getFirst().sections().getFirst();
+
+        assertEquals("Title: Nghị quyết\nSection: CÔNG TY CỔ PHẦN DỊCH VỤ TỔNG HỢP SÀI GÒN\nCÔNG TY CỔ PHẦN\nDỊCH VỤ TỔNG HỢP SÀI GÒN"
+                + "\n\nCăn cứ Điều lệ công ty.\n[A1] Cổ tức 5%", section.content());
     }
 
     private SearchHit headed(UUID document, int ordinal, String content, double score) {
@@ -235,12 +279,14 @@ class DocumentSearchServiceTest {
     @Test
     void anUpdateWindowKeepsWhatTheProviderChangedInsideItAndShowsThatDate() {
         UUID recent = UUID.randomUUID(), old = UUID.randomUUID(), undated = UUID.randomUUID();
-        var changed = Instant.parse("2026-09-20T08:00:00Z");
+        // The window is judged against the real clock: one older than ASSUMED_DOCUMENT_AGE also admits undated documents.
+        var now = Instant.now();
+        var changed = now.minus(Duration.ofDays(10));
         var scope = givenOrigins(Map.of(
                 recent, List.of(dated(SourceType.GOOGLE_DRIVE, changed)),
                 old, List.of(dated(SourceType.GOOGLE_DRIVE, Instant.parse("2020-01-01T00:00:00Z"))),
                 undated, List.of(dated(SourceType.SHAREPOINT, null))), recent, old, undated);
-        var from = Instant.parse("2026-09-01T00:00:00Z");
+        var from = now.minus(Duration.ofDays(30));
 
         var page = service.search(actor, new SearchRequest("báo cáo", List.of(), from, null, 0, 10, List.of(), List.of()));
 
@@ -697,7 +743,7 @@ class DocumentSearchServiceTest {
         String privateText = "private compensation figures";
         assertFalse(new SearchRequest(privateText, List.of(), null, null, 0, 10, List.of(), List.of()).toString().contains(privateText));
         var result = new SearchPage.Result(UUID.randomUUID(), generation, privateText, "text/plain", Instant.EPOCH, .9,
-                List.of(new SearchPage.Section(0, 0, 0, .9, privateText, List.of(new SearchPage.ChunkProvenance(0, "[]")))));
+                List.of(new SearchPage.Section(0, 0, 0, .9, privateText, privateText, List.of(new SearchPage.ChunkProvenance(0, "[]")))));
         assertFalse(new SearchPage(List.of(result), 0, false, 1, 500, new SearchPage.SourceFacets(1, List.of())).toString().contains(privateText));
         assertFalse(new SearchDocument(result.documentId(), generation, privateText, "text/plain",
                 List.of(new SearchPage.Passage(0, privateText, "[]")), 0, 1, false)

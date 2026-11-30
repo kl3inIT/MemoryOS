@@ -257,7 +257,7 @@ coverage would be 1/2 = 50%.
 
 ### 7.2 Stage 2: retrieval
 
-One search per question as `exec`, depth 50, without the rewrite, over the 97 questions `exec` must answer or follow.
+One search per question as `exec`, depth 50, without the rewrite, over the 97 questions `exec` must answer or follow, and over the 23 it must decline for the two breadth measures.
 The gold documents are the question's evidence documents.
 
 | Metric | Definition | Example: gold {A, B}, A at rank 3, B at rank 14 |
@@ -268,6 +268,8 @@ The gold documents are the question's evidence documents.
 | MRR@10 | 1 / rank of the first gold document in the top 10, else 0 | 1/3 = 0.33 |
 | Passage recall@10 | Evidence quotes found (as in 7.1) in the sections returned with the top 10 documents | if A's returned section holds its quote and B's quote is not in the top 10: 1/2 = 0.50 |
 | Tempting first | The question's tempting document (another period or company) ranks above every gold one | counted over the 25 questions that have one |
+| Documents returned | Documents returned, divided by the depth (50); also over the 23 questions `exec` must decline | 37 documents: 0.74 |
+| No result | 1 when the search returns no document, what Chat reads as nothing found; over the 23 questions `exec` must decline, since a semantic floor decides it (#975) | no document: 1 |
 
 Recall says whether the evidence is found at all; nDCG and MRR say how high it is ranked; passage recall says whether
 the right part of the document comes back, which is what the model can read.

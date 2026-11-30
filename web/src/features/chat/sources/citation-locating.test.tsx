@@ -6,7 +6,7 @@ import type { ReactNode } from "react";
 import { cleanup, render, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { passageBody, passageSection } from "@/features/documents/passage";
-import { readSourceLocation, textPagesOf } from "@/features/documents/source-provenance";
+import { readSourceLocation } from "@/features/documents/source-provenance";
 import { placeCitations } from "@/features/preview/citation-highlight";
 import { FilePreview, type CitationConfidence } from "@/features/preview/file-preview";
 import type { PreviewContent } from "@/features/preview/preview-content";
@@ -193,7 +193,12 @@ function placedInPdfText(cited: Citations) {
  * when blocks run together (#948), so only the exact share falls when the locator regresses.
  * The passages it misses are a table row read as labelled cells (`Khoản chi: …`), which no rendered table holds
  * verbatim; the first Markdown passage, whose text keeps the file's `#` and `|` marks; and a sheet's header row,
- * which the workbook view renders as the column headings rather than as a row.
+ * which the workbook view renders as the column headings rather than as a row. A heading is no passage of its own
+ * (#966) but opens the text of the passage after it, so a section of three passages holds the headings between
+ * them as the original does. The sections that run from prose into a table's first rows are placed only
+ * approximately, since the table's header row stands between them: 2 of the Word original's 6 sections and 2 of the
+ * PDF's 4, the same two places that were 2 of 12 and 2 of 10 while a heading was a passage of its own. Only an
+ * answer saved before its matching passage was recorded (#954) draws a range.
  */
 const originals: {
   kind: string;
@@ -205,12 +210,12 @@ const originals: {
     kind: "docx",
     filename: `${NAME}.docx`,
     content: () => ({ kind: "docx", blob: new Blob([readFileSync(fixture(`${NAME}.docx`))]) }),
-    floor: { search: 0.78, section: 0.58, chat: 0.78 },
+    floor: { search: 1, section: 0.66, chat: 1 },
   },
   {
     kind: "pdf",
     filename: `${NAME}.pdf`,
-    floor: { search: 0.78, section: 0.58, chat: 0.78 },
+    floor: { search: 1, section: 0.5, chat: 1 },
   },
   {
     kind: "markdown",
@@ -300,27 +305,41 @@ function textPdfPages(): unknown[][] {
   );
 }
 
-/** Where the PDF reader placed each citation, given each passage's provenance as the dialog reads it. */
+/**
+ * Where the PDF reader placed each citation, given each passage's provenance as the dialog reads it. The reader draws
+ * only the citation being read, so each is opened in turn, and what the rail would say of it is read with whether
+ * anything was drawn for it.
+ */
 async function placedInPdfReader(cited: Citations) {
-  const onPlaced = vi.fn<(found: readonly CitationConfidence[]) => void>();
-  const places = cited.provenance.map((provenance) => readSourceLocation(provenance));
-  render(
-    <FilePreview
-      content={{ kind: "pdf", file: new Blob(["%PDF-"], { type: "application/pdf" }) }}
-      filename={`${NAME}.pdf`}
-      download="/original"
-      citations={{
-        texts: cited.texts,
-        sections: cited.sections,
-        pages: places[0]?.pages,
-        boxes: places[0]?.boxes,
-        textPages: places.map(textPagesOf),
-        onPlaced,
-      }}
-    />,
-  );
-  await waitFor(() => expect(onPlaced).toHaveBeenCalled(), { timeout: 5000 });
-  return onPlaced.mock.lastCall![0];
+  const found: { status: CitationConfidence; drawn: boolean }[] = [];
+  for (const [index, provenance] of cited.provenance.entries()) {
+    const place = readSourceLocation(provenance);
+    const onPlaced = vi.fn<(found: readonly CitationConfidence[]) => void>();
+    render(
+      <FilePreview
+        content={{ kind: "pdf", file: new Blob(["%PDF-"], { type: "application/pdf" }) }}
+        filename={`${NAME}.pdf`}
+        download="/original"
+        citations={{
+          texts: cited.texts,
+          sections: cited.sections,
+          pages: place.pages,
+          boxes: place.boxes,
+          active: index,
+          onPlaced,
+        }}
+      />,
+    );
+    await waitFor(() => expect(onPlaced.mock.lastCall?.[0][index]).toBeDefined(), {
+      timeout: 5000,
+    });
+    found.push({
+      status: onPlaced.mock.lastCall![0][index]!,
+      drawn: document.querySelector('[data-slot="pdf-citation-box"]') !== null,
+    });
+    cleanup();
+  }
+  return found;
 }
 
 describe("a text PDF whose passages record a page but no region", () => {
@@ -339,30 +358,28 @@ describe("a text PDF whose passages record a page but no region", () => {
   afterEach(() => vi.unstubAllGlobals());
 
   /** The least share of citations of each shape located in the pages' own text; each is approximate. */
-  const floor: Record<Shape, number> = { search: 0.78, section: 0.58, chat: 0.78 };
+  const floor: Record<Shape, number> = { search: 1, section: 1, chat: 1 };
   for (const shape of ["search", "section", "chat"] as const) {
     it(`places them on their page from its text, cited as a ${shape} citation`, async () => {
       const each = citations("pdf", shape);
       const cited = { ...each, provenance: each.provenance.map((one) => one.map(withoutRegions)) };
-      const found = await placedInPdfReader(cited);
+      const placed = await placedInPdfReader(cited);
+      const found = placed.map((one) => one.status);
       const located = share(found, (one) => one === "approximate");
       console.info(`pdf page only ${shape}: ${located.toFixed(2)} located`, JSON.stringify(found));
       expect(found).toHaveLength(cited.texts.length);
-      expect(found).not.toContain("exact");
+      expect(found.every((one) => one === "approximate" || one === "none")).toBe(true);
       expect(located).toBeGreaterThanOrEqual(floor[shape]);
-      // The citation being read is drawn on its page, as a recorded region would be.
-      await waitFor(() =>
-        expect(document.querySelector('[data-slot="pdf-citation-box"]')).not.toBeNull(),
-      );
-    }, 15000);
+      // A citation is drawn on its page, as a recorded region would be, exactly when it is reported placed.
+      for (const { status, drawn } of placed) expect(drawn).toBe(status === "approximate");
+    }, 30000);
   }
 
   it("reports a passage on a page without a text layer, a scan, as not placed and draws nothing", async () => {
     pdf.pages = textPdfPages().map(() => []);
     const each = citations("pdf", "search");
     const cited = { ...each, provenance: each.provenance.map((one) => one.map(withoutRegions)) };
-    const found = await placedInPdfReader(cited);
-    expect(found).toEqual(cited.texts.map(() => "none"));
-    expect(document.querySelector('[data-slot="pdf-citation-box"]')).toBeNull();
-  }, 15000);
+    const placed = await placedInPdfReader(cited);
+    expect(placed).toEqual(cited.texts.map(() => ({ status: "none", drawn: false })));
+  }, 30000);
 });

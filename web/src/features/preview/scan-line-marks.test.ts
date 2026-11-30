@@ -7,6 +7,7 @@ import {
   markedLinesOf,
   markShares,
   narrowRegion,
+  passageRows,
   slab,
   wordCount,
   type ScanLine,
@@ -62,6 +63,26 @@ describe("lineMarks", () => {
 
   it("compares a question typed without diacritics with the text's diacritics removed", () => {
     expect([...lineMarks(lines, terms("nghi om"))].map(([index]) => index)).toEqual([3]);
+  });
+
+  it("marks a question typed with diacritics in lines the OCR read without them", () => {
+    // Lines of a balance sheet with every diacritic dropped, made up for this test. Only "Cac khoan no phai tra" and
+    // "nguoi ban" are words a staging report gave; no OCR output was read.
+    const scanned = [
+      line("Cac khoan no phai tra", 110),
+      line("Phai tra nguoi ban ngan han 311", 160),
+      line("Nguoi mua tra tien truoc ngan han 312", 210),
+    ];
+    expect([...lineMarks(scanned, terms("phải trả người bán"))]).toEqual([
+      [1, [{ start: 0, end: 18, whole: true }]],
+    ]);
+    // A word the OCR read with another accent still marks it: "bán" in "ban", "nợ" in "no".
+    expect([...lineMarks(scanned, terms("bán"))]).toEqual([
+      [1, [{ start: 15, end: 18, whole: true }]],
+    ]);
+    expect([...lineMarks(scanned, terms("khoản nợ"))]).toEqual([
+      [0, [{ start: 4, end: 12, whole: true }]],
+    ]);
   });
 
   it("marks nothing without a question or a line", () => {
@@ -236,33 +257,53 @@ describe("narrowRegion", () => {
     [0.01, 0.32],
   ];
 
-  it("makes the marked line's stroke the focus and lays the question over it, following the stroke", () => {
+  it("keeps the marked line's stroke alone and lays the question over it, following the stroke", () => {
     const part = slab(near, 0.2, 0.5);
-    expect(narrowRegion([band], [{ quad: near, slabs: [{ slab: part, whole: true }] }], 4)).toEqual(
-      {
-        lines: [band],
-        tones: ["focus"],
-        marks: [{ slab: part, band, whole: true }],
-      },
-    );
+    expect(
+      narrowRegion([band, far], [{ quad: near, slabs: [{ slab: part, whole: true }] }], 4),
+    ).toEqual({ lines: [band], marks: [{ slab: part, band, whole: true }] });
   });
 
   it("draws a marked line no stroke matched as its quadrilateral, with its slab over it", () => {
     const part = slab(far, 0, 0.5);
     expect(narrowRegion([band], [{ quad: far, slabs: [{ slab: part, whole: false }] }], 4)).toEqual(
-      {
-        lines: [band, far],
-        tones: ["faint", "focus"],
-        marks: [{ slab: part, whole: false }],
-      },
+      { lines: [far], marks: [{ slab: part, whole: false }] },
     );
     expect(
       narrowRegion(undefined, [{ quad: far, slabs: [{ slab: part, whole: true }] }], 4),
-    ).toEqual({ lines: [far], tones: ["focus"], marks: [{ slab: part, whole: true }] });
+    ).toEqual({ lines: [far], marks: [{ slab: part, whole: true }] });
+  });
+});
+
+describe("passageRows", () => {
+  // A scanned balance sheet: the passage packs two of its rows, and carries every line the OCR found in the table.
+  const table = [
+    line("TÀI SẢN", 110),
+    line("Nguyên giá 228 799.759.838", 160),
+    line("Giá trị hao mòn lũy kế 229 (120.000.000)", 210),
+    line("Tiền gửi ngân hàng 112 5.000.000", 260),
+  ];
+  const passage = [
+    "Row: Nguyên giá",
+    "TÀI SẢN: Nguyên giá",
+    "Mã số: 228",
+    "Số cuối năm: 799.759.838",
+    "",
+    "TÀI SẢN: Giá trị hao mòn lũy kế",
+    "Mã số: 229",
+    "Số cuối năm: (120.000.000)",
+  ].join("\n");
+
+  it("keeps the lines of the rows the passage holds, whatever accents the OCR gave them", () => {
+    expect(passageRows(table, passage).map((one) => one.text)).toEqual([
+      "TÀI SẢN",
+      "Nguyên giá 228 799.759.838",
+      "Giá trị hao mòn lũy kế 229 (120.000.000)",
+    ]);
   });
 
-  it("makes a region holding none of the question faint", () => {
-    expect(narrowRegion(undefined, [], 4)).toEqual({ tone: "faint" });
-    expect(narrowRegion([band], [], 4)).toEqual({ lines: [band], tones: ["faint"] });
+  it("keeps every line when none can be told apart, or the passage is not read yet", () => {
+    expect(passageRows(table, "Báo cáo lưu chuyển tiền tệ")).toBe(table);
+    expect(passageRows(table, "")).toBe(table);
   });
 });

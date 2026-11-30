@@ -1,23 +1,39 @@
 import { cn } from "@/lib/utils";
 import { useAppTranslation } from "@/i18n/use-app-translation";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import {
+  paintCitations,
+  placementStatus,
+  placeQuery,
+  type CitationConfidence,
+  type CitationPlacement,
+} from "@/features/preview/citation-highlight";
+import { matchKind, normalizeForMatch, wordsExpected } from "@/features/preview/preview-highlight";
 import { Button } from "@/components/ui/button";
 import type { DocumentReading } from "./document-reading";
 import { passageBody, withoutColumnLabels } from "./passage";
 import type { DocumentSelection } from "./document-preview-dialog";
 
+const NO_SENTENCES: readonly string[] = [];
+
 export function DocumentPreviewContent({
   selection,
   variant = "search",
   reading,
+  meaning = NO_SENTENCES,
   hideMatches = false,
+  onPlaced,
 }: {
   selection: DocumentSelection;
   variant?: "search" | "chat";
   /** Shared with the original view, so both show the same match and the highlight follows the citation. */
   reading: DocumentReading;
+  /** The selected passage's sentences closest in meaning to the question, for a passage holding none of it. */
+  meaning?: readonly string[];
   /** The citation rail already lists the matches, so the footer does not repeat them. */
   hideMatches?: boolean;
+  /** What became of the selected passage's marks, once its passages have been read or could not be. */
+  onPlaced?: (found: CitationConfidence) => void;
 }) {
   const ui = useAppTranslation();
   const { activeMatchIndex, activeMatch, from, detail } = reading;
@@ -31,6 +47,67 @@ export function DocumentPreviewContent({
       contentRef.current.scrollTop = 0;
     }
   }, [activeMatch?.matchingOrdinal, activeMatch?.from, from, detail.data]);
+
+  // The question is marked inside the selected passage, in the three marks every original draws, and the passage is
+  // only outlined; it is filled only when no question was asked (Chat). A passage that holds none of the question has
+  // its sentences closest in meaning marked, when there are any. A link that carries the question and no passage
+  // (`/search?doc=…&q=…`) marks it in every passage shown.
+  const terms = variant === "search" ? selection.terms : undefined;
+  const asked = Boolean(terms?.phrase.trim());
+  const [marked, setMarked] = useState(false);
+  const report = useRef(onPlaced);
+  useEffect(() => {
+    report.current = onPlaced;
+  }, [onPlaced]);
+  const { isError } = detail;
+  useEffect(() => {
+    if (isError) report.current?.("none");
+  }, [isError]);
+  useEffect(() => {
+    const root = contentRef.current;
+    if (!root || !detail.data || !terms?.phrase.trim()) {
+      setMarked(false);
+      return undefined;
+    }
+    const scope = activeMatch ? "[aria-current='true'] [data-passage-body]" : "[data-passage-body]";
+    const bodies = root.querySelectorAll<HTMLElement>(scope);
+    // Another page of passages is shown: the selected one keeps what was found of it.
+    if (activeMatch && !bodies.length && from !== activeMatch.from) {
+      setMarked(false);
+      return undefined;
+    }
+    const placements = [...bodies].map((body) =>
+      placeQuery(
+        body,
+        terms,
+        activeMatch ? meaning : undefined,
+        !activeMatch || wordsExpected(activeMatch.kind),
+      ),
+    );
+    const joined: CitationPlacement = {
+      confidence: bodies.length ? "exact" : "none",
+      marks: placements.flatMap((placement) => placement.marks ?? []),
+      focus: placements.flatMap((placement) => placement.focus ?? []),
+      meaning: placements.flatMap((placement) => placement.meaning ?? []),
+    };
+    const found = Boolean(joined.marks?.length);
+    setMarked(found);
+    const painted = found || Boolean(joined.meaning?.length);
+    const release = painted ? paintCitations([joined], 0) : undefined;
+    if (activeMatch) report.current?.(placementStatus(joined, activeMatch.kind));
+    if (found && !activeMatch) {
+      const first = joined.marks?.[0]?.range.startContainer;
+      (first?.nodeType === Node.ELEMENT_NODE
+        ? (first as Element)
+        : first?.parentElement
+      )?.scrollIntoView({ block: "center" });
+    }
+    return release;
+  }, [terms, meaning, detail.data, activeMatch, from]);
+  // A passage holding none of the question says why it was found: the title holds it, or its meaning is close.
+  const titled = Boolean(
+    terms?.phrase.trim() && matchKind(normalizeForMatch(selection.title), terms) !== "none",
+  );
 
   return (
     <>
@@ -69,11 +146,17 @@ export function DocumentPreviewContent({
                   }
                   aria-current={isMatch ? "true" : undefined}
                   aria-label={isMatch ? ui("Đoạn được chọn") : undefined}
+                  data-marked={isMatch && marked ? "true" : undefined}
                   className={
                     isMatch
                       ? variant === "chat"
                         ? "scroll-m-8 border-l-2 border-evidence-highlight-border bg-evidence-highlight-surface px-4 py-3"
-                        : "scroll-m-8 rounded-xl border border-evidence-highlight-border/60 bg-evidence-highlight-surface p-4"
+                        : cn(
+                            "scroll-m-8 rounded-xl border border-evidence-highlight-border/60 p-4",
+                            marked || asked
+                              ? "bg-surface-base"
+                              : "bg-evidence-highlight-surface/50",
+                          )
                       : variant === "chat"
                         ? "px-4 py-3"
                         : "border-t border-border-subtle pt-4 first:border-0 first:pt-0"
@@ -81,10 +164,15 @@ export function DocumentPreviewContent({
                 >
                   {isMatch && variant !== "chat" ? (
                     <p className="mb-2 font-secondary-action text-content-muted">
-                      {ui("Đoạn được chọn")}
+                      {asked && !marked && !(activeMatch?.kind && wordsExpected(activeMatch.kind))
+                        ? titled
+                          ? ui("Khớp tiêu đề")
+                          : ui("Liên quan về nghĩa")
+                        : ui("Đoạn được chọn")}
                     </p>
                   ) : null}
                   <p
+                    data-passage-body=""
                     className={cn(
                       "break-words whitespace-pre-wrap text-content-primary",
                       variant === "chat" ? "text-sm leading-7" : "font-main-content-body",

@@ -1,6 +1,7 @@
 package io.memoryos.connector.googledrive;
 
 import io.memoryos.connector.SourceAccess;
+import io.memoryos.connector.SourceReindexResult;
 import io.memoryos.connector.SourceMetadataChanged;
 import io.memoryos.connector.googledrive.persistence.GoogleDriveCredentialConfiguration;
 import io.memoryos.connector.googledrive.persistence.JdbcGoogleDriveAclRepository;
@@ -865,6 +866,32 @@ class PostgresGoogleDriveSyncTest {
         assertThat(attempts.canReplay(tenant, source, version)).isFalse();
         assertThat(scalar("SELECT COUNT(*) FROM connector_item_versions WHERE scope_revision=3")).isZero();
         assertThat(scalar("SELECT COUNT(*) FROM index_attempts")).isEqualTo(1);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"none", "credential", "scope", "membership", "excluded"})
+    void reindexAllSkipsWhatReindexWouldRefuse(String revoked) {
+        listing(file("document", false, "1"));
+        finish(enqueue());
+        assertThat(index(false)).isEqualTo(IngestionCoordinator.Outcome.COMPLETED);
+        switch (revoked) {
+            case "none" -> { }
+            case "credential" -> {
+                jdbc.sql("UPDATE credentials SET credential_revision=credential_revision+1").update();
+                revision.incrementAndGet();
+            }
+            case "scope" -> jdbc.sql("UPDATE connector_item_versions SET scope_revision=1").update();
+            case "membership" -> jdbc.sql("UPDATE google_drive_membership SET eligible=FALSE, root_id=NULL").update();
+            case "excluded" -> jdbc.sql("UPDATE google_drive_membership SET excluded=TRUE").update();
+            default -> throw new AssertionError(revoked);
+        }
+        long before = scalar("SELECT COUNT(*) FROM index_attempts");
+
+        var result = tx.execute(_ -> attempts.reindexAll(tenant, sources.lock(tenant, source)));
+
+        boolean eligible = revoked.equals("none");
+        assertThat(result).isEqualTo(new SourceReindexResult(eligible ? 1 : 0, 0, eligible ? 0 : 1));
+        assertThat(scalar("SELECT COUNT(*) FROM index_attempts")).isEqualTo(before + (eligible ? 1 : 0));
     }
 
     @Test

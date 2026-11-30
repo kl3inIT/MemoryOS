@@ -153,6 +153,7 @@ function setup(
         type: "SYNC_SOURCE",
         createdAt: "2026-09-08T10:00:00Z",
         completedAt: "2026-09-08T10:00:01Z",
+        errorItemId: null,
         ...syncOutcome,
       };
       return HttpResponse.json(syncOperation, { status: 202 });

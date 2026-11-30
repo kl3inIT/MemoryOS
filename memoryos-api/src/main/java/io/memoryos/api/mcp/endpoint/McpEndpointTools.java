@@ -15,6 +15,8 @@ import io.memoryos.retrieval.SearchRequest;
 import io.memoryos.shared.ActorId;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.net.URI;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -146,7 +148,7 @@ public class McpEndpointTools {
         var results = new ArrayList<SearchResult>(page.results().size());
         for (var result : page.results()) {
             results.add(new SearchResult(result.documentId().toString(), result.title(),
-                    url(result.documentId(), result.providerUrl()), results.size() + 1,
+                    url(result.documentId(), result.providerUrl(), request.query()), results.size() + 1,
                     excerpt(result.sections()), result.updatedAt().toString(),
                     result.sourceTypes().stream().map(Enum::name).toList()));
         }
@@ -264,17 +266,22 @@ public class McpEndpointTools {
                 text.append("\n\n[Cut here: ").append(read).append(" of ").append(page.totalChunks())
                         .append(" passages shown.]");
             }
-            var link = url(documentId, documents.providerUrl(actor, documentId).orElse(null));
+            var link = url(documentId, documents.providerUrl(actor, documentId).orElse(null), null);
             return new FetchedDocument(documentId.toString(), title, text.toString(), link,
                     Map.of("passages", String.valueOf(page.totalChunks())));
         });
     }
 
-    /** A Drive, SharePoint or Lark Document opens in its provider; any other opens in MemoryOS's own document view. */
-    private String url(UUID documentId, @Nullable String providerUrl) {
+    /**
+     * A Drive, SharePoint or Lark Document opens in its provider; any other opens in MemoryOS's own document view,
+     * with the question a search found it for, so the reader marks its words there.
+     */
+    private String url(UUID documentId, @Nullable String providerUrl, @Nullable String query) {
         if (providerUrl != null) return providerUrl;
         URI origin = endpoint.origin().orElseThrow(() -> new IllegalStateException("MCP endpoint URL is not configured"));
-        return origin.resolve("/search?doc=" + documentId).toString();
+        String question = query == null || query.isBlank() ? ""
+                : "&q=" + URLEncoder.encode(query.strip(), StandardCharsets.UTF_8).replace("+", "%20");
+        return origin.resolve("/search?doc=" + documentId + question).toString();
     }
 
     private static String excerpt(List<SearchPage.Section> sections) {

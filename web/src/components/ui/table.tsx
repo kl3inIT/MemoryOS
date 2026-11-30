@@ -96,7 +96,8 @@ const tableRowVariants = cva(
     variants: {
       /**
        * `surface` gives the row an opaque background, which a pinned cell inherits; `cited` and `current` mark a
-       * row the reader came for, as a cited passage is marked inside a document, and keep the mark under the pointer.
+       * row the reader came for, as a cited passage is marked inside a document, and keep the mark under the pointer;
+       * `edged` is the row being read for a question, whose words are marked instead: it keeps only its edges.
        */
       tone: {
         none: "",
@@ -104,6 +105,7 @@ const tableRowVariants = cva(
         cited: "bg-evidence-highlight-surface/60 hover:bg-evidence-highlight-surface/60",
         current:
           "border-y border-evidence-highlight-border bg-evidence-highlight-surface hover:bg-evidence-highlight-surface",
+        edged: "border-y border-evidence-highlight-border bg-surface-base hover:bg-surface-base",
       },
     },
     defaultVariants: { tone: "none" },

@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { locatePdfPassage, markPdfRegions, placeTextItems, type Rect } from "./pdf-text-marks";
+import {
+  locatePdfPassage,
+  markPdfPage,
+  markPdfRegions,
+  placeTextItems,
+  type Rect,
+} from "./pdf-text-marks";
 
 // A Letter page as displayed at scale 1: y grows downwards from the top of the page.
 const VIEWPORT = [1, 0, 0, -1, 0, 792];
@@ -168,5 +174,57 @@ describe("locatePdfPassage", () => {
         byCharacters,
       ),
     ).toBe(undefined);
+  });
+});
+
+describe("markPdfPage", () => {
+  it("finds the question elsewhere on the page when the cited region holds no text", () => {
+    // The recorded region lies on a figure; the page's own text still holds the question.
+    expect(markPdfRegions(page, [box(300, 200)], 1, question("vắng mặt"), byCharacters)).toBe(
+      undefined,
+    );
+    const found = markPdfPage(page, 1, question("vắng mặt"), byCharacters);
+    expect(found?.marks).toHaveLength(1);
+    expect(found?.marks[0]).toMatchObject({ whole: true });
+    expect(found?.marks[0]?.top).toBeCloseTo(792 - 600 - 9.6 - 1);
+  });
+
+  it("finds nothing on a page whose text holds none of the question, and nothing on a scan", () => {
+    expect(markPdfPage(page, 1, question("bảo hiểm"), byCharacters)).toEqual({
+      focus: [],
+      marks: [],
+    });
+    expect(
+      markPdfPage({ items: [], width: 612, height: 792 }, 1, question("nghỉ phép"), byCharacters),
+    ).toBe(undefined);
+  });
+});
+
+describe("a table's cited region", () => {
+  // Three columns far apart: a table, whose rows end no sentence.
+  const row = (cells: readonly string[], baseline: number) =>
+    cells.map((cell, index) => item(cell, 72 + index * 160, baseline, index === cells.length - 1));
+  const table = {
+    items: placeTextItems(
+      [
+        ...row(["Hạng mục", "Đơn vị", "Số tiền"], 500),
+        ...row(["Phụ cấp ăn trưa", "VNĐ/tháng", "730.000"], 486),
+        ...row(["Phụ cấp xăng xe", "VNĐ/tháng", "500.000"], 472),
+      ],
+      STYLES,
+      VIEWPORT,
+    ),
+    width: 612,
+    height: 792,
+  };
+  const whole: Rect = { left: 60, top: 792 - 512, width: 480, height: 48 };
+
+  it("narrows the sentence to the row that holds the question, not the whole table", () => {
+    const found = markPdfRegions(table, [whole], 1, question("ăn trưa"), byCharacters);
+    expect(found?.marks).toHaveLength(1);
+    // Every rectangle of the focus lies on the second row only.
+    const rowTop = 792 - 486 - 9.6;
+    expect(found?.focus.length).toBeGreaterThan(0);
+    for (const rect of found?.focus ?? []) expect(rect.top).toBeCloseTo(rowTop - 2);
   });
 });

@@ -11,10 +11,11 @@ import {
 import { IconButton } from "@/components/ui/icon-button";
 import { useAppTranslation } from "@/i18n/use-app-translation";
 import {
-  clearCitations,
   paintCitations,
   placeCitations,
-  type CitationPlacement,
+  placementStatus,
+  placeQuery,
+  type CitationConfidence,
 } from "./citation-highlight";
 import { CsvView } from "./csv-view";
 import { DocxView } from "./docx-view";
@@ -25,38 +26,50 @@ import { LazyPdfView } from "./lazy-pdf-view";
 import { MarkdownView } from "./markdown-view";
 import type { PdfHighlight } from "./pdf-pages";
 import type { PreviewContent } from "./preview-content";
-import type { QueryTerms } from "./preview-highlight";
+import { wordsExpected, type MatchKind, type QueryTerms } from "./preview-highlight";
 import type { ScanLine } from "./scan-line-marks";
-import type { Sheets } from "./preview-kind";
+import { parseCsv, type Sheets } from "./preview-kind";
 import { PreviewCanvas } from "./preview-surface";
 import { PreviewToolbar, ToolbarGroup } from "./preview-toolbar";
-import { placeSheetCitations, renderedRows, type SheetCitation } from "./sheet-citations";
+import {
+  placeCsvCitations,
+  placeSheetCitations,
+  renderedRows,
+  sheetStatus,
+  type SheetCitation,
+} from "./sheet-citations";
 import { SheetView } from "./sheet-view";
 import { TextView } from "./text-view";
 
-export type CitationConfidence = CitationPlacement["confidence"];
+export type { CitationConfidence } from "./citation-highlight";
 
 /** The cited passages to show in the file, in the order the citation rail lists them. */
 export type PreviewCitations = {
   texts: readonly string[];
   /** The heading each citation was read under, which tells two identical passages apart. */
   sections?: readonly (string | undefined)[];
-  /** The reader's question, marked inside a located passage of a text original or a PDF's cited region. */
+  /**
+   * The reader's question, marked inside a located passage of a text original or a PDF's cited region. Without
+   * citations (a `/search?doc=…&q=…` link) it is marked wherever a text original holds it.
+   */
   terms?: QueryTerms;
+  /** How each citation answers the question, so a passage that holds none of it is not searched for its words. */
+  kinds?: readonly (MatchKind | undefined)[];
+  /**
+   * The sentences of the active citation closest in meaning to the question, for a passage that holds none of
+   * its words; a text original paints them lightly instead of the whole passage.
+   */
+  meaning?: readonly string[];
   /** Pages and regions the extraction recorded; a PDF or a picture, empty when none were recorded. */
   pages?: readonly number[];
   boxes?: readonly PdfHighlight[];
-  /**
-   * Per citation, the pages of a PDF passage whose provenance recorded pages but no region: the reader finds it
-   * in those pages' own text instead, and reports where through `onPlaced`. Undefined for a passage drawn from
-   * its regions or recorded on no page.
-   */
-  textPages?: readonly (readonly number[] | undefined)[];
   /**
    * The text lines the OCR located in the active citation's blocks of a scan or a picture; with `terms`, its
    * regions are narrowed to the lines that hold the question.
    */
   lines?: readonly ScanLine[];
+  /** Those lines are still being read, so it is not known yet whether they hold the question. */
+  linesPending?: boolean;
   /** The sheet and row recorded for each citation; workbooks only. */
   rows?: readonly (SheetCitation | undefined)[];
   active?: number;
@@ -116,11 +129,13 @@ export function FilePreview({
     texts,
     sections = NONE,
     terms,
+    kinds = NONE,
+    meaning = NONE,
     pages = NONE,
     boxes = NONE,
     lines = NONE,
+    linesPending = false,
     rows = NONE,
-    textPages,
     active = 0,
   } = citations;
   const highlighted = (
@@ -132,6 +147,8 @@ export function FilePreview({
       citations={texts}
       sections={sections}
       terms={terms}
+      kinds={kinds}
+      meaning={meaning}
       active={active}
       onPlaced={citations.onPlaced}
       onActive={citations.onActive}
@@ -144,58 +161,44 @@ export function FilePreview({
 
   switch (content.kind) {
     case "pdf":
-      // PDF citations are drawn from the regions provenance recorded, or found in their pages' text when it
-      // recorded none; the question is marked in their text.
+      // PDF citations are drawn from the regions provenance recorded, or found in their pages' text when it recorded
+      // none; the question is marked in their text.
       return (
-        <LazyPdfView
-          url={content.file}
+        <PdfOriginal
+          file={content.file}
           pages={pages}
           boxes={boxes}
+          passage={
+            texts.length ? { text: texts[active] ?? "", section: sections[active] } : undefined
+          }
           terms={terms}
+          kind={kinds[active]}
           lines={lines}
+          linesPending={linesPending}
           thumbnails={thumbnails}
-          passages={
-            textPages
-              ? { texts, sections, pages: textPages, active, onPlaced: citations.onPlaced }
-              : undefined
-          }
-          steps={
-            <CitationStepControls
-              active={active}
-              total={texts.length}
-              onActive={citations.onActive}
-            />
-          }
+          total={texts.length}
+          active={active}
+          onActive={citations.onActive}
+          onPlaced={citations.onPlaced}
         />
       );
-    case "image": {
-      // A picture's citations are drawn from the regions provenance recorded, as a PDF's are. Every region
-      // of one picture is measured in the same frame, so what the view says of one holds for them all.
-      const onMarked = (marked: boolean) =>
-        citations.onPlaced?.(texts.map(() => (marked ? "exact" : "none")));
-      return image ? (
-        <ImageView
+    case "image":
+      // A picture's citations are drawn from the regions provenance recorded, as a PDF's are.
+      return (
+        <ImageOriginal
           blob={content.blob}
           alt={filename}
-          zoom={image.zoom}
-          rotation={image.rotation}
-          onZoom={image.onZoom}
+          image={image}
           boxes={boxes}
           lines={lines}
+          linesPending={linesPending}
           terms={terms}
-          onMarked={onMarked}
-        />
-      ) : (
-        <ControlledImage
-          blob={content.blob}
-          alt={filename}
-          boxes={boxes}
-          lines={lines}
-          terms={terms}
-          onMarked={onMarked}
+          kind={kinds[active]}
+          total={texts.length}
+          active={active}
+          onPlaced={citations.onPlaced}
         />
       );
-    }
     case "docx":
       return highlighted((onRendered) => (
         <DocxView
@@ -220,18 +223,24 @@ export function FilePreview({
             sheets={content.sheets}
             rows={rows}
             active={active}
+            terms={terms}
+            kinds={kinds}
             onPlaced={citations.onPlaced}
           />
         </CitationSteps>
       );
     case "csv":
-      return highlighted(
-        () => (
-          <PreviewCanvas>
-            <CsvView csv={content.text} truncated={content.truncated} />
-          </PreviewCanvas>
-        ),
-        true,
+      return (
+        <CsvOriginal
+          csv={content.text}
+          truncated={content.truncated}
+          texts={texts}
+          active={active}
+          terms={terms}
+          kinds={kinds}
+          onPlaced={citations.onPlaced}
+          onActive={citations.onActive}
+        />
       );
     case "markdown":
       return highlighted(
@@ -277,22 +286,151 @@ export function FilePreview({
   }
 }
 
-/** An image with its own zoom and turn, for a surface that has no tools of its own for it. */
-function ControlledImage({
-  blob,
-  alt,
-  boxes,
-  lines,
-  terms,
-  onMarked,
+/** What each citation of an original was found to be, and whether the original could be marked at all. */
+type ReadCitations = {
+  file: string | Blob;
+  opened: boolean;
+  read: ReadonlyMap<number, CitationConfidence>;
+};
+
+/**
+ * Where the citations of an original ended up, for a view that draws only the one being read: each keeps what its
+ * drawing was found to be when it was read, and one not read yet is `unread`. Nothing is reported until the citation
+ * being read is drawn or could not be, and an original that cannot be opened has none of its citations marked. The
+ * callback returned is a new one for each citation read, so the view tells what it drew of this one even when it drew
+ * the same.
+ */
+function useReadCitations({
+  file,
+  active,
+  total,
+  unread,
+  onPlaced,
 }: {
+  file: string | Blob;
+  active: number;
+  total: number;
+  /** What is said of a citation that has not been read. */
+  unread: CitationConfidence;
+  onPlaced?: (confidence: readonly CitationConfidence[]) => void;
+}) {
+  const [found, setFound] = useState<ReadCitations>();
+  const onMarked = useCallback(
+    (marked: CitationConfidence, opened: boolean) =>
+      setFound((known) => {
+        const read = known?.file === file ? known.read : new Map<number, CitationConfidence>();
+        if (known?.file === file && known.opened === opened && read.get(active) === marked)
+          return known;
+        return { file, opened, read: new Map(read).set(active, marked) };
+      }),
+    [file, active],
+  );
+  const report = useRef(onPlaced);
+  useEffect(() => {
+    report.current = onPlaced;
+  }, [onPlaced]);
+  useEffect(() => {
+    if (found?.file !== file) return;
+    report.current?.(
+      Array.from({ length: total }, (_, index) =>
+        found.opened ? (found.read.get(index) ?? unread) : "none",
+      ),
+    );
+  }, [found, file, total, unread]);
+  return onMarked;
+}
+
+/** A PDF and where its citations ended up: a citation not read yet is neither drawn nor placed on its page. */
+function PdfOriginal({
+  file,
+  total,
+  active,
+  onActive,
+  onPlaced,
+  ...view
+}: {
+  file: string | Blob;
+  pages: readonly number[];
+  boxes: readonly PdfHighlight[];
+  passage?: { text: string; section?: string };
+  terms?: QueryTerms;
+  kind?: MatchKind;
+  lines: readonly ScanLine[];
+  linesPending: boolean;
+  thumbnails: boolean;
+  total: number;
+  active: number;
+  onActive?: (index: number) => void;
+  onPlaced?: (confidence: readonly CitationConfidence[]) => void;
+}) {
+  const onMarked = useReadCitations({ file, active, total, unread: "unread", onPlaced });
+  return (
+    <LazyPdfView
+      url={file}
+      {...view}
+      onMarked={onMarked}
+      steps={<CitationStepControls active={active} total={total} onActive={onActive} />}
+    />
+  );
+}
+
+type CitedImage = {
   blob: Blob;
   alt: string;
   boxes: readonly PdfHighlight[];
   lines: readonly ScanLine[];
+  linesPending: boolean;
   terms?: QueryTerms;
-  onMarked: (marked: boolean) => void;
+  kind?: MatchKind;
+};
+
+/**
+ * A picture and where its citations ended up. Every region of one picture is measured in the same frame, so what the
+ * view says of the picture's size holds for all of its citations; whether the question is in a citation is known only
+ * once that one is read.
+ */
+function ImageOriginal({
+  image,
+  total,
+  active,
+  onPlaced,
+  ...view
+}: CitedImage & {
+  image?: ImageTransform;
+  total: number;
+  active: number;
+  onPlaced?: (confidence: readonly CitationConfidence[]) => void;
 }) {
+  const searched = Boolean(view.terms?.phrase.trim());
+  const tell = useReadCitations({
+    file: view.blob,
+    active,
+    total,
+    unread: searched ? "unread" : "exact",
+    onPlaced,
+  });
+  const onMarked = useCallback(
+    (found: CitationConfidence) => tell(found, found !== "none"),
+    [tell],
+  );
+  return image ? (
+    <ImageView
+      {...view}
+      zoom={image.zoom}
+      rotation={image.rotation}
+      onZoom={image.onZoom}
+      onMarked={onMarked}
+    />
+  ) : (
+    <ControlledImage {...view} onMarked={onMarked} />
+  );
+}
+
+/** An image with its own zoom and turn, for a surface that has no tools of its own for it. */
+function ControlledImage({
+  onMarked,
+  ...view
+}: CitedImage & { onMarked: (found: CitationConfidence) => void }) {
   const [zoom, setZoom] = useState(100);
   const [rotation, setRotation] = useState(0);
   return (
@@ -300,16 +438,7 @@ function ControlledImage({
       className="relative flex min-h-0 flex-1 flex-col bg-surface-sunken"
       data-highlight-scope=""
     >
-      <ImageView
-        blob={blob}
-        alt={alt}
-        zoom={zoom}
-        rotation={rotation}
-        boxes={boxes}
-        lines={lines}
-        terms={terms}
-        onMarked={onMarked}
-      />
+      <ImageView {...view} zoom={zoom} rotation={rotation} onMarked={onMarked} />
       <div className="pointer-events-none absolute inset-x-0 bottom-4 flex justify-center px-4">
         <div className="pointer-events-auto flex items-center gap-1 rounded-xl border border-border-subtle bg-surface-base p-1 shadow-lg">
           <ImageControls
@@ -318,9 +447,9 @@ function ControlledImage({
             onZoom={setZoom}
             onRotate={(degrees) => setRotation((turn) => (turn + degrees + 360) % 360)}
           />
-          {boxes.length ? (
+          {view.boxes.length ? (
             <div className="border-l border-border-subtle pl-1">
-              <HighlightLegend searched={Boolean(terms?.phrase.trim())} surface="region" />
+              <HighlightLegend searched={Boolean(view.terms?.phrase.trim())} surface="region" />
             </div>
           ) : null}
         </div>
@@ -337,6 +466,8 @@ function HighlightedText({
   citations,
   sections,
   terms,
+  kinds,
+  meaning,
   active,
   rendered = false,
   replaced = false,
@@ -347,6 +478,8 @@ function HighlightedText({
   citations: readonly string[];
   sections: readonly (string | undefined)[];
   terms?: QueryTerms;
+  kinds: readonly (MatchKind | undefined)[];
+  meaning: readonly string[];
   active: number;
   /** A view that renders synchronously is ready as soon as it is in the tree. */
   rendered?: boolean;
@@ -360,17 +493,43 @@ function HighlightedText({
   children: (onRendered: Rendered) => ReactNode;
 }) {
   const container = useRef<HTMLDivElement>(null);
-  const [ready, setReady] = useState(rendered);
-  const onRendered = useCallback(() => setReady(true), []);
+  // How many times the view has drawn its text. Each drawing is new text, so the citations are placed in it again.
+  const [drawing, onRendered] = useReducer((times: number) => times + 1, rendered ? 1 : 0);
+  const shown = useRef(0);
   const report = useRef(onPlaced);
+  // What a match by meaning was found to be when it was read: its sentences are asked for only then.
+  const read = useRef({ citations, found: new Map<number, CitationConfidence>() });
   const [placed, placeAgain] = useReducer((times: number) => times + 1, 0);
   useEffect(() => {
     report.current = onPlaced;
   }, [onPlaced]);
   useEffect(() => {
     const root = container.current;
-    if (!root || !ready || !citations.length) return undefined;
-    const placements = placeCitations(root, citations, sections, terms);
+    if (!root || !drawing) return undefined;
+    // A view that draws the same citation again leaves the reader where they have scrolled to.
+    const redrawn = shown.current > 0 && shown.current !== drawing;
+    const open = (element: Element | null | undefined) => {
+      shown.current = drawing;
+      if (!redrawn) element?.scrollIntoView({ block: "center" });
+    };
+    if (!citations.length) {
+      // A link that carries the question and no citation: its words and their sentences, never the whole text.
+      if (!terms?.phrase.trim()) return undefined;
+      const { marks = [], focus = [] } = placeQuery(root, terms);
+      if (!marks.length) return undefined;
+      const release = paintCitations([{ confidence: "exact", marks, focus }], 0);
+      const first = marks[0]?.range.startContainer;
+      open(first?.nodeType === Node.ELEMENT_NODE ? (first as Element) : first?.parentElement);
+      return release;
+    }
+    const placements = placeCitations(
+      root,
+      citations,
+      sections,
+      terms,
+      { index: active, sentences: meaning },
+      kinds,
+    );
     // A range whose text left the document collapses onto where it was, and paints nothing.
     const swapped = replaced
       ? new MutationObserver(() => {
@@ -378,19 +537,27 @@ function HighlightedText({
         })
       : undefined;
     swapped?.observe(root, { childList: true, subtree: true });
-    paintCitations(placements, active);
-    report.current?.(placements.map((placement) => placement.confidence));
+    const release = paintCitations(placements, active);
+    if (read.current.citations !== citations) read.current = { citations, found: new Map() };
+    const { found } = read.current;
+    report.current?.(
+      placements.map((placement, index) => {
+        const status = placementStatus(placement, kinds[index]);
+        if (index === active) found.set(index, status);
+        return status === "outlined" ? (found.get(index) ?? "unread") : status;
+      }),
+    );
     const opened = placements[active]?.range ?? placements.find((found) => found.range)?.range;
     const anchor =
       opened?.startContainer.nodeType === Node.ELEMENT_NODE
         ? (opened.startContainer as Element)
         : opened?.startContainer.parentElement;
-    anchor?.scrollIntoView({ block: "center" });
+    open(anchor);
     return () => {
       swapped?.disconnect();
-      clearCitations();
+      release();
     };
-  }, [citations, sections, terms, active, ready, replaced, placed]);
+  }, [citations, sections, terms, kinds, meaning, active, drawing, replaced, placed]);
   return (
     <CitationSteps
       active={active}
@@ -410,35 +577,119 @@ function HighlightedText({
 }
 
 /**
- * A workbook shows its citations on the rows the extraction recorded. Nothing is searched for: the extraction
- * and this preview format numbers and dates differently, and a row number says exactly where the passage came
- * from.
+ * A workbook shows its citations on the rows the extraction recorded. The row is not searched for: the
+ * extraction and this preview format numbers and dates differently, and a row number says exactly where the
+ * passage came from. Inside the row being read, the question is marked in the cells that hold it.
  */
 function WorkbookOriginal({
   sheets,
   rows,
   active,
+  terms,
+  kinds,
   onPlaced,
 }: {
   sheets: Sheets;
   rows: readonly (SheetCitation | undefined)[];
   active: number;
+  terms?: QueryTerms;
+  kinds: readonly (MatchKind | undefined)[];
   onPlaced?: (confidence: readonly CitationConfidence[]) => void;
 }) {
   // Parsing the workbook is the expensive part, so it happens once per workbook rather than once per citation.
-  const rendered = useMemo(() => renderedRows(sheets), [sheets]);
+  const parsed = useMemo(() => sheets.map((sheet) => parseCsv(sheet.csv)), [sheets]);
+  const rendered = useMemo(() => renderedRows(parsed), [parsed]);
   const placements = placeSheetCitations(sheets, rendered, rows);
   const report = useRef(onPlaced);
   useEffect(() => {
     report.current = onPlaced;
   });
   useEffect(() => {
-    report.current?.(placements.map((placement) => (placement ? "exact" : "none")));
+    report.current?.(
+      placements.map((placement, index) =>
+        sheetStatus(parsed[placement?.sheetIndex ?? -1], placement?.row, terms, kinds[index]),
+      ),
+    );
   });
   return (
     <PreviewCanvas>
-      <SheetView sheets={sheets} placements={placements} active={active} />
+      <SheetView
+        sheets={sheets}
+        placements={placements}
+        active={active}
+        terms={terms}
+        unsought={unsoughtCitations(kinds)}
+      />
     </PreviewCanvas>
+  );
+}
+
+/** The citations whose passage holds none of the question. */
+const unsoughtCitations = (kinds: readonly (MatchKind | undefined)[]) =>
+  kinds.flatMap((kind, index) => (wordsExpected(kind) ? [] : [index]));
+
+/**
+ * A CSV shows its citations on their rows, as a workbook does, wherever in the file they are. Its rows are drawn as
+ * they come into view, so the sheet marks the question in each of them itself.
+ */
+function CsvOriginal({
+  csv,
+  truncated,
+  texts,
+  active,
+  terms,
+  kinds,
+  onPlaced,
+  onActive,
+}: {
+  csv: string;
+  truncated: boolean;
+  texts: readonly string[];
+  active: number;
+  terms?: QueryTerms;
+  kinds: readonly (MatchKind | undefined)[];
+  onPlaced?: (confidence: readonly CitationConfidence[]) => void;
+  onActive?: (index: number) => void;
+}) {
+  const parsed = useMemo(() => (texts.length ? parseCsv(csv) : NONE), [csv, texts]);
+  const rows = useMemo(
+    () => (texts.length ? placeCsvCitations(parsed, texts) : NONE),
+    [parsed, texts],
+  );
+  const cited = useMemo(
+    () => (texts.length ? rows.filter((row) => row !== undefined) : undefined),
+    [rows, texts],
+  );
+  const report = useRef(onPlaced);
+  useEffect(() => {
+    report.current = onPlaced;
+  }, [onPlaced]);
+  useEffect(() => {
+    if (rows.length)
+      report.current?.(rows.map((row, index) => sheetStatus(parsed, row, terms, kinds[index])));
+  }, [rows, parsed, terms, kinds]);
+  return (
+    <CitationSteps
+      active={active}
+      total={texts.length}
+      onActive={onActive}
+      legend={
+        texts.length ? (
+          <HighlightLegend searched={Boolean(terms?.phrase.trim())} surface="text" />
+        ) : null
+      }
+    >
+      <PreviewCanvas>
+        <CsvView
+          csv={csv}
+          truncated={truncated}
+          cited={cited}
+          active={rows[active]}
+          terms={terms}
+          unsought={unsoughtCitations(kinds).flatMap((index) => rows[index] ?? [])}
+        />
+      </PreviewCanvas>
+    </CitationSteps>
   );
 }
 

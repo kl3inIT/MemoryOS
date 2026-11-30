@@ -1,5 +1,7 @@
 package io.memoryos.connector.googledrive;
 
+import io.memoryos.BusinessException;
+import io.memoryos.FailureCategory;
 import io.memoryos.connector.*;
 import io.memoryos.connector.GoogleDriveSourceService.*;
 import io.memoryos.connector.SourceSelectionProcessor.Result;
@@ -13,6 +15,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 
@@ -20,6 +23,10 @@ import org.springframework.transaction.PlatformTransactionManager;
 public class GoogleDriveSelectionAdapter extends BatchedSelectionAdapter {
     /** Drive metadata requests one batch makes before handing the work back. */
     private static final int BATCH_REQUESTS = 32;
+    /** Provider failures about the file being verified rather than the account or the service. */
+    private static final Set<GoogleDriveProviderException.Failure> ITEM_FAILURES = Set.of(
+            GoogleDriveProviderException.Failure.NOT_FOUND, GoogleDriveProviderException.Failure.UNSUPPORTED,
+            GoogleDriveProviderException.Failure.MALFORMED);
 
     private final JdbcGoogleDriveSelectionRepository selections;
     private final DefaultGoogleDriveSourceService sources;
@@ -36,13 +43,20 @@ public class GoogleDriveSelectionAdapter extends BatchedSelectionAdapter {
 
     @Override protected Result verify(Work work, long started) {
         var intent=selections.intent(work);
+        Batch batch=null;
         try {
             transactions.executeWithoutResult(_ -> sources.requireIntent(work,intent));
             try (var connection=connections.openCredential(work.tenantId(),new CredentialId(Objects.requireNonNull(intent.credentialId())))) {
                 if (connection.credentialRevision()!=intent.credentialRevision()) throw SourceException.staleConfiguration();
                 transactions.executeWithoutResult(_ -> sources.requireIntent(work,intent));
-                var batch=new Batch(work,intent,connection.session(),started);
-                batch.verify();
+                batch=new Batch(work,intent,connection.session(),started);
+                try {
+                    batch.verify();
+                } catch (BusinessException exception) {
+                    String item=batch.failedItem();
+                    if (item==null || exception.category()!=FailureCategory.VALIDATION) throw exception;
+                    return finish(work,Result.FAILED,exception.code(),item);
+                }
             }
             var entries=selections.entries(work);
             var roots=new ArrayList<Root>();
@@ -67,7 +81,8 @@ public class GoogleDriveSelectionAdapter extends BatchedSelectionAdapter {
                     || exception.failure()==GoogleDriveProviderException.Failure.INCONSISTENT) {
                 return continueLater(work,started,code);
             }
-            return finish(work,Result.FAILED,code);
+            return finish(work,Result.FAILED,code,
+                    batch!=null && ITEM_FAILURES.contains(exception.failure())?batch.failedItem():null);
         }
     }
 
@@ -79,6 +94,8 @@ public class GoogleDriveSelectionAdapter extends BatchedSelectionAdapter {
         private int calls;
         private final Set<String> roots;
         private final List<Entry> entries;
+        /** The entry under verification; cleared while authority is rechecked, whose failures are not the entry's. */
+        private @Nullable Entry verifying;
 
         Batch(Work work,Intent intent,GoogleDriveGateway.Session session,long started) {
             this.work=work; this.intent=intent; this.session=session; this.started=started;
@@ -91,7 +108,8 @@ public class GoogleDriveSelectionAdapter extends BatchedSelectionAdapter {
             for (var entry:entries) {
                 if (entry.verified()) continue;
                 requireBatchTime(started);
-                transactions.executeWithoutResult(_ -> sources.requireIntent(work,intent));
+                locked(() -> {});
+                verifying=entry;
                 try {
                     var file=metadata(entry.id());
                     if (entry.kind().equals("ROOT")) verifyRoot(entry,file);
@@ -103,7 +121,24 @@ public class GoogleDriveSelectionAdapter extends BatchedSelectionAdapter {
                     checkpoint(entry,Objects.requireNonNull(entry.name()),Objects.requireNonNull(entry.mimeType()),
                             roots.contains(entry.id()),LinkedDocumentStatus.UNAVAILABLE);
                 }
+                verifying=null;
             }
+        }
+
+        /** The pasted file whose verification failed; never the My Drive root a General selection verifies. */
+        @Nullable String failedItem() {
+            return verifying==null || intent.scopeMode()==ScopeMode.GENERAL ? null : verifying.id();
+        }
+
+        /** Rechecks the selection's authority and runs {@code write} in the same transaction. */
+        private void locked(Runnable write) {
+            var entry=verifying;
+            verifying=null;
+            transactions.executeWithoutResult(_ -> {
+                sources.requireIntent(work,intent);
+                write.run();
+            });
+            verifying=entry;
         }
 
         private void verifyRoot(Entry entry,GoogleDriveGateway.FileMetadata file) {
@@ -136,18 +171,12 @@ public class GoogleDriveSelectionAdapter extends BatchedSelectionAdapter {
                 else if (coverage.get()) return true;
             }
             if (known) return false;
-            transactions.executeWithoutResult(_ -> {
-                sources.requireIntent(work,intent);
-                selections.enqueueAncestors(work,entry,file.parents());
-            });
+            locked(() -> selections.enqueueAncestors(work,entry,file.parents()));
             while (true) {
                 requireBatchTime(started);
                 var next=selections.nextAncestor(work,entry);
                 if (next.isEmpty()) {
-                    transactions.executeWithoutResult(_ -> {
-                        sources.requireIntent(work,intent);
-                        selections.uncoveredAncestors(work,entry);
-                    });
+                    locked(() -> selections.uncoveredAncestors(work,entry));
                     return false;
                 }
                 String parent=next.get();
@@ -155,16 +184,12 @@ public class GoogleDriveSelectionAdapter extends BatchedSelectionAdapter {
                 var coverage=selections.ancestorCoverage(work,parent);
                 if (coverage.isPresent()) {
                     if (coverage.get()) return true;
-                    transactions.executeWithoutResult(_ -> {
-                        sources.requireIntent(work,intent);
-                        selections.visitAncestor(work,entry,parent);
-                    });
+                    locked(() -> selections.visitAncestor(work,entry,parent));
                     continue;
                 }
                 var ancestor=metadata(parent);
                 requireSupported(ancestor);
-                transactions.executeWithoutResult(_ -> {
-                    sources.requireIntent(work,intent);
+                locked(() -> {
                     selections.enqueueAncestors(work,entry,ancestor.parents());
                     selections.visitAncestor(work,entry,parent);
                 });
@@ -172,32 +197,23 @@ public class GoogleDriveSelectionAdapter extends BatchedSelectionAdapter {
         }
 
         private GoogleDriveGateway.FileMetadata metadata(String id) {
-            transactions.executeWithoutResult(_ -> sources.requireIntent(work,intent));
+            locked(() -> {});
             var cached=selections.metadata(work,id);
             if (cached.isPresent()) return cached.get();
             if (calls>=BATCH_REQUESTS) throw new ContinueBatch();
             requireBatchTime(started);
-            transactions.executeWithoutResult(_ -> {
-                sources.requireIntent(work,intent);
-                selections.reserveRequest(work);
-            });
+            locked(() -> selections.reserveRequest(work));
             calls++;
             var file=session.metadata(id);
             if ((!id.equals("root") && !id.equals(file.id())) || file.name().length()>255 || file.mimeType().length()>160
                     || file.parents().size()>100 || file.parents().stream().anyMatch(parent -> !parent.matches("[A-Za-z0-9_-]{1,256}")))
                 throw new GoogleDriveProviderException(GoogleDriveProviderException.Failure.MALFORMED);
-            transactions.executeWithoutResult(_ -> {
-                sources.requireIntent(work,intent);
-                selections.cache(work,id,file);
-            });
+            locked(() -> selections.cache(work,id,file));
             return file;
         }
 
         private void checkpoint(Entry entry,String name,String mime,boolean covered,LinkedDocumentStatus status) {
-            transactions.executeWithoutResult(_ -> {
-                sources.requireIntent(work,intent);
-                selections.verified(work,entry,name,mime,covered,status);
-            });
+            locked(() -> selections.verified(work,entry,name,mime,covered,status));
         }
     }
 
