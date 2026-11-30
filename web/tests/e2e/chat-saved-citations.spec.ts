@@ -1,7 +1,12 @@
 import { createHash } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { expect, test, type Locator, type Page, type Route } from "@playwright/test";
-import type { ChatCitedDocument, ChatSource } from "../../src/lib/hey-api/types.gen";
+import type {
+  ChatCitationEvidence,
+  ChatCitationSegment,
+  ChatCitedDocument,
+  ChatSource,
+} from "../../src/lib/hey-api/types.gen";
 import { fulfillPdfRange, rangedHandbookPdf, scannedReportPdf } from "../fixtures/ranged-pdf";
 import { wordDocument } from "../fixtures/word-document";
 
@@ -10,6 +15,10 @@ import { wordDocument } from "../fixtures/word-document";
 // of the cited passage's body against the saved fingerprint), so these tests prove what the browser draws for each
 // answer; the server's own comparison and access checks are proven by its integration tests. Every document, figure
 // and name here is synthetic.
+//
+// #1006 (with #1011): a Document citation draws only its occurrence's verified evidence. The evidence route below
+// answers `GET …/citation-evidence` as the API does (`ChatCitationEvidenceResponse`); without evidence every case
+// opens unmarked. The check itself, its storage and its access rules are proven by the server's integration tests.
 
 const identity = {
   actorId: "e62a621f-41d2-4853-aa76-b600dafd8e34",
@@ -492,6 +501,103 @@ async function savedConversation(
   return (await response.json()) as { id: string };
 }
 
+/** The whole body of the passage at `ordinal`: one sentence, line or table row in these fixtures. */
+function segmentOf(format: Format, ordinal: number): ChatCitationSegment {
+  const content = format.passages[ordinal]!;
+  return {
+    ordinal,
+    fingerprint: fingerprint(content),
+    start: 0,
+    end: body(content).length,
+    kind: format.key === "word" || format.key === "excel" ? "ROW" : "SENTENCE",
+  };
+}
+
+/** A settled check of an answer whose marks are `occurrences`, in order. */
+function checked(
+  occurrences: {
+    citationId: number;
+    outcome: ChatCitationEvidence["occurrences"][number]["outcome"];
+    sourceCitationId?: number;
+    segments?: ChatCitationSegment[];
+  }[],
+): ChatCitationEvidence {
+  return {
+    status: "CHECKED",
+    occurrences: occurrences.map((occurrence, index) => ({
+      index,
+      citationId: occurrence.citationId,
+      outcome: occurrence.outcome,
+      sourceCitationId:
+        occurrence.outcome === "UNCHECKED"
+          ? null
+          : (occurrence.sourceCitationId ?? occurrence.citationId),
+      segments: occurrence.segments ?? [],
+    })),
+  };
+}
+
+/**
+ * Answers each answer's citation check, owner's and shared reader's alike, as the API does; `answer` is told which
+ * answer is read and how many times it has been, so a check can still be running and then settle.
+ */
+async function serveEvidence(
+  page: Page,
+  answer: (messageId: string, reads: number) => ChatCitationEvidence,
+) {
+  const reads = new Map<string, number>();
+  await page.route(
+    (url) =>
+      /^\/api\/chat\/(sessions|shared)\/[^/]+\/messages\/[^/]+\/citation-evidence$/.test(
+        url.pathname,
+      ),
+    (route) => {
+      const message = new URL(route.request().url()).pathname.split("/")[6]!;
+      const count = (reads.get(message) ?? 0) + 1;
+      reads.set(message, count);
+      return route.fulfill({ json: answer(message, count) });
+    },
+  );
+  return reads;
+}
+
+/** The id of each saved answer of a conversation, by what it says. */
+async function answerIds(page: Page, session: string) {
+  const all = (await (await page.request.get(`/api/chat/sessions/${session}/branches`)).json()) as {
+    id: string;
+    role?: string;
+    content?: string;
+  }[];
+  return new Map(
+    all.filter((message) => message.role === "ASSISTANT").map((m) => [m.content!, m.id]),
+  );
+}
+
+/** Verified evidence where it was not drawn: quoted beside the original, nothing drawn on it. */
+async function expectQuoted(view: Locator, page: Page, quote: string, where: "panel" | "dialog") {
+  if (where === "panel")
+    await expect(view.locator('[data-slot="evidence-quote"]')).toContainText(quote);
+  else await expect(view.getByText(quote).first()).toBeVisible();
+  await page.waitForTimeout(600);
+  const marks = await drawnMarks(page);
+  expect(marks.boxes).toBe(0);
+  expect(marks.highlights.filter((text) => !text.includes(quote))).toEqual([]);
+}
+
+/** What a format's original draws of verified evidence: the sentence or row, or, on a scan, a quote and nothing. */
+async function evidenceDrawn(format: Format, view: Locator, page: Page, where: "panel" | "dialog") {
+  if (format.key === "pdf-scan-boxes" || format.key === "pdf-scan-pages")
+    return expectQuoted(view, page, format.quote, where);
+  if (format.key === "excel") {
+    const row = view.locator("tr[data-cited]");
+    await expect(row).toHaveCount(1);
+    await expect(row).toContainText("Doanh thu thuần");
+    await expect(row).toContainText("120 tỷ đồng");
+    return;
+  }
+  return format.drawn(view, page, where);
+}
+
 /**
  * Errors the page itself raised. A failed request the test answered with 404 is the reader's own state. Two are
  * raised on main too and are not this change's: Chromium's note on a touch handler it made passive, for any tap on
@@ -518,6 +624,8 @@ function watchErrors(page: Page) {
 
 test.beforeEach(async ({ page }) => {
   await page.route("**/api/identity/me", (route) => route.fulfill({ json: identity }));
+  // An answer from before checks, or one never checked: nothing verified.
+  await serveEvidence(page, () => ({ status: "NOT_CHECKED", occurrences: [] }));
 });
 
 const DOCUMENT = "30000000-0000-4000-8000-0000000010d1";
@@ -525,7 +633,9 @@ const OTHER = "30000000-0000-4000-8000-0000000010d2";
 
 for (const format of FORMATS) {
   for (const kind of CASES) {
-    test(`${format.key}: a ${kind} saved citation, on desktop`, async ({ page }) => {
+    test(`${format.key}: a ${kind} saved citation without verified evidence, on desktop`, async ({
+      page,
+    }) => {
       const errors = watchErrors(page);
       await page.setViewportSize({ width: 1440, height: 900 });
       const index = new Map([[DOCUMENT, { format, served: served(format, kind) }]]);
@@ -549,29 +659,65 @@ for (const format of FORMATS) {
   }
 }
 
+for (const format of FORMATS) {
+  for (const kind of ["cited", "moved", "changed", "denied"] as const) {
+    test(`${format.key}: a ${kind} saved citation with verified evidence, on desktop`, async ({
+      page,
+    }) => {
+      const errors = watchErrors(page);
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await serveReaders(page, new Map([[DOCUMENT, { format, served: served(format, kind) }]]));
+      // The check found the cited passage's text; after a rebuild or an edit it is no longer at its place.
+      await serveEvidence(page, () =>
+        checked([
+          { citationId: 1, outcome: "SUPPORTED", segments: [segmentOf(format, format.cited)] },
+        ]),
+      );
+      const session = await savedConversation(page, [
+        {
+          content: `Theo báo cáo, chỉ tiêu được hỏi nằm ở nguồn này [1].`,
+          sources: [savedSource(format, DOCUMENT, false)],
+        },
+      ]);
+      await page.goto(`/chat/${session.id}`);
+      const mark = page.getByRole("button", { name: `Mở nguồn 1: ${format.title}` });
+      await expect(mark).toBeVisible({ timeout: 30_000 });
+      await openAndCheck(page, format, kind, mark, "desktop", true);
+      expect(errors).toEqual([]);
+    });
+  }
+}
+
 /** Hovers the mark, then opens it and checks both tabs and, on a wide screen, the expanded dialog. */
-async function openAndCheck(page: Page, format: Format, kind: Case, mark: Locator, view: string) {
-  const confirmed = kind === "cited";
+async function openAndCheck(
+  page: Page,
+  format: Format,
+  kind: Case,
+  mark: Locator,
+  view: string,
+  verified = false,
+) {
+  const confirmed = verified && kind === "cited";
   const unavailable = kind === "denied" || kind === "removed";
-  // The hover card quotes the passage the reader marks, and only a confirmed one.
+  // The hover card quotes verified evidence only, and nothing else: no note, no passage at the ordinal (#1011).
   if (view === "desktop") {
     await mark.hover();
     const card = page.locator("[data-radix-popper-content-wrapper]");
     await expect(card.getByText(format.title).first()).toBeVisible();
     if (confirmed) {
-      // The passage the reader marks, not the window around it.
+      // The evidence, not the window around it.
       await expect(card).toContainText(format.quote);
       await expect(card).not.toContainText(format.neighbour);
-    } else if (kind === "changed") await expect(card.getByText(NOTE)).toBeVisible();
-    else if (unavailable) await expect(card.getByText(UNAVAILABLE)).toBeVisible();
-    else {
-      await expect(card.getByText("Đang tải trích đoạn…")).toHaveCount(0);
+    } else {
       await page.waitForTimeout(600);
-      // Only the title and details: no excerpt, neither the cited text nor what is at its ordinal now.
       await expect(card).not.toContainText(format.quote);
+      await expect(card).not.toContainText(NOTE);
+      await expect(card).not.toContainText(UNAVAILABLE);
       await expect(card.locator('[class*="border-evidence-highlight-border"]')).toHaveCount(0);
     }
-    await page.screenshot({ path: `${SHOTS}/${format.key}-${kind}-${view}-hover.png` });
+    await page.screenshot({
+      path: `${SHOTS}/${format.key}-${kind}-${view}${verified ? "-evidence" : ""}-hover.png`,
+    });
     await page.mouse.move(0, 0);
     await expect(card).toHaveCount(0);
   }
@@ -589,11 +735,13 @@ async function openAndCheck(page: Page, format: Format, kind: Case, mark: Locato
   const original = panel.getByRole("tab", { name: "Tệp gốc" });
   if (!unavailable) {
     await press(original);
-    if (confirmed) await format.drawn(panel, page, "panel");
+    if (confirmed) await evidenceDrawn(format, panel, page, "panel");
     else await format.undrawn(panel, page);
     await expect(panel.getByText(NOTE)).toHaveCount(kind === "changed" ? 1 : 0);
   }
-  await page.screenshot({ path: `${SHOTS}/${format.key}-${kind}-${view}-original.png` });
+  await page.screenshot({
+    path: `${SHOTS}/${format.key}-${kind}-${view}${verified ? "-evidence" : ""}-original.png`,
+  });
   // The passages.
   await press(panel.getByRole("tab", { name: "Đoạn trích" }));
   const selected = panel.getByRole("article", { name: "Đoạn được chọn" });
@@ -610,7 +758,9 @@ async function openAndCheck(page: Page, format: Format, kind: Case, mark: Locato
     await expect(panel.getByRole("button", { name: "Về đoạn trích dẫn" })).toHaveCount(0);
     await expectNothingDrawn(page);
   }
-  await page.screenshot({ path: `${SHOTS}/${format.key}-${kind}-${view}-passages.png` });
+  await page.screenshot({
+    path: `${SHOTS}/${format.key}-${kind}-${view}${verified ? "-evidence" : ""}-passages.png`,
+  });
   if (view !== "desktop" || unavailable) return;
   // The expanded dialog reads the same answer.
   await panel.getByRole("button", { name: "Mở rộng" }).click();
@@ -619,9 +769,11 @@ async function openAndCheck(page: Page, format: Format, kind: Case, mark: Locato
   await expect(dialog.getByText(NOTE)).toHaveCount(kind === "changed" ? 1 : 0);
   const switchTo = dialog.getByRole("button", { name: "Tệp gốc" });
   if (await switchTo.count()) await switchTo.click();
-  if (confirmed) await format.drawn(dialog, page, "dialog");
+  if (confirmed) await evidenceDrawn(format, dialog, page, "dialog");
   else await format.undrawn(dialog, page);
-  await page.screenshot({ path: `${SHOTS}/${format.key}-${kind}-${view}-dialog.png` });
+  await page.screenshot({
+    path: `${SHOTS}/${format.key}-${kind}-${view}${verified ? "-evidence" : ""}-dialog.png`,
+  });
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
 }
@@ -646,6 +798,30 @@ test.describe("on a phone with touch", () => {
         expect(errors).toEqual([]);
       });
     }
+    for (const kind of ["cited", "moved"] as const) {
+      test(`${format.key}: a ${kind} saved citation with verified evidence, on a phone`, async ({
+        page,
+      }) => {
+        const errors = watchErrors(page);
+        await serveReaders(page, new Map([[DOCUMENT, { format, served: served(format, kind) }]]));
+        await serveEvidence(page, () =>
+          checked([
+            { citationId: 1, outcome: "SUPPORTED", segments: [segmentOf(format, format.cited)] },
+          ]),
+        );
+        const session = await savedConversation(page, [
+          {
+            content: "Theo báo cáo, chỉ tiêu được hỏi nằm ở nguồn này [1].",
+            sources: [savedSource(format, DOCUMENT, false)],
+          },
+        ]);
+        await page.goto(`/chat/${session.id}`);
+        const mark = page.getByRole("button", { name: `Mở nguồn 1: ${format.title}` });
+        await expect(mark).toBeVisible({ timeout: 30_000 });
+        await openAndCheck(page, format, kind, mark, "phone", true);
+        expect(errors).toEqual([]);
+      });
+    }
   }
 });
 
@@ -656,6 +832,9 @@ test("a mouse on a narrow screen leaves no hover card over the opened source's t
   await page.setViewportSize({ width: 390, height: 844 });
   const format = FORMATS.find((candidate) => candidate.key === "word")!;
   await serveReaders(page, new Map([[DOCUMENT, { format, served: served(format, "cited") }]]));
+  await serveEvidence(page, () =>
+    checked([{ citationId: 1, outcome: "SUPPORTED", segments: [segmentOf(format, format.cited)] }]),
+  );
   const session = await savedConversation(page, [
     { content: "Nguồn [1].", sources: [savedSource(format, DOCUMENT, false)] },
   ]);
@@ -682,7 +861,7 @@ test("a mouse on a narrow screen leaves no hover card over the opened source's t
   expect(errors).toEqual([]);
 });
 
-test("a shared conversation draws a confirmed citation and opens a moved one unmarked", async ({
+test("a shared conversation draws verified evidence and opens a moved one unmarked", async ({
   page,
 }) => {
   const errors = watchErrors(page);
@@ -694,6 +873,12 @@ test("a shared conversation draws a confirmed citation and opens a moved one unm
     new Map([
       [DOCUMENT, { format: pdf, served: served(pdf, "cited") }],
       [OTHER, { format: word, served: served(word, "moved") }],
+    ]),
+  );
+  const evidenceReads = await serveEvidence(page, () =>
+    checked([
+      { citationId: 1, outcome: "SUPPORTED", segments: [segmentOf(pdf, pdf.cited)] },
+      { citationId: 2, outcome: "SUPPORTED", segments: [segmentOf(word, word.cited)] },
     ]),
   );
   const session = await savedConversation(
@@ -721,6 +906,8 @@ test("a shared conversation draws a confirmed citation and opens a moved one unm
   await panel.getByRole("tab", { name: "Đoạn trích" }).click();
   await expect(panel.getByRole("article", { name: "Đoạn được chọn" })).toHaveCount(0);
   await expectNothingDrawn(page);
+  // The shared reader reads the check through the shared conversation's own route.
+  expect(evidenceReads.size).toBe(1);
   expect(errors).toEqual([]);
 });
 
@@ -733,6 +920,11 @@ test("each version of a regenerated answer reads its own citation", async ({ pag
     new Map([
       [DOCUMENT, { format: markdown, served: served(markdown, "cited") }],
       [OTHER, { format: markdown, served: served(markdown, "moved") }],
+    ]),
+  );
+  await serveEvidence(page, () =>
+    checked([
+      { citationId: 1, outcome: "SUPPORTED", segments: [segmentOf(markdown, markdown.cited)] },
     ]),
   );
   const session = await savedConversation(page, [
@@ -776,6 +968,12 @@ test("switching quickly between citations, tabs, closing, reopening and reloadin
     new Map([
       [DOCUMENT, { format: markdown, served: served(markdown, "cited") }],
       [OTHER, { format: word, served: served(word, "moved") }],
+    ]),
+  );
+  await serveEvidence(page, () =>
+    checked([
+      { citationId: 1, outcome: "SUPPORTED", segments: [segmentOf(markdown, markdown.cited)] },
+      { citationId: 2, outcome: "SUPPORTED", segments: [segmentOf(word, word.cited)] },
     ]),
   );
   const session = await savedConversation(page, [
@@ -836,4 +1034,212 @@ test("switching quickly between citations, tabs, closing, reopening and reloadin
   expect((await drawnMarks(page)).highlights.join(" ")).not.toContain("khu vực");
   await page.screenshot({ path: `${SHOTS}/switching-desktop.png` });
   expect(errors).toEqual([]);
+});
+
+test.describe("#1006: each row of the result table", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+  const markdown = FORMATS.find((candidate) => candidate.key === "markdown")!;
+  const word = FORMATS.find((candidate) => candidate.key === "word")!;
+  const panelOf = (page: Page) => page.getByRole("complementary", { name: "Nguồn" });
+
+  /** One answer citing the markdown report as [1] and the Word report as [2], both as saved. */
+  async function twoSources(
+    page: Page,
+    content: string,
+    evidence: (reads: number) => ChatCitationEvidence,
+  ) {
+    await serveReaders(
+      page,
+      new Map([
+        [DOCUMENT, { format: markdown, served: served(markdown, "cited") }],
+        [OTHER, { format: word, served: served(word, "cited") }],
+      ]),
+    );
+    const reads = await serveEvidence(page, (_, count) => evidence(count));
+    const session = await savedConversation(page, [
+      {
+        content,
+        sources: [savedSource(markdown, DOCUMENT, false), savedSource(word, OTHER, false, 2)],
+      },
+    ]);
+    await page.goto(`/chat/${session.id}`);
+    await expect(page.getByRole("button", { name: /^Mở nguồn / }).first()).toBeVisible({ timeout: 30_000 });
+    return reads;
+  }
+
+  test("evidence only in one other source opens that source with its row highlighted, the answer unchanged", async ({
+    page,
+  }) => {
+    const errors = watchErrors(page);
+    const content = "Doanh thu thuần khu vực Nam năm 2026 là 120 tỷ đồng [1].";
+    await twoSources(page, content, () =>
+      checked([
+        {
+          citationId: 1,
+          outcome: "MOVED",
+          sourceCitationId: 2,
+          segments: [segmentOf(word, word.cited)],
+        },
+      ]),
+    );
+    // The answer's text still says [1]; the mark shows and opens source 2.
+    await expect(page.getByText("Doanh thu thuần khu vực Nam năm 2026 là 120 tỷ đồng")).toBeVisible();
+    const mark = page.getByRole("button", { name: `Mở nguồn 2: ${word.title}` });
+    await expect(mark).toBeVisible();
+    await expect(page.getByRole("button", { name: `Mở nguồn 1: ${markdown.title}` })).toHaveCount(
+      0,
+    );
+    await mark.hover();
+    const card = page.locator("[data-radix-popper-content-wrapper]");
+    await expect(card).toContainText("Câu trả lời ghi là nguồn 1");
+    await expect(card).toContainText("Doanh thu thuần khu vực Nam");
+    await page.screenshot({ path: `${SHOTS}/evidence-moved-desktop-hover.png` });
+    await page.mouse.move(0, 0);
+    await mark.click();
+    const panel = panelOf(page);
+    await expect(panel.getByText(word.title).first()).toBeVisible();
+    await expect(panel.getByText("Câu trả lời ghi là nguồn 1")).toBeVisible();
+    await panel.getByRole("tab", { name: "Tệp gốc" }).click();
+    await word.drawn(panel, page, "panel");
+    await page.screenshot({ path: `${SHOTS}/evidence-moved-desktop-original.png` });
+    await panel.getByRole("tab", { name: "Đoạn trích" }).click();
+    await expect(panel.getByRole("article", { name: "Đoạn được chọn" })).toContainText(
+      "khu vực Nam",
+    );
+    await page.screenshot({ path: `${SHOTS}/evidence-moved-desktop-passages.png` });
+    expect(errors).toEqual([]);
+  });
+
+  for (const [name, outcome] of [
+    ["needs several sources", "SEVERAL"],
+    ["has no evidence found", "NONE"],
+  ] as const)
+    test(`a citation that ${name} keeps its number and opens unmarked`, async ({ page }) => {
+      const errors = watchErrors(page);
+      await twoSources(page, "Doanh thu của hai báo cáo cộng lại là 240 tỷ đồng [1].", () =>
+        checked([{ citationId: 1, outcome }]),
+      );
+      const mark = page.getByRole("button", { name: `Mở nguồn 1: ${markdown.title}` });
+      await mark.hover();
+      const card = page.locator("[data-radix-popper-content-wrapper]");
+      await expect(card.getByText(markdown.title).first()).toBeVisible();
+      await page.waitForTimeout(600);
+      await expect(card).not.toContainText(REVENUE);
+      // "None found" is not presented as the answer being wrong: nothing is said about it.
+      await expect(card).not.toContainText("sai");
+      await page.mouse.move(0, 0);
+      await mark.click();
+      const panel = panelOf(page);
+      await panel.getByRole("tab", { name: "Tệp gốc" }).click();
+      await markdown.undrawn(panel, page);
+      await panel.getByRole("tab", { name: "Đoạn trích" }).click();
+      await expect(panel.getByRole("article", { name: "Đoạn được chọn" })).toHaveCount(0);
+      await expectNothingDrawn(page);
+      await page.screenshot({ path: `${SHOTS}/evidence-${outcome.toLowerCase()}-desktop.png` });
+      expect(errors).toEqual([]);
+    });
+
+  for (const status of ["FAILED", "NOT_CHECKED"] as const)
+    test(`a check that is ${status.toLowerCase().replace("_", " ")} opens the document unmarked`, async ({
+      page,
+    }) => {
+      const errors = watchErrors(page);
+      await twoSources(page, "Doanh thu thuần năm 2026 đạt 120 tỷ đồng [1].", () => ({
+        status,
+        occurrences: [],
+      }));
+      await page.getByRole("button", { name: `Mở nguồn 1: ${markdown.title}` }).click();
+      const panel = panelOf(page);
+      await panel.getByRole("tab", { name: "Tệp gốc" }).click();
+      await markdown.undrawn(panel, page);
+      await expect(panel.getByText("Đang tìm bằng chứng…")).toHaveCount(0);
+      expect(errors).toEqual([]);
+    });
+
+  test("a check still running opens unmarked, then highlights its sentence when it settles, without a reload", async ({
+    page,
+  }) => {
+    const errors = watchErrors(page);
+    let settled = false;
+    const reads = await twoSources(page, "Doanh thu thuần năm 2026 đạt 120 tỷ đồng [1].", () =>
+      settled
+        ? checked([
+            {
+              citationId: 1,
+              outcome: "SUPPORTED",
+              segments: [segmentOf(markdown, markdown.cited)],
+            },
+          ])
+        : { status: "CHECKING", occurrences: [] },
+    );
+    await page.getByRole("button", { name: `Mở nguồn 1: ${markdown.title}` }).click();
+    const panel = panelOf(page);
+    await expect(panel.getByText("Đang tìm bằng chứng…")).toBeVisible();
+    await panel.getByRole("tab", { name: "Tệp gốc" }).click();
+    await markdown.undrawn(panel, page);
+    await page.screenshot({ path: `${SHOTS}/evidence-checking-desktop.png` });
+    const before = [...reads.values()].reduce((a, b) => a + b, 0);
+    settled = true;
+    await expect(panel.getByText("Đang tìm bằng chứng…")).toHaveCount(0, { timeout: 15_000 });
+    await panel.getByRole("tab", { name: "Tệp gốc" }).click();
+    await markdown.drawn(panel, page, "panel");
+    await page.screenshot({ path: `${SHOTS}/evidence-settled-desktop.png` });
+    // Read again while it ran, and no more once it settled.
+    const after = [...reads.values()].reduce((a, b) => a + b, 0);
+    expect(after).toBeGreaterThan(before);
+    await page.waitForTimeout(4500);
+    expect([...reads.values()].reduce((a, b) => a + b, 0)).toBe(after);
+    expect(errors).toEqual([]);
+  });
+
+  test("two marks of one source highlight each its own sentence", async ({ page }) => {
+    const errors = watchErrors(page);
+    await twoSources(
+      page,
+      "Doanh thu thuần đạt 120 tỷ đồng [1], thu nhập tài chính đạt 8 tỷ đồng [1].",
+      () =>
+        checked([
+          { citationId: 1, outcome: "SUPPORTED", segments: [segmentOf(markdown, markdown.cited)] },
+          {
+            citationId: 1,
+            outcome: "SUPPORTED",
+            segments: [segmentOf(markdown, markdown.cited + 1)],
+          },
+        ]),
+    );
+    const marks = page.getByRole("button", { name: `Mở nguồn 1: ${markdown.title}` });
+    await expect(marks).toHaveCount(2);
+    const panel = panelOf(page);
+    await marks.nth(0).click();
+    await panel.getByRole("tab", { name: "Tệp gốc" }).click();
+    await expect.poll(() => paintedText(page)).toContain(REVENUE);
+    expect(await paintedText(page)).not.toContain(INCOME);
+    await page.screenshot({ path: `${SHOTS}/evidence-two-marks-first-desktop.png` });
+    await marks.nth(1).click();
+    await panel.getByRole("tab", { name: "Tệp gốc" }).click();
+    await expect.poll(() => paintedText(page)).toContain(INCOME);
+    expect(await paintedText(page)).not.toContain(REVENUE);
+    await panel.getByRole("tab", { name: "Đoạn trích" }).click();
+    await expect(panel.getByRole("article", { name: "Đoạn được chọn" })).toContainText(INCOME);
+    await page.screenshot({ path: `${SHOTS}/evidence-two-marks-second-desktop.png` });
+    expect(errors).toEqual([]);
+  });
+
+  test("the answer's marks the browser numbers differently from the server draw nothing", async ({
+    page,
+  }) => {
+    const errors = watchErrors(page);
+    // The server numbered one more mark than the browser shows: no evidence of this answer is used.
+    await twoSources(page, "Doanh thu thuần năm 2026 đạt 120 tỷ đồng [1].", () =>
+      checked([
+        { citationId: 1, outcome: "NONE" },
+        { citationId: 1, outcome: "SUPPORTED", segments: [segmentOf(markdown, markdown.cited)] },
+      ]),
+    );
+    await page.getByRole("button", { name: `Mở nguồn 1: ${markdown.title}` }).click();
+    const panel = panelOf(page);
+    await panel.getByRole("tab", { name: "Tệp gốc" }).click();
+    await markdown.undrawn(panel, page);
+    expect(errors).toEqual([]);
+  });
 });
