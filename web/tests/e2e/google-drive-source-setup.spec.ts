@@ -46,11 +46,48 @@ test("scoped setup uses credential actions and requires managed groups before pr
       },
     }),
   );
+  await page.route(`**/api/credentials/google-drive/${credential.id}/browse**`, (route) => {
+    const parentId = new URL(route.request().url()).searchParams.get("parentId");
+    return route.fulfill({
+      json: {
+        credentialRevision: credential.credentialRevision,
+        nextCursor: null,
+        items: parentId
+          ? [
+              {
+                id: "contracts",
+                name: "Contracts",
+                mimeType: "application/vnd.google-apps.folder",
+                kind: "FOLDER",
+                selectable: true,
+                supported: false,
+                expandable: true,
+              },
+            ]
+          : [
+              {
+                id: "my-drive",
+                name: "My Drive",
+                mimeType: "application/vnd.google-apps.folder",
+                kind: "MY_DRIVE",
+                selectable: false,
+                supported: false,
+                expandable: true,
+              },
+            ],
+      },
+    });
+  });
   await page.goto("/admin/sources/new/google-drive");
   await expect(page.getByRole("button", { name: `Manage ${credential.name}` })).toHaveCount(0);
   await page.getByRole("radio", { name: `Select ${credential.name}` }).check();
   await page.getByRole("button", { name: "Continue" }).click();
   await page.getByLabel("Source name").fill("Managed Drive");
+  // Ticks in the Drive picker and pasted links make one selection.
+  await page.getByRole("button", { name: "Expand My Drive" }).click();
+  await page.getByRole("checkbox", { name: "Choose Contracts" }).check();
+  await expect(page.getByRole("list", { name: "Selected (1)" })).toContainText("Contracts");
+  await page.getByRole("button", { name: "Paste links instead" }).click();
   await page
     .getByRole("textbox", { name: "File or folder links" })
     .fill("https://drive.google.com/file/d/file-a/view");
@@ -75,7 +112,12 @@ test("scoped setup uses credential actions and requires managed groups before pr
     }),
   );
   await page.getByRole("button", { name: "Create Source", exact: true }).click();
-  expect((await submitted).postDataJSON().groupIds).toEqual([managedGroup.id]);
+  const body = (await submitted).postDataJSON();
+  expect(body.groupIds).toEqual([managedGroup.id]);
+  expect(body.links).toEqual([
+    "https://drive.google.com/drive/folders/contracts",
+    "https://drive.google.com/file/d/file-a/view",
+  ]);
   await expect(page.getByRole("alert").filter({ hasText: /permissions changed/ })).toBeVisible();
 });
 

@@ -172,7 +172,7 @@ public class JdbcSharePointSelectionRepository {
     }
 
     public void finish(Work work, String status, @Nullable String code) {
-        operations.finish(work, status, code);
+        operations.finish(work, status, code, null);
     }
 
     /** What the accepted request asked for; {@code name} and {@code access} are set only when creating a Source. */

@@ -29,6 +29,7 @@ export function GoogleDriveLinks({
   readOnly = false,
   showLabel = true,
   actions,
+  linksField,
   inputRef,
   errorMessage,
   onChange,
@@ -44,6 +45,8 @@ export function GoogleDriveLinks({
   showLabel?: boolean;
   /** Controls rendered beside the root count, so the count and the actions share one row. */
   actions?: ReactNode;
+  /** Shown in Selected files and folders scope in place of the pasted-links field. */
+  linksField?: ReactNode;
   inputRef?: Ref<HTMLTextAreaElement>;
   errorMessage?: string | null;
   onChange: (value: string) => void;
@@ -124,7 +127,8 @@ export function GoogleDriveLinks({
           </RadioGroup>
         </FieldSet>
       ) : null}
-      {scopeMode === "SPECIFIC" ? (
+      {scopeMode === "SPECIFIC" && linksField ? linksField : null}
+      {scopeMode === "SPECIFIC" && !linksField ? (
         <Field data-invalid={error ? true : undefined}>
           {labelled ? <FieldLabel htmlFor={id}>{ui("File or folder links")}</FieldLabel> : null}
           <Textarea

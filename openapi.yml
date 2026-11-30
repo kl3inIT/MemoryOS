@@ -8086,6 +8086,75 @@ paths:
       security:
       - bearerAuth: []
       - browserSession: []
+  /api/sources/{sourceId}/index-attempts:
+    get:
+      tags:
+      - Sources
+      summary: List source indexing attempts
+      operationId: listSourceIndexAttempts
+      parameters:
+      - name: sourceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type:
+          - string
+          - "null"
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 50
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/SourceOperationPage"
+      security:
+      - bearerAuth: []
+      - browserSession: []
+    post:
+      tags:
+      - Sources
+      summary: Reindex every current file of one source from stored content
+      operationId: reindexSource
+      parameters:
+      - name: X-MemoryOS-CSRF
+        in: header
+        description: Same-origin non-simple request guard for browser-session mutations.
+        required: true
+        schema:
+          type: string
+          enum:
+          - "1"
+      - name: sourceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "202":
+          description: Accepted
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/SourceReindexResponse"
+      security:
+      - bearerAuth: []
+      - browserSession: []
   /api/sources/{sourceId}/groups:
     get:
       tags:
@@ -16472,45 +16541,6 @@ paths:
       security:
       - bearerAuth: []
       - browserSession: []
-  /api/sources/{sourceId}/index-attempts:
-    get:
-      tags:
-      - Sources
-      summary: List source indexing attempts
-      operationId: listSourceIndexAttempts
-      parameters:
-      - name: sourceId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      - name: cursor
-        in: query
-        required: false
-        schema:
-          type:
-          - string
-          - "null"
-      - name: size
-        in: query
-        required: false
-        schema:
-          type: integer
-          format: int32
-          default: 50
-          maximum: 100
-          minimum: 1
-      responses:
-        "200":
-          description: OK
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/SourceOperationPage"
-      security:
-      - bearerAuth: []
-      - browserSession: []
   /api/sources/{sourceId}/google-drive:
     get:
       tags:
@@ -16746,6 +16776,90 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/SharePointSelectionPolicyResponse"
+      security:
+      - bearerAuth: []
+      - browserSession: []
+  /api/sources/page:
+    get:
+      tags:
+      - Sources
+      summary: List a page of Tenant sources
+      description: "Failed sources first, then indexing and pausing, then the rest\
+        \ by name. The counts cover every source the actor may read, whatever the\
+        \ search and filters."
+      operationId: listSourcePage
+      parameters:
+      - name: search
+        in: query
+        required: false
+        schema:
+          type:
+          - string
+          - "null"
+          maxLength: 200
+          minLength: 0
+      - name: status
+        in: query
+        required: false
+        schema:
+          type:
+          - string
+          - "null"
+          enum:
+          - NOT_STARTED
+          - INDEXING
+          - ACTIVE
+          - FAILED
+          - PAUSED
+          - PAUSING
+          - DELETING
+      - name: type
+        in: query
+        required: false
+        schema:
+          type:
+          - string
+          - "null"
+          enum:
+          - FILE
+          - GOOGLE_DRIVE
+          - SHAREPOINT
+          - LARK
+      - name: access
+        in: query
+        required: false
+        schema:
+          type:
+          - string
+          - "null"
+          enum:
+          - PUBLIC
+          - PRIVATE
+          - SYNC
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 20
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/SourcePage"
       security:
       - bearerAuth: []
       - browserSession: []
@@ -18114,6 +18228,44 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/GoogleDriveCredentialResponse"
+      security:
+      - bearerAuth: []
+      - browserSession: []
+  /api/credentials/google-drive/{credentialId}/browse:
+    get:
+      tags:
+      - Credentials
+      summary: List one level of a credential's My Drive and Shared drives for choosing
+        a Source selection
+      operationId: browseGoogleDriveCredential
+      parameters:
+      - name: credentialId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: parentId
+        in: query
+        required: false
+        schema:
+          type:
+          - string
+          - "null"
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type:
+          - string
+          - "null"
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/GoogleDriveBrowseResponse"
       security:
       - bearerAuth: []
       - browserSession: []
@@ -23152,10 +23304,17 @@ components:
           type:
           - string
           - "null"
+        errorItemId:
+          type:
+          - string
+          - "null"
+          description: The provider item (a Google Drive file ID) whose verification
+            failed a selection; null otherwise.
       required:
       - completedAt
       - createdAt
       - errorCode
+      - errorItemId
       - id
       - status
       - type
@@ -27323,6 +27482,27 @@ components:
       required:
       - expectedRevision
       - paused
+    SourceReindexResponse:
+      type: object
+      additionalProperties: false
+      properties:
+        queued:
+          type: integer
+          format: int32
+          description: Files queued for indexing again.
+        alreadyQueued:
+          type: integer
+          format: int32
+          description: Files whose current version already had queued or running indexing.
+        skipped:
+          type: integer
+          format: int32
+          description: "Files the per-file reindex would refuse: out of scope, excluded\
+            \ or read under another credential revision."
+      required:
+      - alreadyQueued
+      - queued
+      - skipped
     UpdateSourceGroupsRequest:
       type: object
       additionalProperties: false
@@ -30706,6 +30886,97 @@ components:
       - maxExclusionsPerKind
       - maxRequestBytes
       - maxRootsPerSource
+    SourceCounts:
+      type: object
+      additionalProperties: false
+      description: "Every source the actor may read, whatever the search and filters\
+        \ of the page."
+      properties:
+        total:
+          type: integer
+          format: int64
+          minimum: 0
+        notStarted:
+          type: integer
+          format: int64
+          minimum: 0
+        indexing:
+          type: integer
+          format: int64
+          minimum: 0
+        active:
+          type: integer
+          format: int64
+          minimum: 0
+        failed:
+          type: integer
+          format: int64
+          minimum: 0
+        paused:
+          type: integer
+          format: int64
+          minimum: 0
+        pausing:
+          type: integer
+          format: int64
+          minimum: 0
+        deleting:
+          type: integer
+          format: int64
+          minimum: 0
+        documents:
+          type: integer
+          format: int64
+          description: Documents across those sources.
+          minimum: 0
+        pendingWork:
+          type: boolean
+          description: Whether any of those sources has pending work.
+      required:
+      - active
+      - deleting
+      - documents
+      - failed
+      - indexing
+      - notStarted
+      - paused
+      - pausing
+      - pendingWork
+      - total
+    SourcePage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/SourceSummary"
+        page:
+          type: integer
+          format: int32
+          minimum: 0
+        size:
+          type: integer
+          format: int32
+          maximum: 100
+          minimum: 1
+        totalItems:
+          type: integer
+          format: int64
+          minimum: 0
+        totalPages:
+          type: integer
+          format: int64
+          minimum: 0
+        counts:
+          $ref: "#/components/schemas/SourceCounts"
+      required:
+      - counts
+      - items
+      - page
+      - size
+      - totalItems
+      - totalPages
     LarkSpaceOptionResponse:
       type: object
       additionalProperties: false
@@ -31643,6 +31914,58 @@ components:
       - id
       - implies
       - label
+    GoogleDriveBrowseItemResponse:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        mimeType:
+          type:
+          - string
+          - "null"
+        kind:
+          type: string
+          enum:
+          - MY_DRIVE
+          - SHARED_DRIVE
+          - FOLDER
+          - FILE
+        selectable:
+          type: boolean
+        supported:
+          type: boolean
+        expandable:
+          type: boolean
+      required:
+      - expandable
+      - id
+      - kind
+      - mimeType
+      - name
+      - selectable
+      - supported
+    GoogleDriveBrowseResponse:
+      type: object
+      additionalProperties: false
+      properties:
+        credentialRevision:
+          type: integer
+          format: int64
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/GoogleDriveBrowseItemResponse"
+        nextCursor:
+          type:
+          - string
+          - "null"
+      required:
+      - credentialRevision
+      - items
+      - nextCursor
     WebAvailabilityResponse:
       type: object
       properties:

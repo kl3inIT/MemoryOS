@@ -27,11 +27,15 @@ import io.memoryos.connector.ConnectorCleanupPort;
 import io.memoryos.connector.SourceAccess;
 import io.memoryos.connector.SourcePermissions;
 import io.memoryos.connector.SourceException;
+import io.memoryos.connector.SourceReindexResult;
 import io.memoryos.connector.SourceId;
 import io.memoryos.connector.SourceItemView;
 import io.memoryos.connector.SourceManagementService;
 import io.memoryos.connector.SourceOperationType;
+import io.memoryos.connector.SourcePage;
+import io.memoryos.connector.SourcePageQuery;
 import io.memoryos.connector.SourceStatus;
+import io.memoryos.connector.SourceType;
 import io.memoryos.connector.SourceUploadReceipt;
 import io.memoryos.connector.sync.DefaultConnectorCleanupService;
 import io.memoryos.connector.sync.persistence.JdbcCleanupAttemptRepository;
@@ -629,6 +633,74 @@ class PostgresSourceLifecycleTest {
     }
 
     @Test
+    void sourcePageOrdersFiltersPagesAndCountsOnlyWhatTheActorMayRead() {
+        GroupId managedGroupId = new GroupId(UUID.randomUUID());
+        ActorId manager = addScopedManager(managedGroupId);
+        var bravo = service.createFileSource(owner, "bravo", List.of(), SourceAccess.PUBLIC);
+        var alpha = service.createFileSource(owner, "Alpha", List.of(), SourceAccess.PRIVATE);
+        var broken = service.createFileSource(owner, "Zulu 100%", List.of(), SourceAccess.PRIVATE);
+        var paused = service.createFileSource(owner, "delta", List.of(), SourceAccess.PUBLIC);
+        service.createFileSource(manager, "Managed", List.of(managedGroupId), SourceAccess.PRIVATE);
+        jdbcClient.sql("UPDATE connector_credential_pairs SET sync_error_code='SOURCE_FAILED' WHERE id=:id")
+                .param("id", broken.id().value()).update();
+        jdbcClient.sql("UPDATE connector_credential_pairs SET status='PAUSED', document_count=7 WHERE id=:id")
+                .param("id", paused.id().value()).update();
+        jdbcClient.sql("""
+                UPDATE connectors SET connector_type='GOOGLE_DRIVE'
+                WHERE id=(SELECT connector_id FROM connector_credential_pairs WHERE id=:id)
+                """).param("id", paused.id().value()).update();
+
+        SourcePage all = service.listSourcePage(owner, new SourcePageQuery(null, null, null, null, 0, 20));
+        assertThat(all.items()).extracting(SourceSummary::name)
+                .containsExactly("Zulu 100%", "Alpha", "bravo", "delta", "Managed");
+        assertEquals(5, all.totalItems());
+        assertEquals(1, all.totalPages());
+        assertEquals(5, all.counts().total());
+        assertEquals(1, all.counts().failed());
+        assertEquals(1, all.counts().paused());
+        assertEquals(7, all.counts().documents());
+        assertFalse(all.counts().pendingWork());
+
+        SourcePage second = service.listSourcePage(owner, new SourcePageQuery(null, null, null, null, 1, 2));
+        assertThat(second.items()).extracting(SourceSummary::name).containsExactly("bravo", "delta");
+        assertEquals(3, second.totalPages());
+        SourcePage last = service.listSourcePage(owner, new SourcePageQuery(null, null, null, null, 2, 2));
+        assertThat(last.items()).extracting(SourceSummary::name).containsExactly("Managed");
+        SourcePage past = service.listSourcePage(owner, new SourcePageQuery(null, null, null, null, 9, 2));
+        assertThat(past.items()).isEmpty();
+        assertEquals(5, past.totalItems());
+        assertEquals(3, past.totalPages());
+
+        SourcePage searched = service.listSourcePage(owner, new SourcePageQuery(" ALPH ", null, null, null, 0, 20));
+        assertThat(searched.items()).extracting(SourceSummary::id).containsExactly(alpha.id());
+        assertThat(service.listSourcePage(owner, new SourcePageQuery("100%", null, null, null, 0, 20)).items())
+                .extracting(SourceSummary::id).containsExactly(broken.id());
+        assertThat(service.listSourcePage(owner, new SourcePageQuery("%", null, null, null, 0, 20)).items())
+                .extracting(SourceSummary::id).containsExactly(broken.id());
+        assertThat(service.listSourcePage(owner,
+                new SourcePageQuery(null, SourceStatus.FAILED, null, null, 0, 20)).items())
+                .extracting(SourceSummary::id).containsExactly(broken.id());
+        assertThat(service.listSourcePage(owner,
+                new SourcePageQuery(null, null, SourceType.GOOGLE_DRIVE, null, 0, 20)).items())
+                .extracting(SourceSummary::id).containsExactly(paused.id());
+        SourcePage publicOnly = service.listSourcePage(owner,
+                new SourcePageQuery(null, null, SourceType.FILE, SourceAccess.PUBLIC, 0, 20));
+        assertThat(publicOnly.items()).extracting(SourceSummary::id).containsExactly(bravo.id());
+        // Counts ignore the search and the filters.
+        assertEquals(all.counts(), searched.counts());
+        assertEquals(all.counts(), publicOnly.counts());
+
+        SourcePage scoped = service.listSourcePage(manager, new SourcePageQuery(null, null, null, null, 0, 20));
+        // The manager reads the PUBLIC Sources and their own, never the private Sources of the owner.
+        assertThat(scoped.items()).extracting(SourceSummary::name).containsExactly("bravo", "delta", "Managed");
+        assertEquals(3, scoped.totalItems());
+        assertEquals(3, scoped.counts().total());
+        assertEquals(0, scoped.counts().failed());
+        assertEquals(1, scoped.counts().paused());
+        assertEquals(7, scoped.counts().documents());
+    }
+
+    @Test
     void onlyTheResponsibleManagerDetachesASourceFromTheirGroup() {
         GroupId sharedGroup = new GroupId(UUID.randomUUID());
         ActorId responsible = addScopedManager(sharedGroup);
@@ -1077,6 +1149,95 @@ class PostgresSourceLifecycleTest {
         assertEquals(previouslyIndexed.lastIndexedAt(), reindexing.lastIndexedAt());
         assertEquals(pending.id(), reindexing.latestAttempt().id());
         assertNull(reindexing.latestAttempt().completedAt());
+    }
+
+    @Test
+    void reindexAllQueuesEveryCurrentFileOnce() {
+        SourceId sourceId = service.createFileSource(owner, "Everything", List.of(), null).id();
+        for (int index = 0; index < 30; index++)
+            upload(owner, sourceId, "file-" + index + ".txt", ("content " + index).getBytes(StandardCharsets.UTF_8));
+        completeQueuedIndexing();
+        int before = countAttempts();
+
+        assertEquals(new SourceReindexResult(30, 0, 0), service.reindexSource(owner, sourceId));
+        assertEquals(before + 30, countAttempts());
+        assertEquals(30, jdbcClient.sql("""
+                        SELECT COUNT(DISTINCT pair_sequence) FROM index_attempts
+                        WHERE connector_credential_pair_id = :source AND status = 'NOT_STARTED'
+                        """).param("source", sourceId.value()).query(Integer.class).single());
+        assertEquals(SourceStatus.INDEXING, service.getSource(owner, sourceId).status());
+
+        assertEquals(new SourceReindexResult(0, 30, 0), service.reindexSource(owner, sourceId));
+        assertEquals(before + 30, countAttempts());
+    }
+
+    @Test
+    void aFileAlreadyQueuedIsNotQueuedTwice() {
+        SourceId sourceId = service.createFileSource(owner, "Half queued", List.of(), null).id();
+        var first = upload(owner, sourceId, "first.txt", "first".getBytes(StandardCharsets.UTF_8));
+        upload(owner, sourceId, "second.txt", "second".getBytes(StandardCharsets.UTF_8));
+        completeQueuedIndexing();
+        service.reindex(owner, sourceId, first.item().id());
+
+        assertEquals(new SourceReindexResult(1, 1, 0), service.reindexSource(owner, sourceId));
+    }
+
+    @Test
+    void reindexAllNeverTouchesARemovedFile() {
+        SourceId sourceId = service.createFileSource(owner, "One removed", List.of(), null).id();
+        var removed = upload(owner, sourceId, "removed.txt", "removed".getBytes(StandardCharsets.UTF_8));
+        upload(owner, sourceId, "kept.txt", "kept".getBytes(StandardCharsets.UTF_8));
+        completeQueuedIndexing();
+        service.removeItem(owner, sourceId, removed.item().id());
+        int before = countAttempts();
+
+        assertEquals(new SourceReindexResult(1, 0, 0), service.reindexSource(owner, sourceId));
+        assertEquals(before + 1, countAttempts());
+    }
+
+    @Test
+    void reindexAllRefusesAPausedSource() {
+        SourceId sourceId = service.createFileSource(owner, "Paused", List.of(), null).id();
+        upload(owner, sourceId, "file.txt", "file".getBytes(StandardCharsets.UTF_8));
+        completeQueuedIndexing();
+        service.pauseSource(owner, sourceId);
+        int before = countAttempts();
+
+        assertEquals("SOURCE_CONFLICT",
+                assertThrows(SourceException.class, () -> service.reindexSource(owner, sourceId)).code());
+        assertEquals(before, countAttempts());
+    }
+
+    @Test
+    void anActorWhoCannotReindexAFileCannotReindexTheSource() {
+        ActorId stranger = addScopedManager(new GroupId(UUID.randomUUID()));
+        SourceId sourceId = service.createFileSource(owner, "Foreign", List.of(), SourceAccess.PRIVATE).id();
+        var upload = upload(owner, sourceId, "file.txt", "file".getBytes(StandardCharsets.UTF_8));
+        completeQueuedIndexing();
+        int before = countAttempts();
+
+        var single = assertThrows(RuntimeException.class,
+                () -> service.reindex(stranger, sourceId, upload.item().id()));
+        var whole = assertThrows(RuntimeException.class, () -> service.reindexSource(stranger, sourceId));
+        assertEquals(single.getClass(), whole.getClass());
+        assertEquals(single.getMessage(), whole.getMessage());
+        assertEquals(before, countAttempts());
+    }
+
+    private int countAttempts() {
+        return jdbcClient.sql("SELECT COUNT(*) FROM index_attempts").query(Integer.class).single();
+    }
+
+    /** Claims and completes every queued indexing attempt, as a worker would. */
+    private void completeQueuedIndexing() {
+        for (var claim : operationDispatch.claim(OperationWorkload.INGESTION, 1000)) {
+            var delivery = claim.delivery();
+            var work = attempts.claim(delivery.tenantId(), delivery.operationId(), delivery.deliveryId()).orElseThrow();
+            DocumentId documentId = new DocumentId(UUID.randomUUID());
+            jdbcClient.sql("INSERT INTO documents (id, tenant_id, status) VALUES (:id, :tenantId, 'ELIGIBLE')")
+                    .param("id", documentId.value()).param("tenantId", tenantId).update();
+            assertTrue(attempts.complete(work, documentId));
+        }
     }
 
     @Test

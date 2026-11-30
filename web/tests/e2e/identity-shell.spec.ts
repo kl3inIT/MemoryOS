@@ -1025,6 +1025,43 @@ test("creates, indexes, removes, and deletes a FILE source", async ({ page }) =>
       });
       return;
     }
+    if (request.method() === "GET" && path === "/api/sources/page") {
+      const query = new URL(request.url()).searchParams;
+      const search = query.get("search")?.toLowerCase();
+      const status = query.get("status");
+      const all = sourceDeleted
+        ? []
+        : [...(sourceCreated ? [source] : []), ...(includeOtherSource ? [otherSource] : [])];
+      const listed = all.filter(
+        (candidate) =>
+          (!search || candidate.name.toLowerCase().includes(search)) &&
+          (!status || candidate.status === status),
+      );
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          items: listed,
+          page: 0,
+          size: 20,
+          totalItems: listed.length,
+          totalPages: listed.length ? 1 : 0,
+          counts: {
+            total: all.length,
+            notStarted: all.filter((candidate) => candidate.status === "NOT_STARTED").length,
+            indexing: 0,
+            active: all.filter((candidate) => candidate.status === "ACTIVE").length,
+            failed: 0,
+            paused: 0,
+            pausing: 0,
+            deleting: 0,
+            documents: 0,
+            pendingWork: false,
+          },
+        }),
+      });
+      return;
+    }
     if (request.method() === "POST" && path === "/api/sources/file") {
       createAttempts += 1;
       mutationHeaders.push(request.headers()["x-memoryos-csrf"] ?? "");
@@ -1211,37 +1248,17 @@ test("creates, indexes, removes, and deletes a FILE source", async ({ page }) =>
   const sourceTable = page.getByRole("table", { name: "Connected sources" });
   await expect(page.getByRole("heading", { name: "Sources", exact: true })).toBeVisible();
   await expect(sourceTable.getByText("Scheduled", { exact: true })).toBeVisible();
-  const fileGroup = sourceTable.getByRole("button", {
-    name: /File group, 1 sources, 0 documents/,
-  });
   const supportSource = sourceTable.getByRole("link", { name: otherSource.name, exact: true });
-  await expect(fileGroup).toHaveAttribute("aria-expanded", "true");
+  await expect(supportSource).toBeVisible();
   const sourceSearch = page.getByRole("textbox", { name: "Search sources" });
   await sourceSearch.fill("missing source");
   await expect(page.getByText("No sources match your search and filters.")).toBeVisible();
   await sourceSearch.fill("");
   await page.getByRole("button", { name: "Filter sources" }).click();
-  await page.getByLabel("Status").click();
+  await page.getByRole("combobox", { name: "Status" }).click();
   await page.getByRole("option", { name: "Active", exact: true }).click();
   await expect(page.getByText("No sources match your search and filters.")).toBeVisible();
   await page.getByRole("button", { name: "Clear filters" }).click();
-  await expect(supportSource).toBeVisible();
-  await page.getByRole("button", { name: "Filter sources" }).click();
-  await page.getByRole("button", { name: "Collapse all" }).click();
-  await expect(supportSource).toBeHidden();
-  await page.getByRole("button", { name: "Expand all" }).click();
-  await expect(supportSource).toBeVisible();
-  await fileGroup.click();
-  await expect(supportSource).toBeHidden();
-  await fileGroup.click();
-  await expect(supportSource).toBeVisible();
-  // The whole group row is a pointer target for its toggle.
-  const fileGroupRow = fileGroup.locator("xpath=ancestor::tr");
-  const groupRowBox = await fileGroupRow.boundingBox();
-  const beyondToggle = { x: (groupRowBox?.width ?? 0) - 24, y: (groupRowBox?.height ?? 0) / 2 };
-  await fileGroupRow.click({ position: beyondToggle });
-  await expect(fileGroup).toHaveAttribute("aria-expanded", "false");
-  await fileGroupRow.click({ position: beyondToggle });
   await expect(supportSource).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
   const manageSource = sourceTable.getByRole("link", {

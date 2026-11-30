@@ -479,6 +479,36 @@ public class DefaultGoogleDriveSourceService implements GoogleDriveSourceService
         }));
     }
 
+    @Override
+    public BrowsePage browse(ActorId actor, CredentialId credentialId, @Nullable String parentId, @Nullable String cursor) {
+        Objects.requireNonNull(credentialId, "credentialId must not be null");
+        var authority = Objects.requireNonNull(transactions.execute(_ -> browseAuthority(actor, credentialId)));
+        var browser = new GoogleDriveBrowser(authority.tenant(), credentialId, authority.revision(), parentId, cursor);
+        GoogleDriveBrowser.Page page;
+        try (var connection = connections.openCredential(authority.tenant(), credentialId)) {
+            if (connection.credentialRevision() != authority.revision()) throw SourceException.conflict("Google credential changed");
+            page = browser.read(connection.session());
+        } catch (GoogleDriveProviderException exception) {
+            if (exception.requiresReconnect())
+                connections.authenticationFailedCredential(authority.tenant(), credentialId, authority.revision());
+            throw exception;
+        }
+        var current = Objects.requireNonNull(transactions.execute(_ -> browseAuthority(actor, credentialId)));
+        if (!current.equals(authority)) throw SourceException.conflict("Google credential changed while browsing");
+        return new BrowsePage(authority.revision(), page.items(), page.nextCursor());
+    }
+
+    /** The authority Source creation needs over a credential: Source management, and ownership when scoped. */
+    private BrowseAuthority browseAuthority(ActorId actor, CredentialId credentialId) {
+        var access = authorization.lockAndRequire(actor, IamCapability.SOURCES_MANAGE, true);
+        var credential = credentials.lock(access.tenantId(), credentialId).orElseThrow(SourceException::notFound);
+        DefaultGoogleDriveAuthorizationService.requireCredentialOwner(access, actor, credential);
+        if (!credential.usable()) throw SourceException.conflict("Google connection is unavailable");
+        return new BrowseAuthority(access.tenantId(), credential.revision());
+    }
+
+    private record BrowseAuthority(TenantId tenant, long revision) {}
+
     private void checkTreeSnapshot(ActorId actor, TenantId tenant, SourceId source, TreeSnapshot saved, long credentialRevision) {
         requireReadLock(actor, tenant, source);
         var credential = credentials.lockSource(tenant, source).orElseThrow(SourceException::notFound);

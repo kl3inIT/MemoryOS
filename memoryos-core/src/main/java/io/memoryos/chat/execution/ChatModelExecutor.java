@@ -269,7 +269,8 @@ public final class ChatModelExecutor {
         if (setup.options().searches()) {
             var selectionRunner = context.ai().withLlmService(selected.withModel(agent.guard()));
             selectionRunner = selectionRunner.withLlm(Objects.requireNonNull(selectionRunner.getLlm()).withMaxTokens(Math.min(2048, maxOutput)).withoutThinking());
-            searchTool = new SearchTool(search, setup.actor(), selectionRunner, selected.policy().tokens(), searchLimits, active,
+            searchTool = new SearchTool(search, setup.actor(), selectionRunner, selected.policy().tokens(),
+                    searchLimits.within(agent.guard().inputLimit()), active,
                     agent.guard()::availableContextTokens, agent.events(), cancellation, List.of(new UserMessage(agent.task())),
                     timings, setup.options().sourceAllowlist(), agent.evidence(), agent.activity());
             tools.addAll(Tool.fromInstance(searchTool));
@@ -387,7 +388,7 @@ public final class ChatModelExecutor {
                 var selectionRunner = context.ai().withLlmService(nativeService);
                 selectionRunner = selectionRunner.withLlm(Objects.requireNonNull(selectionRunner.getLlm())
                         .withMaxTokens(Math.min(2048, outputBound)).withoutThinking());
-                searchTool = new SearchTool(search, setup.actor(), selectionRunner, selected.policy().tokens(), searchLimits,
+                searchTool = new SearchTool(search, setup.actor(), selectionRunner, selected.policy().tokens(), searchLimits.within(guard.inputLimit()),
                         guard::checkActive, guard::availableContextTokens, events::accept, cancellation, setup.messages(), timings, setup.options().sourceAllowlist(), setup.evidence(), activity);
                 if (sandbox != null) searchTool.withSandbox(sandbox);
                 runner = runner.withTools(Tool.fromInstance(searchTool));

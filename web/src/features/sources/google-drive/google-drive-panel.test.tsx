@@ -18,6 +18,7 @@ import type {
   SourceSummary,
 } from "@/lib/hey-api/types.gen";
 import {
+  handleBrowseGoogleDriveCredential,
   handleDiscoverGoogleDriveLinkedDocuments,
   handleGetGoogleDriveConfiguration,
   handleGetGoogleDriveSelection,
@@ -190,6 +191,45 @@ function setup(
     });
   };
   server.use(
+    handleBrowseGoogleDriveCredential(({ request }) => {
+      const parentId = new URL(request.url).searchParams.get("parentId");
+      return HttpResponse.json({
+        credentialRevision: configuration.credentialRevision,
+        nextCursor: null,
+        items: parentId
+          ? [
+              {
+                id: "plans",
+                name: "Plans",
+                mimeType: "application/vnd.google-apps.folder",
+                kind: "FOLDER",
+                selectable: true,
+                supported: false,
+                expandable: true,
+              },
+              {
+                id: "file-a",
+                name: "Plan",
+                mimeType: "application/vnd.google-apps.document",
+                kind: "FILE",
+                selectable: true,
+                supported: true,
+                expandable: false,
+              },
+            ]
+          : [
+              {
+                id: "my-drive",
+                name: "My Drive",
+                mimeType: "application/vnd.google-apps.folder",
+                kind: "MY_DRIVE",
+                selectable: false,
+                supported: false,
+                expandable: true,
+              },
+            ],
+      });
+    }),
     handleListGoogleDriveCredentials(({ request }) => {
       record(request);
       return HttpResponse.json([
@@ -278,6 +318,7 @@ function setup(
           createdAt: "2026-09-08T10:00:00Z",
           completedAt: null,
           errorCode: null,
+          errorItemId: null,
         };
         configuration = { ...configuration, pendingSelectionOperation: operation };
       }
@@ -341,6 +382,7 @@ function setup(
         createdAt: "2026-09-08T10:00:00Z",
         completedAt: "2026-09-08T10:00:01Z",
         errorCode: null,
+        errorItemId: null,
       });
     }),
     handleListSourceGroups({ body: { items: [] } }),
@@ -402,9 +444,19 @@ function setup(
         );
       });
     },
-    async finish(status: SourceOperation["status"] = "SUCCEEDED", errorCode: string | null = null) {
+    async finish(
+      status: SourceOperation["status"] = "SUCCEEDED",
+      errorCode: string | null = null,
+      errorItemId: string | null = null,
+    ) {
       if (!operation) throw new Error("No accepted operation");
-      operation = { ...operation, status, errorCode, completedAt: "2026-09-08T10:01:00Z" };
+      operation = {
+        ...operation,
+        status,
+        errorCode,
+        errorItemId,
+        completedAt: "2026-09-08T10:01:00Z",
+      };
       if (status === "SUCCEEDED" && proposed) {
         links = proposed.links;
         approved = proposed.linkedDocumentIds;
@@ -524,6 +576,26 @@ describe("Google Drive enterprise selection", () => {
     expect(screen.queryByRole("textbox", { name: "File or folder links" })).not.toBeInTheDocument();
   });
 
+  it("edits the selection with the Drive picker beside the saved links", async () => {
+    const user = userEvent.setup();
+    const server = setup();
+    await edit(user);
+    await user.click(await screen.findByRole("button", { name: "Expand My Drive" }));
+    expect(await screen.findByRole("checkbox", { name: "Choose Plan" })).toBeChecked();
+    await user.click(screen.getByRole("checkbox", { name: "Choose Plans" }));
+    await user.click(screen.getByRole("button", { name: "Save selection" }));
+    await screen.findByText("Pending validation");
+    const write = server.requests.find(
+      (request) => request.method === "PUT" && request.url.endsWith("roots"),
+    )!;
+    expect((await write.json()).links).toEqual([
+      "https://drive.google.com/drive/folders/plans",
+      firstLink,
+    ]);
+    await server.finish("FAILED", "SOURCE_GOOGLE_NOT_FOUND", "plans");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Link that failed: Plans");
+  });
+
   it("keeps selection editing prominent and explains link discovery", async () => {
     setup({ discoveredAt: null });
 
@@ -552,8 +624,10 @@ describe("Google Drive enterprise selection", () => {
     );
     expect(bodies).toHaveLength(2);
     expect(bodies[0]).toEqual(bodies[1]);
-    await server.finish("FAILED", "SOURCE_GOOGLE_ROOTS_OVERLAP");
-    expect(await screen.findByRole("alert")).not.toHaveTextContent("private provider secret");
+    await server.finish("FAILED", "SOURCE_GOOGLE_ROOTS_OVERLAP", "file-b");
+    const alert = await screen.findByRole("alert");
+    expect(alert).not.toHaveTextContent("private provider secret");
+    expect(alert).toHaveTextContent(`Link that failed: ${secondLink}`);
     await waitFor(() => expect(input).toBeEnabled());
     expect(input).toHaveValue(secondLink);
   });

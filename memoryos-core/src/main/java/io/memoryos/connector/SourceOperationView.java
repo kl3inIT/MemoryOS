@@ -10,6 +10,8 @@ public record SourceOperationView(
         SourceOperationStatus status,
         Instant createdAt,
         @Nullable Instant completedAt,
-        @Nullable String errorCode
+        @Nullable String errorCode,
+        /** The provider item whose verification failed a selection; null for every other failure and operation. */
+        @Nullable String errorItemId
 ) {
 }

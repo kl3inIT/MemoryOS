@@ -12,6 +12,7 @@ import { SourceAccessField, SourceGroupsField } from "@/features/sources/shared/
 import { sourceCreationLabel } from "@/features/sources/shared/use-source-creation";
 import { GoogleDriveConnectionAccount } from "./google-drive-connection-account";
 import { GoogleDriveLinks } from "./google-drive-links";
+import { GoogleDrivePicker } from "./google-drive-picker";
 import type { GoogleDriveSourceFormApi } from "./google-drive-source-draft";
 
 /** The second setup step: name, visibility and content of the new Source. */
@@ -29,6 +30,7 @@ export function GoogleDriveSourceForm({
   submitDisabled,
   creation,
   onBack,
+  onCredentialProblem,
 }: {
   form: GoogleDriveSourceFormApi;
   selected: GoogleDriveCredentialResponse | undefined;
@@ -54,6 +56,8 @@ export function GoogleDriveSourceForm({
     };
   };
   onBack: () => void;
+  /** Browsing found the credential unusable or changed, so the credential list is read again. */
+  onCredentialProblem: () => void;
 }) {
   const ui = useAppTranslation();
   const { tracking, createdSourceId, frozen } = creation;
@@ -137,24 +141,48 @@ export function GoogleDriveSourceForm({
           {(scope) => (
             <form.AppField name="linksText">
               {(links) => (
-                <GoogleDriveLinks
-                  scopeMode={scope.state.value}
-                  policy={policy}
-                  onScopeModeChange={scope.handleChange}
-                  errorMessage={
-                    creation.error ||
-                    tracking.recoveryError ||
-                    tracking.statusUnavailable ||
-                    policyError
-                      ? ""
-                      : selectionError && links.state.meta.isDirty
-                        ? ui(selectionError)
-                        : null
-                  }
-                  value={links.state.value}
-                  disabled={fieldsDisabled || !connected}
-                  onChange={links.handleChange}
-                />
+                <form.AppField name="picked">
+                  {(picked) => {
+                    const errorMessage =
+                      creation.error ||
+                      tracking.recoveryError ||
+                      tracking.statusUnavailable ||
+                      policyError
+                        ? ""
+                        : selectionError && (links.state.meta.isDirty || picked.state.meta.isDirty)
+                          ? ui(selectionError)
+                          : null;
+                    return (
+                      <GoogleDriveLinks
+                        scopeMode={scope.state.value}
+                        policy={policy}
+                        onScopeModeChange={scope.handleChange}
+                        errorMessage={errorMessage}
+                        value={links.state.value}
+                        disabled={fieldsDisabled || !connected}
+                        onChange={links.handleChange}
+                        // Drive is browsed only through a connected credential.
+                        linksField={
+                          selected && connected ? (
+                            <GoogleDrivePicker
+                              credentialId={selected.id}
+                              policy={policy}
+                              picked={picked.state.value}
+                              pastedText={links.state.value}
+                              disabled={fieldsDisabled}
+                              errorMessage={errorMessage}
+                              onChange={(next) => {
+                                picked.handleChange(next.picked);
+                                links.handleChange(next.pastedText);
+                              }}
+                              onCredentialProblem={onCredentialProblem}
+                            />
+                          ) : undefined
+                        }
+                      />
+                    );
+                  }}
+                </form.AppField>
               )}
             </form.AppField>
           )}
