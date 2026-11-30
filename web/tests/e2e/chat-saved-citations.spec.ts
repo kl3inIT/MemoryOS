@@ -682,6 +682,53 @@ test("a mouse on a narrow screen leaves no hover card over the opened source's t
   expect(errors).toEqual([]);
 });
 
+test("a mark's hover card stays closed once the mark was clicked and left, even when its opening runs late", async ({
+  page,
+}) => {
+  // Radix starts an opening on the pointer entering the mark and another on its focus, and loses the first; on a busy
+  // page that one runs after the click and after the pointer and focus left, and the card stayed open over the answer's
+  // actions and the panel. The busy page is made here by blocking the main thread while the mark is pressed.
+  const errors = watchErrors(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const markdown = FORMATS.find((candidate) => candidate.key === "markdown")!;
+  await serveReaders(
+    page,
+    new Map([[DOCUMENT, { format: markdown, served: served(markdown, "moved") }]]),
+  );
+  const session = await savedConversation(page, [
+    { content: "Doanh thu thuần [1].", sources: [savedSource(markdown, DOCUMENT, false)] },
+  ]);
+  await page.goto(`/chat/${session.id}`);
+  const mark = page.getByRole("button", { name: `Mở nguồn 1: ${markdown.title}` });
+  await expect(mark).toBeVisible({ timeout: 30_000 });
+  const box = (await mark.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  const busy = page.evaluate(() => {
+    const end = performance.now() + 400;
+    while (performance.now() < end) {
+      // The main thread is busy, as a slow device's is while the panel opens.
+    }
+  });
+  await Promise.all([
+    busy,
+    (async () => {
+      await page.mouse.down();
+      await page.mouse.up();
+      await page.mouse.move(box.x + box.width / 2, box.y + 400);
+    })(),
+  ]);
+  await page.locator("textarea").first().focus();
+  await expect(page.getByRole("complementary", { name: "Nguồn" })).toBeVisible();
+  await page.waitForTimeout(1000);
+  await expect(page.locator("[data-radix-popper-content-wrapper]")).toHaveCount(0);
+  // Hovering the mark again still shows its card, and leaving it closes it.
+  await mark.hover();
+  await expect(page.locator("[data-radix-popper-content-wrapper]")).toHaveCount(1);
+  await page.mouse.move(box.x + box.width / 2, box.y + 400);
+  await expect(page.locator("[data-radix-popper-content-wrapper]")).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
 test("a shared conversation draws a confirmed citation and opens a moved one unmarked", async ({
   page,
 }) => {
