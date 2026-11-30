@@ -636,6 +636,80 @@ class StructuredDocumentChunkerTest {
     }
 
     @Test
+    void aMultiLineHeadingIsOneLineOfTheSectionPathAndStaysAsWrittenInTheBody() {
+        // #997: Docling reads a scanned letterhead as one heading of several lines.
+        var chunks = chunker.chunk("Biên bản", mapper.writeValueAsString(Map.of("schema", ExtractedDocument.SCHEMA,
+                "blocks", List.of(
+                        Map.of("kind", "HEADING", "index", 0, "headingLevel", 1,
+                                "text", "CÔNG TY CỔ PHẦN\nDỊCH VỤ TỔNG HỢP SÀI GÒN"),
+                        Map.of("kind", "PARAGRAPH", "index", 1, "text", "Đại hội thông qua chương trình.")))));
+
+        var chunk = chunks.getFirst();
+        assertEquals("Title: Biên bản\nSection: CÔNG TY CỔ PHẦN DỊCH VỤ TỔNG HỢP SÀI GÒN\n"
+                + "CÔNG TY CỔ PHẦN\nDỊCH VỤ TỔNG HỢP SÀI GÒN\n\nĐại hội thông qua chương trình.", chunk.content());
+        // The body opens with the heading as the document has it, so a citation still finds it.
+        assertEquals("CÔNG TY CỔ PHẦN\nDỊCH VỤ TỔNG HỢP SÀI GÒN\n\nĐại hội thông qua chương trình.",
+                DocumentChunk.body(chunk.content()));
+        assertEquals(List.of("CÔNG TY CỔ PHẦN\nDỊCH VỤ TỔNG HỢP SÀI GÒN"), chunk.headings());
+    }
+
+    @Test
+    void aNestedPathOfMultiLineHeadingsLeavesNoneOfItInTheBodyOfATableUnderIt() {
+        var chunks = chunker.chunk("Nghị quyết", mapper.writeValueAsString(Map.of("schema", ExtractedDocument.SCHEMA,
+                "blocks", List.of(
+                        Map.of("kind", "HEADING", "index", 0, "headingLevel", 1,
+                                "text", "CÔNG TY CỔ PHẦN\r\nDỊCH VỤ\tTỔNG HỢP\u00a0SÀI GÒN"),
+                        Map.of("kind", "PARAGRAPH", "index", 1, "text", "Căn cứ Điều lệ công ty."),
+                        Map.of("kind", "HEADING", "index", 2, "headingLevel", 2, "text", "QUYẾT NGHỊ\n\n  Điều 1"),
+                        Map.of("kind", "PARAGRAPH", "index", 3, "text", "Thông qua kết quả kinh doanh."),
+                        Map.of("kind", "TABLE", "index", 4, "text", "", "locations", List.of(Map.of("page_no", 2)),
+                                "table", Map.of("cells", List.of(Map.of("row", 0, "column", 0, "text", "Cổ tức 5%"))))))));
+
+        String section = "Section: CÔNG TY CỔ PHẦN DỊCH VỤ TỔNG HỢP SÀI GÒN > QUYẾT NGHỊ Điều 1\n";
+        assertEquals(List.of(
+                "Title: Nghị quyết\nSection: CÔNG TY CỔ PHẦN DỊCH VỤ TỔNG HỢP SÀI GÒN\n"
+                        + "CÔNG TY CỔ PHẦN\r\nDỊCH VỤ\tTỔNG HỢP\u00a0SÀI GÒN\n\nCăn cứ Điều lệ công ty.",
+                "Title: Nghị quyết\n" + section + "QUYẾT NGHỊ\n\n  Điều 1\n\nThông qua kết quả kinh doanh.",
+                "Title: Nghị quyết\n" + section + "[A1] Cổ tức 5%"),
+                chunks.stream().map(DocumentChunk::content).toList());
+        // The header is two lines, and body() removes all of it.
+        assertEquals("[A1] Cổ tức 5%", DocumentChunk.body(chunks.getLast().content()));
+    }
+
+    @Test
+    void aTitleWithALineBreakIsOneLineOfTheHeader() {
+        var chunks = chunker.chunk("Biên bản họp\nĐại hội đồng cổ đông", """
+                {"schema":"memoryos-extraction-v2","blocks":[
+                  {"index":0,"kind":"PARAGRAPH","text":"Đại hội khai mạc lúc 8 giờ."}]}
+                """);
+
+        assertEquals("Title: Biên bản họp Đại hội đồng cổ đông\nĐại hội khai mạc lúc 8 giờ.", chunks.getFirst().content());
+        assertEquals("Đại hội khai mạc lúc 8 giờ.", DocumentChunk.body(chunks.getFirst().content()));
+    }
+
+    @Test
+    void aHeaderCutToItsTokenBoundNeverLeavesPartOfItInTheBody() {
+        // The header is cut from its end to 192 tokens, which can stop inside "Section:" or inside a heading.
+        for (int words = 20; words <= 200; words += 3) {
+            String title = "Báo cáo thường niên ".repeat(words).strip();
+            var chunks = chunker.chunk(title, mapper.writeValueAsString(Map.of("schema", ExtractedDocument.SCHEMA,
+                    "blocks", List.of(
+                            Map.of("kind", "HEADING", "index", 0, "headingLevel", 1, "text", "Phần I\nTổng quan"),
+                            Map.of("kind", "HEADING", "index", 1, "headingLevel", 2, "text", "Mục 1\nHoạt động"),
+                            Map.of("kind", "PARAGRAPH", "index", 2, "text", "Doanh thu tăng."),
+                            Map.of("kind", "TABLE", "index", 3, "text", "", "locations", List.of(Map.of("page_no", 1)),
+                                    "table", Map.of("cells", List.of(Map.of("row", 0, "column", 0, "text", "Lợi nhuận"))))))));
+
+            assertEquals(List.of("Phần I\nTổng quan\n\nMục 1\nHoạt động\n\nDoanh thu tăng.", "[A1] Lợi nhuận"),
+                    chunks.stream().map(chunk -> DocumentChunk.body(chunk.content())).toList(), "title of " + words + " words");
+            for (var chunk : chunks) {
+                String header = chunk.content().substring(0, chunk.content().length() - DocumentChunk.body(chunk.content()).length());
+                assertTrue(header.chars().filter(c -> c == '\n').count() <= 2, header);
+            }
+        }
+    }
+
+    @Test
     void reportsTypedCodesForContentRejections() {
         var invalid = assertThrows(DocumentContentException.class,
                 () -> chunker.chunk("A", "{\"schema\":\"other\",\"blocks\":[]}"));

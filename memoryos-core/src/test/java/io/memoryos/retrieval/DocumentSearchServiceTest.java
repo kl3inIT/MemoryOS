@@ -166,6 +166,27 @@ class DocumentSearchServiceTest {
                 + "\n\nÔng Hồ Việt Hà đại diện Chủ tọa Đoàn trình bày chương trình.", section.content());
     }
 
+    @Test
+    void aSectionMergedUnderAMultiLineHeadingHoldsNoneOfItsHeader() {
+        // #997: the second line of a heading in the Section: line was read as the passage's text.
+        var document = UUID.randomUUID();
+        var chunks = new StructuredDocumentChunker(new ObjectMapper()).chunk("Nghị quyết", """
+                {"schema":"memoryos-extraction-v2","blocks":[
+                  {"index":0,"kind":"HEADING","headingLevel":1,"text":"CÔNG TY CỔ PHẦN\\nDỊCH VỤ TỔNG HỢP SÀI GÒN"},
+                  {"index":1,"kind":"PARAGRAPH","text":"Căn cứ Điều lệ công ty."},
+                  {"index":2,"kind":"TABLE","text":"","locations":[{"page_no":1}],
+                   "table":{"cells":[{"row":0,"column":0,"text":"Cổ tức 5%"}]}}]}
+                """);
+        givenHits(document, chunks.stream().map(chunk -> headed(document, chunk.ordinal(), chunk.content(), .9 - chunk.ordinal() / 10.0))
+                .toList());
+
+        var section = service.search(actor, new SearchRequest("cổ tức", List.of(), null, null, 0, 10, List.of(), List.of()))
+                .results().getFirst().sections().getFirst();
+
+        assertEquals("Title: Nghị quyết\nSection: CÔNG TY CỔ PHẦN DỊCH VỤ TỔNG HỢP SÀI GÒN\nCÔNG TY CỔ PHẦN\nDỊCH VỤ TỔNG HỢP SÀI GÒN"
+                + "\n\nCăn cứ Điều lệ công ty.\n[A1] Cổ tức 5%", section.content());
+    }
+
     private SearchHit headed(UUID document, int ordinal, String content, double score) {
         return new SearchHit(document, generation, ordinal, "Báo cáo", "text/plain", content,
                 "[{\"page\":" + ordinal + "}]", Instant.EPOCH, score);
