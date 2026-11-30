@@ -30,6 +30,12 @@ Where the cited text cannot be established, open the document and draw **nothing
 | The file has a newer generation and the person can still read the document | The current document, with a short note that it has changed since the answer, and no highlight |
 | The person can no longer read the document, or it was removed | Unavailable, as today |
 
+**The rule #1005, #1006 and #1011 share (owner, 2026-11-30).** From #1011's merge until #1006 merges, a Document
+citation in Chat draws nothing, jumps nowhere and shows no excerpt, even when the server confirms the fingerprint.
+So the first row, "As today", now means no highlight either; #1005 keeps its fingerprints, its server check, its
+answer, the current version with its note and its tests of those. Only #1006 brings highlights back, for verified
+evidence. Whichever of #1005 and #1011 merges first, the result is the same: neither draws a Document citation.
+
 ## References
 
 Read in their source code (from the issue):
@@ -99,28 +105,48 @@ The Chat passage readers take the cited passage and answer what it is now:
 with the citation's `ordinal` (`fileLocation.ordinal ?? matchingOrdinal ?? startOrdinal`) and that passage's
 fingerprint, and `citationReading` builds the reader's selection from the answer:
 
-- `CITED`: the selection of #954 (`citationSelection`), unchanged; while #1006 is not merged the matching
-  passage is drawn as today.
-- `UNCONFIRMED`: the selection without matches: the passages open at the start, no passage is marked, the
-  original gets no page, box, row, text or heading to draw, and the dialog shows no rail; since the rail held the
-  dialog's switch between the original and the passages, a row under the dialog's header holds it instead.
-- `DOCUMENT_CHANGED`: the same, on the generation the server answered, with the note *Tài liệu đã thay đổi sau
-  câu trả lời này.* above the reader (panel and dialog).
+- Any answer for a Document citation (`CITED` included, under the shared rule): the selection without matches, of
+  the generation the server answered. The passages open at the start, no passage is marked, the original gets no
+  page, box, row, text or heading to draw, and the dialog shows no rail; since the rail held the dialog's switch
+  between the original and the passages, a row under the dialog's header holds it instead.
+- `DOCUMENT_CHANGED` adds the note *Tài liệu đã thay đổi sau câu trả lời này.* above the reader (panel and dialog).
+- A conversation file citation (`fileLocation` at an indexed passage) keeps #954's selection on `CITED`, and none
+  otherwise (`drawsPassage`).
 - Pending: the reader's loading state; unavailable: the reader's unavailable state, as today.
 
-The passage windows `useDocumentReading` reads for a cited selection carry the same `ordinal` and `fingerprint`,
-so they are the same query as the check and share its latest answer, and a cited text is taken from a window
-only when that window's answer is `CITED`.
+The check (`useCitationCheck`) is its own read of the cited window; a reader that draws nothing reads its windows from
+the start without naming the passage.
 
 ### The hover preview (issue comment, 2026-11-30)
 
-The hover card and the source list (every `SourceExcerpt`) follow the reader's rule: they read the same check and
-quote the passage the reader marks (the cited ordinal, not `startOrdinal` as before), and only when it is `CITED`.
-Otherwise the card keeps the document's title and details with no excerpt; a newer file shows the note instead. The
-quote rule (`border-evidence-highlight-border`) is drawn on quoted text only, not on the note or the attachment
-labels. The owner's touch check on staging did not reproduce the covered tabs on a phone; a tap opens the panel with
-no hover card, and a mouse click closes the card before the panel opens (`InlineCitation`); both are kept as browser
-tests.
+The issue's comment asks the card and the source list (every `SourceExcerpt`) to follow the reader's rule. Under the
+shared rule the reader marks nothing, so a Document citation's card and source row show its title and details and no
+excerpt, and nothing is read to build one; Web excerpts and the attachment labels are unchanged.
+
+### A hover card that stayed open (comment's phone section; `each version …` on `da29a93ce`)
+
+On `da29a93ce` the browser test `each version of a regenerated answer reads its own citation` failed because a
+citation's hover card covered *Phiên bản sau* (Playwright: "`<div id=_r_4c_ … rounded-xl … p-4>` from
+`[data-radix-popper-content-wrapper]` subtree intercepts pointer events"), and on `c69c0e09d` the card was still there
+after the pointer moved away and the focus was taken off the mark. Reproduced here 6 of 6 by blocking the main thread
+for 400 ms while the mark is pressed, and traced (timers of 100 and 150 ms and the mark's events): pointer enter sets
+open timer #144; the mark's focus on press sets #145 and Radix keeps only that id; the click, the focus leaving
+(#145 cleared, close #147) and the pointer leaving (close #150) all come before #144 runs, late, and opens the card;
+#147 and #150 then call Radix's `setOpen(false)` with the state they saw when set (closed), which changes nothing. The
+card stays open over the answer's actions and the panel: the product's fault, the one the issue's phone section
+describes with a mouse. `InlineCitation` now opens its card only while the mark is hovered or focused, and not after
+a click until the pointer comes back, as Radix's Tooltip ignores focus while pressed and closes on click
+(`@radix-ui/react-tooltip` `TooltipTrigger`: `onPointerDown`, `onFocus`, `onClick`). Touch was checked too: a tap opens
+the panel with no card.
+
+### A page error when a PDF reader closes early (`pdf-scan-pages: a denied …, on a phone` on `da29a93ce`)
+
+The test failed on `pageerror: Worker was destroyed`. `pdf-reader-worker.ts` starts the shared pdf.js worker when the
+first reader mounts; when the original is unavailable the reader unmounts while the worker still boots, the worker
+is stopped, and pdf.js rejects its readiness (`PDFWorker` `terminateEarly`: `#capability.reject(new Error("Worker
+was destroyed"))`), which nobody awaited: an unhandled rejection, also raised by main's "source panel switches
+documents" test. The product's fault: the shared worker now handles its own readiness rejection; a reader that loads
+a document still reads failures from its own loading task.
 
 ### The contract
 
@@ -135,7 +161,7 @@ enums, as a oneOf of the enum and null, and the regenerated client types it null
 | Side panel passages and original tabs | `ChatDocumentEvidence`, `EvidenceViewSwitch`, `DocumentPreviewContent` | Yes, through `citationReading` |
 | Expanded dialog (original with PDF byte ranges, Word/Markdown/text locating, workbook rows, rail) | `DocumentPreviewDialog` from `ChatSourcePanel` | Yes: selection from `citationReading`, generation answered, note |
 | Original bytes and workbook | `GET /api/chat/documents/{id}/original` and `/spreadsheet` | No: strict generation, asked for the answered one |
-| Hover card and source list excerpt | `SourceExcerpt` in `ChatCitation` and `ChatSourceRow` | Yes |
+| Hover card and source list excerpt | `SourceExcerpt` in `ChatCitation` and `ChatSourceRow`; the card in `InlineCitation` | Yes: no excerpt for a Document citation; the card opens only while its mark is hovered or focused |
 | Conversation file passages | `GET /api/chat/files/{fileId}/passages`, the same panel and dialog | Yes |
 | Shared conversations and branches | `ChatSharedPage` and branch versions render `ChatThread` → `ChatSources` → `ChatSourcePanel` | Covered by the above |
 | History transcript (administration) | `chat-history-dialog.tsx` | Shows no citation reader |
