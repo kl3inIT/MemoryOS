@@ -14,6 +14,8 @@ const pdf = vi.hoisted(() => ({
   opened: 0,
   /** The first document's text never arrives, as when a range read under it failed. */
   stalled: false,
+  /** The first document's text arrives only when these are called, and holds no line then. */
+  late: undefined as (() => void)[] | undefined,
   /** Every page's canvas fails to draw. */
   unrendered: false,
   /** The range read's failure, which makes the reader read the original whole. */
@@ -35,10 +37,14 @@ vi.mock("react-pdf", () => {
       width: 600 * scale,
       height: 800 * scale,
     }),
-    getTextContent: () =>
-      document === 1 && pdf.stalled
-        ? new Promise<never>(() => {})
-        : Promise.resolve({ items: [line], styles: { F1: { fontFamily: "serif", ascent: 0.8 } } }),
+    getTextContent: () => {
+      const styles = { F1: { fontFamily: "serif", ascent: 0.8 } };
+      if (document === 1 && pdf.stalled) return new Promise<never>(() => {});
+      const late = pdf.late;
+      if (document === 1 && late)
+        return new Promise((resolve) => late.push(() => resolve({ items: [], styles })));
+      return Promise.resolve({ items: [line], styles });
+    },
   });
   return {
     Document: ({
@@ -110,6 +116,7 @@ beforeEach(async () => {
   await i18n.changeLanguage("vi");
   pdf.opened = 0;
   pdf.stalled = false;
+  pdf.late = undefined;
   pdf.unrendered = false;
   pdf.fail = undefined;
   vi.stubGlobal(
@@ -147,6 +154,22 @@ it("reads the page's text again from the whole original when a range read fails 
   act(() => pdf.fail?.());
   await waitFor(() => expect(pdf.opened).toBe(2));
   await waitFor(() => expect(onPlaced).toHaveBeenLastCalledWith(["approximate"]));
+  expect(drawnRegions()).toBeGreaterThan(0);
+});
+
+it("keeps the whole read's text when the failed opening's text arrives after it", async () => {
+  pdf.late = [];
+  const onPlaced = vi.fn();
+  render(preview(onPlaced));
+  await waitFor(() => expect(pdf.late?.length).toBeGreaterThan(0));
+  act(() => pdf.fail?.());
+  await waitFor(() => expect(onPlaced).toHaveBeenLastCalledWith(["approximate"]));
+  // The first opening's text, which holds no line, arrives last; it belongs to an opening that was replaced.
+  await act(async () => {
+    for (const settle of pdf.late ?? []) settle();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  });
+  expect(onPlaced).toHaveBeenLastCalledWith(["approximate"]);
   expect(drawnRegions()).toBeGreaterThan(0);
 });
 

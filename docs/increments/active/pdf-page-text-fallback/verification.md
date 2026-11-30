@@ -26,7 +26,8 @@ reported `approximate` and drawn, none reported placed without a drawing:
 
 The rise to every passage comes from two changes main brought in, not from this increment: main's handling of table
 rows the chunker writes as labelled cells (`locatePassage` looks for a row by its cells' values,
-`preview-highlight.ts` `tableCells`, about line 96) and the v6 chunks (#986). The split is the reviewer's of
+the function `tableCells` in `preview-highlight.ts` when this was measured, `tableReadings` since #1001) and the v6
+chunks (#986). The split is the reviewer's of
 `96907fe36`, run again here: main's `chunks.json` from before v6 (`720f98bdc`) on this head places 14/12/14 of 14/12/14,
 so the label handling alone recovers the table rows; with the label handling taken out of `locatePassage` on the v6
 fixture it is 5/6, 2/4 and 5/6, the misses being the expense table's rows. A page without text (a scan) reports every
@@ -50,6 +51,25 @@ be +0`). With the fix they pass:
 Main was merged in again (`8b644a524`, #1000 strict scan marks); the only conflict was the Search contract's text. After the fix: `pnpm check` from `web/` passed (Vitest 223
 files, 1,463 tests, with lint, oxfmt, `tsc -b`, i18n audit, API client and route tree), and the seven browser specs
 below passed again on the fixed tree (2.5 min, same local config).
+
+## Up to date with main again (#1001), review of `7d63887b0` (2026-11-30)
+
+The review of `7d63887b0` was correct; main then moved to `abdd61b7f` (#1001, scan-align-passage) and was merged in
+(`13e2f00a1`, merge commit). Resolved by hand: `pdf-view.tsx` (main moved `measureText` to `measure-text.ts`; #1001's
+`passage` string, the OCR lines' words, merged into this branch's `passage` object, whose text feeds `lineMarks` as the
+string did) and `file-preview.tsx` (the PDF reader takes the object, the picture keeps #1001's string). The rest,
+`docs/specs/document.md` and `docs/tests/document.md` included, merged on its own.
+
+The review's follow-up: "keeps the whole read's text when the failed opening's text arrives after it"
+(`pdf-page-text.test.tsx`) settles the first opening's text, which holds no line, after the whole read has placed the
+passage; the rail stays `approximate` and the region stays drawn. With the stale-opening guard in `readText` taken out
+(`opening === textOpening.current` made always true) it fails: `expected last "vi.fn()" call to have been called with [
+[ 'approximate' ] ]`.
+
+After the merge: Vitest on `src/features/preview` and `citation-locating.test.tsx` 23 files, 312 tests passed
+(`pdf-page-text` 5, `pdf-view` 21, `citation-locating` 19 with 6/6, 4/4, 6/6 placed); `pnpm check` from `web/` passed
+(Vitest 223 files, 1,496 tests); Playwright, the nine PDF and scan specs of `search.spec.ts` and Chat's citation spec,
+9 passed (3.1 min, same local config).
 
 ## Browser (Playwright with pdf.js in Chromium)
 

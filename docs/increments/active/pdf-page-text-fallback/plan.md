@@ -22,6 +22,9 @@
 7. **Review of `96907fe36`** — a page's text is read again after the original is reopened whole; a passage whose
    text could not be read ends the read (`none`); no citation is drawn on a page whose canvas failed. Tests first in
    `pdf-page-text.test.tsx`. Done.
+8. **Up to date with main again (#1001), review of `7d63887b0`** — main's `passage` string (#1001, the OCR lines'
+   words) merged into this branch's `passage` object for the PDF reader; a test that a late text of the replaced
+   opening does not overwrite the whole read's text. Done.
 
 ## Verification
 
