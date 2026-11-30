@@ -91,7 +91,7 @@ describe("CsvView", () => {
     expect(screen.getAllByRole("row")[1]?.className).not.toContain(ROW_FILL);
   });
 
-  it("marks the words of every cited row, and fills only a cited row holding none of them", () => {
+  it("marks the words of every cited row, and fills none of them, not even one holding none", () => {
     const marks = painted();
     render(
       <CsvView
@@ -106,7 +106,7 @@ describe("CsvView", () => {
     expect(rows[2]).toHaveAttribute("data-marked", "true");
     expect(rows[2]?.className).not.toContain(ROW_FILL);
     expect(rows[3]).not.toHaveAttribute("data-marked");
-    expect(rows[3]?.className).toContain(ROW_FILL);
+    expect(rows[3]?.className).not.toContain(ROW_FILL);
   });
 
   it("shows the whole text of a cell that holds a marked word, and one line of the others", async () => {
@@ -140,7 +140,7 @@ describe("CsvView", () => {
     expect(marks("memoryos-citation")).toEqual([]);
   });
 
-  it("keeps the row being read filled when it holds none of the question", () => {
+  it("only edges the row being read when it holds none of the question", () => {
     render(
       <CsvView
         csv={csv}
@@ -149,8 +149,57 @@ describe("CsvView", () => {
         terms={{ phrase: "lợi nhuận", words: ["lợi", "nhuận"] }}
       />,
     );
+    const row = screen.getAllByRole("row")[2];
+    expect(row).not.toHaveAttribute("data-marked");
+    expect(row?.className).not.toContain(ROW_FILL);
+    expect(row?.className).toContain("border-evidence-highlight-border");
+  });
+
+  it("fills the cited rows when no question was asked, as Chat cites them", () => {
+    render(<CsvView csv={csv} cited={[2, 3]} active={2} />);
     const rows = screen.getAllByRole("row");
-    expect(rows[2]).not.toHaveAttribute("data-marked");
-    expect(rows[2]?.className).toContain("bg-evidence-highlight-surface");
+    expect(rows[2]?.className).toContain(ROW_FILL);
+    expect(rows[3]?.className).toContain(ROW_FILL);
+  });
+
+  it("marks a question the row does not hold in the column names above it, when its passage holds it", () => {
+    const marks = painted();
+    const { rerender } = render(
+      <CsvView
+        csv={csv}
+        cited={[2]}
+        active={2}
+        terms={{ phrase: "doanh thu", words: ["doanh", "thu"] }}
+      />,
+    );
+    expect(marks("memoryos-citation-term")).toEqual(["Doanh thu"]);
+    expect(marks("memoryos-citation")).toEqual(["Doanh thu"]);
+    const header = screen.getAllByRole("columnheader");
+    expect(header[1]).toHaveAttribute("data-marked", "true");
+    expect(header[0]).not.toHaveAttribute("data-marked");
+
+    // A row that holds the question has it marked in the row alone.
+    rerender(
+      <CsvView
+        csv={csv}
+        cited={[2]}
+        active={2}
+        terms={{ phrase: "Đà Nẵng", words: ["Đà", "Nẵng"] }}
+      />,
+    );
+    expect(marks("memoryos-citation-term")).toEqual(["Đà Nẵng"]);
+
+    // A passage whose label says it holds none of the question has nothing marked.
+    rerender(
+      <CsvView
+        csv={csv}
+        cited={[2]}
+        active={2}
+        terms={{ phrase: "doanh thu", words: ["doanh", "thu"] }}
+        unsought={[2]}
+      />,
+    );
+    expect(marks("memoryos-citation-term")).toEqual([]);
+    expect(header[1]).not.toHaveAttribute("data-marked");
   });
 });

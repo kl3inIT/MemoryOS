@@ -123,26 +123,36 @@ export function wordsOnly(placement: CitationPlacement): CitationPlacement {
     : placement;
 }
 
+/** How many placements name each cell: a header cell may be named by several rows. */
+const namings = new WeakMap<HTMLElement, number>();
+
 /**
- * Names the table cells the marks of `placement` stand in (`data-marked`), so a sheet, whose cells are one truncated
- * line, can show their whole text; returns what takes the names back.
+ * Names the table cells the marks of `placement` stand in (`data-marked`), its header's included, so a sheet, whose
+ * cells are one truncated line, can show their whole text; returns what takes the names back.
  */
 export function nameMarkedCells(placement: CitationPlacement | undefined): () => void {
   const named = new Set<HTMLElement>();
   for (const { range } of placement?.marks ?? []) {
-    const first = range.startContainer.parentElement?.closest<HTMLTableCellElement>("td");
-    const last = range.endContainer.parentElement?.closest<HTMLTableCellElement>("td");
+    const first = range.startContainer.parentElement?.closest<HTMLTableCellElement>("td, th");
+    const last = range.endContainer.parentElement?.closest<HTMLTableCellElement>("td, th");
     if (first) named.add(first);
     if (last) named.add(last);
     const row = first?.parentElement;
     // A phrase may run over the cells between its first and its last.
     if (first && last && row && row === last.parentElement)
-      for (const cell of row.querySelectorAll<HTMLTableCellElement>("td"))
+      for (const cell of row.querySelectorAll<HTMLTableCellElement>("td, th"))
         if (cell.cellIndex > first.cellIndex && cell.cellIndex < last.cellIndex) named.add(cell);
   }
-  for (const cell of named) cell.dataset.marked = "true";
+  for (const cell of named) {
+    namings.set(cell, (namings.get(cell) ?? 0) + 1);
+    cell.dataset.marked = "true";
+  }
   return () => {
-    for (const cell of named) delete cell.dataset.marked;
+    for (const cell of named) {
+      const left = (namings.get(cell) ?? 1) - 1;
+      namings.set(cell, left);
+      if (!left) delete cell.dataset.marked;
+    }
   };
 }
 

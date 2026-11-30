@@ -426,3 +426,42 @@ it("marks a question opened on a CSV without a citation by its words, not by the
     Reflect.deleteProperty(HTMLElement.prototype, property);
   vi.unstubAllGlobals();
 });
+
+it.each([
+  ["the row holds it", "Xi măng", "exact", "exact"],
+  ["its column names hold it", "đơn giá", "exact", "exact"],
+  ["neither the row nor its column names hold it", "thép cuộn", "partial", "unmatched"],
+  ["the passage holds none of it", "thép cuộn", "none", "outlined"],
+] as const)(
+  "says of a workbook's cited row what its sheet marks of the question, and never fills it: %s",
+  async (_, phrase, kind, found) => {
+    const laidOut = { offsetHeight: 600, offsetWidth: 800, clientHeight: 600, clientWidth: 800 };
+    for (const [property, value] of Object.entries(laidOut))
+      Object.defineProperty(HTMLElement.prototype, property, { configurable: true, value });
+    const onPlaced = vi.fn();
+    const { container } = render(
+      <FilePreview
+        content={{
+          kind: "xlsx",
+          sheets: [{ name: "Giá", csv: "Mặt hàng,Đơn giá\nXi măng,1.234.567\n", truncated: false }],
+        }}
+        filename="bang-gia.xlsx"
+        download="/api/files/5/content"
+        citations={{
+          texts: ["Mặt hàng: Xi măng\nĐơn giá: 1.234.567"],
+          rows: [{ sheet: "Giá", row: 1 }],
+          terms: { phrase, words: phrase.split(" ") },
+          kinds: [kind],
+          onPlaced,
+        }}
+      />,
+    );
+
+    await waitFor(() => expect(onPlaced).toHaveBeenLastCalledWith([found]));
+    const row = container.querySelector('tr[aria-current="true"]');
+    expect(row).not.toBeNull();
+    expect(row?.className).not.toContain("bg-evidence-highlight-surface");
+    for (const property of Object.keys(laidOut))
+      Reflect.deleteProperty(HTMLElement.prototype, property);
+  },
+);

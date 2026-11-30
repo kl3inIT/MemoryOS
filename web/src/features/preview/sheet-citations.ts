@@ -1,5 +1,15 @@
-import { normalizeForMatch } from "./preview-highlight";
-import { MAX_TABLE_ROWS, parseCsv, type Sheets } from "./preview-kind";
+import type { CitationConfidence } from "./citation-highlight";
+import {
+  markQuery,
+  normalizeForMatch,
+  wordsExpected,
+  type MatchKind,
+  type QueryTerms,
+} from "./preview-highlight";
+import { MAX_TABLE_ROWS, type Sheets } from "./preview-kind";
+
+/** The lines of a sheet, its header first. */
+type Rows = readonly (readonly string[])[];
 
 /** Where a workbook citation sits, as the extraction recorded it. */
 export type SheetCitation = { sheet?: string; row: number };
@@ -8,14 +18,31 @@ export type SheetCitation = { sheet?: string; row: number };
 export type SheetPlacement = { sheetIndex: number; row: number };
 
 /**
- * How many body rows the preview renders for each sheet. Parsing a workbook is the expensive part of placing
+ * How many body rows the preview renders for each parsed sheet. Parsing a workbook is the expensive part of placing
  * its citations, so a reader does it once per workbook and places each citation against the result.
  */
-export function renderedRows(sheets: Sheets): number[] {
+export function renderedRows(sheets: readonly Rows[]): number[] {
   // The header is line 0, so the body is one shorter than the parsed sheet.
-  return sheets.map((sheet) =>
-    Math.min(Math.max(parseCsv(sheet.csv).length - 1, 0), MAX_TABLE_ROWS),
+  return sheets.map((rows) => Math.min(Math.max(rows.length - 1, 0), MAX_TABLE_ROWS));
+}
+
+/**
+ * What the rail says of a citation placed on `row` of a sheet. Without a question it is drawn as the row. With one it
+ * is marked only when the question is in the row or, as the sheet marks it, in the column names above it.
+ */
+export function sheetStatus(
+  rows: Rows | undefined,
+  row: number | undefined,
+  terms: QueryTerms | undefined,
+  kind: MatchKind | undefined,
+): CitationConfidence {
+  if (row === undefined) return "none";
+  if (!terms?.phrase.trim()) return "exact";
+  if (!wordsExpected(kind)) return "outlined";
+  const held = [rows?.[row], rows?.[0]].some(
+    (cells) => cells && markQuery(normalizeForMatch(cells.join("\n")), terms).length,
   );
+  return held ? "exact" : "unmatched";
 }
 
 /**
@@ -46,10 +73,7 @@ const COLUMN_CELL = /^Column (\d+): (.*)$/;
  * labels the file does not hold. Values are compared as the passage locator compares text. A passage no row or more
  * than one row holds is left unplaced, and so is the header line, which the preview does not draw as a row.
  */
-export function placeCsvCitations(
-  rows: readonly (readonly string[])[],
-  passages: readonly string[],
-): (number | undefined)[] {
+export function placeCsvCitations(rows: Rows, passages: readonly string[]): (number | undefined)[] {
   return passages.map((passage) => {
     const cells = firstRow(passage);
     if (!cells.length) return undefined;

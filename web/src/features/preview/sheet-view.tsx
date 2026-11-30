@@ -6,6 +6,8 @@ import type { QueryTerms } from "./preview-highlight";
 import type { Sheets } from "./preview-kind";
 import type { SheetPlacement } from "./sheet-citations";
 
+const NONE: readonly number[] = [];
+
 /**
  * A workbook, one tab per sheet. The cited rows are marked on their own sheet, and opening a citation brings
  * its sheet forward, so the reader never has to find which tab the passage came from.
@@ -15,6 +17,7 @@ export function SheetView({
   placements = [],
   active = 0,
   terms,
+  unsought = NONE,
 }: {
   sheets: Sheets;
   /** Where each citation was placed, in citation order; an entry is absent when it could not be placed. */
@@ -22,6 +25,8 @@ export function SheetView({
   active?: number;
   /** The reader's question, marked inside the cited row being read. */
   terms?: QueryTerms;
+  /** Citations whose passage holds none of the question, so their rows are not searched for it. */
+  unsought?: readonly number[];
 }) {
   const ui = useAppTranslation();
   const opened = placements[active];
@@ -55,6 +60,11 @@ export function SheetView({
                 .map((placement) => placement!.row)}
               active={opened?.sheetIndex === index ? opened.row : undefined}
               terms={terms}
+              unsought={placements.flatMap((placement, citation) =>
+                placement?.sheetIndex === index && unsought.includes(citation)
+                  ? [placement.row]
+                  : [],
+              )}
             />
           </TabsContent>
         ))}

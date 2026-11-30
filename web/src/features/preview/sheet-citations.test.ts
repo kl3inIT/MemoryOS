@@ -1,12 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { placeCsvCitations, placeSheetCitations, renderedRows } from "./sheet-citations";
+import { parseCsv } from "./preview-kind";
+import {
+  placeCsvCitations,
+  placeSheetCitations,
+  renderedRows,
+  sheetStatus,
+} from "./sheet-citations";
 
 const sheets = [
   { name: "Tổng hợp", csv: "Khu vực,Doanh thu\nHà Nội,120\nĐà Nẵng,80\n", truncated: false },
   { name: "Chi tiết", csv: "Mã,Giá\nA1,10\n", truncated: false },
 ];
 
-const rendered = renderedRows(sheets);
+const rendered = renderedRows(sheets.map((sheet) => parseCsv(sheet.csv)));
 
 describe("placeSheetCitations", () => {
   it("counts the body rows each sheet renders", () => {
@@ -72,5 +78,26 @@ describe("placeCsvCitations", () => {
         "",
       ]),
     ).toEqual([undefined, undefined, undefined, undefined, undefined]);
+  });
+});
+
+describe("sheetStatus", () => {
+  const rows = [
+    ["Mặt hàng", "Đơn giá"],
+    ["Xi măng", "1.234.567"],
+  ];
+  const ask = (phrase: string) => ({ phrase, words: phrase.split(" ") });
+
+  it("says a row is marked only when the question is in its cells or in its column names", () => {
+    expect(sheetStatus(rows, 1, ask("xi măng"), "exact")).toBe("exact");
+    expect(sheetStatus(rows, 1, ask("đơn giá"), "exact")).toBe("exact");
+    expect(sheetStatus(rows, 1, ask("thép cuộn"), "partial")).toBe("unmatched");
+    expect(sheetStatus(rows, 1, ask("đơn giá"), "title")).toBe("outlined");
+    expect(sheetStatus(rows, 1, ask("thép cuộn"), "none")).toBe("outlined");
+  });
+
+  it("says a placed row is marked when no question was asked, and an unplaced one is not found", () => {
+    expect(sheetStatus(rows, 1, undefined, undefined)).toBe("exact");
+    expect(sheetStatus(rows, undefined, ask("xi măng"), "exact")).toBe("none");
   });
 });

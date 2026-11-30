@@ -34,6 +34,13 @@ const CELL_PADDING = 32;
 const MIN_COLUMN = 72;
 const MAX_COLUMN = 320;
 
+/** A cell is one truncated line until a word is marked in it. */
+const CELL =
+  "truncate whitespace-nowrap data-marked:overflow-visible data-marked:wrap-anywhere data-marked:whitespace-normal";
+
+/** Shared so a sheet without such rows does not mark its rows again on every render. */
+const NONE: readonly number[] = [];
+
 /** How many rows the widths are judged from; a sheet is regular enough that a sample settles them. */
 const WIDTH_SAMPLE = 200;
 
@@ -44,9 +51,9 @@ const WIDTH_SAMPLE = 200;
  *
  * A cited row is marked by the row number the extraction recorded, not by searching for its text: the
  * extraction and this preview format numbers and dates differently, and the row number is exact. Inside the cited
- * rows the reader's question is marked word by word, in cells that then show their whole text; neither the cell nor
- * the row is filled, and the row being read is edged. A cited row holding none of it (a match by meaning) keeps its
- * fill.
+ * rows the reader's question is marked word by word, in cells that then show their whole text, or in the column names
+ * when the row holds none of it and its passage, which repeats them, does. With a question neither the cell nor the
+ * row is filled, whether or not it holds any of it; the row being read is edged.
  */
 export function CsvView({
   csv,
@@ -54,6 +61,7 @@ export function CsvView({
   cited,
   active,
   terms,
+  unsought = NONE,
 }: {
   csv: string;
   truncated?: boolean;
@@ -66,6 +74,8 @@ export function CsvView({
   active?: number;
   /** The reader's question, marked inside the cited rows, or in every row when there is no citation. */
   terms?: QueryTerms;
+  /** The cited rows whose passage holds none of the question: they are not searched for it. */
+  unsought?: readonly number[];
 }) {
   const ui = useAppTranslation();
   const scroller = useRef<HTMLDivElement>(null);
@@ -106,7 +116,10 @@ export function CsvView({
   if (!sheet.widths.length)
     return <p className="text-sm text-content-secondary">{ui("Trang tính trống")}</p>;
 
+  const asked = Boolean(terms?.phrase.trim());
   const marked = new Set(cited);
+  const searched = (row: number) =>
+    !unsought.includes(row) && (!cited || active === row || marked.has(row));
   const shown = rows.getVirtualItems();
   const before = shown[0]?.start ?? 0;
   const after = rows.getTotalSize() - (shown[shown.length - 1]?.end ?? 0);
@@ -127,7 +140,7 @@ export function CsvView({
           <TableHeader sticky>
             <TableRow>
               {sheet.widths.map((_, index) => (
-                <TableHead key={index} pinned={index === 0} className="truncate whitespace-nowrap">
+                <TableHead key={index} pinned={index === 0} className={CELL}>
                   {sheet.header[index] ?? ""}
                 </TableHead>
               ))}
@@ -147,7 +160,8 @@ export function CsvView({
                   columns={sheet.widths.length}
                   cited={marked.has(sheetRow)}
                   current={active === sheetRow}
-                  terms={!cited || active === sheetRow || marked.has(sheetRow) ? terms : undefined}
+                  asked={asked}
+                  terms={searched(sheetRow) ? terms : undefined}
                   onPlaced={onPlaced}
                 />
               );
@@ -181,6 +195,7 @@ const SheetRow = memo(function SheetRow({
   columns,
   cited,
   current,
+  asked,
   terms,
   onPlaced,
 }: {
@@ -191,6 +206,8 @@ const SheetRow = memo(function SheetRow({
   columns: number;
   cited: boolean;
   current: boolean;
+  /** A question was asked, so no row is filled. */
+  asked: boolean;
   terms?: QueryTerms;
   /** Where the question was found in this row, or nothing once it is no longer marked. */
   onPlaced: (row: number, placement: CitationPlacement | undefined) => void;
@@ -230,14 +247,14 @@ const SheetRow = memo(function SheetRow({
       data-marked={marked ? "true" : undefined}
       aria-current={current ? "true" : undefined}
       style={{ height: ROW_HEIGHT }}
-      tone={current ? (marked ? "marked" : "current") : cited && !marked ? "cited" : "surface"}
+      tone={current ? (asked ? "edged" : "current") : cited && !asked ? "cited" : "surface"}
     >
       {Array.from({ length: columns }, (_, column) => (
         <TableCell
           key={column}
           title={row[column] || undefined}
           pinned={column === 0}
-          className="truncate whitespace-nowrap data-marked:overflow-visible data-marked:wrap-anywhere data-marked:whitespace-normal"
+          className={CELL}
         >
           {row[column] ?? ""}
         </TableCell>

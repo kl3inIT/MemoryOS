@@ -26,7 +26,7 @@ import { LazyPdfView } from "./lazy-pdf-view";
 import { MarkdownView } from "./markdown-view";
 import type { PdfHighlight } from "./pdf-pages";
 import type { PreviewContent } from "./preview-content";
-import type { MatchKind, QueryTerms } from "./preview-highlight";
+import { wordsExpected, type MatchKind, type QueryTerms } from "./preview-highlight";
 import type { ScanLine } from "./scan-line-marks";
 import { parseCsv, type Sheets } from "./preview-kind";
 import { PreviewCanvas } from "./preview-surface";
@@ -35,6 +35,7 @@ import {
   placeCsvCitations,
   placeSheetCitations,
   renderedRows,
+  sheetStatus,
   type SheetCitation,
 } from "./sheet-citations";
 import { SheetView } from "./sheet-view";
@@ -219,6 +220,7 @@ export function FilePreview({
             rows={rows}
             active={active}
             terms={terms}
+            kinds={kinds}
             onPlaced={citations.onPlaced}
           />
         </CitationSteps>
@@ -231,6 +233,7 @@ export function FilePreview({
           texts={texts}
           active={active}
           terms={terms}
+          kinds={kinds}
           onPlaced={citations.onPlaced}
           onActive={citations.onActive}
         />
@@ -578,30 +581,47 @@ function WorkbookOriginal({
   rows,
   active,
   terms,
+  kinds,
   onPlaced,
 }: {
   sheets: Sheets;
   rows: readonly (SheetCitation | undefined)[];
   active: number;
   terms?: QueryTerms;
+  kinds: readonly (MatchKind | undefined)[];
   onPlaced?: (confidence: readonly CitationConfidence[]) => void;
 }) {
   // Parsing the workbook is the expensive part, so it happens once per workbook rather than once per citation.
-  const rendered = useMemo(() => renderedRows(sheets), [sheets]);
+  const parsed = useMemo(() => sheets.map((sheet) => parseCsv(sheet.csv)), [sheets]);
+  const rendered = useMemo(() => renderedRows(parsed), [parsed]);
   const placements = placeSheetCitations(sheets, rendered, rows);
   const report = useRef(onPlaced);
   useEffect(() => {
     report.current = onPlaced;
   });
   useEffect(() => {
-    report.current?.(placements.map((placement) => (placement ? "exact" : "none")));
+    report.current?.(
+      placements.map((placement, index) =>
+        sheetStatus(parsed[placement?.sheetIndex ?? -1], placement?.row, terms, kinds[index]),
+      ),
+    );
   });
   return (
     <PreviewCanvas>
-      <SheetView sheets={sheets} placements={placements} active={active} terms={terms} />
+      <SheetView
+        sheets={sheets}
+        placements={placements}
+        active={active}
+        terms={terms}
+        unsought={unsoughtCitations(kinds)}
+      />
     </PreviewCanvas>
   );
 }
+
+/** The citations whose passage holds none of the question. */
+const unsoughtCitations = (kinds: readonly (MatchKind | undefined)[]) =>
+  kinds.flatMap((kind, index) => (wordsExpected(kind) ? [] : [index]));
 
 /**
  * A CSV shows its citations on their rows, as a workbook does, wherever in the file they are. Its rows are drawn as
@@ -613,6 +633,7 @@ function CsvOriginal({
   texts,
   active,
   terms,
+  kinds,
   onPlaced,
   onActive,
 }: {
@@ -621,12 +642,14 @@ function CsvOriginal({
   texts: readonly string[];
   active: number;
   terms?: QueryTerms;
+  kinds: readonly (MatchKind | undefined)[];
   onPlaced?: (confidence: readonly CitationConfidence[]) => void;
   onActive?: (index: number) => void;
 }) {
+  const parsed = useMemo(() => (texts.length ? parseCsv(csv) : NONE), [csv, texts]);
   const rows = useMemo(
-    () => (texts.length ? placeCsvCitations(parseCsv(csv), texts) : NONE),
-    [csv, texts],
+    () => (texts.length ? placeCsvCitations(parsed, texts) : NONE),
+    [parsed, texts],
   );
   const cited = useMemo(
     () => (texts.length ? rows.filter((row) => row !== undefined) : undefined),
@@ -637,8 +660,9 @@ function CsvOriginal({
     report.current = onPlaced;
   }, [onPlaced]);
   useEffect(() => {
-    if (rows.length) report.current?.(rows.map((row) => (row === undefined ? "none" : "exact")));
-  }, [rows]);
+    if (rows.length)
+      report.current?.(rows.map((row, index) => sheetStatus(parsed, row, terms, kinds[index])));
+  }, [rows, parsed, terms, kinds]);
   return (
     <CitationSteps
       active={active}
@@ -657,6 +681,7 @@ function CsvOriginal({
           cited={cited}
           active={rows[active]}
           terms={terms}
+          unsought={unsoughtCitations(kinds).flatMap((index) => rows[index] ?? [])}
         />
       </PreviewCanvas>
     </CitationSteps>
