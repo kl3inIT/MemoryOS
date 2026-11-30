@@ -1,13 +1,5 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useReducer,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
+import { useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
 import { IconButton } from "@/components/ui/icon-button";
 import { useAppTranslation } from "@/i18n/use-app-translation";
 import {
@@ -361,8 +353,9 @@ function HighlightedText({
   children: (onRendered: Rendered) => ReactNode;
 }) {
   const container = useRef<HTMLDivElement>(null);
-  const [ready, setReady] = useState(rendered);
-  const onRendered = useCallback(() => setReady(true), []);
+  // How many times the view has drawn its text. Each drawing is new text, so the citations are placed in it again.
+  const [drawing, onRendered] = useReducer((times: number) => times + 1, rendered ? 1 : 0);
+  const shown = useRef(0);
   const report = useRef(onPlaced);
   const [placed, placeAgain] = useReducer((times: number) => times + 1, 0);
   useEffect(() => {
@@ -370,7 +363,13 @@ function HighlightedText({
   }, [onPlaced]);
   useEffect(() => {
     const root = container.current;
-    if (!root || !ready) return undefined;
+    if (!root || !drawing) return undefined;
+    // A view that draws the same citation again leaves the reader where they have scrolled to.
+    const redrawn = shown.current > 0 && shown.current !== drawing;
+    const open = (element: Element | null | undefined) => {
+      shown.current = drawing;
+      if (!redrawn) element?.scrollIntoView({ block: "center" });
+    };
     if (!citations.length) {
       // A link that carries the question and no citation: its words and their sentences, never the whole text.
       if (!terms?.phrase.trim()) return undefined;
@@ -378,10 +377,7 @@ function HighlightedText({
       if (!marks.length) return undefined;
       paintCitations([{ confidence: "exact", marks, focus }], 0);
       const first = marks[0]?.range.startContainer;
-      (first?.nodeType === Node.ELEMENT_NODE
-        ? (first as Element)
-        : first?.parentElement
-      )?.scrollIntoView({ block: "center" });
+      open(first?.nodeType === Node.ELEMENT_NODE ? (first as Element) : first?.parentElement);
       return () => clearCitations();
     }
     const placements = placeCitations(root, citations, sections, terms, {
@@ -402,12 +398,12 @@ function HighlightedText({
       opened?.startContainer.nodeType === Node.ELEMENT_NODE
         ? (opened.startContainer as Element)
         : opened?.startContainer.parentElement;
-    anchor?.scrollIntoView({ block: "center" });
+    open(anchor);
     return () => {
       swapped?.disconnect();
       clearCitations();
     };
-  }, [citations, sections, terms, meaning, active, ready, replaced, placed]);
+  }, [citations, sections, terms, meaning, active, drawing, replaced, placed]);
   return (
     <CitationSteps
       active={active}
