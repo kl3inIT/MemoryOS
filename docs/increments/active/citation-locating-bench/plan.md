@@ -19,8 +19,12 @@
    lost, and the reindex ran meanwhile); a full run after the reindex inside the staging benchmark lock; a "before"
    estimate derived from it. Committed as `tools/rag-benchmark/results/citation-locating-*`, numbers in
    [verification.md](verification.md). Done.
-6. **After the fallback** — the same run once the PDF page-text fallback (#979) is on staging, added beside the
-   others. Open; not part of this pull request.
+6. **The reader on main** — main gained #985, #1000, #1001 and #979 after the runs: the harness reads the rail's new
+   states (waits out *Chưa xem*), every highlight and region variant, and a PDF passage placed from its page's text;
+   `score.test.ts` checks the labels against the rail's source. Done (2026-11-30); the committed numbers stay as
+   measured on the older reader.
+7. **A new baseline** — the same run on a staging that runs the current main, added beside the others. Open; not
+   part of this pull request.
 
 ## Verification
 

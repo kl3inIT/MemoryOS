@@ -1,11 +1,16 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { expect, test } from "@playwright/test";
-import { paintedTextIn } from "./reader-dom.ts";
+import { vietnameseUi } from "../../src/i18n/app-translations.en.ts";
+import { paintedTextIn, pdfRegionsIn } from "./reader-dom.ts";
 import {
   coverage,
   locateTruth,
   passageBody,
   pdfRow,
+  RAIL_LABELS,
   railRow,
+  railStatus,
   summarize,
   summaryOf,
   textRow,
@@ -298,4 +303,115 @@ test("a Word original's painted ranges are read from the dialog's text, without 
   // The passage's 9 words are painted, and so are the 3 of the marked phrase outside it.
   expect(row).toMatchObject({ truth: "found", drawnPages: [1], recall: 1 });
   expect(row.precision).toBeCloseTo(9 / 12, 10);
+});
+
+test("every placement the rail can show is read, in both languages", () => {
+  // The labels `Placement` in the citation rail shows, read from its source as the reader ships it.
+  const rail = readFileSync(
+    join(import.meta.dirname, "../../src/features/documents/citation-rail.tsx"),
+    "utf8",
+  );
+  const placement = rail.slice(rail.indexOf("function Placement("));
+  const shown = [...placement.matchAll(/ui\("([^"]+)"\)/g)].map((match) => match[1]!);
+  expect(shown).toEqual(
+    expect.arrayContaining(["Đã đánh dấu", "Gần đúng", "Chưa xem", "Chưa định vị được từ"]),
+  );
+  for (const label of shown) {
+    expect(Object.keys(RAIL_LABELS)).toContain(label);
+    // The English catalog's words say the same.
+    expect(railStatus(vietnameseUi[label]!)).toBe(railStatus(label));
+  }
+  // Not viewed and still searching are waited out, never counted as a placement.
+  expect(railStatus("Chưa xem")).toBe("pending");
+  expect(railStatus("Not viewed yet")).toBe("pending");
+  expect(railStatus("Gần đúng")).toBe("approximate");
+  expect(railStatus("Chỉ khoanh đoạn")).toBe("outlined");
+});
+
+test("a PDF citation's placed regions are read whatever they are painted as", async ({
+  page: browser,
+}) => {
+  // A 600 × 800 page: a filled region, one hidden while its question's sentences are lit, one outlined, and the
+  // sentence focus, which is a mark and not a region.
+  await browser.setContent(
+    [
+      '<div role="dialog" style="margin:0">',
+      '<figure data-slot="pdf-page" data-page="4" style="margin:0">',
+      '<div style="position:relative;width:600px;height:800px">',
+      '<span data-slot="pdf-citation-box" style="position:absolute;left:60px;top:80px;width:300px;height:40px"></span>',
+      '<span data-slot="pdf-citation-box" data-variant="hidden" style="position:absolute;left:0;top:400px;width:600px;height:80px"></span>',
+      '<span data-slot="pdf-citation-box" data-variant="outline" style="position:absolute;left:300px;top:720px;width:150px;height:40px"></span>',
+      '<span data-slot="pdf-citation-focus" style="position:absolute;left:0;top:0;width:600px;height:800px"></span>',
+      "</div></figure></div>",
+    ].join(""),
+  );
+  const regions = await browser.locator('[role="dialog"]').evaluate(pdfRegionsIn);
+  expect(regions).toEqual([
+    { page: 4, left: 0.1, top: 0.1, right: 0.6, bottom: 0.15 },
+    { page: 4, left: 0, top: 0.5, right: 1, bottom: 0.6 },
+    { page: 4, left: 0.5, top: 0.9, right: 0.75, bottom: 0.95 },
+  ]);
+});
+
+test("a text original's passage and outline highlights count as painted", async ({
+  page: browser,
+}) => {
+  await browser.setContent(
+    [
+      '<div role="dialog">',
+      '<article><p id="one">Điều 1. Phạm vi điều chỉnh của quy chế.</p>',
+      '<p id="two">Điều 2. Đối tượng áp dụng là người lao động.</p></article>',
+      "</div>",
+    ].join(""),
+  );
+  await browser.evaluate(() => {
+    const range = (id: string) => {
+      const found = document.createRange();
+      found.selectNodeContents(document.getElementById(id)!);
+      return found;
+    };
+    // Without a question the reader paints the passage; with one that holds none of it, it outlines the passage.
+    CSS.highlights.set("memoryos-citation-passage", new Highlight(range("one")));
+    CSS.highlights.set("memoryos-citation-outline", new Highlight(range("two")));
+  });
+  const rendered = await browser.locator('[role="dialog"]').evaluate(paintedTextIn);
+  expect(rendered.painted.map(([start, end]) => rendered.raw.slice(start, end))).toEqual([
+    "Điều 1. Phạm vi điều chỉnh của quy chế.",
+    "Điều 2. Đối tượng áp dụng là người lao động.",
+  ]);
+});
+
+test("the rail's newer placements are their own shares, and a file shown in its passages reports the rail alone", () => {
+  const rows = [
+    {
+      ...railRow(
+        cited([1]),
+        { confidence: "unmatched", label: "Chưa định vị được từ" },
+        "pdf-text",
+      ),
+      truth: "found" as const,
+      pageCorrect: true,
+      recall: 1,
+    },
+    {
+      ...railRow(cited([1], 2), { confidence: "outlined", label: "Chỉ khoanh đoạn" }, "pdf-text"),
+      truth: "found" as const,
+      pageCorrect: true,
+      recall: 1,
+    },
+    {
+      ...railRow(cited([], 3), exact, "download-only"),
+      truth: "found" as const,
+      pageCorrect: true,
+      recall: 1,
+    },
+  ];
+  expect(summarize(rows)).toMatchObject({
+    citations: 3,
+    unmatched: 1 / 3,
+    outlined: 1 / 3,
+    exact: 1 / 3,
+    none: 0,
+    withTruth: 2,
+  });
 });

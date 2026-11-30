@@ -4,7 +4,7 @@
 
 | Gate | Result |
 | --- | --- |
-| `pnpm bench:citations score` (the scoring's own tests, Playwright runner, no server: the truth finder, the PDF, Word and rail-only rows, the summary's denominators, and the Word reader read in Chromium) | 14 passed |
+| `pnpm bench:citations score` (the scoring's own tests, Playwright runner, no server: the truth finder, the PDF, Word and rail-only rows, the summary's denominators, the rail labels against the rail's source and catalog, and the Word and PDF reads in Chromium) | 18 passed |
 | `pnpm typecheck` (`tsc -b`; `tsconfig.node.json` now includes `tests/citation-bench`) | no errors |
 | `oxlint --deny-warnings .`, `oxfmt --check .`, `knip` | clean |
 | `staging-session.py` on zm | prints a storage state holding `KEYCLOAK_IDENTITY` and `KEYCLOAK_SESSION`; the harness signs in with it as *Benchmark Exec* |
@@ -48,6 +48,15 @@ citation marked when the reader returns to its tab (#991): neither places nor ra
 changed during the run (all 147 `structured-cl100k-768-v5`, none updated). The run was kept; its one failed result
 (cross-028, rank 5, HTTP 502 for a passage window) falls in that restart.
 
+### Which reader these runs measured
+
+The numbers stay as measured. The probe measured the web reader of release 2384b420; the after-reindex run that of
+release 45f6aa6c, then bd2b7b74 from 04:10 UTC. Neither reader had #985, #1000, #1001 or #979, which main has since
+gained: the rail's status follows what is drawn, with *Chưa xem* (not viewed yet), *Chưa định vị được từ* and
+*Chỉ khoanh đoạn*; new marks, legend and region variants; and a PDF passage without a box placed from its page's
+text, reported *approximate*. The harness was brought up to that reader on 2026-11-30 (method, "Which reader a run
+measured"), and a new baseline needs a new run on a staging that runs the current main.
+
 ### Per format
 
 Rail shares and drawn share are over all citations; page accuracy, precision and recall over the citations whose
@@ -90,5 +99,6 @@ after run's truth.
 
 ## Open
 
-- The run after the PDF page-text fallback (#979) is on staging: `pnpm bench:citations` with a new label, inside
-  the staging lock, its numbers added to the table above.
+- A run on a staging that runs the current main (with the PDF page-text fallback, #979): `pnpm bench:citations` with a
+  new label, inside the staging lock, its numbers added to the table above. It is the new baseline; the runs above
+  measured an older reader.

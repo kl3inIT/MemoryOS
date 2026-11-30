@@ -9,6 +9,22 @@ in [`tools/rag-benchmark/results/`](../../../tools/rag-benchmark/results/) as `c
 (one row per citation) and `.json` (the run, the staging it ran on and its summary). A run never reuses another
 run's file name.
 
+## Which reader a run measured
+
+A run measures the reader deployed when it ran, and its rows say only what that reader showed. The committed runs
+measured readers older than the current main:
+
+| Run                                          | Web reader                                     |
+| -------------------------------------------- | ---------------------------------------------- |
+| `citation-locating-2026-11-29-before-probe`  | release 2384b420                               |
+| `citation-locating-2026-11-30-after-reindex` | release 45f6aa6c, then bd2b7b74 from 04:10 UTC |
+
+Neither had #985 (the rail's status follows what is drawn; the unread state), #1000 and #1001 (the marks, the
+legend and the region variants), or #979 (a PDF passage without a box placed from its page's text, reported
+`approximate`). Their rail labels were only _Đã đánh dấu_, _Gần đúng_, _Không tìm thấy_ and _Không có lớp văn
+bản_, and their regions were read with the selectors of that time. The harness now reads the reader as it is on
+main; a new baseline needs a new run on a staging that runs the current main.
+
 ## Why these measures
 
 No reference product measures this: Onyx, RAGFlow and Kotaemon have no test or evaluation of in-document
@@ -27,14 +43,19 @@ authors show that an area measure such as IoU is inflated by blank space.
    dialog with the original and the citation rail). Each of the result's cited passages is then selected on the
    rail in turn.
 3. **Reading what the reader shows.** For the selected citation the harness reads, from the page:
-   - the rail's placement label: _Đã đánh dấu_ is `exact`, _Gần đúng_ `approximate`; _Không tìm thấy_, _Không có
-     lớp văn bản_ and a label still _Đang tìm…_ after 20 seconds are `none` (the words are kept as `railLabel`);
-   - on a PDF, every element whose `data-slot` ends in `citation-box` on a page (the cited regions, the reader
-     legend's selector), as fractions of its displayed page, after the cited pages are drawn. The legend also
-     leaves out every `data-variant`, because it names the fill alone; here only `pending` is left out (the unseen
-     placeholder while a page's text is read), since a `bar` or an `outline` still keeps the region's box;
-   - on a text original (Word, Markdown, text), the character ranges painted with the reader's three citation
-     highlights (`memoryos-citation`, `-term`, `-word`) in the text the dialog shows beside its header and rail.
+   - the rail's placement label (`RAIL_LABELS` in `score.ts`, checked against the rail's source and the English
+     catalog by `score.test.ts`): _Đã đánh dấu_ is `exact`; _Gần đúng_ `approximate` (on a PDF, a passage placed
+     from its page's text); _Chưa định vị được từ_ `unmatched` (the region drawn, none of the question's words
+     located in it); _Chỉ khoanh đoạn_ `outlined` (the region drawn, the citation holds none of the question);
+     _Không tìm thấy_ and _Không có lớp văn bản_ `none`. The harness waits while the label says _Đang tìm…_ or
+     _Chưa xem_ (not viewed yet); one still saying so after 20 seconds is `none`. The words are kept as `railLabel`;
+   - on a PDF, every element whose `data-slot` ends in `citation-box` on a page, whatever its `data-variant`
+     (filled, `outline`, or `hidden` while the sentences holding the question are lit instead), as fractions of its
+     displayed page, after the cited pages are drawn: where the reader placed the citation, from its recorded box
+     or from its page's text. The reader legend's `:not([data-variant])` names the fill alone and is not used;
+   - on a text original (Word, Markdown, text), the character ranges painted with any of the reader's citation
+     highlights (`memoryos-citation`, `-passage`, `-term`, `-word`, `-outline`) in the text the dialog shows beside
+     its header and rail.
 4. **Where the passage really is.** The passage is the matched chunk's stored text without the `Title:` and
    `Section:` lines, the text the reader is given. The original's words come from the same bytes the reader
    displays: a PDF read by pdf.js in Node (text items through each page's displayed viewport, a word placed at the
@@ -52,7 +73,7 @@ authors show that an area measure such as IoU is inflated by blank space.
    - _recall_: of the passage's words, the share inside the drawn regions; nothing drawn counts 0.
 
 A summary gives, per format and overall, the citations and distinct passages (document id and ordinal), the share
-`exact`, `approximate`, `none`, the share with something drawn, and, over citations with a found passage, the mean
+`exact`, `approximate`, `unmatched`, `outlined`, `none`, the share with something drawn, and, over citations with a found passage, the mean
 page accuracy, precision and recall with their counts. Citations into a scanned page, a picture or a workbook are
 left out of those three even when the passage's words are found elsewhere in the original: the page they cite has
 no text to measure the drawing against.
@@ -66,6 +87,7 @@ no text to measure the drawing against.
 | `pdf-no-page`              | A PDF citation whose provenance records no page (a Tika fallback), wherever its words are found                                                                    |
 | `docx`, `markdown`, `text` | Text originals, located by the reader in their rendered text                                                                                                       |
 | `image`, `xlsx-csv`        | Pictures and workbooks: the rail's shares only                                                                                                                     |
+| `download-only`            | A file Search opens in its passages (a legacy Word file, a presentation): the rail's shares only                                                                   |
 
 The benchmark corpus holds PDFs and one Word file only. Pictures, Markdown, text and workbooks never reach `exec`'s
 Search, so their rows are absent; their locator is covered by the fixture test

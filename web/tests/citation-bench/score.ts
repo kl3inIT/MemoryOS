@@ -199,7 +199,40 @@ export function coverage(drawn: ReadonlySet<number>, truth: ReadonlySet<number>)
   };
 }
 
-export type Confidence = "exact" | "approximate" | "none";
+/**
+ * What the rail says of a citation once it is read: `exact` (marked), `approximate` (a PDF passage placed from its
+ * page's text), `unmatched` (its region drawn, none of the question's words located in it), `outlined` (its region
+ * drawn, the citation holds none of the question) or `none` (not placed).
+ */
+export type Confidence = "exact" | "approximate" | "unmatched" | "outlined" | "none";
+
+/**
+ * The rail's words, in both catalogs (`app-translations.en.ts`), for what it says of a citation. `pending` while it
+ * is still searching or says the citation has not been viewed; *Không có lớp văn bản* (no text layer) is `none`.
+ */
+export const RAIL_LABELS: Readonly<Record<string, Confidence | "pending">> = {
+  "Đã đánh dấu": "exact",
+  Highlighted: "exact",
+  "Gần đúng": "approximate",
+  Approximate: "approximate",
+  "Chưa định vị được từ": "unmatched",
+  "Words not located": "unmatched",
+  "Chỉ khoanh đoạn": "outlined",
+  "Outlined only": "outlined",
+  "Không tìm thấy": "none",
+  "Not found": "none",
+  "Không có lớp văn bản": "none",
+  "No text layer": "none",
+  "Chưa xem": "pending",
+  "Not viewed yet": "pending",
+  "Đang tìm…": "pending",
+  "Searching…": "pending",
+};
+
+/** What the rail's label says; a label it does not know is `pending`, so the harness waits for one it does. */
+export function railStatus(label: string): Confidence | "pending" {
+  return RAIL_LABELS[label] ?? "pending";
+}
 
 /** One measured citation, as committed in the results file. */
 export type Row = {
@@ -213,7 +246,7 @@ export type Row = {
   ordinal: number;
   recordedPages: number[];
   recordedBoxes: number;
-  /** What the rail said: `exact`, `approximate` or `none`. */
+  /** What the rail said (`Confidence`). */
   confidence: Confidence;
   /** The rail's own words when it said none: not found, no text layer, or still searching at the timeout. */
   railLabel: string;
@@ -298,7 +331,7 @@ export function textRow(
   };
 }
 
-/** A picture's or a workbook's row: the rail's report alone, with no text to find the passage in. */
+/** A picture's, a workbook's or a passages-only file's row: the rail's report alone, with no original text to find it in. */
 export function railRow(cited: Cited, rail: Rail, format: string): Row {
   return {
     ...cited,
@@ -318,7 +351,7 @@ const mean = (values: readonly number[]): Stat => ({
 });
 
 /** Formats whose passages have no text to find them in: their rows count in the rail's shares only. */
-const RAIL_ONLY_FORMATS = new Set(["pdf-scan", "image", "xlsx-csv"]);
+const RAIL_ONLY_FORMATS = new Set(["pdf-scan", "image", "xlsx-csv", "download-only"]);
 
 /**
  * The headline numbers of one group of citations: the rail's shares, and, over the citations whose passage was
@@ -337,6 +370,8 @@ export function summarize(rows: readonly Row[]) {
     passages: new Set(rows.map((row) => `${row.documentId || row.document}#${row.ordinal}`)).size,
     exact: share("exact"),
     approximate: share("approximate"),
+    unmatched: share("unmatched"),
+    outlined: share("outlined"),
     none: share("none"),
     drawn: rows.length
       ? rows.filter((row) => row.drawnPages.length).length / rows.length

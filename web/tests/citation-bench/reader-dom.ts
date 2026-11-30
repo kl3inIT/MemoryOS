@@ -6,7 +6,7 @@
 
 /**
  * A text original's rendered text, joined as the reader's locator joins it (a space between two blocks), and the
- * character ranges of it painted with any of the reader's three citation highlights. The original is what the
+ * character ranges of it painted with any of the reader's citation highlights. The original is what the
  * dialog shows beside its header, its rail and its toolbars.
  */
 export function paintedTextIn(root: Element): { raw: string; painted: [number, number][] } {
@@ -27,7 +27,15 @@ export function paintedTextIn(root: Element): { raw: string; painted: [number, n
     raw += text.data;
   }
   const painted: [number, number][] = [];
-  for (const name of ["memoryos-citation", "memoryos-citation-term", "memoryos-citation-word"]) {
+  // The reader's highlights (`citation-highlight.ts`): the sentences holding the question, the whole passage when
+  // there is no question, the whole question, a lone word, and the passage outlined when none of the question is in it.
+  for (const name of [
+    "memoryos-citation",
+    "memoryos-citation-passage",
+    "memoryos-citation-term",
+    "memoryos-citation-word",
+    "memoryos-citation-outline",
+  ]) {
     for (const range of CSS.highlights?.get(name) ?? []) {
       if (!(range instanceof Range)) continue;
       for (const { node, from } of nodes) {
@@ -42,19 +50,17 @@ export function paintedTextIn(root: Element): { raw: string; painted: [number, n
 }
 
 /**
- * The regions the PDF reader drew for the citation being read, as fractions of their displayed page: every element
- * whose `data-slot` ends in `citation-box`, the reader legend's selector. The legend also leaves out every
- * `data-variant`, because it names the fill alone; here only `pending` is left out, the unseen placeholder while a
- * page's text is read. A `bar` (the region's extent beside the sentences holding the question) and an `outline` keep
- * the region's box, so they are what the reader drew for the citation and count.
+ * The regions the PDF reader placed for the citation being read, as fractions of their displayed page: every element
+ * whose `data-slot` ends in `citation-box`, whatever its `data-variant`. The variant says only how the placed region
+ * is painted: filled (no variant), `outline` when none of the question is located in it, or `hidden` when the
+ * sentences holding the question are lit instead. The reader legend's selector, `:not([data-variant])`, names the
+ * fill alone, so it is not the one used here: the benchmark scores where the citation was placed, not its marks.
  */
 export function pdfRegionsIn(
   root: Element,
 ): { page: number; left: number; top: number; right: number; bottom: number }[] {
   return [
-    ...root.querySelectorAll(
-      'figure[data-slot="pdf-page"] [data-slot$="citation-box"]:not([data-variant="pending"])',
-    ),
+    ...root.querySelectorAll('figure[data-slot="pdf-page"] [data-slot$="citation-box"]'),
   ].flatMap((element) => {
     const figure = element.closest<HTMLElement>('figure[data-slot="pdf-page"]');
     const area = figure?.firstElementChild?.getBoundingClientRect();

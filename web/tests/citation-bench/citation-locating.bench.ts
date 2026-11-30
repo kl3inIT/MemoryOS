@@ -18,11 +18,11 @@ import { paintedTextIn, pdfRegionsIn } from "./reader-dom.ts";
 import {
   passageBody,
   pdfRow,
+  railStatus,
   railRow,
   summaryOf,
   textRow,
   type Cited,
-  type Confidence,
   type Region,
   type Row,
   type Word,
@@ -47,20 +47,6 @@ const top = Number(process.env.MEMORYOS_BENCH_TOP ?? "5");
 const only = new Set((process.env.MEMORYOS_BENCH_ONLY ?? "").split(",").filter(Boolean));
 const QUESTIONS = join(import.meta.dirname, "../../../tools/rag-benchmark/corpus/questions.jsonl");
 
-/** The rail's words for each confidence, in both catalogs. */
-const LABELS: Record<string, Confidence | "pending"> = {
-  "Đã đánh dấu": "exact",
-  Highlighted: "exact",
-  "Gần đúng": "approximate",
-  Approximate: "approximate",
-  "Không tìm thấy": "none",
-  "Not found": "none",
-  "Không có lớp văn bản": "none",
-  "No text layer": "none",
-  "Đang tìm…": "pending",
-  "Searching…": "pending",
-};
-
 function format(mediaType: string, title: string): string {
   const type = mediaType.toLowerCase();
   if (type === "application/pdf") return "pdf";
@@ -70,7 +56,8 @@ function format(mediaType: string, title: string): string {
   if (type.includes("spreadsheetml") || type === "text/csv" || /\.(xlsx|csv)$/i.test(title))
     return "xlsx-csv";
   if (type.startsWith("text/")) return "text";
-  return type || "unknown";
+  // A legacy Word file, a presentation or anything else Search opens in its passages, with no original to mark.
+  return "download-only";
 }
 
 /** Pages a citation's provenance records, read as the reader reads them (`page_no` at any depth). */
@@ -170,21 +157,21 @@ class Originals {
   }
 }
 
-/** The rail entry's placement, waiting while it still says it is searching. */
+/**
+ * The rail entry's placement, waiting while it still says it is searching, or that it has not been viewed: the reader
+ * reports a citation only once it is drawn or could not be, and calls one it has not read yet "not viewed".
+ */
 async function railConfidence(entry: Locator) {
   const label = entry.locator("p").last();
   let text = "";
   const until = Date.now() + 20_000;
   do {
     text = (await label.textContent())?.trim() ?? "";
-    if (LABELS[text] && LABELS[text] !== "pending") break;
+    if (railStatus(text) !== "pending") break;
     await entry.page().waitForTimeout(250);
   } while (Date.now() < until);
-  const found = LABELS[text];
-  return {
-    label: text,
-    confidence: (found === "pending" || !found ? "none" : found) as Confidence,
-  };
+  const found = railStatus(text);
+  return { label: text, confidence: found === "pending" ? "none" : found };
 }
 
 /** The regions the PDF reader drew for the active citation, as fractions of their displayed page. */
@@ -201,9 +188,7 @@ async function pdfRegions(
       .first()
       .waitFor({ state: "attached", timeout: index === 0 ? 60_000 : 10_000 })
       .catch(() => undefined);
-  const region = dialog.locator(
-    'figure[data-slot="pdf-page"] [data-slot$="citation-box"]:not([data-variant="pending"])',
-  );
+  const region = dialog.locator('figure[data-slot="pdf-page"] [data-slot$="citation-box"]');
   if (expectRegion)
     await region
       .first()
@@ -419,7 +404,7 @@ async function measureResult(
       );
       const { words: all } = await originals.pdfWords(result);
       rows.push(pdfRow(base, report, all, passage, regions));
-    } else if (kind === "image" || kind === "xlsx-csv") {
+    } else if (kind === "image" || kind === "xlsx-csv" || kind === "download-only") {
       rows.push(railRow(base, report, kind));
     } else {
       rows.push(textRow(base, report, kind, await paintedText(dialog), passage));
