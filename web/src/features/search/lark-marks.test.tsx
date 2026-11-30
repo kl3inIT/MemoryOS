@@ -70,124 +70,132 @@ describe("Lark Docx, read in the passage list", () => {
   it.each<[string, number, string, Expected]>([
     [
       "a whole phrase with accents",
-      2,
+      0,
       "người bán",
       { kind: "exact", phrases: ["người bán"], status: MARKED },
     ],
     [
       "some words",
-      2,
+      0,
       "người mua bán lẻ",
       { kind: "partial", words: ["người", "bán"], status: MARKED },
     ],
     [
       "a phrase typed without accents",
-      2,
+      0,
       "nguoi ban",
       { kind: "exact", phrases: ["người bán"], status: MARKED },
     ],
     [
       "some words typed without accents",
-      2,
+      0,
       "nguoi mua ban le",
       // Typed without accents, "ban" reads "Ban Giám đốc" too, as the index's folded analyzer does.
       { kind: "partial", words: ["người", "bán", "Ban"], status: MARKED },
     ],
     [
       "a phrase in capitals",
-      2,
+      0,
       "NGƯỜI BÁN",
       { kind: "exact", phrases: ["người bán"], status: MARKED },
     ],
     [
       "a phrase typed with combining marks",
-      2,
+      0,
       "người bán".normalize("NFD"),
       { kind: "exact", phrases: ["người bán"], status: MARKED },
     ],
     [
       "a phrase the document stores with combining marks",
-      2,
+      0,
       "chi phí quản lý",
       { kind: "exact", phrases: ["Chi phí quản lý".normalize("NFD")], status: MARKED },
     ],
     [
       "a phrase broken over two lines of a paragraph",
-      2,
+      0,
       "nghỉ phép",
       { kind: "exact", phrases: ["nghỉ\nphép"], status: MARKED },
     ],
     [
       "a phrase across two runs of different style",
-      2,
+      0,
       "phải trả người bán ngắn hạn",
       { kind: "exact", phrases: ["phải trả người bán ngắn hạn"], status: MARKED },
     ],
-    ["a word of one character", 4, "A", { kind: "exact", phrases: ["A"], status: MARKED }],
+    ["a word of one character", 1, "A", { kind: "exact", phrases: ["A"], status: MARKED }],
     [
       "words of which one has one character",
-      4,
+      1,
       "hạng C",
       { kind: "partial", words: ["Hạng", "hạng"], status: MARKED },
     ],
-    ["an amount", 4, "1.234.567", { kind: "exact", phrases: ["1.234.567"], status: MARKED }],
-    ["a code", 4, "VI.6", { kind: "exact", phrases: ["VI.6"], status: MARKED }],
+    ["an amount", 1, "1.234.567", { kind: "exact", phrases: ["1.234.567"], status: MARKED }],
+    ["a code", 1, "VI.6", { kind: "exact", phrases: ["VI.6"], status: MARKED }],
     [
       "the title of a mentioned document",
-      4,
+      1,
       "đề nghị tạm ứng",
       { kind: "exact", phrases: ["đề nghị tạm ứng"], status: MARKED },
     ],
     [
       "a value of a table with a header row",
-      5,
+      2,
       "tiền phòng nghỉ",
       { kind: "exact", phrases: ["Tiền phòng nghỉ"], status: MARKED },
     ],
     [
       "a column name of a table with a header row",
-      5,
+      2,
       "khoản chi",
       { kind: "exact", phrases: ["Khoản chi"], status: MARKED },
     ],
     [
       "a row of a table without a header row",
-      8,
+      4,
       "tiền gửi ngân hàng",
       { kind: "exact", phrases: ["Tiền gửi ngân hàng"], status: MARKED },
     ],
     [
       "a row of an embedded sheet",
-      12,
+      8,
       "thuê xe",
       { kind: "exact", phrases: ["Thuê xe"], status: MARKED },
     ],
     [
-      "a heading's own passage",
-      13,
+      "a heading in the text of the passage it opens",
+      9,
       "chu kỳ sản xuất",
       { kind: "exact", phrases: ["Chu kỳ sản xuất"], status: MARKED },
+    ],
+    [
+      "a heading of two lines in the text of the passage it opens",
+      10,
+      "thanh toán",
+      { kind: "exact", phrases: ["Thanh\ntoán"], status: MARKED },
     ],
   ])("marks %s and nothing else", async (_, ordinal, query, expected) => {
     await expectMarks(docx, ordinal, query, expected);
   });
 
   it.each<[string, number, string, Expected]>([
-    ["only the document's title holds", 2, "nội bộ", { kind: "title", status: OUTLINED }],
-    ["only the heading above holds", 14, "sản xuất kinh doanh", { kind: "none", status: OUTLINED }],
+    // The document's title heading opens the first passage, so the second is one only the title holds.
+    ["only the document's title holds", 1, "nội bộ", { kind: "title", status: OUTLINED }],
+    // A table under a heading is a passage the heading does not open: the heading is in its header only.
+    ["only the heading above holds", 2, "công tác phí", { kind: "none", status: OUTLINED }],
     [
       "only a heading of two lines above holds",
-      16,
+      11,
       "thanh toán",
       { kind: "none", status: OUTLINED },
     ],
-    ["only its meaning holds", 2, "nhà cung cấp", { kind: "none", status: OUTLINED }],
-    ["another amount holds inside it", 8, "063.864", { kind: "none", status: OUTLINED }],
-    ["a longer code holds inside it", 4, "VI.61", { kind: "none", status: OUTLINED }],
-    ["a longer word holds inside it", 4, "hạn", { kind: "none", status: OUTLINED }],
+    ["only its meaning holds", 0, "nhà cung cấp", { kind: "none", status: OUTLINED }],
+    ["another amount holds inside it", 4, "063.864", { kind: "none", status: OUTLINED }],
+    ["a longer code holds inside it", 1, "VI.61", { kind: "none", status: OUTLINED }],
+    ["a longer word holds inside it", 1, "hạn", { kind: "none", status: OUTLINED }],
     [
       "an accented question reads as another word",
-      2,
+      0,
       "người bạn",
       { kind: "partial", words: ["người"], status: MARKED },
     ],
@@ -200,19 +208,19 @@ describe("Lark Docx, read in the passage list", () => {
 
   it("marks the sentence closest in meaning and leaves the rest of the passage unfilled", async () => {
     const near = "Công nợ quá hạn báo cáo Ban Giám đốc.";
-    await expectMarks(docx, 2, "nhà cung cấp", { kind: "none", light: [near], status: MARKED }, [
+    await expectMarks(docx, 0, "nhà cung cấp", { kind: "none", light: [near], status: MARKED }, [
       near,
     ]);
     expect(screen.getAllByText("Liên quan về nghĩa").length).toBeGreaterThan(0);
   });
 
   it("marks the sentence closest in meaning of a passage found by its title", async () => {
-    const near = "Công nợ quá hạn báo cáo Ban Giám đốc.";
-    await expectMarks(docx, 2, "nội bộ", { kind: "title", light: [near], status: MARKED }, [near]);
+    const near = "Mức trần một chuyến là 1.234.567 đồng, theo mục VI.6 của phụ lục.";
+    await expectMarks(docx, 1, "nội bộ", { kind: "title", light: [near], status: MARKED }, [near]);
   });
 
   it("marks the passages a recorded Lark document really reads", async () => {
-    await expectMarks(recordedDocx, 8, "khách hàng ngân hàng", {
+    await expectMarks(recordedDocx, 5, "khách hàng ngân hàng", {
       kind: "exact",
       phrases: ["khách hàng ngân hàng"],
       light: ["Khu vực Hà Nội tăng mạnh nhất nhờ hợp đồng với hai khách hàng ngân hàng mới."],
@@ -225,7 +233,7 @@ describe("Lark Docx, read in the passage list", () => {
       ...docx,
       shownTitle: "Tên mới".normalize("NFD"),
       query: "nội bộ",
-      matched: [2],
+      matched: [1],
     });
     expect(reader.label()).toBe("none");
   });
@@ -357,7 +365,7 @@ describe("a Lark document opened from Search", () => {
     "opens a %s named %s on its passages, not on the viewer of that extension",
     async (type, name) => {
       const document = type === "lark-docx" ? docx : sheet;
-      const ordinal = type === "lark-docx" ? 2 : 1;
+      const ordinal = type === "lark-docx" ? 0 : 1;
       const reader = openResult({
         ...document,
         shownTitle: name,
@@ -373,7 +381,7 @@ describe("a Lark document opened from Search", () => {
   );
 
   it("moves the marks with the passage being read and takes the last ones away", async () => {
-    const reader = openResult({ ...docx, query: "người bán VI.6", matched: [2, 4, 14] });
+    const reader = openResult({ ...docx, query: "người bán VI.6", matched: [0, 1, 9] });
     await screen.findByRole("article", { name: "Đoạn được chọn" });
     await waitFor(() => expect(marks.words()).toEqual(["người", "bán"]));
     expect([reader.status(0), reader.status(1), reader.status(2)]).toEqual([
@@ -401,7 +409,7 @@ describe("a Lark document opened from Search", () => {
     await screen.findByRole("article", { name: "Đoạn được chọn" });
     await userEvent.click(reader.cards()[1]!);
     await waitFor(() =>
-      expect(screen.getByRole("article", { name: "Đoạn được chọn" })).toHaveTextContent("Phạm vi"),
+      expect(screen.getByRole("article", { name: "Đoạn được chọn" })).toHaveTextContent("Mức trần"),
     );
     expect(screen.getAllByRole("article", { name: "Đoạn được chọn" })).toHaveLength(1);
   });
@@ -422,7 +430,7 @@ describe("a Lark document opened from Search", () => {
   });
 
   it("marks a passage merged from several paragraphs in each paragraph that holds a word", async () => {
-    await expectMarks(docx, 2, "phép quản lý", {
+    await expectMarks(docx, 0, "phép quản lý", {
       kind: "partial",
       words: ["phép", "quản".normalize("NFD"), "lý".normalize("NFD")],
       status: MARKED,
@@ -430,7 +438,7 @@ describe("a Lark document opened from Search", () => {
   });
 
   it("takes its marks away when the reader closes", async () => {
-    const { dialog } = openResult({ ...docx, query: "người bán", matched: [2] });
+    const { dialog } = openResult({ ...docx, query: "người bán", matched: [0] });
     await waitFor(() => expect(marks.phrases()).toEqual(["người bán"]));
     const { cleanup } = await import("@testing-library/react");
     cleanup();
@@ -439,14 +447,14 @@ describe("a Lark document opened from Search", () => {
   });
 
   it("says nothing is marked when the passages cannot be read", async () => {
-    const reader = openResult({ ...docx, passages: [], query: "người bán", matched: [2] });
+    const reader = openResult({ ...docx, passages: [], query: "người bán", matched: [0] });
     await waitFor(() => expect(within(reader.dialog).queryByRole("article")).toBeNull());
     await waitFor(() => expect(reader.status()).toBe("Không tìm thấy"));
     expect(marks.phrases()).toEqual([]);
   });
 
   it("offers the stored snapshot's download behind the passages", async () => {
-    const reader = openResult({ ...docx, query: "người bán", matched: [2] });
+    const reader = openResult({ ...docx, query: "người bán", matched: [0] });
     await screen.findByRole("article", { name: "Đoạn được chọn" });
     expect(within(reader.dialog).getByRole("button", { name: "Tệp gốc" })).toBeInTheDocument();
   });
