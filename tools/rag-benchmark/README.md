@@ -116,6 +116,12 @@ uv run --with openpyxl --with matplotlib python report/build_workbook.py MemoryO
 uv run --with matplotlib python report/charts.py <dir>     # the report's charts as PNG
 ```
 
+## Citation locating
+
+`results/citation-locating-*.jsonl` and `.json` are runs of a separate benchmark over the same questions: how often
+a Search citation is placed on the opened original, per format. It drives the deployed web reader with Playwright
+and lives with it in `web/tests/citation-bench/` ([method](../../web/tests/citation-bench/METHOD.md)).
+
 ## Tests
 
 ```bash
