@@ -111,7 +111,12 @@ fingerprint, and `citationReading` builds the reader's selection from the answer
   between the original and the passages, a row under the dialog's header holds it instead.
 - `DOCUMENT_CHANGED` adds the note *Tài liệu đã thay đổi sau câu trả lời này.* above the reader (panel and dialog).
 - A conversation file citation (`fileLocation` at an indexed passage) keeps #954's selection on `CITED`, and none
-  otherwise (`drawsPassage`).
+  otherwise (`drawsPassage`): #1005's own table applies to it, so a file citation saved before fingerprints, moved or
+  of a changed file draws nothing (coordinator's reading, 2026-12-01: #1011's "conversation-file citations do not
+  change" describes what #1011 itself changes).
+- The details (hover card, the panel's header, the source list) show the title, type and provider and no page or
+  sheet read from the citation's provenance (#1011: no page or location from the matched passage or its window); the
+  provenance stays stored and in the API.
 - Pending: the reader's loading state; unavailable: the reader's unavailable state, as today.
 
 The check (`useCitationCheck`) is its own read of the cited window; a reader that draws nothing reads its windows from
@@ -137,7 +142,9 @@ card stays open over the answer's actions and the panel: the product's fault, th
 describes with a mouse. `InlineCitation` now opens its card only while the mark is hovered or focused, and not after
 a click until the pointer comes back, as Radix's Tooltip ignores focus while pressed and closes on click
 (`@radix-ui/react-tooltip` `TooltipTrigger`: `onPointerDown`, `onFocus`, `onClick`). Touch was checked too: a tap opens
-the panel with no card.
+the panel with no card. The regression test holds the page's 100 ms timers (Radix's openings) until the mark was
+clicked and the pointer and focus left, then releases them, so the late opening happens on any machine: it fails 4 of
+4 with `9d4fc3b59`'s `InlineCitation` and passes with the fix.
 
 ### A page error when a PDF reader closes early (`pdf-scan-pages: a denied …, on a phone` on `da29a93ce`)
 

@@ -13,7 +13,7 @@ documents, names and figures only; staging and production were not read, written
 | A search turn saves each passage's fingerprint and no text; the API reads the citation back after a header-only change, a rebuild, a new generation, lost access, a removal; a legacy answer loads | `ChatCitationApiIntegrationTest.aSavedCitationIsReadAgainThroughTheApi` (model, index and chunk store replaced; access resolver replaced) | PostgreSQL and Redis containers, CI shard `api-other` (pull requests; `ChatSessionApiIntegrationTest` runs on main only) |
 | The largest citations fit the stored byte bound with their fingerprints | `ChatPersistenceIntegrationTest.theLargestCitationsWithFingerprintsStayUnderTheStoredByteBoundAndReadBackWhole`; history parsing in `chat-transport.test.ts` | PostgreSQL container, CI shard `core-chat`; Vitest |
 | The contract (`citation` may be null) and the regenerated client | `OpenApiContractTest`, `pnpm check:api` | CI shard `api-contracts`; `frontend-check` |
-| What the browser shows for each answer of the server | `chat-saved-citations.spec.ts` (75 tests), `chat.spec.ts`, `chat-citation-reading.test.tsx`, `chat-citation-selection.test.ts` | Playwright with Chromium on the fixture backend; Vitest |
+| What the browser shows for each answer of the server | `chat-saved-citations.spec.ts` (91 tests), `chat.spec.ts`, `chat-citation-reading.test.tsx`, `chat-citation-selection.test.ts` | Playwright with Chromium on the fixture backend; Vitest |
 
 What the fixture backend cannot prove: it answers the Chat readers as the API does (the served generation and the
 SHA-256 of the cited body against the saved fingerprint, `CitedDocument.of`), but it is not the server. The server's
@@ -25,7 +25,9 @@ and deletes no document, so the integration tests are the only evidence for thos
 
 "Nothing drawn" below: no CSS highlight range, no PDF or picture box, no `data-cited`/`data-marked` row or passage, no
 "Đoạn được chọn", no *Về đoạn trích dẫn*, no rail; "at its start": the PDF on page 1 and the first paragraph or row
-on screen. The hover card always shows the title and details, quotes nothing and reads no passage.
+on screen. The hover card always shows the title and details, quotes nothing and reads no passage; the details (hover
+card, the panel's header, the source list) show no page or sheet from the cited passage. Every case runs on desktop
+(hover card, details, both panel tabs, both views of the expanded dialog) and on a touch phone (details, both tabs).
 
 | Case | Expected | Seen | Evidence |
 |---|---|---|---|
@@ -33,15 +35,16 @@ on screen. The hover card always shows the title and details, quotes nothing and
 | Same generation, another text at the ordinal (rebuild under another convention) | `UNCONFIRMED`; nothing drawn, no jump, no other passage marked | As expected for every format | `* a moved …`; `SearchRebuildIntegrationTest` (UNCONFIRMED after a real v2→v6 rebuild); `ChatCitationApiIntegrationTest` |
 | Saved before a fingerprint was stored | `UNCONFIRMED`; as above | As above; no `fingerprint` sent; the old answer loads | `* a legacy …`; `ChatCitationApiIntegrationTest` (fingerprints removed from the stored JSON); `ChatSourceLegacyJsonTest` |
 | The file has a newer generation, still readable | `DOCUMENT_CHANGED`: the current document with the note, nothing drawn | The current generation (125 tỷ đồng) opens with *Tài liệu đã thay đổi sau câu trả lời này.* in the panel and the dialog; the original and workbook are asked for the new generation only | `* a changed …`; `SearchRebuildIntegrationTest` (old text never served); `ChatCitationApiIntegrationTest` (old generation never read; `/original` for it is 404) |
-| No longer readable | Unavailable, as today | *Tài liệu không còn khả dụng hoặc đã thay đổi…*, nothing drawn | `* a denied …`; `SearchRebuildIntegrationTest`; `ChatCitationApiIntegrationTest` (another reader loses access: 404) |
+| No longer readable | Unavailable, as today | Passages: *Tài liệu không còn khả dụng hoặc đã thay đổi…*; original (panel and dialog): *Không mở được bản PDF gốc…* or *Không mở được tệp gốc…*; nothing drawn | `* a denied …`; `SearchRebuildIntegrationTest`; `ChatCitationApiIntegrationTest` (another reader loses access: 404) |
 | Removed | Unavailable, as today | Same | `* a removed …`; `SearchRebuildIntegrationTest` (document deleted); `ChatCitationApiIntegrationTest` |
 | Header-only change keeping the body | `CITED` | CITED | `ChatCitationApiIntegrationTest` (renamed title and heading trail); `DocumentChunkTest` |
-| Conversation file citation (`fileLocation.generation`/`ordinal`) | The same answers; its passage marked only on `CITED` | As expected | `DocumentSearchServiceTest.aConversationFileCitationIsComparedAndOpensItsCurrentGeneration`, `FileReaderToolTest`, `chat-citation-reading.test.tsx`, `chat-citation-selection.test.ts` |
+| Conversation file citation (`fileLocation.generation`/`ordinal`) | #1005's table: marked as before on `CITED`; nothing drawn when moved, saved before fingerprints, or of a changed file | As expected | `DocumentSearchServiceTest.aConversationFileCitationIsComparedAndOpensItsCurrentGeneration`, `FileReaderToolTest`, `chat-citation-reading.test.tsx`, `chat-citation-selection.test.ts` |
 | Shared conversation | The same, under the viewer's own access | PDF confirmed and Word moved both unmarked on `/shared/{id}` | `a shared conversation opens …`; `ChatCitationApiIntegrationTest` (another member reads CITED, then 404 without access) |
 | Versions of a regenerated answer | Each version reads its own citation | The older version's changed file shows the note, the newer one's confirmed citation none; nothing drawn in either | `each version of a regenerated answer …` |
 | Fast switching, tab changes, close, reopen, reload | Nothing of another citation stays | After 1→2→1→2, no note of 1 on 2 and nothing drawn; 1 keeps its note through tab switches; closing, reopening and a reload leave nothing behind | `switching quickly between citations …` |
-| Hover preview (comment) | Under the rule: title and details, no excerpt | As expected, and no passage is read for the card | `* on desktop` hover checks; `chat-citation-reading.test.tsx` ("quotes nothing and reads nothing …") |
-| Phone (comment) | No hover card over the panel's tabs | Touch: a tap opens the panel with no card. Mouse: the card stayed open after a click on a busy page (below), fixed | `on a phone with touch`, `a mouse on a narrow screen …`, `a mark's hover card stays closed …` |
+| Hover preview (comment) | Under the rule: title and details, no excerpt, no saved page or sheet | As expected, and no passage is read for the card |
+| Details and source list (#1011's rule, review of `013221704`) | No page or sheet from the cited passage in the hover card, the panel's header or the source list | As expected; before the fix "Trang 2" and "Trang tính Kết quả" showed | `* on desktop`, `* on a phone`, `the source list and the panel show no saved page or sheet …` (desktop and phone), `chat-citation-reading.test.tsx` | `* on desktop` hover checks; `chat-citation-reading.test.tsx` ("quotes nothing and reads nothing …") |
+| Phone (comment) | No hover card over the panel's tabs | Touch: a tap opens the panel with no card. Mouse: the card stayed open when its opening ran after the click (below), fixed | `on a phone with touch`, `a mouse on a narrow screen …`, `a mark's hover card stays closed …` |
 | Console | No new errors | No page error in any test; only Chromium's passive-listener note on taps, which main logs too | every test (`watchErrors`) |
 
 ## The two browser tests that failed on `da29a93ce`
@@ -64,7 +67,9 @@ Both were the product's fault; both are fixed with a test that fails first.
   ```
 
   The card stays open over the answer's actions and the panel. Test `a mark's hover card stays closed once the mark
-  was clicked and left, even when its opening runs late` failed 3 of 3 before the fix (`9d4fc3b59`); `InlineCitation`
+  was clicked and left, even when its opening runs late` holds the page's 100 ms timers until the mark was clicked and
+  the pointer and focus left, then releases them, which forces that order on any machine: 4 of 4 fail with
+  `9d4fc3b59`'s `InlineCitation`, 4 of 4 pass with the fix; `InlineCitation`
   now opens a card only while its mark is hovered or focused, and not after a click until the pointer comes back
   (`d4169bdf8`), as Radix's Tooltip ignores focus while pressed and closes on click. The version test no longer works
   around the card: it clicks the version buttons.
@@ -83,6 +88,8 @@ Both were the product's fault; both are fixed with a test that fails first.
 - Contract: `6729afb8e` fails `OpenApiContractTest` at line 525 before `af8165175`.
 - Shared rule: `9a7868d8d` fails 7 unit tests and 5 browser tests before `310ec1779` (a confirmed citation was
   marked, boxed, jumped to and quoted, and its card read a passage).
+- Details: `e02387348` fails the unit test and 6 browser tests on "Trang 2" / "Trang tính Kết quả" before
+  `37837ab52`.
 - Hover card and PDF worker: above.
 - Browser on main's `web/src` (tests and fixture from this branch, before the shared rule): 21 of 42 desktop tests
   failed, every moved, legacy and changed case of every format.
@@ -127,6 +134,10 @@ Taken by `chat-saved-citations.spec.ts` at 1440×900 and, with touch, 390×844, 
 | Passages, cited | Passages, moved | Dialog, cited | Dialog, changed | Passages, phone, cited |
 |---|---|---|---|---|
 | ![](shots/word-cited-desktop-passages.png) | ![](shots/word-moved-desktop-passages.png) | ![](shots/word-cited-desktop-dialog.png) | ![](shots/word-changed-desktop-dialog.png) | ![](shots/word-cited-phone-passages.png) |
+
+| Denied, passages | Denied, dialog | Removed, phone | Legacy, phone | Source list | Source list, phone |
+|---|---|---|---|---|---|
+| ![](shots/word-denied-desktop-passages.png) | ![](shots/word-denied-desktop-dialog.png) | ![](shots/word-removed-phone-original.png) | ![](shots/word-legacy-phone-original.png) | ![](shots/source-list-desktop.png) | ![](shots/source-list-phone.png) |
 
 ### Every format, cited and moved (desktop)
 
