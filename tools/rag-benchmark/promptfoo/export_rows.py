@@ -74,7 +74,7 @@ def _timing(meta: dict, output: dict) -> dict:
     return {"calls": output["calls"], "concurrency": meta.get("concurrency")}
 
 
-def _failed(row: dict) -> bool:
+def failed(row: dict) -> bool:
     """The row ended in an error; rows written before the flag existed carry only the error text."""
     return bool(row.get("failed", row["error"]))
 
@@ -89,10 +89,10 @@ def merge(runs: list[list[dict]]) -> list[dict]:
             first = merged.get(key)
             if first is None:
                 merged[key] = row
-            elif _failed(first) and not _failed(row):
+            elif failed(first) and not failed(row):
                 row["metrics"] = {**first["metrics"], **row["metrics"]}
                 merged[key] = row
-            elif not _failed(row):
+            elif not failed(row):
                 first["metrics"].update(row["metrics"])
     return list(merged.values())
 

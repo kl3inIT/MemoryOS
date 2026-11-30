@@ -139,6 +139,17 @@ Wait ten minutes after any other search run as `exec` before a speed run: the AP
 so a question searched just before is not a first call. Leave out `-j` when running it, since `-j` overrides the
 concurrency the config records.
 
+### Two runs of one configuration
+
+`stability.py` compares the rankings of two runs question by question and says how many changed: only in order, in
+which documents, in the first result, and in a metric ([method](METHOD.md#79-ranking-stability)). It reads promptfoo
+exports (to depth 50) or the rows kept in `results/` (the first 10 documents).
+
+```bash
+python promptfoo/stability.py retrieval-1.json retrieval-2.json --depth 50
+python promptfoo/stability.py results/retrieval-a.jsonl results/retrieval-b.jsonl
+```
+
 ## Recorded results and the reference workbook
 
 `results/` keeps every reported run as compact JSON lines (one row per question and role: each metric's score
