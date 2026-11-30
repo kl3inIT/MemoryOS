@@ -14,6 +14,7 @@ import {
 } from "@/lib/hey-api/@tanstack/react-query.gen";
 import type { ChatSession } from "@/lib/hey-api/types.gen";
 import { FormDialog } from "@/components/composites/form-dialog";
+import { ASSISTANTS_SHOWN } from "@/lib/assistants-shown";
 import { personasOptions } from "@/features/chat/chat-personas-api";
 import { projectsOptions } from "@/features/chat/projects/chat-projects-api";
 import { ChatBranchOrigin } from "@/features/chat/thread/chat-branch-action";
@@ -85,7 +86,10 @@ export function ChatSessionSettings({
   );
 }
 
-/** Moves a conversation to another agent or Project; the change applies from the next turn. */
+/**
+ * Moves a conversation to another agent or Project; the change applies from the next turn. With the assistants hidden
+ * only the Project can change, and the conversation keeps its assistant.
+ */
 function ChatSessionConfigureDialog({
   session,
   busy,
@@ -129,24 +133,26 @@ function ChatSessionConfigureDialog({
       }}
     >
       <FieldGroup>
-        <Field>
-          <FieldLabel htmlFor="chat-session-agent">{ui("Trợ lý")}</FieldLabel>
-          <NativeSelect
-            id="chat-session-agent"
-            value={personaId}
-            onChange={(e) => setPersona(e.target.value)}
-          >
-            {personas.data?.map((persona) => (
-              <option key={persona.id} value={persona.id}>
-                {persona.name}
-              </option>
-            ))}
-            {personas.isPending && <option value={personaId}>{ui("Đang tải trợ lý…")}</option>}
-            {personas.data && !personas.data.some((p) => p.id === personaId) && (
-              <option value={personaId}>{ui("Trợ lý không còn khả dụng")}</option>
-            )}
-          </NativeSelect>
-        </Field>
+        {ASSISTANTS_SHOWN && (
+          <Field>
+            <FieldLabel htmlFor="chat-session-agent">{ui("Trợ lý")}</FieldLabel>
+            <NativeSelect
+              id="chat-session-agent"
+              value={personaId}
+              onChange={(e) => setPersona(e.target.value)}
+            >
+              {personas.data?.map((persona) => (
+                <option key={persona.id} value={persona.id}>
+                  {persona.name}
+                </option>
+              ))}
+              {personas.isPending && <option value={personaId}>{ui("Đang tải trợ lý…")}</option>}
+              {personas.data && !personas.data.some((p) => p.id === personaId) && (
+                <option value={personaId}>{ui("Trợ lý không còn khả dụng")}</option>
+              )}
+            </NativeSelect>
+          </Field>
+        )}
         <Field>
           <FieldLabel htmlFor="chat-session-project">{ui("Dự án")}</FieldLabel>
           <NativeSelect

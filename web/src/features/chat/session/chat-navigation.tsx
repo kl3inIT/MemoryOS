@@ -15,6 +15,7 @@ import {
   listChatSessionsOptions,
 } from "@/lib/hey-api/@tanstack/react-query.gen";
 import { AgentAvatar } from "@/features/agents/agent-avatar";
+import { ASSISTANTS_SHOWN } from "@/lib/assistants-shown";
 import { personasOptions } from "@/features/chat/chat-personas-api";
 import {
   useChatThreads,
@@ -40,7 +41,8 @@ const RECENT_TOPICS = 8;
 /**
  * The application sidebar. Its home lists Tìm kiếm, "Chủ đề mới", the other tools, Projects and the recent topics; an
  * open topic of an assistant, or a new one, turns it into that assistant's sidebar, as LobeHub's agent sidebar
- * replaces its home (`features/NavPanel`). Back returns to the home without leaving the page.
+ * replaces its home (`features/NavPanel`). Back returns to the home without leaving the page. With the assistants
+ * hidden every page keeps the home sidebar.
  */
 export function ChatNavigation(props: NavigationProps) {
   // Isolated shells have no thread list; the conversation is then read from the cache alone.
@@ -57,27 +59,53 @@ type NavigationProps = {
 /** Reads the open conversation's assistant from the thread list, which holds every row the sidebar opens. */
 function ListedNavigation(props: NavigationProps) {
   const { sessionId } = useParams({ strict: false });
-  // A string, so the selection is stable between renders.
+  // Strings, so the selections are stable between renders.
+  const listedSession = (items: readonly Parameters<typeof sessionFromThread>[0][]) => {
+    const item = sessionId ? items.find((thread) => thread.remoteId === sessionId) : undefined;
+    return item && sessionFromThread(item);
+  };
   const listed = useAuiState((state) => {
-    const item = sessionId
-      ? state.threads.threadItems.find((thread) => thread.remoteId === sessionId)
-      : undefined;
-    const session = item && sessionFromThread(item);
+    const session = listedSession(state.threads.threadItems);
     return session ? (session.projectId ? "" : session.personaId) : undefined;
   });
-  return <Navigation {...props} listed={listed} />;
+  const listedProject = useAuiState(
+    (state) => listedSession(state.threads.threadItems)?.projectId ?? undefined,
+  );
+  return <Navigation {...props} listed={listed} listedProject={listedProject} />;
 }
 
-function Navigation({
+type ListedProps = NavigationProps & {
+  /** The open conversation's assistant as the thread list holds it; empty in a Project. */
+  listed?: string;
+  /** The open conversation's Project as the thread list holds it. */
+  listedProject?: string;
+};
+
+function Navigation(props: ListedProps) {
+  if (ASSISTANTS_SHOWN) return <AssistantAwareNavigation {...props} />;
+  const { collapsed, onNavigate, meetingsTab, listedProject } = props;
+  return (
+    <HomeSidebar
+      collapsed={collapsed}
+      onNavigate={onNavigate}
+      meetingsTab={meetingsTab}
+      listedProject={listedProject}
+    />
+  );
+}
+
+/** The home sidebar, or the assistant's sidebar on an assistant's topic until Back. */
+function AssistantAwareNavigation({
   collapsed,
   onNavigate,
   meetingsTab,
   listed,
-}: NavigationProps & {
-  /** The open conversation's assistant as the thread list holds it; empty in a Project. */
-  listed?: string;
-}) {
-  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  listedProject,
+}: ListedProps) {
+  // The page of the matched routes, which change together with the parameters the assistant is read from. The
+  // location changes first, so keying Back by it showed the previous conversation's assistant for one render on
+  // every navigation after Back, and that remounted the home sidebar and closed its open projects.
+  const pathname = useRouterState({ select: (state) => state.matches.at(-1)?.pathname ?? "" });
   const assistantId = useOpenAssistant(listed);
   // Back shows the home on this page only; the next page decides again.
   const [homeOn, setHomeOn] = useState<string>();
@@ -89,7 +117,14 @@ function Navigation({
         onNavigate={onNavigate}
       />
     );
-  return <HomeSidebar collapsed={collapsed} onNavigate={onNavigate} meetingsTab={meetingsTab} />;
+  return (
+    <HomeSidebar
+      collapsed={collapsed}
+      onNavigate={onNavigate}
+      meetingsTab={meetingsTab}
+      listedProject={listedProject}
+    />
+  );
 }
 
 /**
@@ -123,7 +158,12 @@ function useOpenAssistant(listed?: string) {
   return listed || undefined;
 }
 
-function HomeSidebar({ collapsed, onNavigate, meetingsTab }: NavigationProps) {
+function HomeSidebar({
+  collapsed,
+  onNavigate,
+  meetingsTab,
+  listedProject,
+}: NavigationProps & { listedProject?: string }) {
   const ui = useAppTranslation();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const threads = useOptionalChatThreads();
@@ -166,7 +206,7 @@ function HomeSidebar({ collapsed, onNavigate, meetingsTab }: NavigationProps) {
       </SidebarMenu>
       {collapsed ? null : (
         <div className="min-h-0 flex-1 overflow-y-auto pt-3">
-          <ChatProjectsSection onNavigate={onNavigate} />
+          <ChatProjectsSection onNavigate={onNavigate} listedProject={listedProject} />
           {threads && <RecentTopics onNavigate={onNavigate} />}
         </div>
       )}

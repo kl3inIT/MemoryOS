@@ -1,14 +1,15 @@
-import { Check, Sparkles, TextSearch } from "lucide-react";
+import { Check, Heading, Sparkles, TextSearch } from "lucide-react";
 import { StatusBadge } from "@/components/ui/status-badge";
 import type { MatchKind } from "@/features/preview/preview-highlight";
 import { useAppTranslation } from "@/i18n/use-app-translation";
 import { cn } from "@/lib/utils";
 
-const TONE = { exact: "success", partial: "warning", none: "info" } as const;
-const ICON = { exact: Check, partial: TextSearch, none: Sparkles } as const;
+const TONE = { exact: "success", partial: "warning", title: "info", none: "info" } as const;
+const ICON = { exact: Check, partial: TextSearch, title: Heading, none: Sparkles } as const;
 const INK = {
   exact: "text-status-success-strong",
   partial: "text-status-warning-strong",
+  title: "text-status-info-strong",
   none: "text-status-info-strong",
 } as const;
 
@@ -18,12 +19,15 @@ function useMatchKindLabel(kind: MatchKind) {
     ? ui("Khớp chính xác")
     : kind === "partial"
       ? ui("Khớp một phần")
-      : ui("Liên quan về nghĩa");
+      : kind === "title"
+        ? ui("Khớp tiêu đề")
+        : ui("Liên quan về nghĩa");
 }
 
 /**
- * How a passage answers the question: it holds the whole question, some of its words, or only its meaning. A
- * reader can then tell a literal hit, which is marked, from a semantic one, which has nothing to mark.
+ * How a passage answers the question: it holds the whole question, some of its words, none of them in a document
+ * whose title holds them, or only its meaning. A reader can then tell a literal hit, which is marked, from one
+ * found by its title or its meaning, which is only lightly filled.
  */
 export function MatchKindBadge({ kind }: { kind: MatchKind }) {
   const label = useMatchKindLabel(kind);

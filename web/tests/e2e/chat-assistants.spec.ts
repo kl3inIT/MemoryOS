@@ -1,7 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
+import { ASSISTANTS_SHOWN } from "../../src/lib/assistants-shown";
 
 // The sidebar's assistants and their topics (MEM-273) against the fixture backend, whose one assistant is MemoryOS.
 const builtin = "00000000-0000-4000-8000-00000000b017";
+const gone = "00000000-0000-4000-8000-0000000000aa";
+const HIDDEN = "the web app hides its assistants";
+const SHOWN = "the web app shows its assistants";
 
 test.beforeEach(async ({ page }) => {
   await page.route("**/api/identity/me", (route) =>
@@ -28,6 +32,7 @@ async function sessionIds(page: Page) {
 test("lists no assistants on the home sidebar, opens a topic in its assistant's sidebar and returns home", async ({
   page,
 }) => {
+  test.skip(!ASSISTANTS_SHOWN, HIDDEN);
   await page.request.post("/api/chat/test-fixture", { data: { title: "Quy trình mua sắm 2026" } });
   await page.goto("/");
   const sidebar = page.getByRole("complementary");
@@ -62,6 +67,7 @@ test("lists no assistants on the home sidebar, opens a topic in its assistant's 
 });
 
 test("writes a new topic down only with its first question", async ({ page }) => {
+  test.skip(!ASSISTANTS_SHOWN, HIDDEN);
   // Other specs share the fixture, so the page's own requests tell whether it wrote a session.
   const created: string[] = [];
   page.on("request", (request) => {
@@ -85,10 +91,10 @@ test("writes a new topic down only with its first question", async ({ page }) =>
 });
 
 test("opens a gone assistant's topic without a composer", async ({ page }) => {
+  test.skip(!ASSISTANTS_SHOWN, HIDDEN);
   const topic = await (
     await page.request.post("/api/chat/test-fixture", { data: { title: "Điều khoản phạt" } })
   ).json();
-  const gone = "00000000-0000-4000-8000-0000000000aa";
   await page.route("**/api/chat/assistants", async (route) => {
     const rows = await (await route.fetch()).json();
     await route.fulfill({
@@ -131,6 +137,7 @@ test("opens a gone assistant's topic without a composer", async ({ page }) => {
 test("a new topic with an assistant the person cannot use says so and leads back", async ({
   page,
 }) => {
+  test.skip(!ASSISTANTS_SHOWN, HIDDEN);
   // A hidden template, a deleted assistant or one no longer shared: neither list knows it.
   await page.goto("/assistants/00000000-0000-4000-8000-0000000000aa/new");
   const main = page.getByRole("main");
@@ -144,6 +151,7 @@ test("a new topic with an assistant the person cannot use says so and leads back
 });
 
 test("filters the history by assistant", async ({ page }) => {
+  test.skip(!ASSISTANTS_SHOWN, HIDDEN);
   const topic = await (
     await page.request.post("/api/chat/test-fixture", { data: { title: "Lợi nhuận gộp quý 3" } })
   ).json();
@@ -176,4 +184,92 @@ test("folds a sidebar section from its heading and keeps it folded after a reloa
 
   await heading.click();
   await expect(recent).toBeVisible();
+});
+
+test("keeps the home sidebar on an assistant's topic and lists no assistants", async ({ page }) => {
+  test.skip(ASSISTANTS_SHOWN, SHOWN);
+  const topic = await (
+    await page.request.post("/api/chat/test-fixture", { data: { title: "Quy trình mua sắm 2026" } })
+  ).json();
+  await page.goto("/");
+  const sidebar = page.getByRole("complementary");
+  const projects = sidebar.getByRole("button", { name: "Dự án", exact: true });
+  const recent = sidebar.locator("section[aria-labelledby=sidebar-recent]");
+  await expect(recent).toBeVisible();
+  // Tìm kiếm, then "Chủ đề mới", then Tìm tài liệu; Projects, then the recent topics, and no assistants list.
+  const newTopic = sidebar.getByRole("link", { name: "Chủ đề mới" });
+  await expect(newTopic).toHaveAttribute("aria-current", "page");
+  await expect(sidebar.locator("section[aria-labelledby=sidebar-assistants]")).toHaveCount(0);
+  const top = async (locator: typeof projects) => (await locator.boundingBox())!.y;
+  const search = sidebar.getByRole("button", { name: "Tìm kiếm" });
+  const documents = sidebar.getByRole("link", { name: "Tìm tài liệu" });
+  expect(await top(search)).toBeLessThan(await top(newTopic));
+  expect(await top(newTopic)).toBeLessThan(await top(documents));
+  expect(await top(projects)).toBeLessThan(await top(recent));
+
+  // The fixture's topics belong to MemoryOS, the built-in assistant; opening one keeps the home sidebar.
+  await page.goto(`/chat/${topic.id}`);
+  await expect(recent.locator(`a[href="/chat/${topic.id}"]`)).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await expect(sidebar.getByRole("button", { name: "Về danh sách trợ lý" })).toHaveCount(0);
+  await expect(sidebar.getByRole("link", { name: "Thông tin trợ lý" })).toHaveCount(0);
+  await expect(newTopic).toBeVisible();
+});
+
+test("opens an assistant's topic from the history as a plain chat and continues it", async ({
+  page,
+}) => {
+  test.skip(ASSISTANTS_SHOWN, SHOWN);
+  const topic = await (
+    await page.request.post("/api/chat/test-fixture", { data: { title: "Lợi nhuận gộp quý 3" } })
+  ).json();
+  expect(topic.personaId).toBe(builtin);
+  // An old link filtered by an assistant lists every topic, with no filter or faces to choose from.
+  await page.goto("/history?assistant=00000000-0000-4000-8000-0000000000ab");
+  const main = page.getByRole("main");
+  await expect(main.getByRole("combobox", { name: "Lọc theo trợ lý" })).toHaveCount(0);
+  const row = main.getByRole("link", { name: new RegExp(topic.title) }).first();
+  await expect(row).toBeVisible();
+  await expect(row).not.toContainText("MemoryOS");
+  await page.screenshot({ path: "../output/playwright/assistants-hidden-history.png" });
+
+  await row.click();
+  await expect(page).toHaveURL(`/chat/${topic.id}`);
+  const sidebar = page.getByRole("complementary");
+  await expect(sidebar.locator("section[aria-labelledby=sidebar-recent]")).toBeVisible();
+  await expect(sidebar.getByRole("button", { name: "Về danh sách trợ lý" })).toHaveCount(0);
+  const input = page.getByRole("textbox", { name: "Câu hỏi", exact: true });
+  await input.fill("Định mức công tác phí đi Đà Nẵng?");
+  await input.press("Enter");
+  await expect(page.getByText("Hello 👋", { exact: true })).toBeVisible();
+  await expect(page).toHaveURL(`/chat/${topic.id}`);
+  await page.screenshot({ path: "../output/playwright/assistants-hidden-chat.png" });
+});
+
+test("leads the assistants' addresses to a plain chat", async ({ page }) => {
+  test.skip(ASSISTANTS_SHOWN, SHOWN);
+  const topic = await (
+    await page.request.post("/api/chat/test-fixture", { data: { title: "Hợp đồng khung" } })
+  ).json();
+  // An assistant opens its latest topic, here the one just written, as a plain chat.
+  await page.goto(`/assistants/${builtin}`);
+  await expect(page).toHaveURL(`/chat/${topic.id}`);
+  await expect(
+    page.getByRole("complementary").getByRole("button", { name: "Về danh sách trợ lý" }),
+  ).toHaveCount(0);
+  for (const address of [
+    `/assistants/${builtin}/new`,
+    `/assistants/${gone}`,
+    "/assistants",
+    "/agents",
+    `/agents?agent=${builtin}`,
+    "/agents/create",
+    `/agents/${builtin}/edit`,
+  ]) {
+    await page.goto(address);
+    await expect(page, address).toHaveURL("/");
+  }
+  await expect(page.getByRole("textbox", { name: "Câu hỏi", exact: true })).toBeVisible();
 });

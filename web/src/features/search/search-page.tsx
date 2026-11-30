@@ -102,7 +102,7 @@ function AuthorizedSearchPage() {
         matchingOrdinal: candidate.matchingOrdinal,
         from: Math.max(0, candidate.matchingOrdinal - 1),
         provenance: matchingChunkProvenance(candidate),
-        kind: sectionMatchKind(candidate.content, item.title, request?.query ?? ""),
+        kind: sectionMatchKind(candidate.matchingContent, item.title, request?.query ?? ""),
       })),
       activeMatchIndex: Math.max(
         0,

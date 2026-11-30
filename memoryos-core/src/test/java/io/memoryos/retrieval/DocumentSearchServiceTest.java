@@ -120,7 +120,7 @@ class DocumentSearchServiceTest {
 
         assertEquals(.95, result.score());
         assertEquals(2, result.sections().size());
-        assertEquals(new SearchPage.Section(10, 11, 11, .95, "Passage 10\nPassage 11", List.of(
+        assertEquals(new SearchPage.Section(10, 11, 11, .95, "Passage 10\nPassage 11", "Passage 11", List.of(
                 new SearchPage.ChunkProvenance(10, "[{\"page\":10}]"),
                 new SearchPage.ChunkProvenance(11, "[{\"page\":11}]"))), result.sections().getFirst());
         assertEquals(40, result.sections().getLast().startOrdinal());
@@ -697,7 +697,7 @@ class DocumentSearchServiceTest {
         String privateText = "private compensation figures";
         assertFalse(new SearchRequest(privateText, List.of(), null, null, 0, 10, List.of(), List.of()).toString().contains(privateText));
         var result = new SearchPage.Result(UUID.randomUUID(), generation, privateText, "text/plain", Instant.EPOCH, .9,
-                List.of(new SearchPage.Section(0, 0, 0, .9, privateText, List.of(new SearchPage.ChunkProvenance(0, "[]")))));
+                List.of(new SearchPage.Section(0, 0, 0, .9, privateText, privateText, List.of(new SearchPage.ChunkProvenance(0, "[]")))));
         assertFalse(new SearchPage(List.of(result), 0, false, 1, 500, new SearchPage.SourceFacets(1, List.of())).toString().contains(privateText));
         assertFalse(new SearchDocument(result.documentId(), generation, privateText, "text/plain",
                 List.of(new SearchPage.Passage(0, privateText, "[]")), 0, 1, false)

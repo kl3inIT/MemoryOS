@@ -17,6 +17,7 @@ import {
 } from "@/lib/hey-api/@tanstack/react-query.gen";
 import type { ChatSession } from "@/lib/hey-api/types.gen";
 import { AgentAvatar } from "@/features/agents/agent-avatar";
+import { ASSISTANTS_SHOWN } from "@/lib/assistants-shown";
 import { useAssistantFaces, useSidebarAssistants, useTopicTime } from "./assistant-topics";
 import { ChatSessionMenu } from "./chat-session-menu";
 import { ReplyRunning } from "./chat-session-row";
@@ -27,12 +28,15 @@ type Topic = ChatSession & { snippet?: string | null };
 
 /**
  * Every topic of the person, newest first (ChatGPT's chat history): a search over titles and messages and a filter
- * by assistant, both kept in the address. Archived topics stay on their own settings page.
+ * by assistant, both kept in the address. Archived topics stay on their own settings page. With the assistants hidden
+ * the page has no filter or faces and ignores `?assistant=`, so every topic opens as a plain chat.
  */
 export function TopicHistoryPage() {
   const ui = useAppTranslation();
   const navigate = useNavigate({ from: "/history" });
-  const { assistant, q = "" } = useSearch({ from: "/_authenticated/history" });
+  const search = useSearch({ from: "/_authenticated/history" });
+  const assistant = ASSISTANTS_SHOWN ? search.assistant : undefined;
+  const q = search.q ?? "";
   const [text, setText] = useState(q);
   const [shownQ, setShownQ] = useState(q);
   // Back or a link changes the address; the box follows it.
@@ -101,25 +105,30 @@ export function TopicHistoryPage() {
             onChange={setText}
             label={ui("Tìm trong tiêu đề và tin nhắn")}
           />
-          <div className="shrink-0 sm:w-60">
-            <NativeSelect
-              aria-label={ui("Lọc theo trợ lý")}
-              value={assistant ?? ""}
-              onChange={(event) =>
-                void navigate({
-                  search: (current) => ({ ...current, assistant: event.target.value || undefined }),
-                  replace: true,
-                })
-              }
-            >
-              <option value="">{ui("Mọi trợ lý")}</option>
-              {choices.map((choice) => (
-                <option key={choice.id} value={choice.id}>
-                  {choice.name}
-                </option>
-              ))}
-            </NativeSelect>
-          </div>
+          {ASSISTANTS_SHOWN && (
+            <div className="shrink-0 sm:w-60">
+              <NativeSelect
+                aria-label={ui("Lọc theo trợ lý")}
+                value={assistant ?? ""}
+                onChange={(event) =>
+                  void navigate({
+                    search: (current) => ({
+                      ...current,
+                      assistant: event.target.value || undefined,
+                    }),
+                    replace: true,
+                  })
+                }
+              >
+                <option value="">{ui("Mọi trợ lý")}</option>
+                {choices.map((choice) => (
+                  <option key={choice.id} value={choice.id}>
+                    {choice.name}
+                  </option>
+                ))}
+              </NativeSelect>
+            </div>
+          )}
         </div>
         {results.isPending && (
           <div role="status" className="flex justify-center py-16">
@@ -172,13 +181,13 @@ export function TopicHistoryPage() {
                     params={{ sessionId: topic.id }}
                     className="flex min-w-0 flex-1 items-center gap-3 px-3 py-2.5 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
                   >
-                    <AgentAvatar agent={face} size="row" />
+                    {ASSISTANTS_SHOWN && <AgentAvatar agent={face} size="row" />}
                     <span className="flex min-w-0 flex-1 flex-col">
                       <span className="truncate font-medium text-content-primary">
                         {topic.title}
                       </span>
                       <span className="truncate text-xs text-content-muted">
-                        {[face.name, topic.snippet?.replace(/[]/g, "")]
+                        {[ASSISTANTS_SHOWN && face.name, topic.snippet?.replace(/[]/g, "")]
                           .filter(Boolean)
                           .join(" · ")}
                       </span>

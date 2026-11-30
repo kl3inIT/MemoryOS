@@ -133,7 +133,9 @@ export function PageField({
           }
         }}
       />
-      <span className="pr-1 font-secondary-body text-content-muted tabular-nums">/ {total}</span>
+      <span className="pr-1 font-secondary-body whitespace-nowrap text-content-muted tabular-nums">
+        / {total}
+      </span>
     </ToolbarGroup>
   );
 }

@@ -77,7 +77,7 @@ Markdown link, and say when nothing was found without suggesting that a restrict
 
 - Search runs `DocumentSearchService.search` under the member's own authority, as the Search page does; no model is
   called.
-- `url` is the provider's link for Drive and SharePoint, and `/search?doc=<id>` for any other Document, which opens
+- `url` is the provider's link for Drive and SharePoint, and `/search?doc=<id>` for any other Document (`/search?doc=<id>&q=<question>` from `search` and `search_with_filters`, so the document view marks the question's words), which opens
   the original under the reader's own access.
 - An unknown document set is refused with the sets the member can use; an unreadable or unknown id answers one
   sanitized "not available"; a refused call says what to change. A failure reaches the app without its cause.

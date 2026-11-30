@@ -31,6 +31,7 @@ import {
 } from "@/lib/hey-api/@tanstack/react-query.gen";
 import type { ChatSession } from "@/lib/hey-api/types.gen";
 import { AgentAvatar } from "@/features/agents/agent-avatar";
+import { ASSISTANTS_SHOWN } from "@/lib/assistants-shown";
 import { personaOf } from "@/features/chat/chat-personas-api";
 import { projectsOptions } from "@/features/chat/projects/chat-projects-api";
 import { ProjectIcon } from "@/features/chat/projects/project-icon";
@@ -102,7 +103,7 @@ export function ChatHistorySearch({
   });
   const assistants = useQuery({
     ...listChatPersonasOptions({ query: { q: debouncedQuery, limit: GROUP_SIZE } }),
-    enabled: open && !waiting && !blank && !within,
+    enabled: ASSISTANTS_SHOWN && open && !waiting && !blank && !within,
     select: (views) => views.map(personaOf),
     retry: false,
   });
@@ -116,7 +117,7 @@ export function ChatHistorySearch({
     ).values(),
   ];
   const searching = !blank && !waiting;
-  const foundAssistants = searching && !within ? (assistants.data ?? []) : [];
+  const foundAssistants = ASSISTANTS_SHOWN && searching && !within ? (assistants.data ?? []) : [];
   const foundProjects =
     searching && !within
       ? matchingProjects(projects.data ?? [], debouncedQuery).slice(0, GROUP_SIZE)
@@ -171,9 +172,13 @@ export function ChatHistorySearch({
           <DialogHeader>
             <DialogTitle>{label}</DialogTitle>
             <DialogDescription className="sr-only">
-              {ui(
-                "Tìm trợ lý, dự án, tiêu đề và nội dung mọi phiên bản đã lưu. Kết quả mở ở nhánh hiện tại của hội thoại.",
-              )}
+              {ASSISTANTS_SHOWN
+                ? ui(
+                    "Tìm trợ lý, dự án, tiêu đề và nội dung mọi phiên bản đã lưu. Kết quả mở ở nhánh hiện tại của hội thoại.",
+                  )
+                : ui(
+                    "Tìm dự án, tiêu đề và nội dung mọi phiên bản đã lưu. Kết quả mở ở nhánh hiện tại của hội thoại.",
+                  )}
             </DialogDescription>
           </DialogHeader>
           <Command shouldFilter={false} label={label} className="min-h-0 flex-1">
@@ -181,8 +186,20 @@ export function ChatHistorySearch({
               value={query}
               onValueChange={setQuery}
               maxLength={200}
-              aria-label={within ? ui("Tìm chủ đề") : ui("Tìm trợ lý, chủ đề và dự án")}
-              placeholder={within ? ui("Tìm chủ đề…") : ui("Tìm trợ lý, chủ đề và dự án…")}
+              aria-label={
+                within
+                  ? ui("Tìm chủ đề")
+                  : ASSISTANTS_SHOWN
+                    ? ui("Tìm trợ lý, chủ đề và dự án")
+                    : ui("Tìm chủ đề và dự án")
+              }
+              placeholder={
+                within
+                  ? ui("Tìm chủ đề…")
+                  : ASSISTANTS_SHOWN
+                    ? ui("Tìm trợ lý, chủ đề và dự án…")
+                    : ui("Tìm chủ đề và dự án…")
+              }
             />
             {within && (
               <div className="flex px-1 pt-2">
@@ -368,7 +385,7 @@ function FoundTopic({
   const ui = useAppTranslation();
   return (
     <CommandItem value={session.id} className="items-start" onSelect={onOpen}>
-      <AgentAvatar agent={face} size="sm" />
+      {ASSISTANTS_SHOWN && <AgentAvatar agent={face} size="sm" />}
       <span className="min-w-0 flex-1">
         <span className="flex min-w-0 items-center gap-1.5">
           <span

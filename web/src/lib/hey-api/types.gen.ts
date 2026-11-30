@@ -1915,6 +1915,10 @@ export type Section = {
     matchingOrdinal: number;
     score: number;
     content: string;
+    /**
+     * The matching chunk alone, header included
+     */
+    matchingContent: string;
     provenance: Array<ChunkProvenance>;
 };
 
@@ -1993,6 +1997,21 @@ export type EmbeddingProviderTestResponse = {
     dimensions: number | null;
     latencyMs: number;
     error: string | null;
+};
+
+export type SearchPassageSentencesRequest = {
+    generation: string;
+    query: string;
+};
+
+export type SearchPassageSentence = {
+    start: number;
+    end: number;
+    text: string;
+};
+
+export type SearchPassageSentences = {
+    sentences: Array<SearchPassageSentence>;
 };
 
 export type OcrConnectionTestRequest = {
@@ -10808,6 +10827,25 @@ export type TestEmbeddingProviderResponses = {
 };
 
 export type TestEmbeddingProviderResponse = TestEmbeddingProviderResponses[keyof TestEmbeddingProviderResponses];
+
+export type ReadSearchPassageSentencesData = {
+    body: SearchPassageSentencesRequest;
+    path: {
+        documentId: string;
+        ordinal: number;
+    };
+    query?: never;
+    url: '/api/search/documents/{documentId}/passages/{ordinal}/sentences';
+};
+
+export type ReadSearchPassageSentencesResponses = {
+    /**
+     * OK
+     */
+    200: SearchPassageSentences;
+};
+
+export type ReadSearchPassageSentencesResponse = ReadSearchPassageSentencesResponses[keyof ReadSearchPassageSentencesResponses];
 
 export type TestOcrConnectionData = {
     body?: OcrConnectionTestRequest;
