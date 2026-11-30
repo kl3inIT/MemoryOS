@@ -9,8 +9,8 @@ independent of #1005 and #1006.
    original), expanded dialog, source list and hover card, each with and without `matchingOrdinal`; Web and
    conversation-file citations keep their excerpt and passage. Committed before the fix and red on `main`.
 2. **Fix.** `citationSelection` gives a document citation no match; `SourceExcerpt` renders none for a document;
-   details drop page and sheet; the Chat dialog keeps its passages/original toggle without the rail; the PDF
-   reader offers "Về đoạn trích dẫn" only when a page was cited.
+   details drop page and sheet; the Chat dialog keeps its passages/original toggle without the rail; a Chat
+   document citation's PDF reader (only) offers no "Về đoạn trích dẫn".
 3. **Older tests.** `chat-citation-selection.test.ts` asserts the saved match is kept and not drawn;
    `citation-locating.test.tsx` drops its Chat shape (Search shapes unchanged); `chat.spec.ts` citation cases
    assert no mark, no jump and no excerpt.

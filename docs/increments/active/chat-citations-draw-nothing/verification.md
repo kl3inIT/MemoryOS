@@ -27,6 +27,18 @@ Nothing was run against staging or production.
 | `pnpm --dir web check` | exit 0; 224 files, 1501 tests |
 | `chat-document-citation`, `search`, `library-hub`, `chat` specs (2 workers) | 64 passed, 1 failed: the composer-remount case of `chat.spec.ts`, which passed when rerun alone |
 
+## Second review round (2026-11-30)
+
+The "Về đoạn trích dẫn" guard was global (`pages.length > 0`) and also removed main's button from an uncited Search,
+`/search?doc=` or Library PDF. It is now an `uncited` flag only the Chat reader passes.
+
+| Command | Result |
+| --- | --- |
+| `vitest run src/features/preview/pdf-view.test.tsx -t "no cited page"` on 90a02ccf8 (test only, global guard) | Search/Library case failed (no button on page 2), Chat case passed |
+| same with the Chat-only flag | both passed |
+| `pnpm --dir web check` | exit 0; 224 files, 1503 tests |
+| `chat-document-citation`, `search`, `library-hub` specs, one worker | 35 passed |
+
 ## Browser cases
 
 Screenshots are in [`e2e/`](e2e/), taken by `chat-document-citation.spec.ts`. Each "nothing marked" check asserts no

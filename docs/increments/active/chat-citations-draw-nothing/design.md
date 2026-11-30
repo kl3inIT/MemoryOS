@@ -30,9 +30,10 @@ regions, rows or pages, and no rail. A Chat document citation is opened that way
   (`fileLocation.ordinal`) keeps its one matched passage: conversation-file citations do not change.
 - The panel's `ChatDocumentEvidence` and the expanded `DocumentPreviewDialog` read that selection, so both tabs
   open at the start with nothing marked; the PDF opens on page 1 with no region.
-- The PDF reader treated page 1 as the cited page when it was given none, so after scrolling it offered "Về đoạn
-  trích dẫn". It now offers that only when a page was cited (`pdf-view.tsx`); a Library original, also opened with
-  none, loses the same misleading button. Search always passes its cited pages and is unchanged.
+- The PDF reader treats page 1 as the cited page when it is given none, so after scrolling it offers "Về đoạn trích
+  dẫn". A Chat document citation's reader (the panel's original tab and the Chat dialog) passes `uncited`, which
+  hides that button; nothing else passes it, so Search, a `/search?doc=` link and the Library keep main's behaviour,
+  button included (`pdf-view.test.tsx`).
 - The dialog's toggle between the original and *Toàn bộ đoạn trích* lived in the citation rail. With no rail, a
   Chat dialog shows the same toggle on its own bar, so it keeps both views. A Chat dialog with no match no longer
   says a match is highlighted when it lacks type and provider details; Search and Library keep that line as before.

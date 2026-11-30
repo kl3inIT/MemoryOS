@@ -247,6 +247,7 @@ export function DocumentPreviewDialog({
                 active={reading.activeMatchIndex}
                 onPlaced={onPlaced}
                 onActive={reading.select}
+                uncited={variant === "chat" && selection.matches.length === 0}
                 thumbnails
               />
             ) : (

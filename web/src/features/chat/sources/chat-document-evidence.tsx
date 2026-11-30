@@ -35,6 +35,7 @@ export function ChatDocumentEvidence({
           citations: reading.citations,
           pending: reading.pending,
           sections: reading.sections,
+          uncited: selection.matches.length === 0,
         }
       : undefined;
   return (
