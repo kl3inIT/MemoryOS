@@ -200,9 +200,11 @@ export function coverage(drawn: ReadonlySet<number>, truth: ReadonlySet<number>)
 }
 
 /**
- * What the rail says of a citation once it is read: `exact` (marked), `approximate` (a PDF passage placed from its
- * page's text), `unmatched` (its region drawn, none of the question's words located in it), `outlined` (its region
- * drawn, the citation holds none of the question) or `none` (not placed).
+ * What the rail says of a citation once it is read: `exact` (marked); `approximate` (placed without a record of where:
+ * a PDF passage found in its page's text, or a text original's passage not found whose heading alone was marked,
+ * `placementStatus` in `citation-highlight.ts`); `unmatched` (its region drawn, none of the question's words located
+ * in it); `outlined` (its region drawn, the citation holds none of the question); or `none` (not placed). The rail
+ * says both kinds of `approximate` alike, so the benchmark tells them apart only by format.
  */
 export type Confidence = "exact" | "approximate" | "unmatched" | "outlined" | "none";
 
@@ -250,8 +252,11 @@ export type Row = {
   confidence: Confidence;
   /** The rail's own words when it said none: not found, no text layer, or still searching at the timeout. */
   railLabel: string;
+  /** Pages where something of the citation is drawn: a filled or outlined region, or the sentences lit for the question. */
   drawnPages: number[];
-  /** `rail-only` for a picture or a workbook, whose placement is read from the rail alone. */
+  /** Pages where the reader placed a PDF citation's regions, drawn or not (a `hidden` region is placed, not drawn). */
+  placedPages?: number[];
+  /** `rail-only` for a picture, a workbook or a passages-only file, whose placement is read from the rail alone. */
   truth: "found" | "too-short" | "not-in-text" | "no-original" | "rail-only";
   truthPages?: number[];
   pageCorrect?: boolean;
@@ -266,6 +271,7 @@ export type Cited = Omit<
   | "confidence"
   | "railLabel"
   | "drawnPages"
+  | "placedPages"
   | "truth"
   | "truthPages"
   | "pageCorrect"
@@ -286,25 +292,28 @@ export function pdfRow(
   rail: Rail,
   original: readonly Word[],
   passage: string,
-  regions: readonly Region[],
+  regions: { drawn: readonly Region[]; placed: readonly Region[] },
 ): Row {
   const page = cited.recordedPages[0];
   const layer =
     page === undefined ? "no-page" : original.some((word) => word.unit === page) ? "text" : "scan";
   const truth = locateTruth(original, passage);
-  const drawnPages = [...new Set(regions.map((region) => region.page))].sort((a, b) => a - b);
+  const pagesOf = (list: readonly Region[]) =>
+    [...new Set(list.map((region) => region.page))].sort((a, b) => a - b);
+  const drawnPages = pagesOf(regions.drawn);
   return {
     ...cited,
     format: `pdf-${layer}`,
     confidence: rail.confidence,
     railLabel: rail.label,
     drawnPages,
+    placedPages: pagesOf(regions.placed),
     truth: truth.found ? "found" : truth.reason,
     ...(truth.found
       ? {
           truthPages: truth.units,
           pageCorrect: drawnPages.some((drawn) => truth.units.includes(drawn)),
-          ...coverage(wordsInRegions(original, regions), truth.words),
+          ...coverage(wordsInRegions(original, regions.drawn), truth.words),
         }
       : {}),
   };
@@ -350,11 +359,16 @@ const mean = (values: readonly number[]): Stat => ({
   mean: values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : undefined,
 });
 
-/** Formats whose passages have no text to find them in: their rows count in the rail's shares only. */
-const RAIL_ONLY_FORMATS = new Set(["pdf-scan", "image", "xlsx-csv", "download-only"]);
+/** Formats whose drawing the harness does not read: their rows count in the rail's shares only. */
+const RAIL_ONLY_FORMATS = new Set(["image", "xlsx-csv", "download-only"]);
+
+/** Formats with no text to find the passage in: the rail-only ones, and a scanned page, whose drawing is read. */
+const NO_TEXT_FORMATS = new Set([...RAIL_ONLY_FORMATS, "pdf-scan"]);
 
 /**
- * The headline numbers of one group of citations: the rail's shares, and, over the citations whose passage was
+ * The headline numbers of one group of citations: the rail's shares; the share with something drawn, over the
+ * citations whose drawing is read (not a picture's, a workbook's or a passages-only file's); and, over the citations
+ * whose passage was
  * found in the original's text, page accuracy (a region drawn on the passage's page), precision over the ones with
  * something drawn, and recall over all of them (nothing drawn counts 0). A citation into a scanned page is left out
  * of those three even when its words were found on another page: the page it cites has no text to measure against.
@@ -364,7 +378,8 @@ export function summarize(rows: readonly Row[]) {
     rows.length
       ? rows.filter((row) => row.confidence === confidence).length / rows.length
       : undefined;
-  const truth = rows.filter((row) => row.truth === "found" && !RAIL_ONLY_FORMATS.has(row.format));
+  const truth = rows.filter((row) => row.truth === "found" && !NO_TEXT_FORMATS.has(row.format));
+  const read = rows.filter((row) => !RAIL_ONLY_FORMATS.has(row.format));
   return {
     citations: rows.length,
     passages: new Set(rows.map((row) => `${row.documentId || row.document}#${row.ordinal}`)).size,
@@ -373,8 +388,8 @@ export function summarize(rows: readonly Row[]) {
     unmatched: share("unmatched"),
     outlined: share("outlined"),
     none: share("none"),
-    drawn: rows.length
-      ? rows.filter((row) => row.drawnPages.length).length / rows.length
+    drawn: read.length
+      ? read.filter((row) => row.drawnPages.length).length / read.length
       : undefined,
     withTruth: truth.length,
     pageAccuracy: mean(

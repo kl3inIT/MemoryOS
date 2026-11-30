@@ -44,15 +44,20 @@ authors show that an area measure such as IoU is inflated by blank space.
    rail in turn.
 3. **Reading what the reader shows.** For the selected citation the harness reads, from the page:
    - the rail's placement label (`RAIL_LABELS` in `score.ts`, checked against the rail's source and the English
-     catalog by `score.test.ts`): _Đã đánh dấu_ is `exact`; _Gần đúng_ `approximate` (on a PDF, a passage placed
-     from its page's text); _Chưa định vị được từ_ `unmatched` (the region drawn, none of the question's words
+     catalog by `score.test.ts`): _Đã đánh dấu_ is `exact`; _Gần đúng_ `approximate` (placed with no record of where:
+     on a PDF, a passage found in its page's text; in a text original, a passage not found whose heading alone was
+     marked; the rail says both alike, so only the format tells them apart); _Chưa định vị được từ_ `unmatched` (the region drawn, none of the question's words
      located in it); _Chỉ khoanh đoạn_ `outlined` (the region drawn, the citation holds none of the question);
      _Không tìm thấy_ and _Không có lớp văn bản_ `none`. The harness waits while the label says _Đang tìm…_ or
      _Chưa xem_ (not viewed yet); one still saying so after 20 seconds is `none`. The words are kept as `railLabel`;
-   - on a PDF, every element whose `data-slot` ends in `citation-box` on a page, whatever its `data-variant`
-     (filled, `outline`, or `hidden` while the sentences holding the question are lit instead), as fractions of its
-     displayed page, after the cited pages are drawn: where the reader placed the citation, from its recorded box
-     or from its page's text. The reader legend's `:not([data-variant])` names the fill alone and is not used;
+   - on a PDF, after the cited pages are drawn, two sets of rectangles as fractions of their displayed page
+     (`pdfRegionsIn` in `reader-dom.ts`). _Drawn_ is what a person sees of the citation: its regions filled (no
+     `data-variant`) or outlined (`outline`, none of the question located in them), and the sentences lit for the
+     question (`pdf-citation-focus`). _Placed_ is every element whose `data-slot` ends in `citation-box`, whatever
+     its variant: where the reader put the citation, from its recorded box or from its page's text. A `hidden`
+     region is placed and drawn nowhere: it is an unseen placeholder while its page's text is being read, or a region
+     whose question was located in its page's text, whose sentences are lit instead. The scores use _drawn_; the
+     rows keep _placed_ as `placedPages`;
    - on a text original (Word, Markdown, text), the character ranges painted with any of the reader's citation
      highlights (`memoryos-citation`, `-passage`, `-term`, `-word`, `-outline`) in the text the dialog shows beside
      its header and rail.
@@ -67,14 +72,15 @@ authors show that an area measure such as IoU is inflated by blank space.
    passage holds, the window trimmed of words at its ends the passage does not need. This is independent of the
    reader's locator, so a change to the locator cannot move its own yardstick.
 5. **Scores per citation**, over citations whose passage was found:
-   - _page accuracy_: a region is drawn on a page that holds the passage's words (nothing drawn counts as wrong);
-   - _precision_: of the words inside the drawn regions (a PDF word counts when its centre is inside, as the
+   - _page accuracy_: something is drawn on a page that holds the passage's words (nothing drawn counts as wrong);
+   - _precision_: of the words inside the drawn rectangles (a PDF word counts when its centre is inside, as the
      reader's own marking decides), the share that are the passage's; only when something with words was drawn;
    - _recall_: of the passage's words, the share inside the drawn regions; nothing drawn counts 0.
 
 A summary gives, per format and overall, the citations and distinct passages (document id and ordinal), the share
-`exact`, `approximate`, `unmatched`, `outlined`, `none`, the share with something drawn, and, over citations with a found passage, the mean
-page accuracy, precision and recall with their counts. Citations into a scanned page, a picture or a workbook are
+`exact`, `approximate`, `unmatched`, `outlined`, `none`, the share with something drawn (over the citations whose
+drawing is read: not a picture's, a workbook's or a passages-only file's), and, over citations with a found passage,
+the mean page accuracy, precision and recall with their counts. Citations into a scanned page, a picture or a workbook are
 left out of those three even when the passage's words are found elsewhere in the original: the page they cite has
 no text to measure the drawing against.
 
@@ -125,7 +131,11 @@ chunks and the ranking. It is our own reconstruction, not a measurement; no refe
 the rule are in `derive-before.ts`, which writes the estimate:
 `node tests/citation-bench/derive-before.ts <after run without extension> <estimate .json>`. A scoring change that needs
 no new run recomputes a run's summary from its rows with `node tests/citation-bench/summarize.ts <run without
-extension>`.
+extension>`. The committed summaries stay as measured: the after-reindex `.json` and the derived estimate were
+written by `summarize.ts`, `derive-before.ts` and `score.ts` as of commit 05340fc1 (the rail's three statuses,
+scan rows out of the text measures, every row in the drawn share). Today's `summarize` adds the `unmatched` and
+`outlined` shares and leaves rail-only rows out of the drawn share, so it does not reproduce those files byte for
+byte; on their rows (no `unmatched`, `outlined` or rail-only row) it gives the same numbers.
 
 ## Running it
 

@@ -55,14 +55,24 @@ release 45f6aa6c, then bd2b7b74 from 04:10 UTC. Neither reader had #985, #1000, 
 gained: the rail's status follows what is drawn, with *Chưa xem* (not viewed yet), *Chưa định vị được từ* and
 *Chỉ khoanh đoạn*; new marks, legend and region variants; and a PDF passage without a box placed from its page's
 text, reported *approximate*. The harness was brought up to that reader on 2026-11-30 (method, "Which reader a run
-measured"), and a new baseline needs a new run on a staging that runs the current main.
+measured"), and a new baseline needs a new run on a staging that runs the current main. That run reports the rail's
+*unmatched* (*Chưa định vị được từ*: the region drawn, none of the question's words located) and *outlined* (*Chỉ
+khoanh đoạn*: the region outlined, the citation holds none of the question) shares beside *exact*, *approximate* and
+*none*; the readers measured here had neither state, so the table below has no column for them (both are 0). On
+the current reader, "Drawn" counts a filled or outlined region and the sentences lit for the question, never a
+`hidden` region (an unseen placeholder while a page's text is read, or a region whose question was located in that
+text). The readers measured here had no `hidden` region; their `pending` placeholder, the same box while a page's
+text was read, was counted as drawn, so their drawn share may count a region an instant before it showed.
 
 ### Per format
 
-Rail shares and drawn share are over all citations; page accuracy, precision and recall over the citations whose
+Rail shares and the drawn share are over all citations (a picture's, a workbook's or a passages-only file's would be
+left out of the drawn share; this corpus has none); page accuracy, precision and recall over the citations whose
 passage was found in the original's text (*n*). A citation into a scanned page counts in the rail's shares only,
-even when its words are found on another page. The summaries in the `.json` files are recomputed from their rows by
-`summarize.ts` and `derive-before.ts` (review of #995: a first version counted 4 scan rows in "All").
+even when its words are found on another page. The summaries in the `.json` files were recomputed from their rows by
+`summarize.ts` and `derive-before.ts` as of commit 05340fc1 (review of #995: a first version counted 4 scan rows in
+"All") and stay as written; today's `summarize` gives the same numbers on these rows and adds only the `unmatched`
+and `outlined` shares, both 0.
 
 | Format | Run | Citations | Exact | Approx. | None | Drawn | Page accuracy (n) | Precision (n) | Recall (n) |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |

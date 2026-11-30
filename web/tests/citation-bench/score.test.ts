@@ -18,6 +18,7 @@ import {
   wordsInRanges,
   wordsInRegions,
   type Cited,
+  type Region,
   type Row,
   type Word,
 } from "./score.ts";
@@ -169,6 +170,8 @@ const cited = (recordedPages: number[], ordinal = 1): Cited => ({
   recordedBoxes: recordedPages.length,
 });
 const exact = { confidence: "exact" as const, label: "Đã đánh dấu" };
+/** Regions both placed and drawn, as a filled region is. */
+const filled = (regions: Region[]) => ({ drawn: regions, placed: regions });
 
 test("a table row's region is its whole table: recall is whole and precision is the row's share", () => {
   // A balance sheet: a title, the header row and six rows, in the reading order pdf.js gives them.
@@ -186,7 +189,7 @@ test("a table row's region is its whole table: recall is whole and precision is 
   const passage = "Chỉ tiêu: Tiền\nMã số: 110\nSố cuối kỳ: 1.234.000\nSố đầu năm: 987.000";
   // Provenance gives the row its table's box: the header and the six rows, not the title.
   const region = { page: 1, left: 0, top: 0.13, right: 1, bottom: 0.46 };
-  const row = pdfRow(cited([1]), exact, table, passage, [region]);
+  const row = pdfRow(cited([1]), exact, table, passage, filled([region]));
   expect(row).toMatchObject({
     format: "pdf-text",
     truth: "found",
@@ -201,9 +204,13 @@ test("a table row's region is its whole table: recall is whole and precision is 
 test("a citation into a scanned page is a scan row even when its words are found on a text page", () => {
   const passage = "Tỷ lệ chi trả cổ tức là năm phần trăm bằng tiền mặt";
   // The cited page 3 has no text layer; the same words are on page 1's.
-  const row = pdfRow(cited([3]), exact, original, passage, [
-    { page: 3, left: 0, top: 0, right: 1, bottom: 1 },
-  ]);
+  const row = pdfRow(
+    cited([3]),
+    exact,
+    original,
+    passage,
+    filled([{ page: 3, left: 0, top: 0, right: 1, bottom: 1 }]),
+  );
   expect(row).toMatchObject({
     format: "pdf-scan",
     truth: "found",
@@ -212,9 +219,13 @@ test("a citation into a scanned page is a scan row even when its words are found
     drawnPages: [3],
   });
   // It counts in the rail's shares, never in the text measures.
-  const text = pdfRow(cited([1], 2), exact, original, passage, [
-    { page: 1, left: 0, top: 0.2, right: 1, bottom: 0.21 },
-  ]);
+  const text = pdfRow(
+    cited([1], 2),
+    exact,
+    original,
+    passage,
+    filled([{ page: 1, left: 0, top: 0.2, right: 1, bottom: 0.21 }]),
+  );
   const summary = summaryOf([row, text]);
   expect(summary.overall).toMatchObject({
     citations: 2,
@@ -238,7 +249,7 @@ test("a PDF citation that records no page is a no-page row, wherever its words a
     { confidence: "none", label: "Không tìm thấy" },
     original,
     "Tỷ lệ chi trả cổ tức là năm phần trăm bằng tiền mặt",
-    [],
+    filled([]),
   );
   expect(row).toMatchObject({
     format: "pdf-no-page",
@@ -328,11 +339,12 @@ test("every placement the rail can show is read, in both languages", () => {
   expect(railStatus("Chỉ khoanh đoạn")).toBe("outlined");
 });
 
-test("a PDF citation's placed regions are read whatever they are painted as", async ({
+test("a hidden region is placed but not drawn; a filled or outlined one and the lit sentences are drawn", async ({
   page: browser,
 }) => {
-  // A 600 × 800 page: a filled region, one hidden while its question's sentences are lit, one outlined, and the
-  // sentence focus, which is a mark and not a region.
+  // A 600 × 800 page as main's reader draws it: a filled region, one hidden (an unseen placeholder: its page's text
+  // still being read, or its question located there and its sentences lit instead), one outlined, and the sentences
+  // lit for the question.
   await browser.setContent(
     [
       '<div role="dialog" style="margin:0">',
@@ -341,16 +353,49 @@ test("a PDF citation's placed regions are read whatever they are painted as", as
       '<span data-slot="pdf-citation-box" style="position:absolute;left:60px;top:80px;width:300px;height:40px"></span>',
       '<span data-slot="pdf-citation-box" data-variant="hidden" style="position:absolute;left:0;top:400px;width:600px;height:80px"></span>',
       '<span data-slot="pdf-citation-box" data-variant="outline" style="position:absolute;left:300px;top:720px;width:150px;height:40px"></span>',
-      '<span data-slot="pdf-citation-focus" style="position:absolute;left:0;top:0;width:600px;height:800px"></span>',
+      '<span data-slot="pdf-citation-focus" style="position:absolute;left:60px;top:400px;width:240px;height:40px"></span>',
       "</div></figure></div>",
     ].join(""),
   );
   const regions = await browser.locator('[role="dialog"]').evaluate(pdfRegionsIn);
-  expect(regions).toEqual([
-    { page: 4, left: 0.1, top: 0.1, right: 0.6, bottom: 0.15 },
-    { page: 4, left: 0, top: 0.5, right: 1, bottom: 0.6 },
-    { page: 4, left: 0.5, top: 0.9, right: 0.75, bottom: 0.95 },
-  ]);
+  const filledBox = { page: 4, left: 0.1, top: 0.1, right: 0.6, bottom: 0.15 };
+  const hiddenBox = { page: 4, left: 0, top: 0.5, right: 1, bottom: 0.6 };
+  const outlinedBox = { page: 4, left: 0.5, top: 0.9, right: 0.75, bottom: 0.95 };
+  const litSentence = { page: 4, left: 0.1, top: 0.5, right: 0.5, bottom: 0.55 };
+  expect(regions.drawn).toEqual([filledBox, outlinedBox, litSentence]);
+  expect(regions.placed).toEqual([filledBox, hiddenBox, outlinedBox]);
+});
+
+test("a citation whose only region is hidden is placed but nothing of it is drawn", async ({
+  page: browser,
+}) => {
+  // Its page's text is still being read: the region is there, unseen, and nothing else is drawn.
+  await browser.setContent(
+    [
+      '<div role="dialog" style="margin:0">',
+      '<figure data-slot="pdf-page" data-page="1" style="margin:0">',
+      '<div style="position:relative;width:600px;height:800px">',
+      '<span data-slot="pdf-citation-box" data-variant="hidden" style="position:absolute;left:0;top:160px;width:600px;height:8px"></span>',
+      "</div></figure></div>",
+    ].join(""),
+  );
+  const regions = await browser.locator('[role="dialog"]').evaluate(pdfRegionsIn);
+  const row = pdfRow(
+    cited([1]),
+    exact,
+    original,
+    "Tỷ lệ chi trả cổ tức là năm phần trăm bằng tiền mặt",
+    regions,
+  );
+  expect(row).toMatchObject({
+    drawnPages: [],
+    placedPages: [1],
+    truth: "found",
+    pageCorrect: false,
+    recall: 0,
+  });
+  expect(row.precision).toBeUndefined();
+  expect(summarize([row])).toMatchObject({ drawn: 0, recall: { n: 1, mean: 0 } });
 });
 
 test("a text original's passage and outline highlights count as painted", async ({
@@ -389,12 +434,14 @@ test("the rail's newer placements are their own shares, and a file shown in its 
         { confidence: "unmatched", label: "Chưa định vị được từ" },
         "pdf-text",
       ),
+      drawnPages: [1],
       truth: "found" as const,
       pageCorrect: true,
       recall: 1,
     },
     {
       ...railRow(cited([1], 2), { confidence: "outlined", label: "Chỉ khoanh đoạn" }, "pdf-text"),
+      drawnPages: [1],
       truth: "found" as const,
       pageCorrect: true,
       recall: 1,
@@ -406,6 +453,8 @@ test("the rail's newer placements are their own shares, and a file shown in its 
       recall: 1,
     },
   ];
+  // The passages-only file's drawing is not read, so it is not in the drawn share's denominator.
+  expect(summarize(rows).drawn).toBe(1);
   expect(summarize(rows)).toMatchObject({
     citations: 3,
     unmatched: 1 / 3,

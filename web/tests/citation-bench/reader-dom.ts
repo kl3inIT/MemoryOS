@@ -49,31 +49,39 @@ export function paintedTextIn(root: Element): { raw: string; painted: [number, n
   return { raw, painted };
 }
 
+type PageRect = { page: number; left: number; top: number; right: number; bottom: number };
+
 /**
- * The regions the PDF reader placed for the citation being read, as fractions of their displayed page: every element
- * whose `data-slot` ends in `citation-box`, whatever its `data-variant`. The variant says only how the placed region
- * is painted: filled (no variant), `outline` when none of the question is located in it, or `hidden` when the
- * sentences holding the question are lit instead. The reader legend's selector, `:not([data-variant])`, names the
- * fill alone, so it is not the one used here: the benchmark scores where the citation was placed, not its marks.
+ * What the PDF reader drew for the citation being read, and where it placed it, as fractions of their displayed page.
+ *
+ * `placed` is every element whose `data-slot` ends in `citation-box`, whatever its `data-variant`: where the reader put
+ * the citation, from its recorded box or from its page's text. `drawn` is what a person sees of it: the regions
+ * filled (no variant) or outlined (`outline`, none of the question located in them), and the sentences lit for the
+ * question (`pdf-citation-focus`). A `hidden` region is drawn nowhere: an unseen placeholder while its page's text is
+ * being read, or a region whose question was located in its page's text, whose sentences are then lit instead. The
+ * reader legend's own selector, `:not([data-variant])`, names the fill alone, so an outline is added to it here.
  */
-export function pdfRegionsIn(
-  root: Element,
-): { page: number; left: number; top: number; right: number; bottom: number }[] {
-  return [
-    ...root.querySelectorAll('figure[data-slot="pdf-page"] [data-slot$="citation-box"]'),
-  ].flatMap((element) => {
-    const figure = element.closest<HTMLElement>('figure[data-slot="pdf-page"]');
-    const area = figure?.firstElementChild?.getBoundingClientRect();
-    if (!figure || !area || !area.width || !area.height) return [];
-    const rect = element.getBoundingClientRect();
-    return [
-      {
-        page: Number(figure.dataset.page),
-        left: (rect.left - area.left) / area.width,
-        top: (rect.top - area.top) / area.height,
-        right: (rect.right - area.left) / area.width,
-        bottom: (rect.bottom - area.top) / area.height,
-      },
-    ];
-  });
+export function pdfRegionsIn(root: Element): { drawn: PageRect[]; placed: PageRect[] } {
+  const read = (selector: string) =>
+    [...root.querySelectorAll(`figure[data-slot="pdf-page"] ${selector}`)].flatMap((element) => {
+      const figure = element.closest<HTMLElement>('figure[data-slot="pdf-page"]');
+      const area = figure?.firstElementChild?.getBoundingClientRect();
+      if (!figure || !area || !area.width || !area.height) return [];
+      const rect = element.getBoundingClientRect();
+      return [
+        {
+          page: Number(figure.dataset.page),
+          left: (rect.left - area.left) / area.width,
+          top: (rect.top - area.top) / area.height,
+          right: (rect.right - area.left) / area.width,
+          bottom: (rect.bottom - area.top) / area.height,
+        },
+      ];
+    });
+  return {
+    drawn: read(
+      '[data-slot$="citation-box"]:not([data-variant="hidden"]), [data-slot="pdf-citation-focus"]',
+    ),
+    placed: read('[data-slot$="citation-box"]'),
+  };
 }

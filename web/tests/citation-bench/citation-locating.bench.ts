@@ -174,12 +174,12 @@ async function railConfidence(entry: Locator) {
   return { label: text, confidence: found === "pending" ? "none" : found };
 }
 
-/** The regions the PDF reader drew for the active citation, as fractions of their displayed page. */
+/** What the PDF reader drew and placed for the active citation, as fractions of their displayed page. */
 async function pdfRegions(
   dialog: Locator,
   pages: readonly number[],
   expectRegion: boolean,
-): Promise<Region[]> {
+): Promise<{ drawn: Region[]; placed: Region[] }> {
   // The reader opens at the first cited page and renders its neighbours; a passage that runs onto the next page
   // is drawn there too once that page is drawn.
   for (const [index, pageNumber] of (pages.length ? pages : [1]).entries())
@@ -394,8 +394,13 @@ async function measureResult(
     const entry = entries.nth(index);
     await entry.click();
     const { confidence, label } = await railConfidence(entry);
-    const passage = await originals.passage(result, section.matchingOrdinal);
     const report = { confidence, label };
+    if (kind === "image" || kind === "xlsx-csv" || kind === "download-only") {
+      // Only the rail is read for these, so their passage is not fetched.
+      rows.push(railRow(base, report, kind));
+      continue;
+    }
+    const passage = await originals.passage(result, section.matchingOrdinal);
     if (kind === "pdf") {
       const regions = await pdfRegions(
         dialog,
@@ -404,8 +409,6 @@ async function measureResult(
       );
       const { words: all } = await originals.pdfWords(result);
       rows.push(pdfRow(base, report, all, passage, regions));
-    } else if (kind === "image" || kind === "xlsx-csv" || kind === "download-only") {
-      rows.push(railRow(base, report, kind));
     } else {
       rows.push(textRow(base, report, kind, await paintedText(dialog), passage));
     }
