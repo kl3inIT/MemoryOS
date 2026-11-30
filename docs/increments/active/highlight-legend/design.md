@@ -51,7 +51,8 @@ The citation being read must still be told from the others without a second ligh
 ## Changed by the owner, 2026-11-30
 
 Seen on staging, the margin bar read as a mark of its own. It is drawn nowhere any more. The region keeps its place
-unseen, for the rail, and the reader is opened at the first marked word of the citation instead of its head.
+unseen, for the rail, and the reader is opened at the first marked word of the citation instead of its head. The
+legend's *Đoạn đang xem* row is gone with it.
 
 ## Not changed
 

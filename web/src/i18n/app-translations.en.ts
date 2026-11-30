@@ -2227,9 +2227,6 @@ Object.assign(vietnameseUi, {
     "The sentence holding your words; when the passage shares none, its closest sentence in meaning, if any.",
   "Đoạn được trích dẫn": "Cited passage",
   "Đoạn mà câu trả lời dẫn tới.": "The passage the answer points to.",
-  "Đoạn đang xem": "Passage you are reading",
-  "Vạch bên lề chỉ đoạn bạn chọn trong danh sách trích dẫn.":
-    "The bar in the margin marks the passage you picked in the citation list.",
   "Tìm theo cả từ khóa và nghĩa, nên có đoạn được tô dù không trùng chữ nào.":
     "Search matches both words and meaning, so a passage may be marked without sharing a word.",
   "Cách đọc kết quả": "How to read the results",

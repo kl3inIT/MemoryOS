@@ -27,7 +27,7 @@ type Swatch =
   | "scan-word"
   | "region-related";
 
-type Found = { levels: ReadonlyMap<Level, readonly Swatch[]>; bar: boolean };
+type Found = ReadonlyMap<Level, readonly Swatch[]>;
 
 const SCOPE = "[data-highlight-scope]";
 
@@ -61,29 +61,21 @@ function readMarks(scope: Element | null): Found {
   if (scope)
     for (const [selector, level, swatch] of DRAWN)
       if (scope.querySelector(selector)) add(level, swatch);
-  return {
-    levels: new Map(
-      LEVELS.flatMap((level) => (found.has(level) ? [[level, found.get(level)!]] : [])),
-    ),
-    bar: Boolean(scope?.querySelector('[data-variant="bar"]')),
-  };
+  return new Map(LEVELS.flatMap((level) => (found.has(level) ? [[level, found.get(level)!]] : [])));
 }
 
 function everyLevel(surface: "text" | "region", searched: boolean): Found {
   const text = surface === "text";
   const related: Swatch = text ? "text-related" : "region-related";
-  return {
-    levels: new Map<Level, Swatch[]>(
-      searched
-        ? [
-            ["whole", [text ? "text-whole" : "pdf-whole"]],
-            ["word", [text ? "text-word" : "pdf-word"]],
-            ["related", [related]],
-          ]
-        : [["related", [related]]],
-    ),
-    bar: searched && !text,
-  };
+  return new Map<Level, Swatch[]>(
+    searched
+      ? [
+          ["whole", [text ? "text-whole" : "pdf-whole"]],
+          ["word", [text ? "text-word" : "pdf-word"]],
+          ["related", [related]],
+        ]
+      : [["related", [related]]],
+  );
 }
 
 function levelCopy(ui: AppTranslate, level: Level, searched: boolean) {
@@ -153,19 +145,6 @@ function MarkSwatch({ swatch }: { swatch: Swatch }) {
           <span className={cn("absolute", box.className)} />
         </span>
       ) : null}
-    </span>
-  );
-}
-
-/** The margin bar a PDF draws beside the region of the citation being read. */
-function BarSwatch() {
-  return (
-    <span
-      aria-hidden="true"
-      data-swatch="pdf-bar"
-      className="relative inline-flex h-6 w-16 shrink-0 items-center rounded-sm bg-surface-document ring-1 ring-border-subtle"
-    >
-      <span className="absolute inset-y-1 left-2 w-0.75 rounded-full bg-pdf-highlight-border" />
     </span>
   );
 }
@@ -275,7 +254,7 @@ export function HighlightLegend({
 }) {
   const ui = useAppTranslation();
   const [found, setFound] = useState<Found>();
-  const shown = found?.levels.size ? found : everyLevel(surface, searched);
+  const shown = found?.size ? found : everyLevel(surface, searched);
   const notes = searched
     ? [ui("Tìm theo cả từ khóa và nghĩa, nên có đoạn được tô dù không trùng chữ nào.")]
     : [];
@@ -288,7 +267,7 @@ export function HighlightLegend({
       notes={notes}
       onOpen={(button) => setFound(readMarks(button?.closest(SCOPE) ?? null))}
     >
-      {[...shown.levels].map(([level, swatches]) => {
+      {[...shown].map(([level, swatches]) => {
         const copy = levelCopy(ui, level, searched);
         return (
           <LegendRow
@@ -301,13 +280,6 @@ export function HighlightLegend({
           />
         );
       })}
-      {shown.bar ? (
-        <LegendRow
-          label={ui("Đoạn đang xem")}
-          detail={ui("Vạch bên lề chỉ đoạn bạn chọn trong danh sách trích dẫn.")}
-          sample={<BarSwatch />}
-        />
-      ) : null}
     </LegendPopover>
   );
 }

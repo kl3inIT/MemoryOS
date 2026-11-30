@@ -16,10 +16,10 @@ async function openLegend() {
 const rows = (legend: HTMLElement) =>
   Array.from(legend.querySelectorAll('[data-slot="legend-label"]'), (label) => label.textContent);
 
-it("lists only the marks the PDF page beside it has drawn, and the bar of the passage being read", async () => {
+it("lists only the marks the PDF page beside it has drawn, and no bar of the passage being read", async () => {
   render(
     <div data-highlight-scope="">
-      <span data-slot="pdf-citation-box" data-variant="bar" />
+      <span data-slot="pdf-citation-box" data-variant="hidden" />
       <span data-slot="pdf-citation-focus" />
       <span data-slot="pdf-citation-mark" data-whole="true" />
       <HighlightLegend searched surface="region" />
@@ -27,13 +27,9 @@ it("lists only the marks the PDF page beside it has drawn, and the bar of the pa
   );
 
   const legend = await openLegend();
-  expect(rows(legend)).toEqual([
-    "Matches your exact words",
-    "Related text",
-    "Passage you are reading",
-  ]);
+  expect(rows(legend)).toEqual(["Matches your exact words", "Related text"]);
   expect(legend.querySelector('[data-swatch="pdf-whole"]')).not.toBeNull();
-  expect(legend.querySelector('[data-swatch="pdf-bar"]')).not.toBeNull();
+  expect(legend).not.toHaveTextContent(/passage you are reading|margin/i);
   expect(
     within(legend).getByText(
       "Search matches both words and meaning, so a passage may be marked without sharing a word.",
@@ -86,6 +82,14 @@ it("lists every mark before anything is drawn, and the cited passage alone witho
     "Related text",
   ]);
   unmount();
+
+  const region = render(<HighlightLegend searched surface="region" />);
+  expect(rows(await openLegend())).toEqual([
+    "Matches your exact words",
+    "Matches some words",
+    "Related text",
+  ]);
+  region.unmount();
 
   render(<HighlightLegend searched={false} surface="region" />);
   const legend = await openLegend();
