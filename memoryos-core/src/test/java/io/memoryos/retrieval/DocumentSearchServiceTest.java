@@ -39,7 +39,6 @@ import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import io.micrometer.observation.ObservationRegistry;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -237,13 +236,14 @@ class DocumentSearchServiceTest {
     @Test
     void anUpdateWindowKeepsWhatTheProviderChangedInsideItAndShowsThatDate() {
         UUID recent = UUID.randomUUID(), old = UUID.randomUUID(), undated = UUID.randomUUID();
-        // A recent window, so an undated document is not admitted: a fixed date grew older than ASSUMED_DOCUMENT_AGE.
-        var from = Instant.now().minus(Duration.ofDays(30)).truncatedTo(ChronoUnit.DAYS);
-        var changed = from.plus(Duration.ofDays(19)).plus(Duration.ofHours(8));
+        // The window is judged against the real clock: one older than ASSUMED_DOCUMENT_AGE also admits undated documents.
+        var now = Instant.now();
+        var changed = now.minus(Duration.ofDays(10));
         var scope = givenOrigins(Map.of(
                 recent, List.of(dated(SourceType.GOOGLE_DRIVE, changed)),
                 old, List.of(dated(SourceType.GOOGLE_DRIVE, Instant.parse("2020-01-01T00:00:00Z"))),
                 undated, List.of(dated(SourceType.SHAREPOINT, null))), recent, old, undated);
+        var from = now.minus(Duration.ofDays(30));
 
         var page = service.search(actor, new SearchRequest("báo cáo", List.of(), from, null, 0, 10, List.of(), List.of()));
 
