@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readSourceLocation } from "@/features/documents/source-provenance";
-import { citationSelection } from "./chat-citation-selection";
+import { citationReading, citationSelection, citedPassage } from "./chat-citation-selection";
 import { sourceSchema } from "./chat-evidence";
 
 // A 2-page text PDF whose whole text is the window of five passages Chat gave the model (ordinals 3–7); search
@@ -18,8 +18,8 @@ const window = [
   { ordinal: 7, provenanceJson: box(2, 600) },
 ];
 
-function cited(matchingOrdinal?: number) {
-  const source = sourceSchema.parse({
+function source(matchingOrdinal?: number) {
+  return sourceSchema.parse({
     citationId: 1,
     documentId: "4f7f8a4e-8f43-4a8e-9b1f-0d6a1c2b3e4f",
     generation: "5a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
@@ -35,7 +35,10 @@ function cited(matchingOrdinal?: number) {
     sourceTypes: ["FILE"],
     providerUrl: null,
   });
-  const match = citationSelection(source).matches[0]!;
+}
+
+function cited(matchingOrdinal?: number) {
+  const match = citationSelection(source(matchingOrdinal)).matches[0]!;
   const drawn = readSourceLocation(match.provenance ?? []);
   return {
     range: [match.matchingOrdinal, match.matchingEndOrdinal],
@@ -51,7 +54,7 @@ describe("a Chat citation's original", () => {
     expect(drawn).toEqual({ range: [5, 5], pages: [1], boxes: ["1:440"] });
   });
 
-  it("opens an answer saved before the match was recorded as it did: the whole cited range", () => {
+  it("spans the whole cited range for an answer saved before the match was recorded", () => {
     const drawn = cited();
     console.info("Saved citation of window 3–7 without a match draws", JSON.stringify(drawn));
     expect(drawn).toEqual({
@@ -63,5 +66,43 @@ describe("a Chat citation's original", () => {
 
   it("refuses a match outside the cited range", () => {
     expect(() => cited(8)).toThrow();
+  });
+});
+
+describe("what a saved citation opens once the server has answered (#1005)", () => {
+  const current = "6b2c3d4e-5f60-4b7c-9d8e-0f1a2b3c4d5e";
+
+  it("draws its passage only when the server confirmed the text", () => {
+    const opened = citationReading(source(5), "CITED", current);
+    expect(opened.generation).toBe("5a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d");
+    expect(opened.matches).toHaveLength(1);
+  });
+
+  it("gives the original no page, box, row or text when the text is not confirmed", () => {
+    for (const saved of [source(5), source()]) {
+      const opened = citationReading(saved, "UNCONFIRMED", saved.generation!);
+      expect(opened.matches).toEqual([]);
+      expect(readSourceLocation(opened.matches[0]?.provenance ?? [])).toMatchObject({
+        pages: [],
+        boxes: [],
+      });
+    }
+  });
+
+  it("opens the generation the server serves when the file changed", () => {
+    const opened = citationReading(source(5), "DOCUMENT_CHANGED", current);
+    expect(opened.generation).toBe(current);
+    expect(opened.matches).toEqual([]);
+  });
+
+  it("names the matched passage with its saved fingerprint, and a legacy one without", () => {
+    const fingerprint = "a".repeat(64);
+    const printed = sourceSchema.parse({
+      ...source(5),
+      provenance: window.map((chunk) => ({ ...chunk, fingerprint })),
+    });
+    expect(citedPassage(printed)).toEqual({ ordinal: 5, fingerprint });
+    expect(citedPassage(source(5))).toEqual({ ordinal: 5 });
+    expect(citedPassage(source())).toEqual({ ordinal: 3 });
   });
 });

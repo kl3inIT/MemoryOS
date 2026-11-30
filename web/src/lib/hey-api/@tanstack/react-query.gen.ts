@@ -7921,7 +7921,7 @@ export const previewChatFileSpreadsheetOptions = (options: Options<PreviewChatFi
 export const readChatFilePassagesQueryKey = (options: Options<ReadChatFilePassagesData>) => createQueryKey('readChatFilePassages', options);
 
 /**
- * Read current owner-private indexed file passages at a cited position
+ * Read current owner-private indexed file passages at a cited position, and whether the cited passage still holds the cited text
  */
 export const readChatFilePassagesOptions = (options: Options<ReadChatFilePassagesData>) => queryOptions<ReadChatFilePassagesResponse, ReadChatFilePassagesError, ReadChatFilePassagesResponse, ReturnType<typeof readChatFilePassagesQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
@@ -8083,7 +8083,7 @@ export const downloadChatExportOptions = (options: Options<DownloadChatExportDat
 export const readChatDocumentPassagesQueryKey = (options: Options<ReadChatDocumentPassagesData>) => createQueryKey('readChatDocumentPassages', options);
 
 /**
- * Read current document passages around a Chat citation
+ * Read current document passages around a Chat citation, and whether the cited passage still holds the cited text
  */
 export const readChatDocumentPassagesOptions = (options: Options<ReadChatDocumentPassagesData>) => queryOptions<ReadChatDocumentPassagesResponse, ReadChatDocumentPassagesError, ReadChatDocumentPassagesResponse, ReturnType<typeof readChatDocumentPassagesQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {

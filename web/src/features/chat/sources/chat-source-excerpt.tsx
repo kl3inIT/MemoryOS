@@ -1,8 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { stripGeneratedTitlePrefix } from "@/features/documents/passage";
-import { readChatDocumentPassagesOptions } from "@/lib/hey-api/@tanstack/react-query.gen";
 import { cn } from "@/lib/utils";
+import { citationWindow } from "./chat-citation-check";
+import { citedPassage } from "./chat-citation-selection";
 import type { ChatSource } from "./chat-evidence";
 
 /** Cited text of a source as an inline block, so it can sit inside buttons and hover cards alike. */
@@ -24,31 +25,30 @@ function DocumentSourceExcerpt({
   className: string;
 }) {
   const { t } = useTranslation("reader");
-  const from = Math.max(0, source.startOrdinal - 2);
+  const ordinal = citedPassage(source).ordinal;
+  // The cited window, named as the reader names it, so the server says whether the passage there is still the cited
+  // text; only then is its text quoted.
   const detail = useQuery({
-    ...readChatDocumentPassagesOptions({
-      path: { documentId: source.documentId },
-      query: { generation: source.generation, from },
-    }),
-    retry: false,
+    ...citationWindow(source),
     // Short-lived hover data. Opening the full reader always revalidates the
     // requested document generation.
     staleTime: 30_000,
     gcTime: 30_000,
   });
-  const excerpt = detail.data?.passages
-    .filter(
-      (passage) => passage.ordinal >= source.startOrdinal && passage.ordinal <= source.endOrdinal,
-    )
-    .map((passage) => stripGeneratedTitlePrefix(passage.content, detail.data!.title).trim())
-    .join(" ");
+  const passage = detail.data?.passages.find((candidate) => candidate.ordinal === ordinal);
+  const excerpt =
+    detail.data?.citation === "CITED" && passage
+      ? stripGeneratedTitlePrefix(passage.content, detail.data.title).trim()
+      : "";
   return (
     <span className={className}>
       {detail.isPending
         ? t("loadingExcerpt")
         : detail.isError
           ? t("unavailable")
-          : excerpt || t("openContext")}
+          : detail.data.citation === "DOCUMENT_CHANGED"
+            ? t("documentChanged")
+            : excerpt || t("openContext")}
     </span>
   );
 }

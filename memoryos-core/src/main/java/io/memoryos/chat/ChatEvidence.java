@@ -51,7 +51,9 @@ public final class ChatEvidence {
                 + (source.mediaType() == null ? 0 : source.mediaType().length() * 6) + source.sourceTypes().size() * 24
                 + (source.providerUrl() == null ? 0 : source.providerUrl().length() * 6)
                 + (source.web() == null ? 0 : (source.web().url().length() + source.web().excerpt().length()) * 6)
-                + source.provenance().stream().mapToInt(p -> 64 + p.provenanceJson().length() * 6).sum();
+                + source.provenance().stream().mapToInt(p -> 64 + p.provenanceJson().length() * 6
+                        + (p.fingerprint() == null ? 0 : p.fingerprint().length())).sum()
+                + (source.fileLocation() == null || source.fileLocation().fingerprint() == null ? 0 : 64);
         if (bytes + size > MAX_BYTES) return null;
         sources.put(key, source);
         bytes += size;

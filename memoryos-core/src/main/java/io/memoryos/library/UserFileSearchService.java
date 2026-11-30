@@ -1,7 +1,8 @@
 package io.memoryos.library;
 
 import io.memoryos.library.persistence.JdbcUserFileRepository;
-import io.memoryos.retrieval.SearchDocument;
+import io.memoryos.retrieval.CitedDocument;
+import io.memoryos.retrieval.CitedPassage;
 import io.memoryos.shared.ActorId;
 import io.memoryos.iam.TenantAccessResolver;
 import io.memoryos.shared.TenantId;
@@ -12,6 +13,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -69,12 +71,13 @@ public class UserFileSearchService {
         if (tenants.findActiveTenant(actor).filter(tenant::equals).isEmpty()) throw LibraryException.unavailable();
     }
 
-    public SearchDocument read(ActorId actor, UUID file, UUID generation, int from) {
+    /** The file's passages cited at {@code generation}, of its current generation (see {@link DocumentSearchService#fileDocument}). */
+    public CitedDocument read(ActorId actor, UUID file, UUID generation, int from, @Nullable CitedPassage cited) {
         var tenant = tenants.findActiveTenant(actor).orElseThrow(LibraryException::unavailable);
         var scope = documents(tenant, actor, Set.of(file));
         var document = scope.get(file);
         if (document == null) throw LibraryException.unavailable();
-        var result = search.fileDocument(actor, tenant, scope, document, generation, from);
+        var result = search.fileDocument(actor, tenant, scope, document, generation, from, cited);
         authorize(actor, tenant);
         if (!document.equals(documents(tenant, actor, Set.of(file)).get(file))) throw LibraryException.unavailable();
         return result;

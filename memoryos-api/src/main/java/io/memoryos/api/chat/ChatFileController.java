@@ -3,6 +3,7 @@ package io.memoryos.api.chat;
 import io.memoryos.api.security.CurrentActor;
 import io.memoryos.api.chat.contract.ChatSpreadsheetPreviewResponse;
 import io.memoryos.api.chat.contract.ChatSpreadsheetSheetResponse;
+import io.memoryos.api.chat.contract.ChatCitedDocumentResponse;
 import io.memoryos.api.chat.contract.ChatFilePolicyResponse;
 import io.memoryos.api.chat.contract.ChatFileResponse;
 import io.memoryos.api.chat.contract.ChatFileUploadRequest;
@@ -10,7 +11,6 @@ import io.memoryos.api.chat.contract.ChatFileUploadResponse;
 import io.memoryos.library.UserFileService;
 import io.memoryos.library.UserFileContentService;
 import io.memoryos.api.chat.contract.ChatFileTextResponse;
-import io.memoryos.retrieval.SearchDocument;
 import java.util.Set;
 import java.util.stream.Collectors;
 import org.springframework.http.ResponseEntity;
@@ -19,7 +19,9 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import io.memoryos.iam.IdentityContext;
+import io.memoryos.retrieval.CitedPassage;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -28,6 +30,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import java.util.List;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.*;
@@ -63,11 +66,17 @@ class ChatFileController {
     }
 
     @GetMapping("/{fileId}/passages")
-    @Operation(operationId="readChatFilePassages", summary="Read current owner-private indexed file passages at a cited position")
-    @ApiResponse(responseCode="200",description="Authorized file passages",useReturnTypeSchema=true)
-    ResponseEntity<SearchDocument> passages(@CurrentActor IdentityContext identity,
-            @PathVariable UUID fileId, @RequestParam UUID generation, @RequestParam(defaultValue="0") int from) {
-        return ResponseEntity.ok().body(search.read(identity.actorId(), fileId, generation, from));
+    @Operation(operationId="readChatFilePassages", summary="Read current owner-private indexed file passages at a cited position, "
+            + "and whether the cited passage still holds the cited text")
+    @ApiResponse(responseCode="200",description="Authorized file passages of the current generation",useReturnTypeSchema=true)
+    ResponseEntity<ChatCitedDocumentResponse> passages(@CurrentActor IdentityContext identity,
+            @PathVariable UUID fileId, @RequestParam UUID generation, @RequestParam(defaultValue="0") int from,
+            @Parameter(description="The cited passage's ordinal, 0 to 9999")
+            @RequestParam(required=false) @Nullable Integer ordinal,
+            @Parameter(description="The SHA-256 of the cited passage's body saved with the citation, 64 lowercase hex characters")
+            @RequestParam(required=false) @Nullable String fingerprint) {
+        return ResponseEntity.ok().body(ChatCitedDocumentResponse.from(
+                search.read(identity.actorId(), fileId, generation, from, CitedPassage.of(ordinal, fingerprint))));
     }
 
     @GetMapping("/{fileId}/preview")

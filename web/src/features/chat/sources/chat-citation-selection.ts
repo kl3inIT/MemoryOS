@@ -1,4 +1,5 @@
 import type { DocumentSelection } from "@/features/documents/document-preview-dialog";
+import type { CitedPassage } from "@/features/documents/document-reading";
 import { matchingProvenance } from "@/features/documents/source-provenance";
 import type { ChatSource } from "./chat-evidence";
 
@@ -32,4 +33,33 @@ export function citationSelection(source: ChatSource): DocumentSelection {
     ],
     activeMatchIndex: 0,
   };
+}
+
+/**
+ * The passage a saved citation names, and the fingerprint of its text when it was cited, which the server compares
+ * with the passage it serves. An answer saved before fingerprints names its passage without one.
+ */
+export function citedPassage(source: ChatSource): CitedPassage {
+  const ordinal = source.fileLocation?.ordinal ?? source.matchingOrdinal ?? source.startOrdinal;
+  const fingerprint = source.fileLocation
+    ? source.fileLocation.fingerprint
+    : source.provenance.find((chunk) => chunk.ordinal === ordinal)?.fingerprint;
+  return fingerprint ? { ordinal, fingerprint } : { ordinal };
+}
+
+/** What the server answered of a saved citation: its passage still holds the text, may not, or the file changed. */
+export type CitationState = "CITED" | "UNCONFIRMED" | "DOCUMENT_CHANGED";
+
+/**
+ * What a reader opens for a saved citation, from the server's answer (owner decision 2026-11-30): the cited passage
+ * only when the server found its text at its place; otherwise the document, of the generation the server serves,
+ * with nothing marked, drawn or jumped to.
+ */
+export function citationReading(
+  source: ChatSource,
+  state: CitationState,
+  generation: string,
+): DocumentSelection {
+  const selection = citationSelection(source);
+  return state === "CITED" ? selection : { ...selection, generation, matches: [] };
 }

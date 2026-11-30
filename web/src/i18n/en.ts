@@ -51,6 +51,7 @@ export const en = {
     loadingExcerpt: "Loading excerpt…",
     unavailable: "This source is unavailable or has changed.",
     openContext: "Open the document to read its context.",
+    documentChanged: "The document has changed since this answer.",
   },
   feedback: {
     optional: "Add a reason or a comment (optional).",

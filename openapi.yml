@@ -21332,7 +21332,8 @@ paths:
     get:
       tags:
       - Chat
-      summary: Read current owner-private indexed file passages at a cited position
+      summary: "Read current owner-private indexed file passages at a cited position,\
+        \ and whether the cited passage still holds the cited text"
       operationId: readChatFilePassages
       parameters:
       - name: fileId
@@ -21354,6 +21355,24 @@ paths:
           type: integer
           format: int32
           default: 0
+      - name: ordinal
+        in: query
+        description: "The cited passage's ordinal, 0 to 9999"
+        required: false
+        schema:
+          type:
+          - integer
+          - "null"
+          format: int32
+      - name: fingerprint
+        in: query
+        description: "The SHA-256 of the cited passage's body saved with the citation,\
+          \ 64 lowercase hex characters"
+        required: false
+        schema:
+          type:
+          - string
+          - "null"
       responses:
         "400":
           description: Invalid file request
@@ -21388,11 +21407,11 @@ paths:
         "401":
           description: Authentication required
         "200":
-          description: Authorized file passages
+          description: Authorized file passages of the current generation
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/SearchDocument"
+                $ref: "#/components/schemas/ChatCitedDocument"
       security:
       - bearerAuth: []
       - browserSession: []
@@ -21808,7 +21827,8 @@ paths:
     get:
       tags:
       - Chat
-      summary: Read current document passages around a Chat citation
+      summary: "Read current document passages around a Chat citation, and whether\
+        \ the cited passage still holds the cited text"
       operationId: readChatDocumentPassages
       parameters:
       - name: documentId
@@ -21819,6 +21839,8 @@ paths:
           format: uuid
       - name: generation
         in: query
+        description: "The generation the citation was saved with; another one being\
+          \ served is reported, not refused"
         required: true
         schema:
           type: string
@@ -21830,6 +21852,24 @@ paths:
           type: integer
           format: int32
           default: 0
+      - name: ordinal
+        in: query
+        description: "The cited passage's ordinal, 0 to 9999"
+        required: false
+        schema:
+          type:
+          - integer
+          - "null"
+          format: int32
+      - name: fingerprint
+        in: query
+        description: "The SHA-256 of the cited passage's body saved with the citation,\
+          \ 64 lowercase hex characters"
+        required: false
+        schema:
+          type:
+          - string
+          - "null"
       responses:
         "400":
           description: Invalid passage window
@@ -21852,11 +21892,11 @@ paths:
         "401":
           description: Authentication required
         "200":
-          description: Authorized document passages
+          description: Authorized passages of the current generation
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/SearchDocument"
+                $ref: "#/components/schemas/ChatCitedDocument"
       security:
       - bearerAuth: []
       - browserSession: []
@@ -32471,6 +32511,8 @@ components:
         ordinal:
           type: integer
           format: int32
+        fingerprint:
+          type: string
     GeneratedFileRef:
       type: object
       properties:
@@ -32536,6 +32578,10 @@ components:
           format: int32
         provenanceJson:
           type: string
+        fingerprint:
+          type: string
+          description: "SHA-256 of the passage body the model read, 64 lowercase hex\
+            \ characters; null for answers saved before it was recorded"
       required:
       - ordinal
       - provenanceJson
@@ -33998,6 +34044,56 @@ components:
           type: string
         truncated:
           type: boolean
+    ChatCitedDocument:
+      type: object
+      properties:
+        documentId:
+          type: string
+          format: uuid
+        generation:
+          type: string
+          format: uuid
+          description: "The generation served, the current one; it is the cited one\
+            \ unless citation is DOCUMENT_CHANGED"
+        title:
+          type: string
+        mediaType:
+          type: string
+        passages:
+          type: array
+          items:
+            $ref: "#/components/schemas/Passage"
+        firstOrdinal:
+          type: integer
+          format: int32
+        totalChunks:
+          type: integer
+          format: int32
+        hasMore:
+          type: boolean
+        citation:
+          type:
+          - string
+          - "null"
+          description: "CITED when the cited generation is served and the passage\
+            \ at the cited ordinal is the cited text; UNCONFIRMED when it is served\
+            \ but that passage's text differs or no fingerprint was given; DOCUMENT_CHANGED\
+            \ when another generation is served; null when no ordinal was given, or\
+            \ this window of the cited generation does not hold it"
+          enum:
+          - CITED
+          - UNCONFIRMED
+          - DOCUMENT_CHANGED
+      required:
+      - citation
+      - documentId
+      - firstOrdinal
+      - generation
+      - hasMore
+      - mediaType
+      - passages
+      - title
+      - totalChunks
     ChatFilePolicyResponse:
       type: object
       properties:
