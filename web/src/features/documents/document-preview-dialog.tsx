@@ -12,7 +12,7 @@ import { IconButton } from "@/components/ui/icon-button";
 import type { CitationConfidence } from "@/features/preview/file-preview";
 import { LazyOriginalView } from "@/features/preview/lazy-original-view";
 import type { MatchKind, QueryTerms } from "@/features/preview/preview-highlight";
-import { previewKind, previewSize } from "@/features/preview/preview-kind";
+import { downloadOnly, previewKind, previewSize } from "@/features/preview/preview-kind";
 import { warmOriginal } from "@/features/preview/warm-original";
 import { useAppTranslation } from "@/i18n/use-app-translation";
 import { CitationRail } from "./citation-rail";
@@ -97,7 +97,9 @@ export function DocumentPreviewDialog({
     );
   }, []);
   const [full, setFull] = useState(false);
-  const [passages, setPassages] = useState(!reader || view === "passages");
+  // A Search match in a file that can only be downloaded (a Lark document, say) is read in its passages.
+  const listed = variant === "search" && selection.matches.length > 0 && downloadOnly(kind);
+  const [passages, setPassages] = useState(!reader || view === "passages" || listed);
   // The readers' code, and a PDF's first bytes, start with the dialog rather than after its own code has run.
   const originalUrl = passages ? undefined : reader?.url;
   useEffect(() => {
