@@ -83,6 +83,32 @@ export function lineMarks(
   return marked;
 }
 
+/**
+ * The lines of a scanned table that belong to the passage being read. A table's passage holds only its rows
+ * `tableRow` to `tableRowEnd`, yet carries every line the OCR located in the table, so a question found in another
+ * row would mark a line the passage does not hold. A line is the passage's when each of its words is in the passage's
+ * text, compared without case or diacritics as the OCR may read a cell's accents differently; when no line is, the
+ * table was read too differently to tell and every line is kept.
+ */
+export function passageRows(lines: readonly ScanLine[], passage: string): readonly ScanLine[] {
+  if (!lines.length || !passage.trim()) return lines;
+  const held = new Set(foldedWords(passage));
+  const kept = lines.filter((line) => {
+    const words = foldedWords(line.text);
+    return words.length > 0 && words.every((word) => held.has(word));
+  });
+  return kept.length ? kept : lines;
+}
+
+/** A text's words, case folded, combining marks composed then removed, `đ` read as `d`. */
+function foldedWords(text: string): string[] {
+  const folded = normalizeForMatch(text)
+    .text.normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .replace(/đ/g, "d");
+  return folded.match(/[\p{L}\p{N}]+/gu) ?? [];
+}
+
 /** The number of words of a line's text, as its spaces separate them. */
 export function wordCount(text: string) {
   return text.match(/\S+/g)?.length ?? 0;
