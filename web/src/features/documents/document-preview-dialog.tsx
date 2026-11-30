@@ -226,6 +226,7 @@ export function DocumentPreviewDialog({
                   place.row === undefined ? undefined : { sheet: place.sheet, row: place.row },
                 )}
                 texts={reading.citations}
+                pending={reading.pending}
                 sections={reading.sections}
                 terms={selection.terms}
                 kinds={kinds}

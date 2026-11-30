@@ -48,6 +48,11 @@ export type { CitationConfidence } from "./citation-highlight";
 /** The cited passages to show in the file, in the order the citation rail lists them. */
 export type PreviewCitations = {
   texts: readonly string[];
+  /**
+   * Whether each citation's text is still being read. An empty text that is not is one that could not be read (its
+   * passages answered an error), which a PDF passage without a region then cannot be looked for by.
+   */
+  pending?: readonly boolean[];
   /** The heading each citation was read under, which tells two identical passages apart. */
   sections?: readonly (string | undefined)[];
   /**
@@ -129,6 +134,7 @@ export function FilePreview({
   const ui = useAppTranslation();
   const {
     texts,
+    pending: textsPending = NONE,
     sections = NONE,
     terms,
     kinds = NONE,
@@ -171,7 +177,13 @@ export function FilePreview({
           pages={pages}
           boxes={boxes}
           passage={
-            texts.length ? { text: texts[active] ?? "", section: sections[active] } : undefined
+            texts.length
+              ? {
+                  text: texts[active] ?? "",
+                  section: sections[active],
+                  pending: textsPending[active] ?? false,
+                }
+              : undefined
           }
           terms={terms}
           kind={kinds[active]}
@@ -354,7 +366,7 @@ function PdfOriginal({
   file: string | Blob;
   pages: readonly number[];
   boxes: readonly PdfHighlight[];
-  passage?: { text: string; section?: string };
+  passage?: { text: string; section?: string; pending?: boolean };
   terms?: QueryTerms;
   kind?: MatchKind;
   lines: readonly ScanLine[];

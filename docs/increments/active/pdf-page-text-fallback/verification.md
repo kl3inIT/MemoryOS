@@ -18,16 +18,38 @@ and pass with this branch's. The fixtures were not regenerated: main's `chunks.j
 What the fixture text PDF (`citation-fixtures/quy-che-cong-tac-phi`) gives with its boxes removed, each passage
 reported `approximate` and drawn, none reported placed without a drawing:
 
-| Cited as | Located (`approximate`) | Before the merge (v5 chunks) |
-| --- | --- | --- |
-| Search match, alone | 6 of 6 | 11 of 14 |
-| Search section, three passages | 4 of 4 | 7 of 12 |
-| Chat citation | 6 of 6 | 11 of 14 |
+| Cited as | This head (v6 chunks) | v5 fixture on this head | v6, table-cell labels off | `ec817b273` (v5, no label handling) |
+| --- | --- | --- | --- | --- |
+| Search match, alone | 6 of 6 | 14 of 14 | 5 of 6 | 11 of 14 |
+| Search section, three passages | 4 of 4 | 12 of 12 | 2 of 4 | 7 of 12 |
+| Chat citation | 6 of 6 | 14 of 14 | 5 of 6 | 11 of 14 |
 
-The v5 misses were the expense table's rows read as labelled cells; v6 chunks no longer cut them out. A page without
-text (a scan) reports every passage `none` with nothing drawn.
+The rise to every passage comes from two changes main brought in, not from this increment: main's handling of table
+rows the chunker writes as labelled cells (`locatePassage` looks for a row by its cells' values,
+`preview-highlight.ts` `tableCells`, about line 96) and the v6 chunks (#986). The split is the reviewer's of
+`96907fe36`, run again here: main's `chunks.json` from before v6 (`720f98bdc`) on this head places 14/12/14 of 14/12/14,
+so the label handling alone recovers the table rows; with the label handling taken out of `locatePassage` on the v6
+fixture it is 5/6, 2/4 and 5/6, the misses being the expense table's rows. A page without text (a scan) reports every
+passage `none` with nothing drawn.
 
 Vitest: `citation-locating.test.tsx` (19), `pdf-text-marks.test.ts` (13) and `source-provenance.test.ts` (10) passed.
+
+## Review of `96907fe36` (2026-11-30)
+
+The reviewer found three ways the rail and the drawing could disagree with what the reader did. The regression tests
+were committed first (`46f4bf9d9`, `pdf-page-text.test.tsx`) and failed on the merged head `8b644a524`: 3 failed, 1
+passed (`expected last "vi.fn()" call to have been called with [ [ 'approximate' ] ]`, `… [ [ 'none' ] ]`, `expected 1 to
+be +0`). With the fix they pass:
+
+| Finding | Fix | Test |
+| --- | --- | --- |
+| A range read that fails while the page's text is read reopens the original whole, but the text was never read again and the rail stayed *Đang tìm…* | `readWhole` starts a new text opening: the loaded document and pages, the pages being read and the texts read are dropped, and a text that arrives from the old opening is ignored | "reads the page's text again from the whole original when a range read fails while it is read" |
+| When the passages API fails (503, 404) the passage's text is empty and the reader waited for ever | `useDocumentReading`'s `pending` reaches the reader (`PreviewCitations.pending`, the dialog and the Chat panel): an empty text that is still being read is waited for, one that is not ends the read, `none`, nothing drawn | "ends the read when the passage's text could not be read, drawing nothing" |
+| A page whose canvas failed reported `none` but still drew the located region | No citation is drawn on a page whose canvas failed (for recorded regions too, which reported `none` there already) | "draws nothing on a page whose canvas could not be drawn, as it reports" |
+
+Main was merged in again (`8b644a524`, #1000 strict scan marks); the only conflict was the Search contract's text. After the fix: `pnpm check` from `web/` passed (Vitest 223
+files, 1,463 tests, with lint, oxfmt, `tsc -b`, i18n audit, API client and route tree), and the seven browser specs
+below passed again on the fixed tree (2.5 min, same local config).
 
 ## Browser (Playwright with pdf.js in Chromium)
 
