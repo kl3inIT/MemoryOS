@@ -14,6 +14,12 @@
 /** Normalized text, plus where each normalized character starts and ends in the source it came from. */
 export type NormalizedText = { text: string; sources: number[]; ends: number[] };
 
+/**
+ * A heading the original shows, as the offset of its first character in the source the document was normalized from,
+ * with its level (1 for the outermost).
+ */
+export type HeadingMark = { start: number; level: number };
+
 export type CitationLocation =
   | { confidence: "exact" | "approximate"; start: number; end: number }
   | { confidence: "none" };
@@ -95,18 +101,20 @@ export function normalizeForMatch(raw: string): NormalizedText {
  * when it cannot be placed with confidence. Table rows the chunker wrote as labelled cells, which the original
  * shows as the bare cell values under a header row, are looked for by their cells' values when the passage's own
  * text is not found, alone or merged with the prose around them; and, when those are not found either, with the labels
- * before the first row's values, as the original shows a table whose first row the chunker read as its header.
+ * before the first row's values, as the original shows a table whose first row the chunker read as its header. A
+ * table reading is placed only where it identifies the cited row: see [locateTableReading], which reads `headings`, the
+ * headings the original shows, to bound the passage's heading's own part of the document.
  */
 export function locatePassage(
   document: NormalizedText,
   passage: string,
   section?: string,
+  headings: readonly HeadingMark[] = [],
 ): CitationLocation {
-  for (const text of [passage, ...tableReadings(document, passage)]) {
-    const found = locateText(document, text, section);
-    if (found.confidence !== "none") return found;
-  }
-  return NOT_FOUND;
+  const found = locateText(document, passage, section);
+  if (found.confidence !== "none") return found;
+  const table = tableReadings(document, passage);
+  return table ? locateTable(document, table, section, headings) : NOT_FOUND;
 }
 
 /**
@@ -131,19 +139,27 @@ export function locateHeading(
 }
 
 /**
+ * How a passage holding table rows may read in its original: its cells' values alone, or after their labels. `rows`
+ * is the values from the first cell to the last, with the lines between them: what the cited rows show together.
+ */
+type TableReadings = { values: string; labelled: string; rows: string };
+
+/**
  * A passage holding table rows, read as its original may render it: the values of their cells in order, without the
  * `Row:` line and the column labels the chunker writes before each value ([StructuredDocumentChunker]), since the
  * original shows a header once above its rows (and nothing for a `Column N`); and the labels of each run of rows once,
  * then the values, since a table without a header row has its first row for labels, which the original shows where it
  * stands. The other lines of a passage merged from rows and the prose around them are kept, and so is a labelled line
- * the document holds as it is written, which is prose. None when nothing is left out, or the values are too short to
- * identify one place in a document.
+ * the document holds as it is written, which is prose. Undefined when nothing is left out, or the values are too short
+ * to identify one place in a document.
  */
-function tableReadings(document: NormalizedText, passage: string): string[] {
+function tableReadings(document: NormalizedText, passage: string): TableReadings | undefined {
   const values: string[] = [];
   const rows: string[] = [];
   let run: { labels: string[]; values: string[] } | undefined;
-  let cells = false;
+  let table = false;
+  let firstCell = -1;
+  let lastCell = -1;
   const endRun = () => {
     if (run) rows.push(...run.labels, ...run.values);
     run = undefined;
@@ -158,8 +174,10 @@ function tableReadings(document: NormalizedText, passage: string): string[] {
       rows.push(line);
       continue;
     }
-    cells = true;
+    table = true;
     if (ROW_HEADER_LINE.test(line)) continue;
+    if (firstCell < 0) firstCell = values.length;
+    lastCell = values.length;
     values.push(value);
     run ??= { labels: [], values: [] };
     if (!run.labels.includes(label) && !UNNAMED_COLUMN.test(label)) run.labels.push(label);
@@ -168,7 +186,157 @@ function tableReadings(document: NormalizedText, passage: string): string[] {
   endRun();
   const joined = values.join("\n");
   const words = normalizeForMatch(joined).text.split(" ").filter(Boolean);
-  return cells && words.length >= MIN_ANCHOR_WORDS ? [joined, rows.join("\n")] : [];
+  if (!table || words.length < MIN_ANCHOR_WORDS) return undefined;
+  const cells = firstCell < 0 ? "" : values.slice(firstCell, lastCell + 1).join("\n");
+  return { values: joined, labelled: rows.join("\n"), rows: cells };
+}
+
+/** Where one reading of a table passage was found; `order` is the reading's rank, the values' first. */
+type Candidate = { from: number; to: number; order: number; anchored: boolean };
+
+/**
+ * A table passage, placed only where every reading of it agrees on one place. The original can show a row under its
+ * header row or, when the chunker read the table's first row as its header, after it; so each reading is looked for,
+ * matched on word and number boundaries (`1 2 3` is not in `11 2 33`), at every place it occurs, and the values alone,
+ * when not found verbatim, on their ends (each occurring once, the span within 40% of their length). The labels are
+ * written before every row, so a place of the labelled reading counts only where it holds the cited rows' own values
+ * together (`rows`), as the original shows them. One reading found in a place that holds the other's is one place;
+ * two occurrences of one reading, or two places that only overlap, are two. The passage is placed when there is one
+ * place in the document (`exact`), or one in the part
+ * of the document under a heading of its trail that occurs once (`approximate`, as [underSection]); that part ends at
+ * the next heading the original shows of the same or a higher level (`headings`), or with the document. Anything
+ * else is `none`: a row the table repeats, or two readings that point at two places, as when the values follow a
+ * paragraph in one table and the labels a heading of the same words in another, since a looser reading never wins
+ * over a stricter one that disagrees. In one place the values' own span is drawn when they were found there.
+ */
+function locateTable(
+  document: NormalizedText,
+  table: TableReadings,
+  section: string | undefined,
+  headings: readonly HeadingMark[],
+): CitationLocation {
+  const text = document.text;
+  if (!text) return NOT_FOUND;
+  const candidates: Candidate[] = [];
+  const rows = normalizeForMatch(table.rows).text;
+  // A place of the labelled reading holds the cited rows' values together; else its labels read as another row.
+  const holdsRows = (from: number, to: number) =>
+    !rows || boundedOccurrences(text, rows, from, to).length > 0;
+  [table.values, table.labelled].forEach((reading, order) => {
+    const needle = normalizeForMatch(reading).text;
+    if (!needle) return;
+    const accept = (from: number, to: number, anchored: boolean) => {
+      if (order === 0 || holdsRows(from, to)) candidates.push({ from, to, order, anchored });
+    };
+    const found = boundedOccurrences(text, needle, 0, text.length);
+    for (const from of found) accept(from, from + needle.length, false);
+    if (found.length) return;
+    const ends = anchoredOnce(text, needle);
+    if (ends) accept(ends.from, ends.to, true);
+  });
+  const only = onePlace(candidates);
+  if (only) return span(document, only.from, only.to, only.anchored ? "approximate" : "exact");
+  if (!candidates.length) return NOT_FOUND;
+  for (const level of (section ?? "").split(HEADING_SEPARATOR).reverse()) {
+    const heading = normalizeForMatch(level).text;
+    if (!heading) continue;
+    const at = text.indexOf(heading);
+    if (at < 0 || text.indexOf(heading, at + 1) >= 0) continue;
+    const limit = sectionEnd(document, at, headings);
+    const under = onePlace(
+      candidates.filter(({ from, to }) => from >= at + heading.length && to <= limit),
+    );
+    if (under) return span(document, under.from, under.to, "approximate");
+  }
+  return NOT_FOUND;
+}
+
+/**
+ * The candidate to draw when the candidates are one place: each reading found once, and of every two, one holding the
+ * other. Two occurrences of one reading are two places even when they overlap, as the rows `a a a` hold `a a` twice,
+ * and so are two that only overlap, as two tables' rows that touch at a heading reading as both.
+ */
+function onePlace(candidates: readonly Candidate[]): Candidate | undefined {
+  const orders = new Set(candidates.map(({ order }) => order));
+  if (orders.size !== candidates.length) return undefined;
+  const together = candidates.every((left) =>
+    candidates.every(
+      (right) =>
+        (left.from <= right.from && right.to <= left.to) ||
+        (right.from <= left.from && left.to <= right.to),
+    ),
+  );
+  if (!together) return undefined;
+  return candidates.reduce<Candidate | undefined>(
+    (best, candidate) => (!best || candidate.order < best.order ? candidate : best),
+    undefined,
+  );
+}
+
+/**
+ * Where the part of the document under the heading at `at` (normalized) ends: at the next heading the original shows of
+ * the same or a higher level, or with the document when there is none or the original does not show this heading.
+ */
+function sectionEnd(
+  document: NormalizedText,
+  at: number,
+  headings: readonly HeadingMark[],
+): number {
+  const placed = headings.map((heading) => ({
+    at: firstFrom(document.sources, heading.start),
+    level: heading.level,
+  }));
+  const own = placed.find((heading) => heading.at === at);
+  if (!own) return document.text.length;
+  return placed.reduce(
+    (end, heading) =>
+      heading.at > at && heading.level <= own.level && heading.at < end ? heading.at : end,
+    document.text.length,
+  );
+}
+
+/** [anchored] for a table reading: each end has to occur once, the last after the first. */
+function anchoredOnce(text: string, needle: string): { from: number; to: number } | undefined {
+  const words = needle.split(" ").filter(Boolean);
+  const take = Math.min(ANCHOR_WORDS, Math.floor(words.length / 2));
+  if (take < MIN_ANCHOR_WORDS) return undefined;
+  const head = words.slice(0, take).join(" ");
+  const tail = words.slice(-take).join(" ");
+  const heads = boundedOccurrences(text, head, 0, text.length);
+  const [from] = heads;
+  if (from === undefined || heads.length !== 1) return undefined;
+  const tails = boundedOccurrences(text, tail, from + head.length, text.length);
+  const [last] = tails;
+  if (last === undefined || tails.length !== 1) return undefined;
+  const to = last + tail.length;
+  const length = to - from;
+  if (length < needle.length * (1 - LENGTH_TOLERANCE)) return undefined;
+  if (length > needle.length * (1 + LENGTH_TOLERANCE)) return undefined;
+  return { from, to };
+}
+
+/**
+ * Where `needle` starts in `text` from `from` on, ending by `limit`, where it does not run into a word on either side
+ * and a number at its edge is not followed or preceded by a separator and a digit (`1` in `11`, `1.234` in
+ * `1.234.567` or `1.234,5`): stricter than [markQuery], which lets a number end before a decimal part.
+ */
+function boundedOccurrences(text: string, needle: string, from: number, limit: number): number[] {
+  const found: number[] = [];
+  if (!needle) return found;
+  const wordStart = WORD_CHARACTER.test(needle.charAt(0));
+  const wordEnd = WORD_CHARACTER.test(needle.charAt(needle.length - 1));
+  const digitStart = /^\d/.test(needle);
+  const digitEnd = /\d$/.test(needle);
+  for (let at = text.indexOf(needle, from); at >= 0; at = text.indexOf(needle, at + 1)) {
+    const end = at + needle.length;
+    if (end > limit) break;
+    if (wordStart && WORD_CHARACTER.test(text.charAt(at - 1))) continue;
+    if (wordEnd && WORD_CHARACTER.test(text.charAt(end))) continue;
+    if (digitStart && GROUP_BEFORE.test(text.slice(Math.max(0, at - 2), at))) continue;
+    if (digitEnd && NUMBER_AFTER.test(text.slice(end, end + 2))) continue;
+    found.push(at);
+  }
+  return found;
 }
 
 function locateText(
@@ -257,6 +425,8 @@ const NUMBER = /^\d[\d.,]*$/;
 const GROUP_BEFORE = /\d[.,]$/;
 const GROUP_AFTER = /^[.,]\d{3}(?!\d)/;
 const LEADING_GROUP = /^\d{3}(?!\d)/;
+/** A decimal or thousands separator followed by a digit, which continues the number before it. */
+const NUMBER_AFTER = /^[.,]\d/;
 const folded = new WeakMap<NormalizedText, string>();
 
 /**

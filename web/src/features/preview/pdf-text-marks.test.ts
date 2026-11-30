@@ -161,6 +161,63 @@ describe("locatePdfPassage", () => {
     expect(found?.map((box) => box.page)).toEqual([2, 3]);
   });
 
+  it("draws nothing for a table row whose values the page repeats", () => {
+    const table = {
+      items: placeTextItems(
+        [
+          item("Sales", 72, 740),
+          item("Name Qty Price Total", 72, 720),
+          item("Alice 10 20 200", 72, 700),
+          item("Bob 5 6 30", 72, 680),
+          item("Alice 10 20 200", 72, 660),
+        ],
+        STYLES,
+        VIEWPORT,
+      ),
+      width: 612,
+      height: 792,
+    };
+    const row = "Row: Alice\nName: Alice\nQty: 10\nPrice: 20\nTotal: 200";
+    expect(locatePdfPassage([{ ...table, page: 1 }], row, "Sales", byCharacters)).toBe(undefined);
+    expect(locatePdfPassage([{ ...table, page: 1 }], row, undefined, byCharacters)).toBe(undefined);
+    // The row the table holds once is drawn on its own line.
+    const bob = locatePdfPassage(
+      [{ ...table, page: 1 }],
+      "Row: Bob\nName: Bob\nQty: 5\nPrice: 6\nTotal: 30",
+      "Sales",
+      byCharacters,
+    );
+    expect(bob).toHaveLength(1);
+    expect(bob?.[0]?.top).toBeCloseTo(792 - 680 - 9.6);
+  });
+
+  it("draws a table's first row cited with its heading past a column the row leaves empty", () => {
+    const table = {
+      items: placeTextItems(
+        [
+          item("Sales", 72, 740),
+          item("Name Qty Price Obsolete", 72, 720),
+          item("Alice 10 20", 72, 700),
+          item("Bob 5 6", 72, 680),
+        ],
+        STYLES,
+        VIEWPORT,
+      ),
+      width: 612,
+      height: 792,
+    };
+    // The chunker leaves the empty `Obsolete` cell out, so the labels do not read as the header row.
+    const found = locatePdfPassage(
+      [{ ...table, page: 1 }],
+      "Sales\n\nName: Alice\nQty: 10\nPrice: 20",
+      "Sales",
+      byCharacters,
+    );
+    expect(found?.map((box) => box.top)).toEqual(
+      [740, 720, 700].map((baseline) => expect.closeTo(792 - baseline - 9.6)),
+    );
+  });
+
   it("finds nothing for a passage not on the page, nor on a scan", () => {
     const elsewhere = "Phụ cấp lưu trú được tính theo số đêm thực tế.";
     expect(locatePdfPassage([{ ...page, page: 1 }], elsewhere, undefined, byCharacters)).toBe(
