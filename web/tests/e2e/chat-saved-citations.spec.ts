@@ -557,8 +557,7 @@ async function openAndCheck(page: Page, format: Format, kind: Case, mark: Locato
       // The passage the reader marks, not the window around it.
       await expect(card).toContainText(format.quote);
       await expect(card).not.toContainText(format.neighbour);
-    }
-    else if (kind === "changed") await expect(card.getByText(NOTE)).toBeVisible();
+    } else if (kind === "changed") await expect(card.getByText(NOTE)).toBeVisible();
     else if (unavailable) await expect(card.getByText(UNAVAILABLE)).toBeVisible();
     else {
       await expect(card.getByText("Đang tải trích đoạn…")).toHaveCount(0);

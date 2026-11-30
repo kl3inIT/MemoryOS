@@ -56,8 +56,6 @@ function DocumentSourceExcerpt({
     return <span className={className}>{t("documentChanged")}</span>;
   const passage = detail.data.passages.find((candidate) => candidate.ordinal === ordinal);
   const excerpt =
-    detail.data.citation === "CITED" && passage
-      ? passageBody(passage.content).trim()
-      : "";
+    detail.data.citation === "CITED" && passage ? passageBody(passage.content).trim() : "";
   return excerpt ? <span className={quoted}>{excerpt}</span> : null;
 }
