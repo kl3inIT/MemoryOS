@@ -6,23 +6,40 @@ import { citationWindow } from "./chat-citation-check";
 import { citedPassage } from "./chat-citation-selection";
 import type { ChatSource } from "./chat-evidence";
 
-/** Cited text of a source as an inline block, so it can sit inside buttons and hover cards alike. */
-export function SourceExcerpt({ source, className }: { source: ChatSource; className?: string }) {
+/**
+ * Cited text of a source as an inline block, so it can sit inside buttons and hover cards alike. A Document
+ * citation quotes the passage the reader marks, and only while the server confirms it is the cited text; otherwise
+ * nothing is quoted and the caller keeps the source's title and details. {@code quote} draws a quoted text as one.
+ */
+export function SourceExcerpt({
+  source,
+  className,
+  quote = false,
+}: {
+  source: ChatSource;
+  className?: string;
+  quote?: boolean;
+}) {
   const { t } = useTranslation("reader");
   const style = cn("block text-sm leading-5 break-words text-content-secondary", className);
+  const quoted = cn(style, quote && "border-l-2 border-evidence-highlight-border pl-3");
   if (source.web)
-    return <span className={style}>{source.web.excerpt || new URL(source.web.url).hostname}</span>;
+    return (
+      <span className={quoted}>{source.web.excerpt || new URL(source.web.url).hostname}</span>
+    );
   if (source.fileId != null)
     return <span className={style}>{source.fileLocation ? t("fileExcerpt") : t("wholeFile")}</span>;
-  return <DocumentSourceExcerpt source={source} className={style} />;
+  return <DocumentSourceExcerpt source={source} className={style} quoted={quoted} />;
 }
 
 function DocumentSourceExcerpt({
   source,
   className,
+  quoted,
 }: {
   source: Extract<ChatSource, { documentId: string }>;
   className: string;
+  quoted: string;
 }) {
   const { t } = useTranslation("reader");
   const ordinal = citedPassage(source).ordinal;
@@ -35,20 +52,14 @@ function DocumentSourceExcerpt({
     staleTime: 30_000,
     gcTime: 30_000,
   });
-  const passage = detail.data?.passages.find((candidate) => candidate.ordinal === ordinal);
+  if (detail.isPending) return <span className={className}>{t("loadingExcerpt")}</span>;
+  if (detail.isError) return <span className={className}>{t("unavailable")}</span>;
+  if (detail.data.citation === "DOCUMENT_CHANGED")
+    return <span className={className}>{t("documentChanged")}</span>;
+  const passage = detail.data.passages.find((candidate) => candidate.ordinal === ordinal);
   const excerpt =
-    detail.data?.citation === "CITED" && passage
+    detail.data.citation === "CITED" && passage
       ? stripGeneratedTitlePrefix(passage.content, detail.data.title).trim()
       : "";
-  return (
-    <span className={className}>
-      {detail.isPending
-        ? t("loadingExcerpt")
-        : detail.isError
-          ? t("unavailable")
-          : detail.data.citation === "DOCUMENT_CHANGED"
-            ? t("documentChanged")
-            : excerpt || t("openContext")}
-    </span>
-  );
+  return excerpt ? <span className={quoted}>{excerpt}</span> : null;
 }

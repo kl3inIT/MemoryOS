@@ -50,7 +50,6 @@ export const vi = {
     wholeFile: "Tệp đính kèm · Trích dẫn toàn tệp.",
     loadingExcerpt: "Đang tải trích đoạn…",
     unavailable: "Nguồn không còn khả dụng hoặc đã thay đổi.",
-    openContext: "Mở tài liệu để đọc ngữ cảnh.",
     documentChanged: "Tài liệu đã thay đổi sau câu trả lời này.",
   },
   feedback: {

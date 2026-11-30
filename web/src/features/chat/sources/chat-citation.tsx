@@ -92,10 +92,7 @@ function Citation({ source }: { source: ChatSource }) {
               ) : null}
             </div>
           </div>
-          <SourceExcerpt
-            source={source}
-            className="mt-3 line-clamp-4 border-l-2 border-evidence-highlight-border pl-3"
-          />
+          <SourceExcerpt source={source} className="mt-3 line-clamp-4" quote />
         </>
       }
     >
