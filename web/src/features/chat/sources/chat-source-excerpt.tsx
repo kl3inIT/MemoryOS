@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { stripGeneratedTitlePrefix } from "@/features/documents/passage";
+import { passageBody } from "@/features/documents/passage";
 import { cn } from "@/lib/utils";
 import { citationWindow } from "./chat-citation-check";
 import { citedPassage } from "./chat-citation-selection";
@@ -57,7 +57,7 @@ function DocumentSourceExcerpt({
   const passage = detail.data.passages.find((candidate) => candidate.ordinal === ordinal);
   const excerpt =
     detail.data.citation === "CITED" && passage
-      ? stripGeneratedTitlePrefix(passage.content, detail.data.title).trim()
+      ? passageBody(passage.content).trim()
       : "";
   return excerpt ? <span className={quoted}>{excerpt}</span> : null;
 }
