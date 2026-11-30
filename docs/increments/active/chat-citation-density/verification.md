@@ -1,6 +1,98 @@
 # Verification: Chat cites the facts taken from documents
 
-## The measurement (Opus, 2026-11-30, corrected after review)
+## Round 2 (Opus, 2026-12-01)
+
+**Result: the decision rule does not hold, by one wrong answer, so the pull request stays a draft.** Every citation
+gate improves or stays equal in both modes and on the new held-out cases: missing citations 7 → 1 grounded and
+9 → 2 standard, unsupported marks 21 → 0 and 11 → 1, no `uncited` refusal on a covered question. But one new-prompt
+answer on a new held-out case (`vi-r2-insurance-plans`, standard, repeat 1) is wrong: its own advice says the 5-million
+dental benefit "bù được phần lớn" (makes up most of) the 3.6-million price gap, which it more than covers. Old: 0 wrong
+answers; new: 1. The rule allows no rise, so the result counts as worse. The error is in the model's own reasoning,
+not in a citation, but that cannot be shown from two repeats; the owner decides (see the pull request).
+
+**Opus wrote and graded these answers. Staging runs Sonnet; this does not prove the effect on Sonnet.**
+
+### What was fixed before any round-2 answer (`fd19cdfc7`)
+
+Six new held-out cases, the round-1 cases opened to tuning, the rubric's rule 3 for list items, the decision rule and
+the old prompt's round-2 requests: [design](design.md#round-2-owner-2026-12-01-lâu-thế-cứ-làm-theo-kế-hoạch-đi).
+
+### Prompt change and tuning (`f78a79eed`)
+
+The shared rule now says: each different fact keeps its own citation also when one list item holds several facts
+(with an example), a source line is for tables only, never for a list, and remarks on what each source does or does
+not say are the answer's own and uncited. The grounded block's short rule says the same for list items. Tuning used 10
+Opus answers on five round-1 cases (`vi-rule-list`, `vi-heldout-security-rules`, `en-rule-list`, `vi-partial`,
+`vi-web`, both modes; `bench/round2/tuning-answers.jsonl`), read by hand, ungraded; one try, no change after it.
+`bench/round2/requests-new.json` is built from exactly that text and equals the tuning requests byte for byte. The
+head's prompt is the measured prompt.
+
+### Method
+
+- 24 cases × 2 modes × 2 prompts × 2 repeats = 192 answers (Opus, 4,096 output tokens, `tool_choice` none, prompts
+  interleaved). Partly covered and uncovered cases carry a second empty search in their evidence. Opus still asked for
+  a third search on 17 answers (old 10, new 7); every row of the four cases where that happened (`vi-partial`,
+  `vi-uncovered`, `vi-heldout-calc-partial`, `en-heldout-uncovered`, 32 rows, both prompts) went through one more
+  empty search cycle (`again --cases`), so both prompts got the same cycles per case.
+- Grading: one rubric (`grade.RUBRIC` with rule 3 for list items), blind, two answers a call in a seeded random order
+  (96 calls; one pair returned an incomplete grade, retried once, then the same pair was graded again in one call).
+- Hand check: every list item with two or more labelled facts (36 items in 30 rows, `regrade --every`): the grader's
+  verdict kept on 35, one fact changed to uncited (`bench/round2/hand-regrade.json`); a seeded sample of 8 other rows
+  agrees with the grader in full (`bench/round2/hand-check-sample.md`); the one wrong answer was read and the grader is
+  right.
+- Calls (ledger `bench/round2/calls.jsonl`, limit 400 more): 10 tuning + 192 answers + 49 again + 98 grades = **349**.
+  No rate limit. Tokens: input counts uncached, cache-read and cache-written tokens; rows that went through the extra
+  cycle keep only their final inference's usage and are shown apart in `bench/round2/report.md`.
+
+### Decision table (`report.decision`, no allowance)
+
+| Group | Gate | Old | New | Holds |
+| --- | --- | --- | --- | --- |
+| grounded, all 24 cases | Facts from documents with no citation | 7 | 1 | yes |
+| grounded, all 24 cases | Unsupported marks | 21 | 0 | yes |
+| grounded, all 24 cases | Wrong answers | 0 | 0 | yes |
+| grounded, all 24 cases | `UNCITED` refusals on covered questions | 0 | 0 | yes |
+| standard, all 24 cases | Facts from documents with no citation | 9 | 2 | yes |
+| standard, all 24 cases | Unsupported marks | 11 | 1 | yes |
+| standard, all 24 cases | Wrong answers | 0 | **1** | **no** |
+| grounded, 6 new held-out | Facts from documents with no citation | 0 | 0 | yes |
+| grounded, 6 new held-out | Unsupported marks | 8 | 0 | yes |
+| grounded, 6 new held-out | Wrong answers | 0 | 0 | yes |
+| grounded, 6 new held-out | `UNCITED` refusals on covered questions | 0 | 0 | yes |
+| standard, 6 new held-out | Facts from documents with no citation | 0 | 0 | yes |
+| standard, 6 new held-out | Unsupported marks | 5 | 0 | yes |
+| standard, 6 new held-out | Wrong answers | 0 | **1** | **no** |
+
+### Other numbers (totals over 2 repeats; in brackets the lowest and highest repeat)
+
+| | Grounded old | Grounded new | Standard old | Standard new |
+| --- | --- | --- | --- | --- |
+| Marks per answer, 18 round-1 cases | 5.11 (4.67–5.56) | 4.36 (4.33–4.39) | 4.89 (4.56–5.22) | 4.39 (4.39–4.39) |
+| Redundant marks, 18 round-1 cases | 57 (20–37) | 15 (5–10) | 63 (27–36) | 11 (5–6) |
+| Marks repeating the group before, 18 round-1 cases | 96 | 72 | 79 | 71 |
+| Marks per answer, 6 new held-out | 5.50 (5.33–5.67) | 4.75 (4.33–5.17) | 4.83 (4.00–5.67) | 4.67 (4.67–4.67) |
+| Redundant marks, 6 new held-out | 30 (15–15) | 9 (2–7) | 24 (9–15) | 3 (0–3) |
+| `UNCITED` on uncovered questions (expected), all | 1 of 6 | 2 of 6 | – | – |
+| Input / output tokens per answer, one-inference rows, round-1 cases | 3,399 / 443 | 3,573 / 459 | 3,212 / 519 | 3,366 / 519 |
+| Seconds (median), one-inference rows, round-1 cases | 4.1 | 3.8 | 4.4 | 4.5 |
+
+The new prompt adds about 155-175 input tokens an answer. Marks repeating the group before rise on the held-out cases
+(32 → 36, 28 → 34): lists now carry a mark per fact, which rule 3 asks for.
+
+### Improved and worse
+
+- Improved: list items now carry a mark per fact ("Không quá 4 giờ trong một ngày [1] / 40 giờ … [1] / 200 giờ … [1]"
+  in both new `vi-rule-list` grounded answers, against "4 giờ/ngày, 40 giờ/tháng và 200 giờ/năm [1]" in round 1);
+  unsupported marks almost vanish (no mark on the answer's own sums, rankings or remarks about sources).
+- Worse: the wrong derived remark above (1 answer); one new standard answer still joins two facts of one item under one
+  mark (`vi-calculation` r2, "9,2 tỷ đồng, trong đó 1,5 tỷ đồng … [2]"); single-source tables still get a mark per
+  cell in some answers of both prompts (counted as redundant).
+
+## Round 1 (did not pass)
+
+Round 1 did not pass: its rubric let one mark on a list item cite every fact in it (against rule 3), and the regrade after review showed grounded answers leaving more facts uncited (6 → 9). Its prompt is not the head's prompt.
+
+### The measurement (Opus, 2026-11-30, corrected after review)
 
 **Result: missing citations got worse in grounded mode, so this pull request is a draft.** Redundant and unsupported
 marks fall in every group, but under a hand regrade that follows rule 3 (each fact in a list keeps its own mark),
@@ -287,7 +379,8 @@ change); the real model's citation quality (the measurement above).
 
 ## Not done
 
-- The decision: missing citations got worse in grounded mode; the pull request is a draft until the follow-ups or
-  the owner decide otherwise.
-- Sonnet: not measured (the key cannot use it). The owner's signed-in staging test after the merge is the evidence
-  for the model staging runs.
+- The decision: round 2 fails the owner's rule by one wrong answer (standard mode, new held-out case); the pull request
+  is a draft until the owner decides. No further round and no tuning on the round-2 held-out cases.
+- Sonnet: not measured (the key cannot use it). The owner's signed-in staging test after the merge covers it.
+- The isolated-stack browser check above ran on `9489ee451`, the round-1 prompt; the coordinator replaced that
+  requirement with pull-request CI tests (section above), which run on every head.

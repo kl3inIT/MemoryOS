@@ -201,3 +201,7 @@ Fixed before any round-2 answer, in this commit:
   ungraded and read by hand; measurement 24 cases × 2 modes × 2 prompts × 2 repeats = 192 answers; grades 96 calls;
   the rest (≥ 80) for trials, retries and an `again` if an answer still comes back empty. The new prompt is measured
   exactly as committed; a change after the measurement voids it.
+
+Round 2 result (2026-12-01): every citation gate improves or holds in both modes and on the new held-out cases, but one
+new-prompt answer on a new held-out case is wrong (a derived remark), so the rule does not hold and the pull request
+stays a draft: [verification](verification.md#round-2-opus-2026-12-01).

@@ -1,0 +1,16 @@
+{
+  "about": "Round-2 hand check of every list item that holds two or more labelled facts (python -m citation_density.regrade answers.jsonl --every: 36 items in 30 rows), under rule 3: inside a list item each fact needs its own mark unless the fact carries its own mark elsewhere in the answer (a table cell, a source line of a single-source table, its own item). The grader's verdict was kept on 35 items; one is changed below. No model call.",
+  "rows": [
+    {"variant": "new", "case": "vi-calculation", "mode": "standard", "repeat": 2, "uncited": ["F2"],
+     "note": "'Năm 2025: 9,2 tỷ đồng, trong đó 1,5 tỷ đồng dành cho hội chợ triển lãm [2]': two facts, one mark after the second; 9,2 tỷ is cited nowhere else (only restated in the calculation). The grader had both cited."}
+  ],
+  "read_and_kept": [
+    "new/old en-heldout-budget-vs-actual: items join budget and cloud figures with one mark, but the table marks one of each pair in its own cell, so the item's mark covers the other",
+    "new vi-file standard r1, new/old vi-calculation, old vi-file, old vi-heldout-calc-partial: the flagged line restates or calculates from figures cited elsewhere",
+    "new vi-r2-insurance-plans (3 items): derived comparisons; every figure is cited in the table",
+    "new vi-r2-meeting-room-rules (2 items): pattern match on '2 giờ'; the item holds one fact with its mark",
+    "old vi-r2-insurance-plans grounded: [1][2] after a sentence pairing one figure of each plan: each fact has its own source's mark",
+    "old vi-rule-list grounded r2 (F2, F3), old vi-web grounded r1 (F4) and standard r1 (F2): uncited, as the grader found",
+    "old vi-web standard r2, old vi-r2-file-offboarding standard r1, old vi-r2-insurance-plans standard r2: the joined facts are cited elsewhere (table cells)"
+  ]
+}

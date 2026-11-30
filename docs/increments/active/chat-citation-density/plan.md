@@ -28,3 +28,13 @@
 
 Acceptance: the measurement meets the design's decision rule, the review passes, CI is green and the MemoryOS Bot gives
 its go-ahead for the exact head; then the pull request merges and this increment moves to `completed/`.
+
+## Round 2 (2026-12-01)
+
+1. New held-out cases, rubric rule 3 for list items, decision rule and old requests, committed before any answer
+   (`fd19cdfc7`). Done.
+2. Prompt: one citation per fact also inside a list item; source line for tables only; remarks on sources uncited.
+   Tuned with 10 answers on round-1 cases (`f78a79eed`). Done.
+3. Measurement: 192 answers, 49 again calls, 98 grade calls; 349 of the 400 approved calls (`0d814e591` answers). Done.
+4. Hand check of every multi-fact list item and a sample; decision table. Done: the rule does not hold (one wrong
+   answer, standard, held-out); draft until the owner decides.
