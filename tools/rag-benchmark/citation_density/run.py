@@ -138,7 +138,8 @@ def next_cycle(request: dict[str, Any], assistant: list[dict[str, Any]]) -> dict
     return {**request, "messages": messages}
 
 
-def again(variants: dict[str, Path], out: Path, *, model: str, ledger: gateway.Ledger) -> int:
+def again(variants: dict[str, Path], out: Path, *, model: str, ledger: gateway.Ledger,
+          cases: set[str] | None = None) -> int:
     """Asks again, with tools allowed, every row whose answer was empty because ``tool_choice`` none kept the model
     from the search it wanted: its search returns no new evidence, as SearchTool answers, and the model answers in
     the next inference. At most two calls a row; the row keeps its key and records the extra cycle."""
@@ -146,7 +147,8 @@ def again(variants: dict[str, Path], out: Path, *, model: str, ledger: gateway.L
     loaded = {name: {(e["case"], e["mode"]): e for e in load_requests(path)} for name, path in variants.items()}
     changed = 0
     for index, row in enumerate(rows):
-        if row.get("answer") is None or row["answer"].strip():
+        # Every row of a listed case goes through the extra cycle, answered or not, so both prompts get the same cycles.
+        if row.get("answer") is None or ("extra_search" in row) or (row["answer"].strip() and row["case"] not in (cases or set())):
             continue
         entry = loaded[row["variant"]][(row["case"], row["mode"])]
         request = entry["request"]
@@ -164,6 +166,7 @@ def again(variants: dict[str, Path], out: Path, *, model: str, ledger: gateway.L
             break
         new = answer_row(entry, row["variant"], row["repeat"], reply)
         new["first_try"] = {k: row.get(k) for k in ("output_tokens", "seconds", "stop_reason")}
+        new["first_try"]["answered"] = bool(row["answer"].strip())
         new["extra_search"] = searches
         new["seconds"] = round(reply.seconds + (first.seconds if searches else 0), 3)
         rows[index] = new

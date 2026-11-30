@@ -36,6 +36,7 @@ def main() -> None:
     retry.add_argument("--model", default=SONNET)
     retry.add_argument("--ledger", type=Path, required=True)
     retry.add_argument("--cap", type=int, default=400)
+    retry.add_argument("--cases", nargs="*", help="ask every row of these cases again, answered or not")
 
     judge = sub.add_parser("grade", help="grade every answer blind with one grader")
     judge.add_argument("--answers", type=Path, nargs="+", required=True)
@@ -68,7 +69,8 @@ def main() -> None:
                           tool_choice=args.tool_choice)
         print(f"{written} rows written to {args.out}")
     elif args.command == "again":
-        changed = run.again(_variants(args.variant), args.out, model=args.model, ledger=gateway.Ledger(args.ledger, args.cap))
+        changed = run.again(_variants(args.variant), args.out, model=args.model, ledger=gateway.Ledger(args.ledger, args.cap),
+                            cases=set(args.cases or []))
         print(f"{changed} rows asked again in {args.out}")
     elif args.command == "grade":
         written = grade.grade(args.answers, args.cases, _variants(args.variant), args.out, model=args.model,
