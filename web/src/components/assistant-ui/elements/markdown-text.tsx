@@ -33,6 +33,8 @@ type MarkdownComponents = Partial<Record<string, unknown>>;
 type MarkdownTextProps = Partial<TextMessagePartProps> & {
   components?: MarkdownComponents;
   remarkPlugins?: StreamdownProps["remarkPlugins"];
+  /** Rewrites the whole text before it is cut into blocks, such as numbering an answer's citation marks. */
+  rewrite?: (text: string) => string;
 };
 
 const baseRemarkPlugins = Object.values(defaultRemarkPlugins);
@@ -57,13 +59,17 @@ const useShallowStable = <T extends Record<string, unknown> | undefined>(value: 
   return ref.current;
 };
 
-function MarkdownTextImpl({ components, remarkPlugins = [] }: MarkdownTextProps) {
+function MarkdownTextImpl({ components, remarkPlugins = [], rewrite }: MarkdownTextProps) {
   const stableComponents = useShallowStable(components);
   const markdownComponents = useMemo(() => {
     if (!stableComponents) return defaultComponents;
     return { ...defaultComponents, ...stableComponents };
   }, [stableComponents]);
   const remark = useMemo(() => [...baseRemarkPlugins, ...(remarkPlugins ?? [])], [remarkPlugins]);
+  const prepared = useMemo(
+    () => (rewrite ? (text: string) => preprocess(rewrite(text)) : preprocess),
+    [rewrite],
+  );
 
   // Block-aware streaming (Streamdown): finished blocks keep their parsed tree and only the growing block is parsed
   // again, as Onyx renders without a per-frame typewriter; re-parsing the whole message on every smoothed frame froze
@@ -73,7 +79,7 @@ function MarkdownTextImpl({ components, remarkPlugins = [] }: MarkdownTextProps)
       remarkPlugins={remark}
       rehypePlugins={rehypePlugins}
       plugins={plugins}
-      preprocess={preprocess}
+      preprocess={prepared}
       // Streamdown spaces its top-level blocks; a code header and its body are two siblings of one block.
       containerClassName="aui-md [&_.aui-code-header-root+*]:!mt-0"
       components={markdownComponents as StreamdownTextComponents}

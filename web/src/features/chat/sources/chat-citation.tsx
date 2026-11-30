@@ -138,19 +138,18 @@ function textOf(node: ReactNode): string {
 // for the types its content route serves inline.
 const INLINE_IMAGE = /\.(png|jpe?g|webp)$/i;
 
-export function ChatMarkdownLink({ href, children, ...rest }: ComponentProps<"a">) {
+export function ChatMarkdownLink({ href, children }: ComponentProps<"a">) {
   const ui = useAppTranslation();
-  const { sources, evidence } = use(EvidenceContext);
+  const { sources, evidence, marks } = use(EvidenceContext);
   const panel = use(PanelContext);
-  const citation = /^#citation-(\d{1,2})$/.exec(href ?? "");
+  // `#citation-n-k`: the k-th mark of the answer (`numberCitationMarks`); a mark rendered without its place has none.
+  const citation = /^#citation-(\d{1,2})(?:-(\d{1,4}))?$/.exec(href ?? "");
   if (citation) {
     const cited = sources.find((item) => item.citationId === Number(citation[1]));
     if (!cited) return <span>{children}</span>;
-    const data = rest as Record<string, unknown>;
-    const index = Number(data["data-occurrence"]);
     const occurrence =
-      Number.isInteger(index) && typeof data["data-marks"] === "string"
-        ? { index, marks: data["data-marks"] }
+      citation[2] !== undefined && marks !== undefined
+        ? { index: Number(citation[2]), marks }
         : undefined;
     const found = occurrence
       ? occurrenceEvidence(evidence, occurrence.index, occurrence.marks)

@@ -139,14 +139,9 @@ export const sourceSchema = z.union([
 export type ChatSource = z.infer<typeof sourceSchema>;
 // No citation count cap, as Onyx; the server bounds stored bytes.
 export const sourcesSchema = z.array(sourceSchema);
-/**
- * Transform prose only; code and existing links keep their original meaning. Each mark is numbered by its place among
- * the answer's marks (`data-occurrence`) and carries the numbers of all of them in order (`data-marks`), which the
- * server's citation check numbers by the same rule (#1006): a mark's evidence is used only when the two agree.
- */
+/** Transform prose only; code and existing links keep their original meaning. */
 export function remarkCitations() {
   return (tree: Root) => {
-    const marks: { id: number; data: { hProperties: Record<string, string> } }[] = [];
     function walk(parent: { children: RootContent[] }) {
       parent.children = parent.children.flatMap((node): RootContent[] => {
         if (node.type === "text") {
@@ -157,14 +152,9 @@ export function remarkCitations() {
             if (id < 1) continue;
             if (match.index > offset)
               parts.push({ type: "text", value: node.value.slice(offset, match.index) });
-            const data = {
-              hProperties: { dataOccurrence: String(marks.length) } as Record<string, string>,
-            };
-            marks.push({ id, data });
             parts.push({
               type: "link",
               url: `#citation-${id}`,
-              data,
               children: [{ type: "text", value: match[0] }],
             });
             offset = match.index + match[0].length;
@@ -178,9 +168,90 @@ export function remarkCitations() {
       });
     }
     walk(tree);
-    const numbers = marks.map((mark) => mark.id).join(",");
-    for (const mark of marks) mark.data.hProperties.dataMarks = numbers;
   };
+}
+
+const MARK = /\[(\d{1,5})\]/g;
+const FENCE = /^ {0,3}(`{3,}|~{3,})/;
+
+/**
+ * The `[n]` marks of an answer in prose, in order, found by the rules of the server's citation check
+ * (`CitationOccurrences`): not inside a fenced code block or an inline code span, and not the text of a link `[n](…)`.
+ * The browser and the server number an answer's marks alike by construction (#1006).
+ */
+export function citationMarks(text: string): { id: number; start: number; end: number }[] {
+  const found: { id: number; start: number; end: number }[] = [];
+  let fence: string | undefined;
+  let offset = 0;
+  for (const line of text.split("\n")) {
+    const opening = FENCE.exec(line);
+    if (fence !== undefined) {
+      if (
+        opening &&
+        opening[1]![0] === fence[0] &&
+        opening[1]!.length >= fence.length &&
+        line.trim() === opening[1]
+      )
+        fence = undefined;
+    } else if (opening) {
+      fence = opening[1];
+    } else {
+      const code = codeSpans(line);
+      for (const match of line.matchAll(MARK)) {
+        const at = match.index;
+        if (code.some(([from, to]) => at >= from && at < to)) continue;
+        const end = at + match[0].length;
+        if (line[end] === "(") continue;
+        const id = Number(match[1]);
+        if (id < 1) continue;
+        found.push({ id, start: offset + at, end: offset + end });
+      }
+    }
+    offset += line.length + 1;
+  }
+  return found;
+}
+
+/** The inline code spans of a line: a run of backticks up to the next run of the same length. */
+function codeSpans(line: string): [number, number][] {
+  const spans: [number, number][] = [];
+  let at = 0;
+  while (at < line.length) {
+    if (line[at] !== "`") {
+      at++;
+      continue;
+    }
+    let run = at;
+    while (run < line.length && line[run] === "`") run++;
+    const ticks = line.slice(at, run);
+    let close = line.indexOf(ticks, run);
+    while (close >= 0 && close + ticks.length < line.length && line[close + ticks.length] === "`")
+      close = line.indexOf(ticks, close + ticks.length + 1);
+    if (close < 0) {
+      at = run;
+      continue;
+    }
+    spans.push([at, close + ticks.length]);
+    at = close + ticks.length;
+  }
+  return spans;
+}
+
+/**
+ * The answer with each mark written as a link to its citation and its place among the marks
+ * (`[[n]](#citation-n-k)`), before the renderer cuts it into blocks: a mark knows which occurrence it is, whichever
+ * block it is drawn in.
+ */
+export function numberCitationMarks(text: string): string {
+  const marks = citationMarks(text);
+  if (!marks.length) return text;
+  let out = "";
+  let from = 0;
+  marks.forEach((mark, index) => {
+    out += `${text.slice(from, mark.start)}[[${mark.id}]](#citation-${mark.id}-${index})`;
+    from = mark.end;
+  });
+  return out + text.slice(from);
 }
 
 /**

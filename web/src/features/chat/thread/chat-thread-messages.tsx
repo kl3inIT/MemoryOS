@@ -20,7 +20,11 @@ import {
   ChatSources,
   ChatSourcesProvider,
 } from "@/features/chat/sources/chat-sources";
-import { remarkCitations, remarkSandboxLinks } from "@/features/chat/sources/chat-evidence";
+import {
+  numberCitationMarks,
+  remarkCitations,
+  remarkSandboxLinks,
+} from "@/features/chat/sources/chat-evidence";
 import { ChatReadAloudButton } from "@/features/voice/chat-read-aloud";
 import { ChatImages } from "@/features/chat/image/chat-images";
 import { ChatGeneratedFiles } from "@/features/chat/interpreter/chat-generated-files";
@@ -196,7 +200,11 @@ export function AssistantMessage({
                 // Only the answer body can be quoted, not activity, sources or actions.
                 return part.text.trim() ? (
                   <div data-aui-quote-selectable>
-                    <MarkdownText remarkPlugins={answerPlugins} components={answerComponents} />
+                    <MarkdownText
+                      remarkPlugins={answerPlugins}
+                      components={answerComponents}
+                      rewrite={numberCitationMarks}
+                    />
                   </div>
                 ) : null;
               case "data":

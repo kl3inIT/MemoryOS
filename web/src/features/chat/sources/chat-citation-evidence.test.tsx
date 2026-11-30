@@ -1,6 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import type { Root } from "mdast";
 import { http, HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ChatPanelContext } from "@/features/chat/thread/chat-panel-context";
@@ -13,7 +12,7 @@ import {
   type OccurrenceEvidence,
 } from "./chat-citation-evidence";
 import { ChatMarkdownLink } from "./chat-citation";
-import { remarkCitations, type ChatSource } from "./chat-evidence";
+import { citationMarks, numberCitationMarks, type ChatSource } from "./chat-evidence";
 import { EvidenceContext } from "./chat-evidence-context";
 import { SourceExcerpt } from "./chat-source-excerpt";
 import { ChatSourcePanel } from "./chat-source-panel";
@@ -208,27 +207,24 @@ describe("an occurrence's evidence", () => {
 });
 
 describe("the marks of an answer", () => {
-  it("are numbered in order in prose, as the server numbers them, with every number", () => {
-    const tree: Root = {
-      type: "root",
-      children: [
-        {
-          type: "paragraph",
-          children: [{ type: "text", value: "Doanh thu [1] và lợi nhuận [2]. Sai [0]." }],
-        },
-        { type: "code", value: "[3]" },
-        { type: "paragraph", children: [{ type: "text", value: "Lại [1]." }] },
-      ],
-    };
-    remarkCitations()(tree);
-    const links = JSON.stringify(tree)
-      .match(/"dataOccurrence":"\d+","dataMarks":"[^"]*"/g)
-      ?.map((text) => text);
-    expect(links).toEqual([
-      '"dataOccurrence":"0","dataMarks":"1,2,1"',
-      '"dataOccurrence":"1","dataMarks":"1,2,1"',
-      '"dataOccurrence":"2","dataMarks":"1,2,1"',
-    ]);
+  it("are numbered in order in prose, as the server numbers them, before the answer is cut into blocks", () => {
+    const answer = [
+      "Doanh thu [1] và lợi nhuận [2]. Sai [0], liên kết [3](https://example.test), `mã [4]`.",
+      "```",
+      "[5]",
+      "```",
+      "",
+      "| Chỉ tiêu | 2025 |",
+      "|---|---|",
+      "| Thu nhập | 41 [1] |",
+    ].join("\n");
+    expect(citationMarks(answer).map((mark) => mark.id)).toEqual([1, 2, 1]);
+    const numbered = numberCitationMarks(answer);
+    expect(numbered).toContain("Doanh thu [[1]](#citation-1-0) và lợi nhuận [[2]](#citation-2-1).");
+    expect(numbered).toContain("| Thu nhập | 41 [[1]](#citation-1-2) |");
+    // Code, links and a zero stay as written.
+    expect(numbered).toContain("Sai [0], liên kết [3](https://example.test), `mã [4]`.");
+    expect(numbered).toContain("```\n[5]\n```");
   });
 
   it("show and open the source the evidence was found in when the answer wrote another number", () => {
@@ -254,11 +250,10 @@ describe("the marks of an answer", () => {
               messageId: "m1",
               sources: [source(1), source(2, OTHER, "bao-cao-tai-chinh.txt")],
               evidence,
+              marks: "1",
             }}
           >
-            <ChatMarkdownLink href="#citation-1" {...{ "data-occurrence": "0", "data-marks": "1" }}>
-              [1]
-            </ChatMarkdownLink>
+            <ChatMarkdownLink href="#citation-1-0">[1]</ChatMarkdownLink>
           </EvidenceContext>
         </ChatPanelContext>
       </QueryClientProvider>,
