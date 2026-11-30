@@ -391,6 +391,20 @@ class StructuredDocumentChunkerTest {
     }
 
     @Test
+    void aHeadingOfSeveralLinesKeepsTheHeaderToItsOwnLines() {
+        var chunks = chunker.chunk("Báo cáo\nquý 3", """
+                {"schema":"memoryos-extraction-v2","blocks":[
+                  {"index":0,"kind":"HEADING","headingLevel":1,"text":"5. Thanh\\ntoán"},
+                  {"index":1,"kind":"PARAGRAPH","text":"Nộp hóa đơn trong vòng\\n07 ngày."}]}
+                """);
+        assertEquals("Title: Báo cáo quý 3\nSection: 5. Thanh toán\nNộp hóa đơn trong vòng\n07 ngày.",
+                chunks.get(1).content());
+        assertEquals("Nộp hóa đơn trong vòng\n07 ngày.", DocumentChunk.body(chunks.get(1).content()));
+        // The heading's own passage reads as the document writes it.
+        assertEquals("5. Thanh\ntoán", DocumentChunk.body(chunks.get(0).content()));
+    }
+
+    @Test
     void reportsTypedCodesForContentRejections() {
         var invalid = assertThrows(DocumentContentException.class,
                 () -> chunker.chunk("A", "{\"schema\":\"other\",\"blocks\":[]}"));

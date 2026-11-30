@@ -224,12 +224,18 @@ public final class StructuredDocumentChunker {
         return value.reverse().toString();
     }
 
+    /** The header of a passage: a title line and, under headings, a trail line, whatever line breaks they hold. */
     private String prefix(String title, List<String> headings) {
-        String value = "Title: " + title.strip() + (headings.isEmpty() ? "" : "\nSection: " + String.join(" > ", headings));
+        String value = "Title: " + oneLine(title)
+                + (headings.isEmpty() ? "" : "\nSection: " + oneLine(String.join(" > ", headings)));
         // Reserve most of each passage for actual content; truncate on code point boundaries.
         while (tokens.estimate(value) > 192) value = value.substring(0, value.offsetByCodePoints(0,
                 Math.max(1, value.codePointCount(0, value.length()) * 3 / 4)));
         return value + "\n";
+    }
+
+    private static String oneLine(String text) {
+        return text.strip().lines().map(String::strip).filter(line -> !line.isEmpty()).collect(Collectors.joining(" "));
     }
 
     private void appendLabelledTable(List<DocumentChunk> result, Table table, TableContext context) {
