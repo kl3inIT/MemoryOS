@@ -151,12 +151,12 @@ const originals: {
     kind: "docx",
     filename: `${NAME}.docx`,
     content: () => ({ kind: "docx", blob: new Blob([readFileSync(fixture(`${NAME}.docx`))]) }),
-    floor: { search: 0.78, section: 0.58, chat: 0.78 },
+    floor: { search: 1, section: 0.83, chat: 1 },
   },
   {
     kind: "pdf",
     filename: `${NAME}.pdf`,
-    floor: { search: 0.78, section: 0.58, chat: 0.78 },
+    floor: { search: 1, section: 0.8, chat: 1 },
   },
   {
     kind: "markdown",

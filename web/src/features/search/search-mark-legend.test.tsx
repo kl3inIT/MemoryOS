@@ -18,6 +18,8 @@ it("explains each match badge with the mark its excerpt carries", async () => {
   expect(partial!.querySelector("mark")?.className).toContain("underline");
   expect(within(none!).getByText("Related in meaning")).toBeVisible();
   expect(
-    within(none!).getByText("No shared words but the same meaning, so nothing is marked."),
+    within(none!).getByText(
+      "No shared words but the same meaning; the opened document lightly marks the closest sentence.",
+    ),
   ).toBeVisible();
 });

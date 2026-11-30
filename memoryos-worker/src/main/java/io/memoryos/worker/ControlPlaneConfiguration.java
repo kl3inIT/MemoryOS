@@ -263,14 +263,15 @@ class ControlPlaneConfiguration {
 
     /**
      * MEM-135: feeds the FUTURE index being rebuilt a bounded window at a time from stored chunks, and switches an
-     * automatic rebuild (a new chunk convention) once it holds every document. All state is in PostgreSQL, so a
-     * restarted worker resumes.
+     * automatic rebuild (a new chunk convention) once it holds every document. An automatic rebuild that could not
+     * start is tried again here, after its backoff. All state is in PostgreSQL, so a restarted worker resumes.
      */
     @Bean
     RecurringTask<Void> searchRebuildTask(SearchProjectionMaintenance maintenance,
             SearchSettingsService settings) {
         return Tasks.recurring("memoryos-search-rebuild-v1", FixedDelay.of(Duration.ofSeconds(5)))
                 .execute((_, _) -> {
+                    settings.retryAutomaticRebuild();
                     maintenance.rebuild();
                     settings.switchAutomaticWhenComplete();
                 });

@@ -672,6 +672,8 @@ it("says a deleted file goes to the trash, and restores or ends it from there", 
     within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Xóa vĩnh viễn" }),
   );
   await waitFor(() => expect(purged).toEqual([{ source: "GENERATED", id: trashed.id }]));
+  // The confirmation stays open, hiding the page from the reader, until the purge is answered.
+  await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
 
   await user.click(screen.getByRole("button", { name: "Dọn sạch thùng rác" }));
   await user.click(

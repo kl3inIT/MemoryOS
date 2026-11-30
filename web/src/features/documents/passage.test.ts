@@ -38,6 +38,10 @@ describe("passage", () => {
     expect(passageBody("Title: policy.md\nSection: Rat dai nhung bi c\nDoanh thu 412")).toBe(
       "Doanh thu 412",
     );
+    // A row header too long for the header is written as a trail that repeats the whole header.
+    expect(passageBody("Title: \nSection: Title: a.pdf\nSection: Chương 2\nDoanh thu 412")).toBe(
+      "Doanh thu 412",
+    );
     // A passage that carries no header is its own body, including text that merely mentions a section.
     expect(passageBody("Doanh thu 412\nSection: Leave")).toBe("Doanh thu 412\nSection: Leave");
   });

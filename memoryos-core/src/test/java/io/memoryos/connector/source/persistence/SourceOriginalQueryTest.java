@@ -60,6 +60,17 @@ class SourceOriginalQueryTest {
                     .param("tenant", tenant.value()).param("id", source).update();
             assertTrue(original(repository, tenant, reader, document).isPresent());
 
+            // A Source being synced or reindexed is still served by Search, so its originals still open; a paused or
+            // deleting Source is not served, so neither are its originals.
+            for (var status : List.of("INDEXING", "PAUSED", "DELETING")) {
+                jdbc.sql("UPDATE connector_credential_pairs SET status=:status WHERE tenant_id=:tenant AND id=:id")
+                        .param("status", status).param("tenant", tenant.value()).param("id", source).update();
+                assertEquals("INDEXING".equals(status), original(repository, tenant, reader, document).isPresent(), status);
+                assertTrue(original(repository, tenant, stranger, document).isEmpty(), status);
+            }
+            jdbc.sql("UPDATE connector_credential_pairs SET status='ACTIVE' WHERE tenant_id=:tenant AND id=:id")
+                    .param("tenant", tenant.value()).param("id", source).update();
+
             // Private Sources require a Group grant.
             jdbc.sql("UPDATE connector_credential_pairs SET access_type='PRIVATE' WHERE tenant_id=:tenant AND id=:id")
                     .param("tenant", tenant.value()).param("id", source).update();

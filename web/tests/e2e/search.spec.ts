@@ -833,7 +833,9 @@ test("marks the cited region on an image original, through zoom and a turn, and 
   const shown = dialog.getByRole("img", { name: "Biểu đồ doanh thu.png" });
   const region = dialog.locator('[data-slot="image-citation-box"]');
   await expect(region).toBeInViewport();
-  await expect(dialog.getByText("Highlighted")).toBeVisible();
+  // Only the title holds the question, so the region is outlined and never filled, and the rail says so.
+  await expect(region).toHaveAttribute("data-variant", "outline");
+  await expect(dialog.getByText("Outlined only")).toBeVisible();
   /** The region's box as shares of the picture's box on screen. */
   const share = async () => {
     const [outer, inner] = [await shown.boundingBox(), await region.boundingBox()];
@@ -920,7 +922,14 @@ test("draws a tilted line and an arched heading of a picture around their letter
             mediaType: "image/png",
             updatedAt: "2026-09-08T00:00:00Z",
             score: 0.8,
-            sections: [{ ...sections[0], provenance: [{ ordinal: 2, provenanceJson }] }],
+            sections: [
+              {
+                ...sections[0],
+                matchingOrdinal: 2,
+                matchingContent: "Báo cáo doanh thu\nDoanh thu tăng mạnh trong quý",
+                provenance: [{ ordinal: 2, provenanceJson }],
+              },
+            ],
             sourceTypes: ["FILE"],
             authors: [],
             providerUrl: null,
@@ -946,6 +955,35 @@ test("draws a tilted line and an arched heading of a picture around their letter
   await page.route("**/api/search/documents/*/original?*", (route) =>
     route.fulfill({ contentType: "image/png", body: picture }),
   );
+  // Both lines hold the question, so both are drawn.
+  const line = (text: string, points: number[][]) => ({
+    pageNo: 1,
+    text,
+    coordOrigin: "TOPLEFT",
+    frameWidth: 854,
+    frameHeight: 534,
+    points,
+  });
+  await page.route("**/api/search/documents/*/passages/*/lines?*", (route) =>
+    route.fulfill({
+      json: {
+        lines: [
+          line("BÁO CÁO DOANH THU", [
+            [241, 58],
+            [613, 58],
+            [613, 155],
+            [241, 155],
+          ]),
+          line("Doanh thu tăng mạnh trong quý", [
+            [172.6, 441.4],
+            [670.8, 260],
+            [680.4, 286.3],
+            [182.2, 467.8],
+          ]),
+        ],
+      },
+    }),
+  );
 
   await page.goto("/search");
   await page.getByRole("textbox", { name: "Search documents" }).fill("doanh thu");
@@ -956,10 +994,20 @@ test("draws a tilted line and an arched heading of a picture around their letter
   const regions = dialog.locator('[data-slot="image-citation-box"]');
   await expect(regions).toHaveCount(2);
   await expect(dialog.getByText("Highlighted")).toBeVisible();
-  // Once the picture's pixels are read, each outline is replaced by one band around its line of letters.
+  // Once the picture's pixels are read, each line's quadrilateral is replaced by one band around its letters.
   await expect(
     dialog.locator('svg[data-slot="image-citation-box"][data-shape="lines"]'),
   ).toHaveCount(2);
+  for (const index of [0, 1])
+    await expect
+      .poll(() =>
+        regions
+          .nth(index)
+          .locator("polygon[data-band]")
+          .first()
+          .evaluate((band) => band.getAttribute("points")!.split(" ").length),
+      )
+      .toBeGreaterThan(4);
 
   /** Whether a point of the picture, in its pixels, is marked by a region's bands. */
   const marked = (index: number, box: number[], [x, y]: number[]) =>
@@ -1005,7 +1053,7 @@ test("draws a tilted line and an arched heading of a picture around their letter
   await expectMarks();
 });
 
-test("marks the question in its line on a picture, over the citation's lines in the light mark", async ({
+test("marks the question in its line on a picture, and only bars the block that holds none of it", async ({
   page,
 }) => {
   // The picture and the OCR's outlines of the case above; the lines the OCR located in each block, as Search's
@@ -1088,7 +1136,7 @@ test("marks the question in its line on a picture, over the citation's lines in 
               {
                 ...sections[0],
                 matchingOrdinal: 2,
-                matchingContent: `Title: HR-2026 Quy định nghỉ phép\n${passage.content}`,
+                matchingContent: "Doanh thu tăng mạnh trong quý",
                 provenance: [{ ordinal: 2, provenanceJson }],
               },
             ],
@@ -1131,41 +1179,29 @@ test("marks the question in its line on a picture, over the citation's lines in 
   const dialog = page.getByRole("dialog");
   const regions = dialog.locator('[data-slot="image-citation-box"]');
   await expect(regions).toHaveCount(2);
-  await expect(
-    dialog.locator('svg[data-slot="image-citation-box"][data-shape="lines"]'),
-  ).toHaveCount(2);
+  const tiltedRegion = dialog.locator('svg[data-slot="image-citation-box"][data-shape="lines"]');
+  await expect(tiltedRegion).toHaveCount(1);
   expect(asked).toHaveLength(1);
   expect(asked[0]).toContain(
     `/api/search/documents/${documentId}/passages/2/lines?generation=${generation}`,
   );
 
-  // The tilted line holds the question: its stroke is the focus and the question is laid over its start, cut to
-  // the slab "Doanh thu" takes. The heading's stroke stays, in the same light mark, so the whole citation shows.
-  const tones = (index: number) =>
-    regions
-      .nth(index)
-      .evaluate((region) =>
-        Array.from(region.querySelectorAll("polygon[data-band]"), (band) =>
-          band.getAttribute("data-tone"),
-        ),
-      );
-  await expect.poll(() => tones(1)).toContain("focus");
-  expect(await tones(0)).not.toContain("focus");
-  expect((await tones(0)).length).toBeGreaterThan(0);
-  await expect(regions.nth(0).locator("[data-mark]")).toHaveCount(0);
-  const slab = await regions
-    .nth(1)
-    .locator('[data-mark="whole"] polygon')
-    .evaluate((mark) => {
-      const clip = mark.getAttribute("clip-path");
-      const shape = clip
-        ? mark.ownerSVGElement!.querySelector(`clipPath[id="${clip.slice(5, -1)}"] polygon`)!
-        : mark;
-      return shape
-        .getAttribute("points")!
-        .split(" ")
-        .map((point) => point.split(",").map(Number) as [number, number]);
-    });
+  // The tilted line holds the question: its stroke alone is drawn and the question is laid over its start, cut to the
+  // slab "Doanh thu" takes. The heading holds none of it, so it is a bar in its margin and not filled.
+  await expect(tiltedRegion.locator("polygon[data-band]")).toHaveCount(1);
+  const heading = dialog.locator('[data-slot="image-citation-box"][data-variant="bar"]');
+  await expect(heading).toHaveCount(1);
+  await expect(heading.locator("polygon")).toHaveCount(0);
+  const slab = await tiltedRegion.locator('[data-mark="whole"] polygon').evaluate((mark) => {
+    const clip = mark.getAttribute("clip-path");
+    const shape = clip
+      ? mark.ownerSVGElement!.querySelector(`clipPath[id="${clip.slice(5, -1)}"] polygon`)!
+      : mark;
+    return shape
+      .getAttribute("points")!
+      .split(" ")
+      .map((point) => point.split(",").map(Number) as [number, number]);
+  });
   /** Whether a point of the picture, in its pixels, lies in the question's slab of the tilted line. */
   const inSlab = ([x = 0, y = 0]: number[]) => {
     const [px, py] = [(x - 163) / (690 - 163), (y - 252) / (481 - 252)];
@@ -1181,7 +1217,7 @@ test("marks the question in its line on a picture, over the citation's lines in 
   expect(inSlab([654, 281]), "the line's last letters").toBe(false);
 });
 
-test("marks the question in its line on a scanned PDF page, the other block in the light mark", async ({
+test("marks the question in its line on a scanned PDF page, the other block only barred", async ({
   page,
 }) => {
   // Two cited blocks on a page without a text layer, in user space; the OCR located two lines in the first and
@@ -1275,7 +1311,6 @@ test("marks the question in its line on a scanned PDF page, the other block in t
   // The page has no text to mark, so the marked line is drawn in the first block; the second holds none of it.
   await expect(regions.nth(0)).toHaveAttribute("data-shape", "lines");
   await expect(regions.nth(0).locator("polygon[data-band]")).toHaveCount(1);
-  await expect(regions.nth(0).locator("polygon[data-band]")).toHaveAttribute("data-tone", "focus");
   const [top, bottom] = await regions
     .nth(0)
     .locator("polygon[data-band]")
@@ -1307,7 +1342,8 @@ test("marks the question in its line on a scanned PDF page, the other block in t
   expect(markStart).toBeGreaterThan(lineStart + 0.3 * (lineEnd - lineStart));
   expect(markEnd).toBeCloseTo(lineEnd, 2);
   await expect(regions.nth(0).locator('[data-mark="whole"] polyline')).toHaveCount(1);
-  await expect(regions.nth(1)).toHaveAttribute("data-tone", "faint");
+  await expect(regions.nth(1)).toHaveAttribute("data-variant", "bar");
+  await expect(page.getByRole("dialog").getByText("Highlighted")).toBeVisible();
 });
 
 /** One result with a match on every tenth passage, best first. */
@@ -1586,13 +1622,14 @@ test("marks the question and its sentence inside a PDF's cited region, and fills
   expect(markBox.width).toBeLessThan(regionBox.width * 0.5);
   expect(markBox.height).toBeLessThan(regionBox.height + 8);
 
-  // A match found by meaning holds none of the words: its whole region takes the light mark, nothing is marked.
+  // A match that holds none of the words: its region is only outlined, nothing is marked or filled.
   await dialog.getByRole("button", { name: "Next passage" }).click();
   await expect(dialog.getByRole("spinbutton", { name: "Page number" })).toHaveValue("5");
-  await expect(box).not.toHaveAttribute("data-variant");
+  await expect(box).toHaveAttribute("data-variant", "outline");
   await expect(box).toBeInViewport();
   await expect(mark).toHaveCount(0);
   const rail = dialog.getByRole("complementary");
   await expect(rail.getByText("Exact match")).toBeVisible();
+  await expect(rail.getByText("Outlined only")).toBeVisible();
   await expect(rail.getByText("Title match")).toBeVisible();
 });

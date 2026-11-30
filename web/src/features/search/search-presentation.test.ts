@@ -123,6 +123,38 @@ describe("sectionMatchKind", () => {
     );
   });
 
+  it.each([
+    ["a title stored with combining marks", "Chu kỳ kinh doanh.pdf".normalize("NFD")],
+    ["a title renamed after it was indexed", "Tên cũ của chu kỳ kinh doanh.pdf"],
+    ["a title with spaces around it", "  Chu kỳ kinh doanh.pdf"],
+    ["a title that is not shown", "Untitled document"],
+  ])("never reads the header of %s as the passage's own text", (_, shown) => {
+    const content =
+      "Title: Chu kỳ kinh doanh.pdf\nSection: 4. Chu kỳ sản xuất kinh doanh thông thường\n" +
+      "Công ty hoạt động liên tục.";
+    // The heading trail and the title hold the question's words; the passage itself holds none of them.
+    expect(sectionMatchKind(content, shown, "chu kỳ sản xuất")).not.toBe("partial");
+    expect(sectionMatchKind(content, shown, "thông thường")).toBe("none");
+    expect(createSearchSnippet(content, shown, "chu kỳ").text).toBe("Công ty hoạt động liên tục.");
+  });
+
+  it("never reads a header cut short, or repeated inside a joined passage, as the passage's own text", () => {
+    // The chunker cuts a long header on a code point boundary.
+    const cut = "Title: Quy chế\nSection: Chương 2 > Thời giờ làm việc, thời giờ ng\nPhạm vi.";
+    expect(sectionMatchKind(cut, "Quy chế", "thời giờ làm việc")).toBe("none");
+    const joined =
+      "Title: Cũ.pdf\nSection: Chương 2\nPhạm vi.\nTitle: Cũ.pdf\nSection: Thời giờ làm việc\nĐối tượng.";
+    expect(sectionMatchKind(joined, "Mới.pdf", "thời giờ làm việc")).toBe("none");
+    expect(createSearchSnippet(joined, "Mới.pdf", "phạm vi").text).toBe("Phạm vi.\nĐối tượng.");
+    // A row header too long for the header is written as a trail that repeats the whole header.
+    const wide = "Title: \nSection: Title: Bảng.pdf\nSection: Thời giờ làm việc\nCa: đêm";
+    expect(sectionMatchKind(wide, "Bảng.pdf", "thời giờ làm việc")).toBe("none");
+    // Text that only looks like a header is the document's own.
+    expect(sectionMatchKind("Mục lục\nSection: Thời giờ làm việc", "a", "thời giờ làm việc")).toBe(
+      "exact",
+    );
+  });
+
   it("says a passage holding none of the question was found by its title when the title holds it", () => {
     expect(sectionMatchKind("Vắng mặt có lý do.", "Quy chế nghỉ phép.pdf", "nghỉ phép")).toBe(
       "title",

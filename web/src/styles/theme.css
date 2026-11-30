@@ -228,6 +228,11 @@
   scrollbar-gutter: stable;
 }
 
+/* Scales a fixed-layout original, such as a Word page, and its layout by `--zoom-scale`, set as a custom property. */
+@utility zoom-scaled {
+  zoom: var(--zoom-scale, 1);
+}
+
 @utility surface-card {
   background: var(--surface-card-gradient);
 }
