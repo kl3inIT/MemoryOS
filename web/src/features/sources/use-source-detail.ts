@@ -123,6 +123,8 @@ export function useSourceDetail(sourceId: string) {
     fileInput,
     itemActions,
     lifecycle,
+    /** Reads the Source and its files again, after work the page itself started. */
+    refresh,
     error,
     setProviderBusy,
     /** Work of the page itself, which holds a provider panel's controls. */

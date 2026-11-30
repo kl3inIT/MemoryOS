@@ -56,6 +56,12 @@ public interface SourceManagementService {
 
     SourceOperationView reindex(ActorId actorId, SourceId sourceId, SourceItemId itemId);
 
+    /**
+     * Queues indexing again, from stored content, for every current file of a Source that {@link #reindex} would
+     * accept and that has no queued or running indexing.
+     */
+    SourceReindexResult reindexSource(ActorId actorId, SourceId sourceId);
+
     SourceSummary pauseSource(ActorId actorId, SourceId sourceId);
 
     SourceSummary resumeSource(ActorId actorId, SourceId sourceId);

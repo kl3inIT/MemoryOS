@@ -64,7 +64,12 @@ public abstract class BatchedSelectionAdapter implements SourceSelectionAdapter 
     }
 
     protected final Result finish(Work work, Result result, @Nullable String code) {
-        transactions.executeWithoutResult(_ -> operations.finish(work, result.name(), code));
+        return finish(work, result, code, null);
+    }
+
+    /** Ends the request; {@code item} names the provider item whose verification failed it. */
+    protected final Result finish(Work work, Result result, @Nullable String code, @Nullable String item) {
+        transactions.executeWithoutResult(_ -> operations.finish(work, result.name(), code, item));
         return result;
     }
 

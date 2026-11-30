@@ -12,6 +12,10 @@ public interface GoogleDriveGateway {
 
     interface Session extends AutoCloseable {
         FilePage listFiles(String parentId, @Nullable String pageToken);
+        /** The top level of a Shared drive, listed through that drive's own corpus. */
+        FilePage listDriveRoot(String driveId, @Nullable String pageToken);
+        /** One page of the Shared drives the connected user belongs to, never through domain-admin access. */
+        SharedDrivePage sharedDrives(@Nullable String pageToken);
         FileMetadata metadata(String fileId);
         List<Permission> permissions(String fileId);
         AcquiredContent acquire(FileMetadata file);
@@ -73,6 +77,12 @@ public interface GoogleDriveGateway {
 
     record FilePage(List<FileMetadata> files, @Nullable String nextPageToken) {
         public FilePage { files = List.copyOf(files); }
+    }
+
+    record SharedDrive(String id, String name) {}
+
+    record SharedDrivePage(List<SharedDrive> drives, @Nullable String nextPageToken) {
+        public SharedDrivePage { drives = List.copyOf(drives); }
     }
 
 

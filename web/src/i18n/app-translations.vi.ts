@@ -1785,6 +1785,12 @@ Object.assign(englishUi, {
   "Supply at least one file or folder link.": "Cung cấp ít nhất một liên kết tệp hoặc thư mục.",
   "Each link must be no longer than 2,048 characters.":
     "Mỗi liên kết không được dài quá 2.048 ký tự.",
+  "These links are not Google Drive file or folder links: {{links}}. Paste HTTPS links to a specific file or folder.":
+    "Các liên kết sau không phải liên kết tệp hoặc thư mục Google Drive: {{links}}. Hãy dán liên kết HTTPS tới một tệp hoặc thư mục cụ thể.",
+  "These links name a file or folder already listed: {{links}}. Remove the repeated links.":
+    "Các liên kết sau trỏ tới tệp hoặc thư mục đã có trong danh sách: {{links}}. Hãy xóa các liên kết bị lặp.",
+  "{{links}} and {{count}} more": "{{links}} và {{count}} liên kết khác",
+  "{{message}} Link that failed: {{link}}": "{{message}} Liên kết bị lỗi: {{link}}",
   "Source refreshed": "Đã làm mới nguồn",
   "Source refresh failed": "Làm mới nguồn thất bại",
   "Finalization failed": "Xác nhận hoàn tất thất bại",
@@ -2875,4 +2881,29 @@ Object.assign(englishUi, {
     "Quyền đọc tài liệu theo các nhóm MemoryOS của Nguồn này, không theo chia sẻ trên Lark.",
   "Whoever the document is shared with in Lark can read it.":
     "Ai được chia sẻ tài liệu trên Lark thì đọc được.",
+  "Choose from Drive": "Chọn từ Drive",
+  "Selected ({{count}})": "Đã chọn ({{count}})",
+  "Remove {{name}}": "Bỏ {{name}}",
+  "Only pasted links are selected.": "Chỉ có các liên kết đã dán.",
+  "Tick folders or files in Drive.": "Đánh dấu thư mục hoặc tệp trong Drive.",
+  "Paste links instead": "Dán liên kết thay vì chọn",
+  "Loading Drive…": "Đang tải Drive…",
+  "Contents of {{name}}": "Nội dung của {{name}}",
+  Drives: "Các ổ",
+  "This folder is empty.": "Thư mục này trống.",
+  "Load more drives": "Tải thêm ổ",
+  "Choose {{name}}": "Chọn {{name}}",
+  "{{queued}} files queued for reindexing. {{skipped}} skipped. {{alreadyQueued}} already in progress.":
+    "Đã xếp {{queued}} tệp để lập chỉ mục lại. Bỏ qua {{skipped}} tệp. {{alreadyQueued}} tệp đang được xử lý.",
+  "{{queued}} files queued for reindexing. {{skipped}} skipped.":
+    "Đã xếp {{queued}} tệp để lập chỉ mục lại. Bỏ qua {{skipped}} tệp.",
+  "{{queued}} files queued for reindexing. {{alreadyQueued}} already in progress.":
+    "Đã xếp {{queued}} tệp để lập chỉ mục lại. {{alreadyQueued}} tệp đang được xử lý.",
+  "{{queued}} files queued for reindexing.": "Đã xếp {{queued}} tệp để lập chỉ mục lại.",
+  "Reindex all": "Lập chỉ mục lại tất cả",
+  "Reindex all files?": "Lập chỉ mục lại tất cả tệp?",
+  "Every file in {{source}} is indexed again from its stored content. Search keeps using the current index until each file is ready.":
+    "Mọi tệp trong {{source}} sẽ được lập chỉ mục lại từ nội dung đã lưu. Tìm kiếm vẫn dùng chỉ mục hiện tại cho tới khi từng tệp xong.",
+  "Requesting reindex": "Đang yêu cầu lập chỉ mục lại",
+  "Reindexed every file of a source": "Đã lập chỉ mục lại mọi tệp của nguồn dữ liệu",
 });
