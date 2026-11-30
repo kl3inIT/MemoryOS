@@ -521,6 +521,11 @@ class OpenApiContractTest {
             assertTrue(acceptsNull(schemas.path(parts[0]).path("properties").path(parts[1])),
                     field + " must accept an actual JSON null");
         }
+        // A Chat citation reader answers null for a window that does not hold the cited passage (#1005). An enum
+        // beside a type array would still reject that null, so the null is a oneOf branch, as for the other enums.
+        var citation = schemas.path("ChatCitedDocument").path("properties").path("citation");
+        assertEquals("null", citation.path("oneOf").path(1).path("type").asText(), "ChatCitedDocument.citation must accept null");
+        assertEquals("[\"CITED\",\"UNCONFIRMED\",\"DOCUMENT_CHANGED\"]", citation.path("oneOf").path(0).path("enum").toString());
         var settingsRequired = new TreeSet<String>();
         schemas.path("ModelSettingsInput").path("required").forEach(value -> settingsRequired.add(value.asText()));
         // maxOutputTokens is optional: a provider that publishes no output limit gets no cap (Onyx).

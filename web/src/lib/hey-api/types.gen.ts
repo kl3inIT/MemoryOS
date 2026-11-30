@@ -4363,7 +4363,7 @@ export type ChatCitedDocument = {
     /**
      * CITED when the cited generation is served and the passage at the cited ordinal is the cited text; UNCONFIRMED when it is served but that passage's text differs or no fingerprint was given; DOCUMENT_CHANGED when another generation is served; null when no ordinal was given, or this window of the cited generation does not hold it
      */
-    citation: 'CITED' | 'UNCONFIRMED' | 'DOCUMENT_CHANGED';
+    citation: 'CITED' | 'UNCONFIRMED' | 'DOCUMENT_CHANGED' | null;
 };
 
 export type ChatFilePolicyResponse = {

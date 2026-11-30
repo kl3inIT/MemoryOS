@@ -110,9 +110,23 @@ fingerprint, and `citationReading` builds the reader's selection from the answer
 
 The passage windows `useDocumentReading` reads for a cited selection carry the same `ordinal` and `fingerprint`,
 so they are the same query as the check and share its latest answer, and a cited text is taken from a window
-only when that window's answer is `CITED`. The hover excerpt and the source list read the same check: a `CITED`
-citation shows the cited passage's text; otherwise *Tài liệu đã thay đổi sau câu trả lời này.* or the existing
-*Mở tài liệu để đọc ngữ cảnh.*, never the text now at the ordinal.
+only when that window's answer is `CITED`.
+
+### The hover preview (issue comment, 2026-11-30)
+
+The hover card and the source list (every `SourceExcerpt`) follow the reader's rule: they read the same check and
+quote the passage the reader marks (the cited ordinal, not `startOrdinal` as before), and only when it is `CITED`.
+Otherwise the card keeps the document's title and details with no excerpt; a newer file shows the note instead. The
+quote rule (`border-evidence-highlight-border`) is drawn on quoted text only, not on the note or the attachment
+labels. The owner's touch check on staging did not reproduce the covered tabs on a phone; a tap opens the panel with
+no hover card, and a mouse click closes the card before the panel opens (`InlineCitation`); both are kept as browser
+tests.
+
+### The contract
+
+`ChatCitedDocument.citation` is null for a window that does not hold the cited passage or when none is named. A type
+array beside an enum still rejects that null, so it is declared, as `OpenApiConfiguration` declares the other nullable
+enums, as a oneOf of the enum and null, and the regenerated client types it nullable.
 
 ### Readers of saved citations
 
@@ -133,3 +147,11 @@ evidence as it was cited, like `mediaType` and `providerUrl`, and moves nothing.
 ## Out of scope
 
 The supporting-evidence check (#1006); chunk convention, index rebuilds and retrieval are unchanged.
+
+Found while testing, the same on main, and left alone here:
+
+- The side panel's workbook view marks no cited row; only the expanded dialog does (`EvidenceViewSwitch` passes no
+  `rows`).
+- A plain-text original in the expanded dialog, and on a phone, is not scrolled to its marked line; Markdown is.
+- Thirteen other response and request properties declare a type array with `null` beside an enum without it, like
+  `citation` did (for example `ToolEvent.failure`, `ChatLibraryEntry.category`).

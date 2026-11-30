@@ -264,6 +264,60 @@ function seedMcp(value: Session) {
   value.allMessages.set(assistant.id, assistant);
 }
 
+/** One saved answer of a {@link seedSaved} conversation: what it said and the sources it cited. */
+type SavedVersion = { content: string; sources: ChatMessage["sources"] };
+
+/**
+ * A conversation saved before the browser opened it: one question and its answer, as the API reads them back. More
+ * than one version is the answer regenerated, the last one shown, so the reader can step back to the others.
+ */
+function seedSaved(value: Session, question: string, versions: SavedVersion[]) {
+  const now = new Date().toISOString();
+  const userId = randomUUID();
+  const answers = versions.map(() => randomUUID());
+  const base = {
+    sessionId: value.session.id,
+    status: "COMPLETED" as const,
+    createdAt: now,
+    finishedAt: now,
+    artifacts: [],
+    files: [],
+    images: [],
+    activity: { steps: [], reasoning: [] },
+    generatedFiles: [],
+    apps: [],
+    research: { clarification: false, plan: null, agents: [] },
+    failureCode: null,
+    refusalReason: null,
+    contextTokens: null,
+    contextLimit: null,
+  };
+  const user: ChatMessage = {
+    ...base,
+    id: userId,
+    parentMessageId: value.session.rootMessageId,
+    latestChildMessageId: answers.at(-1)!,
+    role: "USER",
+    content: question,
+    sources: [],
+  };
+  value.messages.push(user);
+  value.allMessages.set(user.id, user);
+  versions.forEach((version, index) => {
+    const assistant: ChatMessage = {
+      ...base,
+      id: answers[index]!,
+      parentMessageId: userId,
+      latestChildMessageId: null,
+      role: "ASSISTANT",
+      content: version.content,
+      sources: version.sources,
+    };
+    value.allMessages.set(assistant.id, assistant);
+    if (index === versions.length - 1) value.messages.push(assistant);
+  });
+}
+
 // Like the real backend, every conversation starts with the builtin agent, which allows every tool.
 const builtinPersonaId = "00000000-0000-4000-8000-00000000b017";
 const builtinPersona = {
@@ -453,6 +507,10 @@ export async function handleChatFixture(
   if (url.pathname === "/api/chat/test-fixture" && request.method === "POST") {
     const input = await body(request);
     const value = create(input.title, input.mode);
+    if (input.mode === "saved") {
+      seedSaved(value, input.question, input.versions);
+      value.sharing = { enabled: input.shared === true, revision: 0 };
+    }
     if (input.mode === "files")
       for (const message of await generatedFileMessages(
         value.session.id,
