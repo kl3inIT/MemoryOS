@@ -2,6 +2,7 @@ package io.memoryos.api.chat;
 
 import io.memoryos.api.security.CurrentActor;
 import io.memoryos.api.chat.contract.ChatBranchSelectionRequest;
+import io.memoryos.api.chat.contract.ChatCitationEvidenceResponse;
 import io.memoryos.api.chat.contract.ChatFollowUpsResponse;
 import io.memoryos.api.chat.contract.ChatPersonaSelectionRequest;
 import io.memoryos.api.chat.contract.ChatProjectSelectionRequest;
@@ -10,6 +11,7 @@ import io.memoryos.api.chat.contract.ChatSessionSettingsRequest;
 import io.memoryos.api.chat.contract.ChatSessionTitleRequest;
 import io.memoryos.api.chat.contract.ChatSessionResponse;
 import io.memoryos.chat.ChatBranch;
+import io.memoryos.chat.ChatCitationEvidenceService;
 import io.memoryos.chat.ChatSessionService;
 import io.memoryos.chat.ChatWorkspaceService;
 import io.memoryos.chat.ChatTurnService;
@@ -44,9 +46,11 @@ class ChatSessionEditorController {
     private final ChatPersonaService personas;
     private final ChatProjectService projects;
     private final ChatWorkspaceService workspace;
-    ChatSessionEditorController(ChatSessionService sessions, ChatTurnService turns, ChatPersonaService personas, ChatProjectService projects, ChatWorkspaceService workspace) {
+    private final ChatCitationEvidenceService evidence;
+    ChatSessionEditorController(ChatSessionService sessions, ChatTurnService turns, ChatPersonaService personas, ChatProjectService projects,
+                                ChatWorkspaceService workspace, ChatCitationEvidenceService evidence) {
         this.sessions = sessions; this.turns = turns; this.personas = personas; this.projects = projects;
-        this.workspace = workspace;
+        this.workspace = workspace; this.evidence = evidence;
     }
     @PutMapping("/title")
     @Operation(operationId = "renameChatSession", summary = "Rename an owned conversation")
@@ -75,6 +79,13 @@ class ChatSessionEditorController {
     ChatFollowUpsResponse suggestFollowUps(@CurrentActor IdentityContext identity, @PathVariable UUID sessionId,
             @PathVariable UUID messageId) {
         return new ChatFollowUpsResponse(turns.suggestFollowUps(identity.actorId(), sessionId, messageId));
+    }
+    @GetMapping("/messages/{messageId}/citation-evidence")
+    @Operation(operationId = "readChatCitationEvidence", summary = "Read which passages support each citation of an answer in an owned conversation")
+    @ApiResponse(responseCode = "200", description = "The answer's citation check; CHECKING is read again until it settles", useReturnTypeSchema = true)
+    ChatCitationEvidenceResponse citationEvidence(@CurrentActor IdentityContext identity, @PathVariable UUID sessionId,
+            @PathVariable UUID messageId) {
+        return ChatCitationEvidenceResponse.from(evidence.read(identity.actorId(), sessionId, messageId));
     }
     @GetMapping("/branches")
     @Operation(operationId = "getChatBranches", summary = "Read version relationships in an owned conversation")

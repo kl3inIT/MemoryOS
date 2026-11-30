@@ -9,6 +9,7 @@ import io.memoryos.ai.ModelBinding;
 import io.memoryos.chat.image.ImageConnectionService;
 import io.memoryos.chat.research.ResearchProperties;
 import io.memoryos.chat.session.ChatTurnPersistence;
+import io.memoryos.chat.execution.ChatCitationChecks;
 import io.memoryos.chat.execution.ChatCompactions;
 import io.memoryos.chat.execution.ChatModelExecutor;
 import io.memoryos.chat.execution.ChatTurnSetup;
@@ -83,6 +84,8 @@ public final class ChatTurnService implements AutoCloseable {
     private final @Nullable ChatGuardrailCheck guardrails;
     private final @Nullable ChatTurnMetrics metrics;
     private final @Nullable ChatCompactions compactions;
+    /** #1006: the check of which passages support each citation, started before the answer's stream finishes. */
+    private final @Nullable ChatCitationChecks citationChecks;
     private final @Nullable ChatPersonaService personas;
     private final ChatExecutionProperties limits;
     private final TaskExecutor executor;
@@ -180,6 +183,20 @@ public final class ChatTurnService implements AutoCloseable {
             @Nullable AiUsageLimitService spending, @Nullable ChatGuardrailCheck guardrails,
             @Nullable ChatTurnMetrics metrics, @Nullable ChatCompactions compactions,
             @Nullable ChatPersonaService personas) {
+        this(persistence, model, limits, executor, streams, models, web, images, settings, research, mcp, spending,
+                guardrails, metrics, compactions, personas, null);
+    }
+
+    public ChatTurnService(ChatTurnPersistence persistence, ChatModelExecutor model, ChatExecutionProperties limits,
+            TaskExecutor executor, StreamBufferWriter streams, ChatModelSelector models,
+            @Nullable WebConnectionService web,
+            @Nullable ImageConnectionService images, @Nullable ChatSettingsService settings,
+            @Nullable ResearchProperties research,
+            @Nullable McpTurnService mcp,
+            @Nullable AiUsageLimitService spending, @Nullable ChatGuardrailCheck guardrails,
+            @Nullable ChatTurnMetrics metrics, @Nullable ChatCompactions compactions,
+            @Nullable ChatPersonaService personas, @Nullable ChatCitationChecks citationChecks) {
+        this.citationChecks = citationChecks;
         this.personas = personas;
         this.compactions = compactions;
         this.guardrails = guardrails;
@@ -1154,6 +1171,12 @@ public final class ChatTurnService implements AutoCloseable {
                     var context = context(run.accounting);
                     if (context != null && saved.status() == ChatMessage.Status.COMPLETED)
                         persistence.recordContext(run.setup.sessionId(), run.setup.assistantMessageId(), context);
+                    // #1006: written before the stream finishes, so a browser told the answer is done finds the check.
+                    // Deep research and the Agent Builder are not checked; a stopped or failed answer is not either.
+                    if (citationChecks != null && accepting.get() && !run.deleted && !run.setup.research().enabled()
+                            && run.setup.builder() == null && saved.status() == ChatMessage.Status.COMPLETED)
+                        citationChecks.begin(run.setup.actor(), run.setup.tenant(), run.setup.sessionId(),
+                                run.setup.assistantMessageId(), outcome.content(), outcome.sources());
                     if (!run.deleted) streams.finish(run.setup.assistantMessageId(), saved.status(), saved.failureCode(), false,
                             saved.status() == ChatMessage.Status.COMPLETED ? context : null);
                     run.persisted = true;
@@ -1194,6 +1217,7 @@ public final class ChatTurnService implements AutoCloseable {
             LOG.atWarn().addKeyValue("event", "chat.shutdown.drain_incomplete")
                     .log("Chat shutdown drain incomplete; durable lease reconciliation remains responsible");
         }
+        if (citationChecks != null) citationChecks.close();
     }
 
     private static String failureCode(Throwable failure, ModelBinding binding) {

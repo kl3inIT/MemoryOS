@@ -54,6 +54,7 @@ public final class UsageReportPdf {
             Map.entry("CHAT_GUARDRAIL", "Kiểm tra câu hỏi"),
             Map.entry("CHAT_COMPACTION", "Tóm tắt cuộc trò chuyện dài"),
             Map.entry("CHAT_FOLLOW_UPS", "Gợi ý câu hỏi tiếp theo"),
+            Map.entry("CHAT_CITATION_CHECK", "Kiểm tra bằng chứng trích dẫn"),
             Map.entry("AGENT_BUILDER", "Agent Builder"),
             Map.entry("DEEP_RESEARCH", "Deep research"),
             Map.entry("EMBEDDING_QUERY", "Embedding khi tìm kiếm"),
