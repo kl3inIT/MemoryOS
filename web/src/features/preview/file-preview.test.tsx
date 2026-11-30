@@ -1,9 +1,10 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type * as CodeRenderers from "@/components/assistant-ui/elements/code-renderers.aui";
 import { i18n } from "@/i18n/index";
-import { FilePreview } from "./file-preview";
+import { FilePreview, type PreviewCitations } from "./file-preview";
+import type { PreviewContent } from "./preview-content";
 
 // jsdom runs neither pdf.js nor its worker. The PDF reader's own frame and toolbar are what is rendered here;
 // the end-to-end cases draw the pages.
@@ -123,6 +124,85 @@ it("paints the reader's words over the located passage, above the related mark",
   vi.unstubAllGlobals();
 });
 
+describe("a question's words in every text original", () => {
+  const text = "Doanh thu quý 3 đạt 412 tỷ đồng.\nChi phí quản lý tăng 12%. Lãi vay giảm.";
+  const csv = "Khoản mục,Ghi chú\nChi phí quản lý,tăng 12%\n";
+  const laidOut = { offsetHeight: 600, offsetWidth: 800, clientHeight: 600, clientWidth: 800 };
+  const row = { texts: ["Column 1: Chi phí quản lý\nColumn 2: tăng 12%"] };
+  const passage = { texts: ["Chi phí quản lý tăng 12%. Lãi vay giảm."] };
+  const sentence = "Chi phí quản lý tăng 12%.";
+  let registry: Map<string, { ranges: Range[] }>;
+  beforeEach(() => {
+    for (const [property, value] of Object.entries(laidOut))
+      Object.defineProperty(HTMLElement.prototype, property, { configurable: true, value });
+    document.adoptedStyleSheets = [];
+    registry = new Map();
+    vi.stubGlobal(
+      "Highlight",
+      class {
+        priority = 0;
+        ranges: Range[];
+        constructor(...ranges: Range[]) {
+          this.ranges = ranges;
+        }
+      },
+    );
+    vi.stubGlobal("CSS", { highlights: registry });
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    for (const property of Object.keys(laidOut))
+      Reflect.deleteProperty(HTMLElement.prototype, property);
+  });
+
+  const bytes = text.length;
+  it.each<[string, PreviewContent, PreviewCitations, string | undefined]>([
+    ["Word", { kind: "docx", blob: new Blob([text]) }, passage, sentence],
+    ["Markdown", { kind: "markdown", text, truncated: false, bytes }, passage, sentence],
+    ["plain text", { kind: "text", text, truncated: false, bytes }, passage, sentence],
+    ["source", { kind: "code", text, truncated: false, bytes }, passage, sentence],
+    // A sheet's faint mark lies under the words alone, never under their cell or row.
+    ["CSV", { kind: "csv", text: csv, truncated: false, bytes }, row, undefined],
+    [
+      "Excel",
+      { kind: "xlsx", sheets: [{ name: "Chi", csv, truncated: false }] },
+      { ...row, rows: [{ sheet: "Chi", row: 1 }] },
+      undefined,
+    ],
+  ])("are marked over their faintly marked sentence: %s", async (_, content, citations, around) => {
+    const painted = (name: string) => registry.get(name)?.ranges.map((range) => range.toString());
+    const show = (phrase?: string) =>
+      render(
+        <FilePreview
+          content={content}
+          filename="bao-cao"
+          download="/api/files/1/content"
+          citations={{
+            ...citations,
+            kinds: ["partial"],
+            terms: phrase ? { phrase, words: phrase.split(" ") } : undefined,
+          }}
+        />,
+      );
+    const asked = show("chi phí quản lý");
+    await waitFor(() => expect(painted("memoryos-citation-term")).toEqual(["Chi phí quản lý"]));
+    expect(painted("memoryos-citation")).toEqual([around ?? "Chi phí quản lý"]);
+    expect(painted("memoryos-citation-passage")).toBeUndefined();
+    asked.unmount();
+
+    const some = show("chi phí bán hàng");
+    await waitFor(() => expect(painted("memoryos-citation-word")).toEqual(["Chi", "phí"]));
+    expect(painted("memoryos-citation")).toEqual(around ? [around] : ["Chi", "phí"]);
+    some.unmount();
+
+    // A Chat citation asks no question: its passage keeps its own strength, and a sheet its row.
+    show();
+    if (!around) return;
+    await waitFor(() => expect(painted("memoryos-citation-passage")).toEqual(passage.texts));
+    expect(painted("memoryos-citation")).toBeUndefined();
+  });
+});
+
 it("draws only the citation being read, and only edges a passage that holds none of the question", async () => {
   const registry = new Map<string, { ranges: Range[] }>();
   vi.stubGlobal(
@@ -183,7 +263,7 @@ it("keeps a passage marked in source once the highlighter has replaced the plain
       citations={{ texts: ["Chi phí quản lý tăng 12%."] }}
     />,
   );
-  const marked = () => registry.get("memoryos-citation")?.ranges[0];
+  const marked = () => registry.get("memoryos-citation-passage")?.ranges[0];
   await waitFor(() => expect(marked()?.toString()).toBe("Chi phí quản lý tăng 12%."));
 
   // The highlighter's own markup takes the place of the plain text the passage was first found in.
@@ -218,7 +298,7 @@ it("keeps a passage marked when a Word file is drawn again, without scrolling th
     />
   );
   const bytes = () => new Blob([texts.join("\n")]);
-  const marked = () => registry.get("memoryos-citation")?.ranges[0];
+  const marked = () => registry.get("memoryos-citation-passage")?.ranges[0];
   const scrolled = vi.spyOn(HTMLElement.prototype, "scrollIntoView").mockImplementation(() => {});
 
   const first = bytes();

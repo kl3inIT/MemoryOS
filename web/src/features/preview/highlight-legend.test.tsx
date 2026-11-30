@@ -30,11 +30,39 @@ it("lists only the marks the PDF page beside it has drawn, and no bar of the pas
   expect(rows(legend)).toEqual(["Matches your exact words", "Related text"]);
   expect(legend.querySelector('[data-swatch="pdf-whole"]')).not.toBeNull();
   expect(legend).not.toHaveTextContent(/passage you are reading|margin/i);
+  // The words are strong and the sentence or line holding them faint, in the swatch as on the page.
+  expect(legend.querySelector('[data-swatch="region-related"] .opacity-25')).not.toBeNull();
+  expect(
+    within(legend).getByText("The sentence or line holding your words, faintly marked."),
+  ).toBeVisible();
+  // A match by meaning is only outlined on a page, so the note does not say it may be marked.
   expect(
     within(legend).getByText(
-      "Search matches both words and meaning, so a passage may be marked without sharing a word.",
+      "Search matches both words and meaning: a passage that shares no word is only outlined.",
     ),
   ).toBeVisible();
+});
+
+it("shows a passage cited without a question at its own strength", async () => {
+  const { unmount } = render(
+    <div data-highlight-scope="">
+      <span data-slot="pdf-citation-box" />
+      <HighlightLegend searched={false} surface="region" />
+    </div>,
+  );
+  const legend = await openLegend();
+  expect(rows(legend)).toEqual(["Cited passage"]);
+  expect(legend.querySelector('[data-swatch="region-passage"] .opacity-55')).not.toBeNull();
+  expect(legend).not.toHaveTextContent(/faint/i);
+  unmount();
+
+  vi.stubGlobal("CSS", { highlights: new Map([["memoryos-citation-passage", {}]]) });
+  render(
+    <div data-highlight-scope="">
+      <HighlightLegend searched={false} surface="text" />
+    </div>,
+  );
+  expect((await openLegend()).querySelector('[data-swatch="text-passage"]')).not.toBeNull();
 });
 
 it("reads a scan's strokes and ignores the marks of another viewer on the page", async () => {
@@ -72,6 +100,16 @@ it("reads a text original's marks from the page's highlight registry", async () 
   const legend = await openLegend();
   expect(rows(legend)).toEqual(["Matches some words", "Related text"]);
   expect(legend.querySelector('[data-swatch="text-word"]')).not.toBeNull();
+  expect(
+    within(legend).getByText(
+      "The sentence holding your words, faintly marked; when the passage shares none, its closest sentence in meaning, if any.",
+    ),
+  ).toBeVisible();
+  expect(
+    within(legend).getByText(
+      "Search matches both words and meaning, so a passage may be marked without sharing a word.",
+    ),
+  ).toBeVisible();
 });
 
 it("lists every mark before anything is drawn, and the cited passage alone without a question", async () => {

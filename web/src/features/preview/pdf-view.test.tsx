@@ -254,9 +254,13 @@ describe("a region of a page whose text holds the question", () => {
     pdf.items = [lineAt("Nợ ngắn hạn.", 685), lineAt("Phải trả người bán.", 650)];
   });
 
-  it("draws nothing of the region itself, which only keeps its place", async () => {
+  it("marks the sentence faintly, in a layer of its own, and draws nothing of the region itself", async () => {
     const { container } = show();
     await waitFor(() => expect(marks(container)).toHaveLength(1));
+    const focus = container.querySelector('[data-slot="pdf-citation-focus"]');
+    expect(focus?.parentElement?.className).toContain("opacity-25");
+    expect(focus?.parentElement?.className).not.toContain("opacity-55");
+    expect(marks(container)[0]?.parentElement?.className).not.toContain("opacity");
     const drawn = container.querySelector('[data-slot="pdf-citation-box"]');
     expect(drawn).toHaveAttribute("data-variant", "hidden");
     expect(drawn).toBeEmptyDOMElement();
@@ -434,6 +438,8 @@ describe("a scan's passage of three blocks on two pages", () => {
       await waitFor(() => expect(regions()).toHaveLength(3));
       await waitFor(() => expect(onPlaced).toHaveBeenLastCalledWith(["exact"]));
       await settle();
+      for (const name of ["A", "B"] as const)
+        expect(region(name)?.querySelector("g[data-faint] polygon[data-band]")).not.toBeNull();
       // Block A: the first line alone, with the phrase over it.
       expect(bands(region("A"))).toHaveLength(1);
       expect(phrases(region("A"))).toHaveLength(1);

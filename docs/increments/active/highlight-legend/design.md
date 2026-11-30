@@ -54,6 +54,11 @@ Seen on staging, the margin bar read as a mark of its own. It is drawn nowhere a
 unseen, for the rail, and the reader is opened at the first marked word of the citation instead of its head. The
 legend's *Đoạn đang xem* row is gone with it.
 
+What is related to the words is fainter (25% of the highlighter instead of 55%), in every viewer and both themes, so
+the words stand out of it: the sentence of a text original or of a PDF's text, the line of a scan or a picture, the
+words alone in a sheet, and the sentences closest in meaning, which share the one related step. The three marks stay
+three. A passage cited without a question (Chat) keeps 55%, and a lone word keeps the theme's own ink.
+
 ## Not changed
 
 The match rule (`markQuery`), the passage locator, the scan line narrowing (`narrowRegion` still computes line

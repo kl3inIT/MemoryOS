@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   paintCitations,
@@ -274,11 +275,36 @@ describe("paintCitations", () => {
   it("edges a passage with nothing of the question to mark, and fills it only without a question", () => {
     paint("Chi phí quản lý tăng.", "doanh thu");
     expect(texts("memoryos-citation")).toBeUndefined();
+    expect(texts("memoryos-citation-passage")).toBeUndefined();
     expect(texts("memoryos-citation-outline")).toEqual(["Chi phí quản lý tăng."]);
     // A Chat citation passes no question.
     paint("Chi phí quản lý tăng.");
-    expect(texts("memoryos-citation")).toEqual(["Chi phí quản lý tăng."]);
+    expect(texts("memoryos-citation-passage")).toEqual(["Chi phí quản lý tăng."]);
+    expect(texts("memoryos-citation")).toBeUndefined();
     expect(texts("memoryos-citation-outline")).toBeUndefined();
+  });
+
+  it("marks the sentence holding the words faintly, and the words over it", () => {
+    paint("Chi phí quản lý tăng. Doanh thu giảm.", "chi phí bán hàng");
+    expect(texts("memoryos-citation")).toEqual(["Chi phí quản lý tăng."]);
+    expect(texts("memoryos-citation-word")).toEqual(["Chi", "phí"]);
+    expect(texts("memoryos-citation-passage")).toBeUndefined();
+    const words = registry.get("memoryos-citation-word") as unknown as { priority: number };
+    const sentence = registry.get("memoryos-citation") as unknown as { priority: number };
+    expect(words.priority).toBeGreaterThan(sentence.priority);
+  });
+
+  it("is painted at less than half the strength of a passage cited without a question", () => {
+    const css = readFileSync("src/styles/base.css", "utf8");
+    const strength = (name: string) =>
+      Number(
+        new RegExp(`::highlight\\(${name}\\) \\{[^}]*--pdf-highlight\\) (\\d+)%`).exec(css)?.[1],
+      );
+    expect(strength("memoryos-citation-passage")).toBe(55);
+    expect(strength("memoryos-citation")).toBeLessThan(55 / 2);
+    expect(strength("memoryos-citation")).toBeGreaterThan(0);
+    // A lone word over it keeps the theme's own ink: the document's would not be read on a dark sheet.
+    expect(/::highlight\(memoryos-citation-word\) \{[^}]*\bcolor:/.test(css)).toBe(false);
   });
 
   it("takes back only its own marks, not those another reader has painted since", () => {

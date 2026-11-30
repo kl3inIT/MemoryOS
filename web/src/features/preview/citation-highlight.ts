@@ -46,6 +46,7 @@ const UNPLACED: CitationPlacement = { confidence: "none" };
 
 /** The highlight names the stylesheet paints; see `::highlight()` in `styles/base.css`. */
 const RELATED_HIGHLIGHT = "memoryos-citation";
+const PASSAGE_HIGHLIGHT = "memoryos-citation-passage";
 const TERM_HIGHLIGHT = "memoryos-citation-term";
 const WORD_HIGHLIGHT = "memoryos-citation-word";
 const OUTLINE_HIGHLIGHT = "memoryos-citation-outline";
@@ -294,9 +295,9 @@ function within(
 
 /**
  * Paints the citation being read, `active`, in the three marks every viewer shares. Without a question the
- * passage is the related mark. With one, the sentences that hold the question are, with the whole question in
- * the darker step and a lone word underlined over them; a passage matched by meaning points at its closest
- * sentences. With a question a passage is never filled whole: one with no word and no sentence to point at is
+ * passage is marked as cited. With one, the sentences that hold the question are the related mark, faint, with the
+ * whole question in the darker step and a lone word underlined over them; a passage matched by meaning points at its
+ * closest sentences. With a question a passage is never filled whole: one with no word and no sentence to point at is
  * only edged. The other citations are not drawn: a second strength of the light mark would be one more level to
  * tell apart, and the steps reach them.
  *
@@ -325,7 +326,8 @@ export function paintCitations(
   const { marks = [], focus = [], meaning = [] } = chosen ?? {};
   // `marks` is there, empty or not, only when a question was asked.
   const asked = chosen?.marks !== undefined;
-  paint(RELATED_HIGHLIGHT, marks.length ? focus : asked ? meaning : [chosen?.range]);
+  paint(RELATED_HIGHLIGHT, marks.length ? focus : meaning);
+  paint(PASSAGE_HIGHLIGHT, asked ? [] : [chosen?.range]);
   paint(OUTLINE_HIGHLIGHT, asked && !marks.length && !meaning.length ? [chosen?.range] : []);
   // The marks sit on top of the related mark, whichever was registered last.
   paint(

@@ -164,7 +164,7 @@ it("marks the question in its line alone, and draws nothing of the citation's ot
     ...container.querySelectorAll<HTMLElement>('[data-slot="image-citation-box"]'),
   ];
   expect(cited).toHaveAttribute("data-shape", "lines");
-  const bands = cited!.querySelectorAll("polygon[data-band]");
+  const bands = cited!.querySelectorAll("g[data-faint] polygon[data-band]");
   expect(bands).toHaveLength(1);
   expect(bands[0]?.getAttribute("points")).toBe(
     `0.05,${100 / 600} 0.95,${100 / 600} 0.95,${140 / 600} 0.05,${140 / 600}`,

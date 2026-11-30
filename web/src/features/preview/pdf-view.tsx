@@ -754,6 +754,9 @@ function PageCitations({
     <>
       <div className="pointer-events-none absolute inset-0 opacity-55 mix-blend-multiply">
         {regions.filter(({ variant }) => variant === "fill").map(draw)}
+      </div>
+      {/* The sentences holding the question are faint, so the words stand out of them. */}
+      <div className="pointer-events-none absolute inset-0 opacity-25 mix-blend-multiply">
         {text?.focus.map((rect, index) => (
           <span
             key={`focus:${index}`}

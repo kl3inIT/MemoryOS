@@ -9,9 +9,10 @@ import { cn } from "@/lib/utils";
 
 /**
  * The three marks an opened original draws, strongest first, as the Search card draws them: the whole question,
- * a word of it found alone, and what is related to it. Each viewer draws a mark its own way (a text original
- * paints ranges, a PDF page lays boxes over its text, a scan strokes its lines), so a mark found is shown with
- * the samples of the viewers that drew it.
+ * a word of it found alone, and what is related to it, faintly: the sentence or line that holds them. An original
+ * opened without a question draws the cited passage alone, at its own strength. Each viewer draws a mark its own way
+ * (a text original paints ranges, a PDF page lays boxes over its text, a scan strokes its lines), so a mark found is
+ * shown with the samples of the viewers that drew it.
  */
 const LEVELS = ["whole", "word", "related"] as const;
 type Level = (typeof LEVELS)[number];
@@ -21,11 +22,13 @@ type Swatch =
   | "text-whole"
   | "text-word"
   | "text-related"
+  | "text-passage"
   | "pdf-whole"
   | "pdf-word"
   | "scan-whole"
   | "scan-word"
-  | "region-related";
+  | "region-related"
+  | "region-passage";
 
 type Found = ReadonlyMap<Level, readonly Swatch[]>;
 
@@ -36,20 +39,21 @@ const PAINTED: readonly [string, Level, Swatch][] = [
   ["memoryos-citation-term", "whole", "text-whole"],
   ["memoryos-citation-word", "word", "text-word"],
   ["memoryos-citation", "related", "text-related"],
+  ["memoryos-citation-passage", "related", "text-passage"],
 ];
 
-/** The marks a PDF page or a picture draws as elements. */
+/** The marks a PDF page or a picture draws as elements; a region drawn itself is the cited passage or, searched, lines. */
 const DRAWN: readonly [string, Level, Swatch][] = [
   ['[data-slot="pdf-citation-mark"][data-whole="true"]', "whole", "pdf-whole"],
   ['g[data-mark="whole"]', "whole", "scan-whole"],
   ['[data-slot="pdf-citation-mark"][data-whole="false"]', "word", "pdf-word"],
   ['g[data-mark="word"]', "word", "scan-word"],
   ['[data-slot="pdf-citation-focus"]', "related", "region-related"],
-  ['[data-slot$="citation-box"]:not([data-variant])', "related", "region-related"],
 ];
+const REGION = '[data-slot$="citation-box"]:not([data-variant])';
 
 /** The marks drawn in `scope` now: ranges from the page's highlight registry, boxes and strokes from its elements. */
-function readMarks(scope: Element | null): Found {
+function readMarks(scope: Element | null, searched: boolean): Found {
   const found = new Map<Level, Swatch[]>();
   const add = (level: Level, swatch: Swatch) => {
     const swatches = found.get(level) ?? [];
@@ -61,12 +65,19 @@ function readMarks(scope: Element | null): Found {
   if (scope)
     for (const [selector, level, swatch] of DRAWN)
       if (scope.querySelector(selector)) add(level, swatch);
+  if (scope?.querySelector(REGION)) add("related", searched ? "region-related" : "region-passage");
   return new Map(LEVELS.flatMap((level) => (found.has(level) ? [[level, found.get(level)!]] : [])));
 }
 
 function everyLevel(surface: "text" | "region", searched: boolean): Found {
   const text = surface === "text";
-  const related: Swatch = text ? "text-related" : "region-related";
+  const related: Swatch = searched
+    ? text
+      ? "text-related"
+      : "region-related"
+    : text
+      ? "text-passage"
+      : "region-passage";
   return new Map<Level, Swatch[]>(
     searched
       ? [
@@ -78,7 +89,7 @@ function everyLevel(surface: "text" | "region", searched: boolean): Found {
   );
 }
 
-function levelCopy(ui: AppTranslate, level: Level, searched: boolean) {
+function levelCopy(ui: AppTranslate, level: Level, searched: boolean, surface: "text" | "region") {
   switch (level) {
     case "whole":
       return { label: ui("Khớp đúng câu gõ"), detail: ui("Có nguyên câu bạn tìm.") };
@@ -88,9 +99,12 @@ function levelCopy(ui: AppTranslate, level: Level, searched: boolean) {
       return searched
         ? {
             label: ui("Vùng liên quan"),
-            detail: ui(
-              "Câu chứa từ bạn tìm; khi đoạn không trùng chữ nào, câu gần nghĩa nhất nếu có.",
-            ),
+            detail:
+              surface === "text"
+                ? ui(
+                    "Câu chứa từ bạn tìm, tô mờ; khi đoạn không trùng chữ nào, câu gần nghĩa nhất nếu có.",
+                  )
+                : ui("Câu hoặc dòng chứa từ bạn tìm, tô mờ."),
           }
         : {
             label: ui("Đoạn được trích dẫn"),
@@ -103,25 +117,27 @@ function levelCopy(ui: AppTranslate, level: Level, searched: boolean) {
 const TEXT_MARK: Partial<Record<Swatch, string>> = {
   "text-whole": "bg-pdf-highlight-border underline",
   "text-word": "underline decoration-pdf-highlight-border decoration-2",
-  "text-related": "bg-pdf-highlight/55",
+  "text-related": "bg-pdf-highlight/25",
+  "text-passage": "bg-pdf-highlight/55",
 };
 
 /**
- * A box multiplied over the text, as a PDF page or a picture draws it. A `layered` box sits in the viewer's 55%
- * layer; the others at full strength above it.
+ * A box multiplied over the text, as a PDF page or a picture draws it. A box with a `layer` takes the strength of the
+ * viewer's; the others sit at full strength above it.
  */
-const BOX_MARK: Partial<Record<Swatch, { className: string; layered?: boolean }>> = {
+const BOX_MARK: Partial<Record<Swatch, { className: string; layer?: string }>> = {
   "pdf-whole": {
     className:
       "inset-x-1.5 inset-y-1 rounded-sm border-b-2 border-pdf-highlight-border bg-pdf-highlight",
   },
   "pdf-word": { className: "inset-x-1.5 inset-y-1 border-b-2 border-pdf-highlight-border" },
-  "scan-whole": { className: "inset-x-1.5 inset-y-1 bg-pdf-highlight-border", layered: true },
+  "scan-whole": { className: "inset-x-1.5 inset-y-1 bg-pdf-highlight-border", layer: "opacity-55" },
   "scan-word": {
     className: "inset-x-1.5 inset-y-1 border-b-2 border-pdf-highlight-border",
-    layered: true,
+    layer: "opacity-55",
   },
-  "region-related": { className: "inset-0.5 rounded-sm bg-pdf-highlight", layered: true },
+  "region-related": { className: "inset-0.5 rounded-sm bg-pdf-highlight", layer: "opacity-25" },
+  "region-passage": { className: "inset-0.5 rounded-sm bg-pdf-highlight", layer: "opacity-55" },
 };
 
 /** A sample of the mark on the document's own white page, so it shows the colour the viewer draws. */
@@ -136,12 +152,7 @@ function MarkSwatch({ swatch }: { swatch: Swatch }) {
     >
       <span className={cn("px-0.5", TEXT_MARK[swatch])}>{ui("chữ mẫu")}</span>
       {box ? (
-        <span
-          className={cn(
-            "pointer-events-none absolute inset-0 mix-blend-multiply",
-            box.layered && "opacity-55",
-          )}
-        >
+        <span className={cn("pointer-events-none absolute inset-0 mix-blend-multiply", box.layer)}>
           <span className={cn("absolute", box.className)} />
         </span>
       ) : null}
@@ -256,7 +267,11 @@ export function HighlightLegend({
   const [found, setFound] = useState<Found>();
   const shown = found?.size ? found : everyLevel(surface, searched);
   const notes = searched
-    ? [ui("Tìm theo cả từ khóa và nghĩa, nên có đoạn được tô dù không trùng chữ nào.")]
+    ? [
+        surface === "text"
+          ? ui("Tìm theo cả từ khóa và nghĩa, nên có đoạn được tô dù không trùng chữ nào.")
+          : ui("Tìm theo cả từ khóa và nghĩa: đoạn không trùng chữ nào chỉ được khoanh viền."),
+      ]
     : [];
   return (
     <LegendPopover
@@ -265,10 +280,10 @@ export function HighlightLegend({
       tooltip={ui("Ý nghĩa các màu tô vàng")}
       title={ui("Màu tô nghĩa là gì")}
       notes={notes}
-      onOpen={(button) => setFound(readMarks(button?.closest(SCOPE) ?? null))}
+      onOpen={(button) => setFound(readMarks(button?.closest(SCOPE) ?? null, searched))}
     >
       {[...shown].map(([level, swatches]) => {
-        const copy = levelCopy(ui, level, searched);
+        const copy = levelCopy(ui, level, searched, surface);
         return (
           <LegendRow
             key={level}

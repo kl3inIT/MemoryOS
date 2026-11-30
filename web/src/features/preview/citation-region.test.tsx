@@ -51,6 +51,8 @@ it("draws the OCR's outline until the lines are read, then one polygon per line 
   const clip = lines.querySelector("clipPath");
   expect(clip?.querySelector("polygon")?.getAttribute("points")).toBe("0,0.8 0.9,0 1,0.2 0.1,1");
   expect(lines.querySelector("g")?.getAttribute("clip-path")).toBe(`url(#${clip?.id})`);
+  // No question was asked: nothing is faint.
+  expect(lines.querySelector("[data-faint]")).toBeNull();
   expect(lines.querySelector("polygon[data-band]")?.getAttribute("class")).not.toContain("stroke");
 });
 
@@ -59,7 +61,7 @@ it("keeps the rounded box for a region with neither outline nor lines", () => {
   expect(screen.getByRole("img", { name: "Vùng" }).tagName.toLowerCase()).toBe("span");
 });
 
-it("draws the question over the lines that hold it, which take the light mark", () => {
+it("draws the question over the lines that hold it, which are marked faintly", () => {
   const line: [number, number][] = [
     [0, 0.1],
     [1, 0.1],
@@ -92,6 +94,12 @@ it("draws the question over the lines that hold it, which take the light mark", 
     />,
   );
   const region = screen.getByRole("img", { name: "Vùng" });
+  // The lines are drawn as one group, at less than half their strength without a question, under the marks.
+  const faint = region.querySelector("g[data-faint]");
+  expect(Number(faint?.getAttribute("opacity"))).toBeLessThan(0.5);
+  expect(Number(faint?.getAttribute("opacity"))).toBeGreaterThan(0);
+  expect(faint?.querySelectorAll("polygon[data-band]")).toHaveLength(2);
+  expect(faint?.querySelector("[data-mark]")).toBeNull();
   // Every stroke drawn is the one light mark.
   const strokes = [...region.querySelectorAll("polygon[data-band]")];
   expect(strokes.map((stroke) => stroke.getAttribute("class"))).toEqual([

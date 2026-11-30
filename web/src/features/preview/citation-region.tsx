@@ -2,6 +2,9 @@ import { useId, type CSSProperties, type RefObject } from "react";
 import type { PlacedOutline } from "./pdf-pages";
 import type { QuestionMark } from "./scan-line-marks";
 
+/** The strength of the lines holding the question inside the viewer's 55% layer: 25% of the highlighter. */
+const FAINT = 0.45;
+
 /**
  * One cited region on a page or a picture, inside the viewer's multiplying highlight layer. A region with an
  * outline is drawn in the block's own shape, so a tilted line or a curved heading is marked where its text is
@@ -9,9 +12,9 @@ import type { QuestionMark } from "./scan-line-marks";
  * and the scroll target, so the rail and the tests find the same element either way. Once the viewer has read
  * the ink inside the outline, `lines` replaces it with one highlighter stroke per text line: filled without an
  * edge, so it reads as a marker rather than a traced shape, and cut to the outline, which stays the boundary.
- * When the question was found in the scan's lines, `lines` are only those that hold it and `marks` draws the question
- * itself over them: the whole question in the highlighter's darker step, a word of it alone underlined. Every stroke
- * is the one light step, so a region reads in the same three marks as a text original.
+ * When the question was found in the scan's lines, `lines` are only those that hold it, faint, and `marks` draws the
+ * question itself over them: the whole question in the highlighter's darker step, a word of it alone underlined. Every
+ * stroke is the one faint step, so a region reads in the same three marks as a text original.
  */
 export function CitationRegion({
   slot,
@@ -46,6 +49,7 @@ export function CitationRegion({
    */
   variant?: "fill" | "hidden" | "outline";
 }) {
+  const faint = Boolean(marks?.length);
   // An id the clip path can be named by: useId's own may hold characters a url() reference does not.
   const clip = `citation-clip-${useId().replace(/[^\w-]/g, "")}`;
   const hold = (held: RefObject<Element | null> | undefined) =>
@@ -127,25 +131,28 @@ export function CitationRegion({
         )}
       </defs>
       <g clipPath={stroked && outline ? `url(#${clip})` : undefined}>
-        {shapes.map((shape, index) =>
-          stroked ? (
-            <polygon
-              key={index}
-              data-band=""
-              points={points(shape)}
-              className="fill-pdf-highlight"
-            />
-          ) : (
-            <polygon
-              key={index}
-              points={points(shape)}
-              className="fill-pdf-highlight stroke-pdf-highlight-border/80"
-              strokeWidth={1}
-              strokeLinejoin="round"
-              vectorEffect="non-scaling-stroke"
-            />
-          ),
-        )}
+        {/* One group, so lines that touch stay one faint step where they overlap. */}
+        <g data-faint={faint ? "" : undefined} opacity={faint ? FAINT : undefined}>
+          {shapes.map((shape, index) =>
+            stroked ? (
+              <polygon
+                key={index}
+                data-band=""
+                points={points(shape)}
+                className="fill-pdf-highlight"
+              />
+            ) : (
+              <polygon
+                key={index}
+                points={points(shape)}
+                className="fill-pdf-highlight stroke-pdf-highlight-border/80"
+                strokeWidth={1}
+                strokeLinejoin="round"
+                vectorEffect="non-scaling-stroke"
+              />
+            ),
+          )}
+        </g>
         {marks?.map((mark, index) => (
           <g
             key={index}
