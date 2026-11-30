@@ -1,6 +1,12 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { paintCitations, placeCitations, placementStatus, placeQuery } from "./citation-highlight";
+import {
+  paintCitations,
+  placeCitations,
+  placementStatus,
+  placeQuery,
+  revealRange,
+} from "./citation-highlight";
 
 function render(html: string) {
   document.body.innerHTML = `<div id="doc">${html}</div>`;
@@ -282,6 +288,37 @@ describe("paintCitations", () => {
     expect(texts("memoryos-citation-term")).toEqual(["Doanh thu"]);
     second();
     expect(registry.size).toBe(0);
+  });
+});
+
+describe("revealRange", () => {
+  const rect = (top: number, bottom: number) => ({ top, bottom }) as DOMRect;
+  /** A paragraph 2000 pixels tall in a view of 400, with "phép" at `top`. */
+  function tall(top: number) {
+    const view = render("<p>Người lao động được nghỉ phép năm.</p>") as HTMLElement;
+    view.style.overflowY = "auto";
+    Object.defineProperty(view, "scrollHeight", { value: 2000 });
+    Object.defineProperty(view, "clientHeight", { value: 400 });
+    view.getBoundingClientRect = () => rect(0, 400);
+    const paragraph = view.querySelector("p")!;
+    const scrolled = vi.fn();
+    paragraph.scrollIntoView = scrolled;
+    const range = document.createRange();
+    const text = paragraph.firstChild as Text;
+    range.setStart(text, text.data.indexOf("phép"));
+    range.setEnd(text, text.data.indexOf("phép") + 4);
+    range.getBoundingClientRect = () => rect(top, top + 20);
+    revealRange(range);
+    expect(scrolled).toHaveBeenCalledExactlyOnceWith({ block: "center" });
+    return view.scrollTop;
+  }
+
+  it("brings a mark that its tall paragraph left out of view to the middle of it", () => {
+    expect(tall(900)).toBe(710);
+  });
+
+  it("leaves a mark that is in view where it is", () => {
+    expect(tall(100)).toBe(0);
   });
 });
 

@@ -42,11 +42,8 @@ let takeBack: () => void;
 beforeEach(async () => {
   await i18n.changeLanguage("vi");
   takeBack = layOutPage();
-  // A region drawn by its lines is an SVG element, which the setup's stand-in does not reach.
-  SVGElement.prototype.scrollIntoView = () => undefined;
 });
 afterEach(() => {
-  Reflect.deleteProperty(SVGElement.prototype, "scrollIntoView");
   takeBack();
   vi.unstubAllGlobals();
 });

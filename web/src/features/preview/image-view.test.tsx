@@ -133,7 +133,7 @@ const lineAt = (text: string, top: number): ScanLine => ({
 });
 const REGION = { name: "Vùng được trích dẫn trên ảnh" };
 
-it("marks the question in its line alone, and the citation's other block is a bar in its margin", () => {
+it("marks the question in its line alone, and draws nothing of the citation's other block", () => {
   const tilted: PdfHighlight = {
     ...box,
     outline: [
@@ -145,7 +145,7 @@ it("marks the question in its line alone, and the citation's other block is a ba
   };
   const below: PdfHighlight = { ...box, top: 1000, bottom: 1200 };
   const lines = [lineAt("Điều 5. Nghỉ phép năm", 400), lineAt("Điều 6. Nghỉ ốm", 1050)];
-  const { rerender } = render(
+  const { container, rerender } = render(
     <ImageView
       blob={blob}
       alt="hoa-don.png"
@@ -160,7 +160,9 @@ it("marks the question in its line alone, and the citation's other block is a ba
 
   // jsdom reads no pixels, so the marked line is drawn as its quadrilateral, cut to the block's outline, and the
   // question over it from the share of the line's characters it takes.
-  const [cited, other] = screen.getAllByRole("img", REGION);
+  const [cited, other] = [
+    ...container.querySelectorAll<HTMLElement>('[data-slot="image-citation-box"]'),
+  ];
   expect(cited).toHaveAttribute("data-shape", "lines");
   const bands = cited!.querySelectorAll("polygon[data-band]");
   expect(bands).toHaveLength(1);
@@ -176,8 +178,9 @@ it("marks the question in its line alone, and the citation's other block is a ba
   expect(Math.min(...xs)).toBeCloseTo(0.05 + (0.9 * 8) / 21, 6);
   expect(Math.max(...xs)).toBeCloseTo(0.95, 6);
   expect(cited!.querySelector('[data-mark="whole"] polyline')).not.toBeNull();
-  expect(other).toHaveAttribute("data-variant", "bar");
-  expect(other?.className).not.toContain("bg-pdf-highlight");
+  expect(other).toHaveAttribute("data-variant", "hidden");
+  expect(other).toBeEmptyDOMElement();
+  expect(container.querySelector('[data-variant="bar"]')).toBeNull();
 
   // Without a question nothing is narrowed: the regions are drawn as recorded.
   rerender(
@@ -195,9 +198,9 @@ it("marks the question in its line alone, and the citation's other block is a ba
   expect(plain?.className).toContain("bg-pdf-highlight");
 });
 
-it("marks a phrase broken over two lines in its own block, and the other blocks are bars", () => {
+it("marks a phrase broken over two lines in its own block, and draws nothing of the other blocks", () => {
   const blocks = [box, { ...box, top: 1000, bottom: 1200 }, { ...box, top: 1300, bottom: 1500 }];
-  render(
+  const { container } = render(
     <ImageView
       blob={blob}
       alt="hoa-don.png"
@@ -216,14 +219,15 @@ it("marks a phrase broken over two lines in its own block, and the other blocks 
   );
   load(1000, 2000);
 
-  const regions = screen.getAllByRole("img", REGION);
+  const regions = [...container.querySelectorAll('[data-slot="image-citation-box"]')];
   expect(regions.map((region) => region.querySelectorAll("polygon[data-band]").length)).toEqual([
     1, 2, 0,
   ]);
   expect(regions.map((region) => region.querySelectorAll('[data-mark="whole"]').length)).toEqual([
     1, 2, 0,
   ]);
-  expect(regions[2]).toHaveAttribute("data-variant", "bar");
+  expect(regions[2]).toHaveAttribute("data-variant", "hidden");
+  expect(regions[2]).toBeEmptyDOMElement();
 });
 
 it.each([
@@ -273,7 +277,7 @@ it("says nothing of a citation while its lines are still being read, and draws n
 
   expect(container.querySelector('[data-slot="image-citation-box"]')).toHaveAttribute(
     "data-variant",
-    "pending",
+    "hidden",
   );
   expect(screen.queryByRole("img", REGION)).toBeNull();
   expect(onMarked).not.toHaveBeenCalled();

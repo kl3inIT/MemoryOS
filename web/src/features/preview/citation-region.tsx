@@ -21,6 +21,7 @@ export function CitationRegion({
   lines,
   marks,
   regionRef,
+  markRef,
   variant = "fill",
 }: {
   slot: string;
@@ -34,37 +35,38 @@ export function CitationRegion({
   /** The question inside the lines, as fractions of the placed rectangle; drawn over them. */
   marks?: readonly QuestionMark[];
   regionRef?: RefObject<Element | null>;
+  /** Where the region's first mark is drawn. */
+  markRef?: RefObject<Element | null>;
   /**
    * How the region is drawn. `fill` marks the whole region as recorded, when no question was asked, or the lines of
-   * it that hold the question. With a question a region is otherwise never filled: it is a `bar` in its left margin
-   * when the citation's words are located, in its own text or in another region of it, which shows where the citation
-   * being read runs while only its sentences or lines are lit; `pending` takes the region's place unseen while its
-   * text is read, so the reader is still scrolled to it; `outline` is a thin edge without a fill, when none of the
-   * citation's words is located.
+   * it that hold the question. With a question a region is otherwise never filled: `hidden` only takes its place, so
+   * the reader can be scrolled to it, while its text is read or when the citation's words are located, in its own
+   * text or in another region of it; `outline` is a thin edge without a fill, when none of the citation's words is
+   * located.
    */
-  variant?: "fill" | "bar" | "pending" | "outline";
+  variant?: "fill" | "hidden" | "outline";
 }) {
   // An id the clip path can be named by: useId's own may hold characters a url() reference does not.
   const clip = `citation-clip-${useId().replace(/[^\w-]/g, "")}`;
-  const ref = regionRef
-    ? (node: Element | null) => {
-        regionRef.current = node;
-      }
-    : undefined;
+  const hold = (held: RefObject<Element | null> | undefined) =>
+    held
+      ? (node: Element | null) => {
+          held.current = node;
+        }
+      : undefined;
+  const ref = hold(regionRef);
   if (variant !== "fill") {
     return (
       <span
         ref={ref}
-        role={variant === "pending" ? undefined : "img"}
-        aria-label={variant === "pending" ? undefined : label}
+        role={variant === "hidden" ? undefined : "img"}
+        aria-label={variant === "hidden" ? undefined : label}
         data-slot={slot}
         data-variant={variant}
         className="absolute scroll-m-12"
         style={style}
       >
-        {variant === "bar" ? (
-          <MarginBar />
-        ) : variant === "outline" && outline?.length ? (
+        {variant === "outline" && outline?.length ? (
           <svg
             className="absolute inset-0 size-full overflow-visible"
             viewBox="0 0 1 1"
@@ -145,7 +147,11 @@ export function CitationRegion({
           ),
         )}
         {marks?.map((mark, index) => (
-          <g key={index} data-mark={mark.whole ? "whole" : "word"}>
+          <g
+            key={index}
+            ref={index === 0 ? hold(markRef) : undefined}
+            data-mark={mark.whole ? "whole" : "word"}
+          >
             {/*
               The whole question takes the highlighter's darker step, as a text original's term does; along a
               stroke it follows the stroke, which an arched line needs. A lone word is only underlined, as on the
@@ -170,21 +176,6 @@ export function CitationRegion({
         ))}
       </g>
     </svg>
-  );
-}
-
-/** The margin bar of a region drawn by its lines, which show only part of it. */
-export function CitationBar({ style }: { style: CSSProperties }) {
-  return (
-    <span aria-hidden="true" data-variant="bar" className="absolute" style={style}>
-      <MarginBar />
-    </span>
-  );
-}
-
-function MarginBar() {
-  return (
-    <span className="absolute inset-y-0.5 -left-2 w-0.75 rounded-full bg-pdf-highlight-border" />
   );
 }
 

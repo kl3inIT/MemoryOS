@@ -123,6 +123,41 @@ export function wordsOnly(placement: CitationPlacement): CitationPlacement {
     : placement;
 }
 
+/**
+ * Brings `range` to the middle of its view: the element it stands in, then, when that element is taller than the view
+ * and leaves it out of sight (a passage or a source file is one long text), the range itself.
+ */
+export function revealRange(range: Range) {
+  const { startContainer } = range;
+  const element =
+    startContainer.nodeType === Node.ELEMENT_NODE
+      ? (startContainer as Element)
+      : startContainer.parentElement;
+  element?.scrollIntoView({ block: "center" });
+  const view = element && scrollerOf(element);
+  if (!view) return;
+  const marked = range.getBoundingClientRect();
+  const shown = view.getBoundingClientRect();
+  if (marked.top >= shown.top && marked.bottom <= shown.bottom) return;
+  view.scrollTop += (marked.top + marked.bottom - shown.top - shown.bottom) / 2;
+}
+
+/** The nearest element around `element` that scrolls it up and down. */
+function scrollerOf(element: Element): Element | undefined {
+  for (let node: Element | null = element; node; node = node.parentElement)
+    if (
+      node.scrollHeight > node.clientHeight &&
+      /auto|scroll/.test(getComputedStyle(node).overflowY)
+    )
+      return node;
+  return undefined;
+}
+
+/** The first range a placement draws for the question: its first mark, or its first sentence closest in meaning. */
+export function firstDrawn({ marks, meaning }: CitationPlacement): Range | undefined {
+  return marks?.[0]?.range ?? meaning?.[0];
+}
+
 /** How many placements name each cell: a header cell may be named by several rows. */
 const namings = new WeakMap<HTMLElement, number>();
 

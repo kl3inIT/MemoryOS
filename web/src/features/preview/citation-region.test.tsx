@@ -115,13 +115,14 @@ it("draws the question over the lines that hold it, which take the light mark", 
   expect(word!.querySelector("polyline")?.getAttribute("points")).toBe("0,0.8 0.7,0.8");
 });
 
-it.each(["bar", "outline"] as const)(
+it.each(["hidden", "outline"] as const)(
   "never fills a region that holds none of the question (%s)",
   (variant) => {
     const { container, rerender } = render(
       <CitationRegion slot="pdf-citation-box" label="Vùng" style={{}} variant={variant} />,
     );
-    expect(screen.getByRole("img", { name: "Vùng" })).toHaveAttribute("data-variant", variant);
+    const region = () => container.querySelector('[data-slot="pdf-citation-box"]');
+    expect(region()).toHaveAttribute("data-variant", variant);
     expect(container.innerHTML).not.toMatch(/(bg|fill)-pdf-highlight[" ]/);
 
     // A tilted block is told by its own outline, as it would be filled in it.
@@ -136,8 +137,12 @@ it.each(["bar", "outline"] as const)(
     );
     expect(container.innerHTML).not.toMatch(/(bg|fill)-pdf-highlight[" ]/);
     const edge = container.querySelector("polygon");
-    if (variant === "bar") expect(edge).toBeNull();
-    else {
+    if (variant === "hidden") {
+      // It only takes the region's place, for the reader to be scrolled to: nothing of it is drawn or named.
+      expect(region()).toBeEmptyDOMElement();
+      expect(screen.queryByRole("img")).toBeNull();
+    } else {
+      expect(screen.getByRole("img", { name: "Vùng" })).toBe(region());
       expect(edge?.getAttribute("points")).toBe("0,0.8 0.9,0 1,0.2 0.1,1");
       expect(edge?.getAttribute("class")).toContain("fill-none");
     }

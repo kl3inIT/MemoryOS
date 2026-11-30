@@ -1053,7 +1053,7 @@ test("draws a tilted line and an arched heading of a picture around their letter
   await expectMarks();
 });
 
-test("marks the question in its line on a picture, and only bars the block that holds none of it", async ({
+test("marks the question in its line on a picture, and draws nothing of the block that holds none of it", async ({
   page,
 }) => {
   // The picture and the OCR's outlines of the case above; the lines the OCR located in each block, as Search's
@@ -1187,11 +1187,11 @@ test("marks the question in its line on a picture, and only bars the block that 
   );
 
   // The tilted line holds the question: its stroke alone is drawn and the question is laid over its start, cut to the
-  // slab "Doanh thu" takes. The heading holds none of it, so it is a bar in its margin and not filled.
+  // slab "Doanh thu" takes. The heading holds none of it, so nothing of it is drawn.
   await expect(tiltedRegion.locator("polygon[data-band]")).toHaveCount(1);
-  const heading = dialog.locator('[data-slot="image-citation-box"][data-variant="bar"]');
+  const heading = dialog.locator('[data-slot="image-citation-box"][data-variant="hidden"]');
   await expect(heading).toHaveCount(1);
-  await expect(heading.locator("polygon")).toHaveCount(0);
+  await expect(heading.locator("*")).toHaveCount(0);
   const slab = await tiltedRegion.locator('[data-mark="whole"] polygon').evaluate((mark) => {
     const clip = mark.getAttribute("clip-path");
     const shape = clip
@@ -1217,7 +1217,7 @@ test("marks the question in its line on a picture, and only bars the block that 
   expect(inSlab([654, 281]), "the line's last letters").toBe(false);
 });
 
-test("marks the question in its line on a scanned PDF page, the other block only barred", async ({
+test("marks the question in its line on a scanned PDF page, the other block not drawn", async ({
   page,
 }) => {
   // Two cited blocks on a page without a text layer, in user space; the OCR located two lines in the first and
@@ -1342,7 +1342,8 @@ test("marks the question in its line on a scanned PDF page, the other block only
   expect(markStart).toBeGreaterThan(lineStart + 0.3 * (lineEnd - lineStart));
   expect(markEnd).toBeCloseTo(lineEnd, 2);
   await expect(regions.nth(0).locator('[data-mark="whole"] polyline')).toHaveCount(1);
-  await expect(regions.nth(1)).toHaveAttribute("data-variant", "bar");
+  await expect(regions.nth(1)).toHaveAttribute("data-variant", "hidden");
+  await expect(regions.nth(1).locator("*")).toHaveCount(0);
   await expect(page.getByRole("dialog").getByText("Highlighted")).toBeVisible();
 });
 
@@ -1608,8 +1609,9 @@ test("marks the question and its sentence inside a PDF's cited region, and fills
   const dialog = page.getByRole("dialog");
   const box = dialog.locator('[data-slot="pdf-citation-box"]');
   const mark = dialog.locator('[data-slot="pdf-citation-mark"]');
-  // The region is a bar in its margin; the phrase is marked inside it, over the sentence that holds it.
-  await expect(box).toHaveAttribute("data-variant", "bar");
+  // The region only keeps its place; the phrase is marked inside it, over the sentence that holds it.
+  await expect(box).toHaveAttribute("data-variant", "hidden");
+  await expect(box.locator("*")).toHaveCount(0);
   await expect(mark).toHaveCount(1);
   await expect(mark).toHaveAttribute("data-whole", "true");
   await expect(mark).toBeInViewport();

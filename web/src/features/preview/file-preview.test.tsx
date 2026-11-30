@@ -243,6 +243,47 @@ it("keeps a passage marked when a Word file is drawn again, without scrolling th
   vi.unstubAllGlobals();
 });
 
+it.each([
+  ["a word of it", "lợi nhuận", undefined, "Lợi nhuận sau thuế đạt 87 tỷ đồng."],
+  [
+    "its sentence closest in meaning",
+    "cổ tức",
+    ["Chi phí quản lý tăng 12%."],
+    "Chi phí quản lý tăng 12%.",
+  ],
+] as const)(
+  "opens a passage of a text original at the first mark in it, not at its head: %s",
+  async (_, phrase, meaning, opened) => {
+    document.adoptedStyleSheets = [];
+    const lines = [
+      "Doanh thu quý 3 đạt 412 tỷ đồng.",
+      "Chi phí quản lý tăng 12%.",
+      "Lợi nhuận sau thuế đạt 87 tỷ đồng.",
+    ];
+    const scrolled: Element[] = [];
+    const watched = vi.spyOn(HTMLElement.prototype, "scrollIntoView").mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      scrolled.push(this);
+    });
+    render(
+      <FilePreview
+        content={{ kind: "docx", blob: new Blob([lines.join("\n")]) }}
+        filename="bao-cao.docx"
+        download="/api/files/1/content"
+        citations={{
+          texts: [lines.join("\n")],
+          terms: { phrase, words: phrase.split(" ") },
+          kinds: [meaning ? "none" : "exact"],
+          meaning,
+        }}
+      />,
+    );
+    await waitFor(() => expect(scrolled.at(-1)?.textContent).toBe(opened));
+    watched.mockRestore();
+  },
+);
+
 it("steps between the cited passages of a PDF from the reader's own toolbar", async () => {
   const onActive = vi.fn();
   render(
