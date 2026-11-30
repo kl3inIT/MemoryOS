@@ -102,7 +102,8 @@ fingerprint, and `citationReading` builds the reader's selection from the answer
 - `CITED`: the selection of #954 (`citationSelection`), unchanged; while #1006 is not merged the matching
   passage is drawn as today.
 - `UNCONFIRMED`: the selection without matches: the passages open at the start, no passage is marked, the
-  original gets no page, box, row, text or heading to draw, and the dialog shows no rail.
+  original gets no page, box, row, text or heading to draw, and the dialog shows no rail; since the rail held the
+  dialog's switch between the original and the passages, a row under the dialog's header holds it instead.
 - `DOCUMENT_CHANGED`: the same, on the generation the server answered, with the note *Tài liệu đã thay đổi sau
   câu trả lời này.* above the reader (panel and dialog).
 - Pending: the reader's loading state; unavailable: the reader's unavailable state, as today.
@@ -125,6 +126,9 @@ citation shows the cited passage's text; otherwise *Tài liệu đã thay đổi
 | Shared conversations and branches | `ChatSharedPage` and branch versions render `ChatThread` → `ChatSources` → `ChatSourcePanel` | Covered by the above |
 | History transcript (administration) | `chat-history-dialog.tsx` | Shows no citation reader |
 | `run_python` staging of cited documents | `SandboxDocuments` (current original by id) | No: not a saved citation |
+
+The source header keeps the citation's saved meta (`Nguồn 1 · PDF · Google Drive · Trang 1`): it describes the
+evidence as it was cited, like `mediaType` and `providerUrl`, and moves nothing.
 
 ## Out of scope
 
