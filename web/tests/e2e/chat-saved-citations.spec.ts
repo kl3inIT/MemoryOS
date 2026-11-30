@@ -561,18 +561,6 @@ async function serveEvidence(
   return reads;
 }
 
-/** The id of each saved answer of a conversation, by what it says. */
-async function answerIds(page: Page, session: string) {
-  const all = (await (await page.request.get(`/api/chat/sessions/${session}/branches`)).json()) as {
-    id: string;
-    role?: string;
-    content?: string;
-  }[];
-  return new Map(
-    all.filter((message) => message.role === "ASSISTANT").map((m) => [m.content!, m.id]),
-  );
-}
-
 /** Verified evidence where it was not drawn: quoted beside the original, nothing drawn on it. */
 async function expectQuoted(view: Locator, page: Page, quote: string, where: "panel" | "dialog") {
   if (where === "panel")
@@ -1063,7 +1051,9 @@ test.describe("#1006: each row of the result table", () => {
       },
     ]);
     await page.goto(`/chat/${session.id}`);
-    await expect(page.getByRole("button", { name: /^Mở nguồn / }).first()).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole("button", { name: /^Mở nguồn / }).first()).toBeVisible({
+      timeout: 30_000,
+    });
     return reads;
   }
 
@@ -1083,7 +1073,9 @@ test.describe("#1006: each row of the result table", () => {
       ]),
     );
     // The answer's text still says [1]; the mark shows and opens source 2.
-    await expect(page.getByText("Doanh thu thuần khu vực Nam năm 2026 là 120 tỷ đồng")).toBeVisible();
+    await expect(
+      page.getByText("Doanh thu thuần khu vực Nam năm 2026 là 120 tỷ đồng"),
+    ).toBeVisible();
     const mark = page.getByRole("button", { name: `Mở nguồn 2: ${word.title}` });
     await expect(mark).toBeVisible();
     await expect(page.getByRole("button", { name: `Mở nguồn 1: ${markdown.title}` })).toHaveCount(

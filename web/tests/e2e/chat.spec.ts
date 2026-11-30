@@ -442,7 +442,9 @@ test("grounds prose citations in message sources, opens the cited range, and pre
   );
   // The verified sentence is looked for in the page's own text and is not there: it is quoted beside the original,
   // and no recorded region is drawn in its place (#1006).
-  await expect(panel.locator('[data-slot="evidence-quote"]')).toContainText("Annual leave is 17 days.");
+  await expect(panel.locator('[data-slot="evidence-quote"]')).toContainText(
+    "Annual leave is 17 days.",
+  );
   await expect(panel.locator('[data-slot="pdf-citation-box"]')).toHaveCount(0);
   expect(new Set(originalReads.map(({ url }) => url.searchParams.get("generation")))).toEqual(
     new Set([fixtureSource.generation]),
@@ -1008,7 +1010,9 @@ for (const mobile of [false, true]) {
     await expect(panel).toBeVisible();
     await expect(panel.getByRole("button", { name: /^Đọc nguồn/ })).toHaveCount(2);
     // The source list shows each source's title and details, with no excerpt (#1011).
-    await expect(panel.getByRole("button", { name: "Đọc nguồn 2: Employee handbook" })).toBeVisible();
+    await expect(
+      panel.getByRole("button", { name: "Đọc nguồn 2: Employee handbook" }),
+    ).toBeVisible();
     await expect(panel).not.toContainText("Submit requests to your manager.");
     await panel.getByRole("button", { name: "Đọc nguồn 2: Employee handbook" }).click();
     await expect(
