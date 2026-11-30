@@ -49,6 +49,6 @@ public record PaddleOcrVlProperties(Duration timeout, int maxPages, String revis
                 + ";maxPages=" + maxPages + ";timeoutSeconds=" + timeout.toSeconds() + ";maxInput=" + maxInput
                 + ";maxOutput=33554432;tableHeaders=none"
                 + ";tableText=sparse-offsets-v1;financialChecks=cash-flow-income-v2;boxes=displayed-frame-v1;outlines=block-polygon-v1"
-                + (lines ? ";lines=spotting-v1;linesTimeoutSeconds=" + linesTimeout.toSeconds() : "");
+                + (lines ? ";lines=spotting-v2;linesTimeoutSeconds=" + linesTimeout.toSeconds() : "");
     }
 }

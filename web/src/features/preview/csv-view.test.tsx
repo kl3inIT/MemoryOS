@@ -35,4 +35,33 @@ describe("CsvView", () => {
     render(<CsvView csv={csv} />);
     for (const row of screen.getAllByRole("row")) expect(row).not.toHaveAttribute("data-cited");
   });
+
+  it("marks the question in the cell of the row being read, which keeps a light fill", () => {
+    render(
+      <CsvView
+        csv={csv}
+        cited={[2]}
+        active={2}
+        terms={{ phrase: "Đà Nẵng", words: ["Đà", "Nẵng"] }}
+      />,
+    );
+    const rows = screen.getAllByRole("row");
+    expect(rows[2]).toHaveAttribute("aria-current", "true");
+    expect(rows[2]).toHaveAttribute("data-marked", "true");
+    expect(rows[2]?.className).toContain("bg-evidence-highlight-surface/40");
+  });
+
+  it("keeps the row being read filled when it holds none of the question", () => {
+    render(
+      <CsvView
+        csv={csv}
+        cited={[2]}
+        active={2}
+        terms={{ phrase: "lợi nhuận", words: ["lợi", "nhuận"] }}
+      />,
+    );
+    const rows = screen.getAllByRole("row");
+    expect(rows[2]).not.toHaveAttribute("data-marked");
+    expect(rows[2]?.className).toContain("bg-evidence-highlight-surface");
+  });
 });

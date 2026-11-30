@@ -23,6 +23,8 @@ public interface SourceManagementService {
 
     List<SourceSummary> listSources(ActorId actorId);
 
+    SourcePage listSourcePage(ActorId actorId, SourcePageQuery query);
+
     SourceSummary getSource(ActorId actorId, SourceId sourceId);
 
     SourceItemPage listItems(ActorId actorId, SourceId sourceId, @Nullable String cursor, int size);
@@ -55,6 +57,12 @@ public interface SourceManagementService {
     SourceUploadReceipt finalizeUpload(ActorId actorId, SourceId sourceId, ObjectUploadId uploadId);
 
     SourceOperationView reindex(ActorId actorId, SourceId sourceId, SourceItemId itemId);
+
+    /**
+     * Queues indexing again, from stored content, for every current file of a Source that {@link #reindex} would
+     * accept and that has no queued or running indexing.
+     */
+    SourceReindexResult reindexSource(ActorId actorId, SourceId sourceId);
 
     SourceSummary pauseSource(ActorId actorId, SourceId sourceId);
 

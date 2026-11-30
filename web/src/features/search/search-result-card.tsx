@@ -140,13 +140,13 @@ export function SearchResultCard({ item, query, onOpen }: SearchResultCardProps)
             onClick={(event) => open(best, event)}
           >
             <span className="flex flex-wrap items-center gap-1.5">
-              <MatchKindBadge kind={sectionMatchKind(best.content, title, query)} />
+              <MatchKindBadge kind={sectionMatchKind(best.matchingContent, title, query)} />
               <PlaceLabel place={sectionPlace(best)} />
             </span>
             {/* A table row reads as "Column 1: … / Số cuối năm: …"; its page and heading say where it is. */}
             {sectionPlace(best).table ? null : (
               <Snippet
-                content={best.content}
+                content={best.matchingContent}
                 title={title}
                 query={query}
                 className="mt-1.5 line-clamp-3 font-main-ui-body text-content-secondary"
@@ -166,7 +166,7 @@ export function SearchResultCard({ item, query, onOpen }: SearchResultCardProps)
                   onFocus={warm}
                   onClick={(event) => open(section, event)}
                 >
-                  <MatchKindIcon kind={sectionMatchKind(section.content, title, query)} />
+                  <MatchKindIcon kind={sectionMatchKind(section.matchingContent, title, query)} />
                   <PlaceLabel place={sectionPlace(section)} compact />
                   {sectionPlace(section).table ? (
                     <span className="line-clamp-1 min-w-0 font-secondary-body text-content-muted">
@@ -174,7 +174,7 @@ export function SearchResultCard({ item, query, onOpen }: SearchResultCardProps)
                     </span>
                   ) : (
                     <Snippet
-                      content={section.content}
+                      content={section.matchingContent}
                       title={title}
                       query={query}
                       length={160}

@@ -37,6 +37,7 @@ import io.memoryos.shared.TenantId;
 import io.memoryos.retrieval.opensearch.OpenSearchIndexService;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import io.micrometer.observation.ObservationRegistry;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -120,7 +121,7 @@ class DocumentSearchServiceTest {
 
         assertEquals(.95, result.score());
         assertEquals(2, result.sections().size());
-        assertEquals(new SearchPage.Section(10, 11, 11, .95, "Passage 10\nPassage 11", List.of(
+        assertEquals(new SearchPage.Section(10, 11, 11, .95, "Passage 10\nPassage 11", "Passage 11", List.of(
                 new SearchPage.ChunkProvenance(10, "[{\"page\":10}]"),
                 new SearchPage.ChunkProvenance(11, "[{\"page\":11}]"))), result.sections().getFirst());
         assertEquals(40, result.sections().getLast().startOrdinal());
@@ -235,12 +236,14 @@ class DocumentSearchServiceTest {
     @Test
     void anUpdateWindowKeepsWhatTheProviderChangedInsideItAndShowsThatDate() {
         UUID recent = UUID.randomUUID(), old = UUID.randomUUID(), undated = UUID.randomUUID();
-        var changed = Instant.parse("2026-09-20T08:00:00Z");
+        // The window is judged against the real clock: one older than ASSUMED_DOCUMENT_AGE also admits undated documents.
+        var now = Instant.now();
+        var changed = now.minus(Duration.ofDays(10));
         var scope = givenOrigins(Map.of(
                 recent, List.of(dated(SourceType.GOOGLE_DRIVE, changed)),
                 old, List.of(dated(SourceType.GOOGLE_DRIVE, Instant.parse("2020-01-01T00:00:00Z"))),
                 undated, List.of(dated(SourceType.SHAREPOINT, null))), recent, old, undated);
-        var from = Instant.parse("2026-09-01T00:00:00Z");
+        var from = now.minus(Duration.ofDays(30));
 
         var page = service.search(actor, new SearchRequest("báo cáo", List.of(), from, null, 0, 10, List.of(), List.of()));
 
@@ -697,7 +700,7 @@ class DocumentSearchServiceTest {
         String privateText = "private compensation figures";
         assertFalse(new SearchRequest(privateText, List.of(), null, null, 0, 10, List.of(), List.of()).toString().contains(privateText));
         var result = new SearchPage.Result(UUID.randomUUID(), generation, privateText, "text/plain", Instant.EPOCH, .9,
-                List.of(new SearchPage.Section(0, 0, 0, .9, privateText, List.of(new SearchPage.ChunkProvenance(0, "[]")))));
+                List.of(new SearchPage.Section(0, 0, 0, .9, privateText, privateText, List.of(new SearchPage.ChunkProvenance(0, "[]")))));
         assertFalse(new SearchPage(List.of(result), 0, false, 1, 500, new SearchPage.SourceFacets(1, List.of())).toString().contains(privateText));
         assertFalse(new SearchDocument(result.documentId(), generation, privateText, "text/plain",
                 List.of(new SearchPage.Passage(0, privateText, "[]")), 0, 1, false)
