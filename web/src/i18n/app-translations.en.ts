@@ -885,6 +885,8 @@ export const vietnameseUi: Record<string, string> = {
   "Gần đúng": "Approximate",
   "Không tìm thấy": "Not found",
   "Chưa xem": "Not viewed yet",
+  "Chưa định vị được từ": "Words not located",
+  "Chỉ khoanh đoạn": "Outlined only",
   "Không có lớp văn bản": "No text layer",
   "Đoạn trước": "Previous passage",
   "Đoạn sau": "Next passage",

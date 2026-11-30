@@ -10,7 +10,6 @@ import {
 } from "@/components/ui/table";
 import { useAppTranslation } from "@/i18n/use-app-translation";
 import {
-  clearCitations,
   nameMarkedCells,
   paintCitations,
   placeQuery,
@@ -84,12 +83,15 @@ export function CsvView({
 
   // The rows drawn paint one registry between them, so each tells the sheet what it found.
   const placed = useRef(new Map<number, CitationPlacement>());
+  const release = useRef<() => void>(undefined);
   const onPlaced = useCallback((row: number, placement: CitationPlacement | undefined) => {
     if (placement) placed.current.set(row, placement);
     else placed.current.delete(row);
     const found = [...placed.current.values()];
-    if (!found.length) return clearCitations();
-    paintCitations(
+    release.current?.();
+    release.current = undefined;
+    if (!found.length) return;
+    release.current = paintCitations(
       [
         {
           confidence: "exact",

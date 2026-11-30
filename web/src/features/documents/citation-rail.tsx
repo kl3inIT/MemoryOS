@@ -155,9 +155,13 @@ function Placement({
         ? [ui("Gần đúng"), "bg-pdf-highlight/50 ring-1 ring-pdf-highlight-border"]
         : found === "none"
           ? [ui("Không tìm thấy"), "bg-content-muted/40"]
-          : found === "unread"
-            ? [ui("Chưa xem"), "bg-content-muted/40"]
-            : [ui("Đang tìm…"), "animate-pulse bg-content-muted/40"];
+          : found === "unmatched"
+            ? [ui("Chưa định vị được từ"), "ring-1 ring-pdf-highlight-border"]
+            : found === "outlined"
+              ? [ui("Chỉ khoanh đoạn"), "ring-1 ring-pdf-highlight-border"]
+              : found === "unread"
+                ? [ui("Chưa xem"), "bg-content-muted/40"]
+                : [ui("Đang tìm…"), "animate-pulse bg-content-muted/40"];
   return (
     <p className="mt-2 flex items-center gap-1.5 font-secondary-body text-content-muted">
       <span aria-hidden="true" className={cn("size-2 shrink-0 rounded-full", dot)} />

@@ -11,11 +11,11 @@ import {
 import { IconButton } from "@/components/ui/icon-button";
 import { useAppTranslation } from "@/i18n/use-app-translation";
 import {
-  clearCitations,
   paintCitations,
   placeCitations,
+  placementStatus,
   placeQuery,
-  type CitationPlacement,
+  type CitationConfidence,
 } from "./citation-highlight";
 import { CsvView } from "./csv-view";
 import { DocxView } from "./docx-view";
@@ -26,7 +26,7 @@ import { LazyPdfView } from "./lazy-pdf-view";
 import { MarkdownView } from "./markdown-view";
 import type { PdfHighlight } from "./pdf-pages";
 import type { PreviewContent } from "./preview-content";
-import type { QueryTerms } from "./preview-highlight";
+import type { MatchKind, QueryTerms } from "./preview-highlight";
 import type { ScanLine } from "./scan-line-marks";
 import { parseCsv, type Sheets } from "./preview-kind";
 import { PreviewCanvas } from "./preview-surface";
@@ -40,8 +40,7 @@ import {
 import { SheetView } from "./sheet-view";
 import { TextView } from "./text-view";
 
-/** Where a citation ended up; `unread` when the view draws only the one being read and it has not been read yet. */
-export type CitationConfidence = CitationPlacement["confidence"] | "unread";
+export type { CitationConfidence } from "./citation-highlight";
 
 /** The cited passages to show in the file, in the order the citation rail lists them. */
 export type PreviewCitations = {
@@ -53,6 +52,8 @@ export type PreviewCitations = {
    * citations (a `/search?doc=…&q=…` link) it is marked wherever a text original holds it.
    */
   terms?: QueryTerms;
+  /** How each citation answers the question, so a passage that holds none of it is not searched for its words. */
+  kinds?: readonly (MatchKind | undefined)[];
   /**
    * The sentences of the active citation closest in meaning to the question, for a passage that holds none of
    * its words; a text original paints them lightly instead of the whole passage.
@@ -125,6 +126,7 @@ export function FilePreview({
     texts,
     sections = NONE,
     terms,
+    kinds = NONE,
     meaning = NONE,
     pages = NONE,
     boxes = NONE,
@@ -141,6 +143,7 @@ export function FilePreview({
       citations={texts}
       sections={sections}
       terms={terms}
+      kinds={kinds}
       meaning={meaning}
       active={active}
       onPlaced={citations.onPlaced}
@@ -408,6 +411,7 @@ function HighlightedText({
   citations,
   sections,
   terms,
+  kinds,
   meaning,
   active,
   rendered = false,
@@ -419,6 +423,7 @@ function HighlightedText({
   citations: readonly string[];
   sections: readonly (string | undefined)[];
   terms?: QueryTerms;
+  kinds: readonly (MatchKind | undefined)[];
   meaning: readonly string[];
   active: number;
   /** A view that renders synchronously is ready as soon as it is in the tree. */
@@ -437,6 +442,8 @@ function HighlightedText({
   const [drawing, onRendered] = useReducer((times: number) => times + 1, rendered ? 1 : 0);
   const shown = useRef(0);
   const report = useRef(onPlaced);
+  // What a match by meaning was found to be when it was read: its sentences are asked for only then.
+  const read = useRef({ citations, found: new Map<number, CitationConfidence>() });
   const [placed, placeAgain] = useReducer((times: number) => times + 1, 0);
   useEffect(() => {
     report.current = onPlaced;
@@ -455,15 +462,19 @@ function HighlightedText({
       if (!terms?.phrase.trim()) return undefined;
       const { marks = [], focus = [] } = placeQuery(root, terms);
       if (!marks.length) return undefined;
-      paintCitations([{ confidence: "exact", marks, focus }], 0);
+      const release = paintCitations([{ confidence: "exact", marks, focus }], 0);
       const first = marks[0]?.range.startContainer;
       open(first?.nodeType === Node.ELEMENT_NODE ? (first as Element) : first?.parentElement);
-      return () => clearCitations();
+      return release;
     }
-    const placements = placeCitations(root, citations, sections, terms, {
-      index: active,
-      sentences: meaning,
-    });
+    const placements = placeCitations(
+      root,
+      citations,
+      sections,
+      terms,
+      { index: active, sentences: meaning },
+      kinds,
+    );
     // A range whose text left the document collapses onto where it was, and paints nothing.
     const swapped = replaced
       ? new MutationObserver(() => {
@@ -471,8 +482,16 @@ function HighlightedText({
         })
       : undefined;
     swapped?.observe(root, { childList: true, subtree: true });
-    paintCitations(placements, active);
-    report.current?.(placements.map((placement) => placement.confidence));
+    const release = paintCitations(placements, active);
+    if (read.current.citations !== citations) read.current = { citations, found: new Map() };
+    const { found } = read.current;
+    report.current?.(
+      placements.map((placement, index) => {
+        const status = placementStatus(placement, kinds[index]);
+        if (index === active) found.set(index, status);
+        return status === "outlined" ? (found.get(index) ?? "unread") : status;
+      }),
+    );
     const opened = placements[active]?.range ?? placements.find((found) => found.range)?.range;
     const anchor =
       opened?.startContainer.nodeType === Node.ELEMENT_NODE
@@ -481,9 +500,9 @@ function HighlightedText({
     open(anchor);
     return () => {
       swapped?.disconnect();
-      clearCitations();
+      release();
     };
-  }, [citations, sections, terms, meaning, active, drawing, replaced, placed]);
+  }, [citations, sections, terms, kinds, meaning, active, drawing, replaced, placed]);
   return (
     <CitationSteps
       active={active}

@@ -1,5 +1,5 @@
 import { Download, Maximize2, Minimize2, X } from "lucide-react";
-import { useCallback, useEffect, useState, type RefObject } from "react";
+import { useCallback, useEffect, useMemo, useState, type RefObject } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -87,6 +87,7 @@ export function DocumentPreviewDialog({
     : documentOriginalReader(variant, selection.documentId, selection.generation);
   const cited = readSourceLocation(reading.activeMatch?.provenance ?? []);
   const places = selection.matches.map((match) => readSourceLocation(match.provenance ?? []));
+  const kinds = useMemo(() => selection.matches.map((match) => match.kind), [selection.matches]);
   const [placed, setPlaced] = useState<readonly CitationConfidence[]>([]);
   // A reader reports what it found on every repaint; only a different answer is worth another render.
   const onPlaced = useCallback((found: readonly CitationConfidence[]) => {
@@ -96,6 +97,16 @@ export function DocumentPreviewDialog({
         : found,
     );
   }, []);
+  // Read in its passages, a match is found to be something only once it is selected, and keeps it afterwards.
+  const [read, setRead] = useState<ReadonlyMap<number, CitationConfidence>>(() => new Map());
+  const { activeMatchIndex } = reading;
+  const onListed = useCallback(
+    (found: CitationConfidence) =>
+      setRead((known) =>
+        known.get(activeMatchIndex) === found ? known : new Map(known).set(activeMatchIndex, found),
+      ),
+    [activeMatchIndex],
+  );
   const [full, setFull] = useState(false);
   // A Search match in a file that can only be downloaded (a Lark document, say) is read in its passages.
   const listed = variant === "search" && selection.matches.length > 0 && downloadOnly(kind);
@@ -111,8 +122,11 @@ export function DocumentPreviewDialog({
   // A picture's is too, once the view has said whether the picture is the one the regions were measured
   // in; until the citation being read has a region to check, the others report what was recorded.
   const framed = (place: SourceLocation) => place.boxes.some((box) => box.frame);
-  const confidence: readonly (CitationConfidence | undefined)[] =
-    kind === "pdf"
+  const confidence: readonly (CitationConfidence | undefined)[] = listed
+    ? places.map((_, index) =>
+        index === reading.activeMatchIndex ? read.get(index) : (read.get(index) ?? "unread"),
+      )
+    : kind === "pdf"
       ? places.map((place, index) => (place.boxes.length ? placed[index] : "none"))
       : kind === "image"
         ? places.map((place, index) =>
@@ -145,11 +159,12 @@ export function DocumentPreviewDialog({
       (reading.activeMatch?.kind === "none" || reading.activeMatch?.kind === "title"),
   });
   const located =
-    kind === "pdf"
+    listed ||
+    (kind === "pdf"
       ? cited.boxes.length > 0
       : kind === "image"
         ? places.some(framed)
-        : SEARCHABLE.has(kind);
+        : SEARCHABLE.has(kind));
 
   return (
     <Dialog
@@ -200,6 +215,7 @@ export function DocumentPreviewDialog({
                 texts={reading.citations}
                 sections={reading.sections}
                 terms={selection.terms}
+                kinds={kinds}
                 meaning={meaning}
                 active={reading.activeMatchIndex}
                 onPlaced={onPlaced}
@@ -213,6 +229,7 @@ export function DocumentPreviewDialog({
                 reading={reading}
                 meaning={meaning}
                 hideMatches={Boolean(reader)}
+                onPlaced={listed ? onListed : undefined}
               />
             )}
           </div>

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it } from "vitest";
-import { placeCitations, placeQuery } from "./citation-highlight";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { paintCitations, placeCitations, placementStatus, placeQuery } from "./citation-highlight";
 
 function render(html: string) {
   document.body.innerHTML = `<div id="doc">${html}</div>`;
@@ -182,8 +182,106 @@ describe("placeCitations", () => {
     expect(placed?.meaning).toBeUndefined();
   });
 
+  it("marks a question a table row repeats from its column names in the header row, and nothing of the row", () => {
+    const cell = (text: string) => `<td><p>${text}</p></td>`;
+    const container = render(
+      `<table><tr>${["Khoản mục", "Số cuối năm"].map(cell).join("")}</tr>` +
+        `<tr>${["Tiền mặt", "1.020.000"].map(cell).join("")}</tr>` +
+        `<tr>${["Tiền gửi ngân hàng", "1.234.567"].map(cell).join("")}</tr></table>`,
+    );
+    const [placed] = placeCitations(
+      container,
+      ["Khoản mục: Tiền gửi ngân hàng\nSố cuối năm: 1.234.567"],
+      [],
+      question("số cuối năm"),
+      undefined,
+      ["exact"],
+    );
+    expect(placed?.range?.toString()).toBe("Tiền gửi ngân hàng1.234.567");
+    expect(marks(placed)).toEqual(["*Số cuối năm"]);
+    expect(placed?.focus?.map((range) => range.toString())).toEqual(["Số cuối năm"]);
+    expect(placementStatus(placed!, "exact")).toBe("exact");
+  });
+
+  it("marks no word in a passage whose kind says it holds none, and says it is only outlined", () => {
+    const container = render("<p>Chi phí quản lý tăng 12%.</p>");
+    for (const kind of ["none", "title"] as const) {
+      const [placed] = placeCitations(
+        container,
+        ["Chi phí quản lý tăng 12%."],
+        [],
+        question("chi phí"),
+        undefined,
+        [kind],
+      );
+      expect(placed?.marks).toEqual([]);
+      expect(placementStatus(placed!, kind)).toBe("outlined");
+    }
+  });
+
+  it("says the words were not located when a passage that holds them is placed without them", () => {
+    const container = render("<p>Chi phí quản lý tăng 12%.</p>");
+    const [placed] = placeCitations(
+      container,
+      ["Chi phí quản lý tăng 12%."],
+      [],
+      question("doanh thu"),
+      undefined,
+      ["partial"],
+    );
+    expect(placementStatus(placed!, "partial")).toBe("unmatched");
+    const [lost] = placeCitations(container, ["Không có."], [], question("doanh thu"));
+    expect(placementStatus(lost!, "partial")).toBe("none");
+  });
+
   it("places nothing in an empty container", () => {
     expect(placeCitations(render(""), ["Doanh thu quý 3."])).toEqual([{ confidence: "none" }]);
+  });
+});
+
+describe("paintCitations", () => {
+  let registry: Map<string, { ranges: Range[] }>;
+  beforeEach(() => {
+    registry = new Map();
+    vi.stubGlobal(
+      "Highlight",
+      class {
+        priority = 0;
+        ranges: Range[];
+        constructor(...ranges: Range[]) {
+          this.ranges = ranges;
+        }
+      },
+    );
+    vi.stubGlobal("CSS", { highlights: registry });
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+  const texts = (name: string) => registry.get(name)?.ranges.map((range) => range.toString());
+  const paint = (text: string, phrase?: string) => {
+    const container = render(`<p>${text}</p>`);
+    const terms = phrase ? { phrase, words: phrase.split(" ") } : undefined;
+    return paintCitations(placeCitations(container, [text], [], terms), 0);
+  };
+
+  it("edges a passage with nothing of the question to mark, and fills it only without a question", () => {
+    paint("Chi phí quản lý tăng.", "doanh thu");
+    expect(texts("memoryos-citation")).toBeUndefined();
+    expect(texts("memoryos-citation-outline")).toEqual(["Chi phí quản lý tăng."]);
+    // A Chat citation passes no question.
+    paint("Chi phí quản lý tăng.");
+    expect(texts("memoryos-citation")).toEqual(["Chi phí quản lý tăng."]);
+    expect(texts("memoryos-citation-outline")).toBeUndefined();
+  });
+
+  it("takes back only its own marks, not those another reader has painted since", () => {
+    const first = paint("Chi phí quản lý tăng.", "chi phí");
+    const second = paint("Doanh thu giảm.", "doanh thu");
+    first();
+    expect(texts("memoryos-citation-term")).toEqual(["Doanh thu"]);
+    second();
+    expect(registry.size).toBe(0);
   });
 });
 

@@ -202,6 +202,11 @@ export type QueryMark = { start: number; end: number; whole: boolean };
  */
 export type MatchKind = "exact" | "partial" | "title" | "none";
 
+/** Whether a passage of this kind holds words of the question to mark; without a kind, they are looked for. */
+export function wordsExpected(kind: MatchKind | undefined): boolean {
+  return kind !== "title" && kind !== "none";
+}
+
 type Span = { start: number; end: number };
 
 const WORD_CHARACTER = /[\p{L}\p{M}\p{N}]/u;

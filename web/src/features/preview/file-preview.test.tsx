@@ -107,10 +107,14 @@ it("paints the reader's words over the located passage, above the related mark",
     />,
   );
 
-  await waitFor(() => expect(registry.has("memoryos-citation-word")).toBe(true));
+  // "Doanh thu" is in the file but outside the cited passage, so it is left alone. The marks are placed again when the
+  // highlighter's rendering takes the place of the plain one.
+  await waitFor(() =>
+    expect(registry.get("memoryos-citation-word")?.ranges.map((range) => range.toString())).toEqual(
+      ["quản", "lý"],
+    ),
+  );
   const words = registry.get("memoryos-citation-word");
-  // "Doanh thu" is in the file but outside the cited passage, so it is left alone.
-  expect(words?.ranges.map((range) => range.toString())).toEqual(["quản", "lý"]);
   // The passage is pointed at by the sentence holding the words, and the words sit over it.
   expect(registry.get("memoryos-citation")?.ranges.map((range) => range.toString())).toEqual([
     "Chi phí quản lý tăng 12%.",
@@ -119,7 +123,7 @@ it("paints the reader's words over the located passage, above the related mark",
   vi.unstubAllGlobals();
 });
 
-it("draws only the citation being read, and the whole passage of a match by meaning", async () => {
+it("draws only the citation being read, and only edges a passage that holds none of the question", async () => {
   const registry = new Map<string, { ranges: Range[] }>();
   vi.stubGlobal(
     "Highlight",
@@ -147,8 +151,11 @@ it("draws only the citation being read, and the whole passage of a match by mean
     />,
   );
 
-  // The passage holds nothing of the question, so the whole of it is the related mark; the other is not drawn.
-  await waitFor(() => expect(painted("memoryos-citation")).toEqual(["Chi phí quản lý tăng 12%."]));
+  // The passage holds nothing of the question, so it is edged and never filled; the other is not drawn.
+  await waitFor(() =>
+    expect(painted("memoryos-citation-outline")).toEqual(["Chi phí quản lý tăng 12%."]),
+  );
+  expect(registry.has("memoryos-citation")).toBe(false);
   expect(registry.has("memoryos-citation-term")).toBe(false);
   expect(registry.has("memoryos-citation-word")).toBe(false);
   vi.unstubAllGlobals();
