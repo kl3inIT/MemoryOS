@@ -37,7 +37,8 @@ public class JdbcSourceOperationQueryRepository {
                                operation_row.status,
                                operation_row.created_at,
                                operation_row.completed_at,
-                               operation_row.error_code
+                               operation_row.error_code,
+                               operation_row.error_item_id
                         FROM (
                             SELECT attempt.id,
                                    attempt.tenant_id,
@@ -46,7 +47,7 @@ public class JdbcSourceOperationQueryRepository {
                                    attempt.status,
                                    attempt.created_at,
                                    attempt.completed_at,
-                                   attempt.error_code, NULL::uuid AS scope_owner_actor_id
+                                   attempt.error_code, NULL::varchar AS error_item_id, NULL::uuid AS scope_owner_actor_id
                             FROM index_attempts attempt
                             WHERE attempt.tenant_id = :tenantId AND attempt.id = :operationId
                             UNION ALL
@@ -57,20 +58,20 @@ public class JdbcSourceOperationQueryRepository {
                                    cleanup.status,
                                    cleanup.created_at,
                                    cleanup.completed_at,
-                                   cleanup.error_code, cleanup.scope_owner_actor_id
+                                   cleanup.error_code, NULL::varchar AS error_item_id, cleanup.scope_owner_actor_id
                             FROM connector_cleanup_attempts cleanup
                             WHERE cleanup.tenant_id = :tenantId AND cleanup.id = :operationId
                             UNION ALL
                             SELECT sync.id, sync.tenant_id, sync.source_id,
                                    'SYNC_SOURCE' AS operation, sync.status, sync.created_at,
-                                   sync.completed_at, sync.error_code, NULL::uuid AS scope_owner_actor_id
+                                   sync.completed_at, sync.error_code, NULL::varchar AS error_item_id, NULL::uuid AS scope_owner_actor_id
                             FROM source_sync_attempts sync
                             WHERE sync.tenant_id = :tenantId AND sync.id = :operationId
                             UNION ALL
                             SELECT selection.id, selection.tenant_id, selection.source_id,
                                    'VALIDATE_' || selection.source_type || '_SELECTION' AS operation,
                                    selection.status, selection.created_at, selection.completed_at,
-                                   selection.error_code, selection.actor_id AS scope_owner_actor_id
+                                   selection.error_code, selection.error_item_id, selection.actor_id AS scope_owner_actor_id
                             FROM source_selection_operations selection
                             WHERE selection.tenant_id = :tenantId AND selection.id = :operationId
                         ) operation_row
@@ -113,7 +114,8 @@ public class JdbcSourceOperationQueryRepository {
                 JdbcSourceRepository.operationStatus(resultSet.getString("status")),
                 resultSet.getTimestamp("created_at").toInstant(),
                 JdbcSourceRepository.instant(resultSet, "completed_at"),
-                resultSet.getString("error_code")
+                resultSet.getString("error_code"),
+                resultSet.getString("error_item_id")
         );
     }
 }

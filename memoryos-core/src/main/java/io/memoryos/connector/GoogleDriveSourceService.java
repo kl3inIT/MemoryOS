@@ -27,6 +27,12 @@ public interface GoogleDriveSourceService {
     Configuration updateSchedule(ActorId actorId, SourceId sourceId, long expectedRevision, int syncIntervalMinutes);
     Configuration setPaused(ActorId actorId, SourceId sourceId, long expectedRevision, boolean paused);
     SourceOperationView synchronize(ActorId actorId, SourceId sourceId);
+    /**
+     * One page of one level of a credential's My Drive and Shared drives, read for choosing a selection; it writes
+     * nothing. Without {@code parentId} it lists My Drive, then the Shared drives the credential's user belongs to.
+     * A page is one provider page, bounded by the gateway's configured page size.
+     */
+    BrowsePage browse(ActorId actorId, CredentialId credentialId, @Nullable String parentId, @Nullable String cursor);
 
     enum ScopeMode { GENERAL, SPECIFIC }
     record SelectionReceipt(SourceId sourceId, SourceOperationView operation) {}
@@ -43,6 +49,14 @@ public interface GoogleDriveSourceService {
             boolean coveredByRoots, LinkedDocumentStatus status, List<LinkOrigin> origins, boolean expandable) {}
     record SelectionTreePage(long revision, long discoveryRevision, long credentialRevision,
             List<SelectionTreeItem> items, @Nullable String nextCursor, SelectionCounts counts) {}
+
+    enum BrowseKind { MY_DRIVE, SHARED_DRIVE, FOLDER, FILE }
+    /** {@code selectable} is false for My Drive, a Shared drive and a file MemoryOS cannot index. */
+    record BrowseItem(String id, String name, @Nullable String mimeType, BrowseKind kind, boolean selectable,
+            boolean supported, boolean expandable) {}
+    record BrowsePage(long credentialRevision, List<BrowseItem> items, @Nullable String nextCursor) {
+        public BrowsePage { items = List.copyOf(items); }
+    }
 
     record Root(String id, String name, String mimeType) {}
     enum LinkedDocumentStatus { AVAILABLE, UNAVAILABLE, UNSUPPORTED }

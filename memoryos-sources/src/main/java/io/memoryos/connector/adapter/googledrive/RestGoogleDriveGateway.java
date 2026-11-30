@@ -178,13 +178,25 @@ public final class RestGoogleDriveGateway implements GoogleDriveGateway, AutoClo
 
 
         @Override public FilePage listFiles(String parentId, @Nullable String pageToken) {
+            return children(parentId, null, pageToken);
+        }
+
+        @Override public FilePage listDriveRoot(String driveId, @Nullable String pageToken) {
+            return children(driveId, driveId, pageToken);
+        }
+
+        /** One page of a folder's children; a Shared drive's top level is read through that drive's corpus. */
+        private FilePage children(String parentId, @Nullable String driveId, @Nullable String pageToken) {
             if ("root".equals(parentId)) throw failure(MALFORMED);
             String query = "'" + fileId(parentId) + "' in parents";
             String page = pageToken == null ? null : token(pageToken);
-            JsonNode response = get(prepared(() -> drive.files().list().setQ("trashed = false and (" + query + ")")
-                    .setSpaces("drive").setCorpora("user").setOrderBy("folder,name").setSupportsAllDrives(true)
-                    .setIncludeItemsFromAllDrives(true).setPageSize(properties.pageSize())
-                    .setFields("nextPageToken,incompleteSearch,files(" + FILE_FIELDS + ")").setPageToken(page)), new Budget());
+            JsonNode response = get(prepared(() -> {
+                var list = drive.files().list().setQ("trashed = false and (" + query + ")")
+                        .setSpaces("drive").setOrderBy("folder,name").setSupportsAllDrives(true)
+                        .setIncludeItemsFromAllDrives(true).setPageSize(properties.pageSize())
+                        .setFields("nextPageToken,incompleteSearch,files(" + FILE_FIELDS + ")").setPageToken(page);
+                return driveId == null ? list.setCorpora("user") : list.setCorpora("drive").setDriveId(driveId);
+            }), new Budget());
             if (response.path("incompleteSearch").asBoolean(false)) throw failure(INCONSISTENT);
             JsonNode entries = array(response, "files");
             if (entries.size() > properties.pageSize()) throw failure(LIMIT_EXCEEDED);
@@ -193,6 +205,23 @@ public final class RestGoogleDriveGateway implements GoogleDriveGateway, AutoClo
             String next = optional(response, "nextPageToken");
             if (next != null && next.equals(pageToken)) throw failure(MALFORMED);
             return new FilePage(files, next);
+        }
+
+        @Override public SharedDrivePage sharedDrives(@Nullable String pageToken) {
+            String page = pageToken == null ? null : token(pageToken);
+            JsonNode response = get(prepared(() -> drive.drives().list().setPageSize(Math.min(properties.pageSize(), 100))
+                    .setFields("nextPageToken,drives(id,name)").setPageToken(page)), new Budget());
+            JsonNode entries = array(response, "drives");
+            if (entries.size() > 100) throw failure(LIMIT_EXCEEDED);
+            List<SharedDrive> drives = new ArrayList<>(entries.size());
+            for (JsonNode entry : entries) {
+                String name = entry.path("name").asString("");
+                if (name.isBlank() || name.length() > 255) throw failure(MALFORMED);
+                drives.add(new SharedDrive(fileId(required(entry, "id")), name));
+            }
+            String next = optional(response, "nextPageToken");
+            if (next != null && next.equals(pageToken)) throw failure(MALFORMED);
+            return new SharedDrivePage(drives, next);
         }
 
         @Override public FileMetadata metadata(String id) { return metadata(id, new Budget()); }

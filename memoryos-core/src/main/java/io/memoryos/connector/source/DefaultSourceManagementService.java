@@ -8,6 +8,7 @@ import io.memoryos.connector.SourceAccess;
 import io.memoryos.connector.SourceException;
 import io.memoryos.connector.SourceId;
 import io.memoryos.connector.SourceItemId;
+import io.memoryos.connector.SourceReindexResult;
 import io.memoryos.connector.SourceItemPage;
 import io.memoryos.connector.SourceManagementService;
 import io.memoryos.connector.SourceOperationId;
@@ -15,6 +16,8 @@ import io.memoryos.connector.SourceOperationPage;
 import io.memoryos.connector.SourceOperationType;
 import io.memoryos.connector.SourceOperationView;
 import io.memoryos.connector.SourceStatus;
+import io.memoryos.connector.SourcePage;
+import io.memoryos.connector.SourcePageQuery;
 import io.memoryos.connector.SourceSummary;
 import io.memoryos.connector.SourceType;
 import io.memoryos.connector.SourceUploadReceipt;
@@ -181,6 +184,22 @@ public class DefaultSourceManagementService implements SourceManagementService {
         return queries.list(
                 permissions.tenantId(),
                 requiredActorId,
+                permissions.globalRead(),
+                permissions.globalManage(),
+                permissions.globalDelete()
+        );
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public SourcePage listSourcePage(ActorId actorId, SourcePageQuery query) {
+        ActorId requiredActorId = requireActorId(actorId);
+        Objects.requireNonNull(query, "query must not be null");
+        SourceReadAuthority permissions = readPermissions(requiredActorId);
+        return queries.page(
+                permissions.tenantId(),
+                requiredActorId,
+                query,
                 permissions.globalRead(),
                 permissions.globalManage(),
                 permissions.globalDelete()
@@ -538,6 +557,31 @@ public class DefaultSourceManagementService implements SourceManagementService {
             throw SourceException.conflict("source item must complete an authorized synchronization before reindexing");
         return attempts.findLive(access.tenantId(), requiredSourceId, version)
                 .orElseGet(() -> attempts.create(access.tenantId(), pair, version));
+    }
+
+    @Override
+    @Transactional
+    public SourceReindexResult reindexSource(ActorId actorId, SourceId sourceId) {
+        ActorId requiredActorId = requireActorId(actorId);
+        SourceId requiredSourceId = requireSourceId(sourceId);
+        IamAccess access = authorization.lockAndRequire(
+                requiredActorId,
+                IamCapability.SOURCES_MANAGE,
+                true
+        );
+        var pair = requireMutable(sources.lockAuthorized(
+                access.tenantId(),
+                requiredActorId,
+                requiredSourceId,
+                access.authority() == Authority.GLOBAL
+        ));
+        if (pair.status() == SourceStatus.PAUSED) throw SourceException.conflict("source is paused");
+        var result = attempts.reindexAll(access.tenantId(), pair);
+        record(access.tenantId(), requiredActorId, AuditAction.SOURCE_REINDEX, requiredSourceId, event -> event
+                .detail("queued", String.valueOf(result.queued()))
+                .detail("already_queued", String.valueOf(result.alreadyQueued()))
+                .detail("skipped", String.valueOf(result.skipped())));
+        return result;
     }
 
     @Override

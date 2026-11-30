@@ -54,6 +54,10 @@ RETRIEVAL_RUNS = [
     "retrieval-keyword",
     "retrieval-vector",
     "retrieval-openai-large",
+    "retrieval-976-release-as-held",
+    "retrieval-976-release-reread",
+    "retrieval-976-pages",
+    "retrieval-976-release-after",
 ]
 CHAT_METRICS = [
     "leakage",
@@ -975,6 +979,16 @@ def main() -> None:
         (
             "retrieval-hybrid",
             "retrieval-vector",
+            ["recall_at_10", "ndcg_at_10", "mrr_at_10", "passage_recall_at_10"],
+        ),
+        (
+            "retrieval-976-pages",
+            "retrieval-976-release-after",
+            ["recall_at_10", "ndcg_at_10", "mrr_at_10", "passage_recall_at_10"],
+        ),
+        (
+            "retrieval-976-release-after",
+            "retrieval-976-release-reread",
             ["recall_at_10", "ndcg_at_10", "mrr_at_10", "passage_recall_at_10"],
         ),
         ("ablation-v1a", "ablation-v0", ["pass_all", "correctness", "behaviour"]),

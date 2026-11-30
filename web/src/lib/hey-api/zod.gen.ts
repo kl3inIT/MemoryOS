@@ -32,7 +32,8 @@ export const zSourceOperation = z.object({
     ]),
     createdAt: z.iso.datetime(),
     completedAt: z.iso.datetime().nullable(),
-    errorCode: z.string().nullable()
+    errorCode: z.string().nullable(),
+    errorItemId: z.string().nullable()
 });
 
 export const zSharePointSelectionReceiptResponse = z.object({
@@ -1663,6 +1664,12 @@ export const zUpdateLarkPauseRequest = z.object({
     paused: z.boolean()
 });
 
+export const zSourceReindexResponse = z.object({
+    queued: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+    alreadyQueued: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+    skipped: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })
+});
+
 export const zUpdateSourceGroupsRequest = z.object({
     groupIds: z.array(z.uuid()).min(0).max(100)
 });
@@ -2951,6 +2958,31 @@ export const zSharePointSelectionPolicyResponse = z.object({
     maxRequestBytes: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' })
 });
 
+/**
+ * Every source the actor may read, whatever the search and filters of the page.
+ */
+export const zSourceCounts = z.object({
+    total: z.coerce.bigint().gte(BigInt(0)).max(BigInt('9223372036854775807'), { error: 'Invalid value: Expected int64 to be <= 9223372036854775807' }),
+    notStarted: z.coerce.bigint().gte(BigInt(0)).max(BigInt('9223372036854775807'), { error: 'Invalid value: Expected int64 to be <= 9223372036854775807' }),
+    indexing: z.coerce.bigint().gte(BigInt(0)).max(BigInt('9223372036854775807'), { error: 'Invalid value: Expected int64 to be <= 9223372036854775807' }),
+    active: z.coerce.bigint().gte(BigInt(0)).max(BigInt('9223372036854775807'), { error: 'Invalid value: Expected int64 to be <= 9223372036854775807' }),
+    failed: z.coerce.bigint().gte(BigInt(0)).max(BigInt('9223372036854775807'), { error: 'Invalid value: Expected int64 to be <= 9223372036854775807' }),
+    paused: z.coerce.bigint().gte(BigInt(0)).max(BigInt('9223372036854775807'), { error: 'Invalid value: Expected int64 to be <= 9223372036854775807' }),
+    pausing: z.coerce.bigint().gte(BigInt(0)).max(BigInt('9223372036854775807'), { error: 'Invalid value: Expected int64 to be <= 9223372036854775807' }),
+    deleting: z.coerce.bigint().gte(BigInt(0)).max(BigInt('9223372036854775807'), { error: 'Invalid value: Expected int64 to be <= 9223372036854775807' }),
+    documents: z.coerce.bigint().gte(BigInt(0)).max(BigInt('9223372036854775807'), { error: 'Invalid value: Expected int64 to be <= 9223372036854775807' }),
+    pendingWork: z.boolean()
+});
+
+export const zSourcePage = z.object({
+    items: z.array(zSourceSummary),
+    page: z.int().gte(0).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+    size: z.int().gte(1).lte(100),
+    totalItems: z.coerce.bigint().gte(BigInt(0)).max(BigInt('9223372036854775807'), { error: 'Invalid value: Expected int64 to be <= 9223372036854775807' }),
+    totalPages: z.coerce.bigint().gte(BigInt(0)).max(BigInt('9223372036854775807'), { error: 'Invalid value: Expected int64 to be <= 9223372036854775807' }),
+    counts: zSourceCounts
+});
+
 export const zLarkSpaceOptionResponse = z.object({
     spaceId: z.string(),
     name: z.string()
@@ -3326,6 +3358,27 @@ export const zGroupCapability = z.object({
 
 export const zGroupCapabilities = z.object({
     items: z.array(zGroupCapability)
+});
+
+export const zGoogleDriveBrowseItemResponse = z.object({
+    id: z.string(),
+    name: z.string(),
+    mimeType: z.string().nullable(),
+    kind: z.enum([
+        'MY_DRIVE',
+        'SHARED_DRIVE',
+        'FOLDER',
+        'FILE'
+    ]),
+    selectable: z.boolean(),
+    supported: z.boolean(),
+    expandable: z.boolean()
+});
+
+export const zGoogleDriveBrowseResponse = z.object({
+    credentialRevision: z.coerce.bigint().min(BigInt('-9223372036854775808'), { error: 'Invalid value: Expected int64 to be >= -9223372036854775808' }).max(BigInt('9223372036854775807'), { error: 'Invalid value: Expected int64 to be <= 9223372036854775807' }),
+    items: z.array(zGoogleDriveBrowseItemResponse),
+    nextCursor: z.string().nullable()
 });
 
 export const zWebAvailabilityResponse = z.object({
@@ -5901,6 +5954,29 @@ export const zReindexSourceItemPath = z.object({
  */
 export const zReindexSourceItemResponse = zSourceOperation;
 
+export const zListSourceIndexAttemptsPath = z.object({
+    sourceId: z.uuid()
+});
+
+export const zListSourceIndexAttemptsQuery = z.object({
+    cursor: z.string().nullish(),
+    size: z.int().gte(1).lte(100).optional().default(50)
+});
+
+/**
+ * OK
+ */
+export const zListSourceIndexAttemptsResponse = zSourceOperationPage;
+
+export const zReindexSourcePath = z.object({
+    sourceId: z.uuid()
+});
+
+/**
+ * Accepted
+ */
+export const zReindexSourceResponse = zSourceReindexResponse;
+
 export const zListSourceGroupsPath = z.object({
     sourceId: z.uuid()
 });
@@ -7415,20 +7491,6 @@ export const zListSourceItemsQuery = z.object({
  */
 export const zListSourceItemsResponse = zSourceItemPage;
 
-export const zListSourceIndexAttemptsPath = z.object({
-    sourceId: z.uuid()
-});
-
-export const zListSourceIndexAttemptsQuery = z.object({
-    cursor: z.string().nullish(),
-    size: z.int().gte(1).lte(100).optional().default(50)
-});
-
-/**
- * OK
- */
-export const zListSourceIndexAttemptsResponse = zSourceOperationPage;
-
 export const zGetGoogleDriveConfigurationPath = z.object({
     sourceId: z.uuid()
 });
@@ -7495,6 +7557,37 @@ export const zGetSharePointSelectionRequestResponse = zSharePointSelectionReceip
  * SharePoint selection policy
  */
 export const zGetSharePointSelectionPolicyResponse = zSharePointSelectionPolicyResponse;
+
+export const zListSourcePageQuery = z.object({
+    search: z.string().min(0).max(200).nullish(),
+    status: z.enum([
+        'NOT_STARTED',
+        'INDEXING',
+        'ACTIVE',
+        'FAILED',
+        'PAUSED',
+        'PAUSING',
+        'DELETING'
+    ]).optional(),
+    type: z.enum([
+        'FILE',
+        'GOOGLE_DRIVE',
+        'SHAREPOINT',
+        'LARK'
+    ]).optional(),
+    access: z.enum([
+        'PUBLIC',
+        'PRIVATE',
+        'SYNC'
+    ]).optional(),
+    page: z.int().gte(0).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }).optional().default(0),
+    size: z.int().gte(1).lte(100).optional().default(20)
+});
+
+/**
+ * OK
+ */
+export const zListSourcePageResponse = zSourcePage;
 
 export const zGetLarkSelectionRequestPath = z.object({
     requestId: z.uuid()
@@ -7784,6 +7877,20 @@ export const zListGroupCapabilitiesResponse = zGroupCapabilities;
  * OK
  */
 export const zListGoogleDriveCredentialsResponse = z.array(zGoogleDriveCredentialResponse);
+
+export const zBrowseGoogleDriveCredentialPath = z.object({
+    credentialId: z.uuid()
+});
+
+export const zBrowseGoogleDriveCredentialQuery = z.object({
+    parentId: z.string().nullish(),
+    cursor: z.string().nullish()
+});
+
+/**
+ * OK
+ */
+export const zBrowseGoogleDriveCredentialResponse = zGoogleDriveBrowseResponse;
 
 export const zGetChatWebAvailabilityQuery = z.object({
     sessionId: z.uuid().optional()

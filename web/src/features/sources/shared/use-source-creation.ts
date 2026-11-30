@@ -1,9 +1,9 @@
+import { invalidateSourceLists } from "@/features/sources/shared/invalidate-source-lists";
 import type { AppCopy } from "@/i18n/app-text";
 import { useQueryClient, type QueryKey, type UseQueryOptions } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { ApiError } from "@/lib/api";
-import { listSourcesQueryKey } from "@/lib/hey-api/@tanstack/react-query.gen";
 import { sourceMutationError, sourceStatusMessage } from "./source-errors";
 import { useSourceSelectionOperation, type SelectionReceipt } from "./source-selection-operation";
 
@@ -27,6 +27,7 @@ export function useSourceCreation<
   failureCode,
   errorKind,
   refresh,
+  failureMessage = sourceStatusMessage,
 }: {
   provider: string;
   recover: (requestId: string) => UseQueryOptions<Receipt, Err, Receipt, Key>;
@@ -36,6 +37,8 @@ export function useSourceCreation<
   errorKind: Parameters<typeof sourceMutationError>[1];
   /** Reads again what the new Source changes, such as the provider's credentials. */
   refresh: () => Promise<unknown>;
+  /** Explains a failed verification; a provider may name the item that failed it. */
+  failureMessage?: (code: string, itemId: string | null) => AppCopy;
 }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -64,7 +67,10 @@ export function useSourceCreation<
       setError(
         terminalOperation.status === "SUPERSEDED"
           ? "This creation proposal was superseded or cancelled. No Source was activated by this proposal."
-          : sourceStatusMessage(terminalOperation.errorCode ?? failureCode),
+          : failureMessage(
+              terminalOperation.errorCode ?? failureCode,
+              terminalOperation.errorItemId ?? null,
+            ),
       );
     }
   }
@@ -72,10 +78,7 @@ export function useSourceCreation<
     if (terminalOperation?.status !== "SUCCEEDED") return;
     const targetId = tracking.receipt?.sourceId;
     if (!targetId) return;
-    void Promise.all([
-      queryClient.invalidateQueries({ queryKey: listSourcesQueryKey() }),
-      refresh(),
-    ])
+    void Promise.all([invalidateSourceLists(queryClient), refresh()])
       .then(async () => {
         if (!active.current) return;
         await navigate({ to: "/admin/sources/$sourceId", params: { sourceId: targetId } });

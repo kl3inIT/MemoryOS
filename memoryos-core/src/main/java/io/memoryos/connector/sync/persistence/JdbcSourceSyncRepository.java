@@ -401,7 +401,7 @@ public class JdbcSourceSyncRepository {
     private SourceOperationView operation(ResultSet r, int ignored) throws SQLException {
         return new SourceOperationView(new SourceOperationId(r.getObject("id", UUID.class)), SourceOperationType.SYNC_SOURCE,
                 JdbcSourceRepository.operationStatus(r.getString("status")), r.getTimestamp("created_at").toInstant(),
-                JdbcSourceRepository.instant(r, "completed_at"), r.getString("error_code"));
+                JdbcSourceRepository.instant(r, "completed_at"), r.getString("error_code"), null);
     }
 
     private static String truncate(String value, int limit) {

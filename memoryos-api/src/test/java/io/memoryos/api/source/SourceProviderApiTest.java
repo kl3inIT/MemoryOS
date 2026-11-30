@@ -3,6 +3,7 @@ package io.memoryos.api.source;
 import com.sun.net.httpserver.HttpServer;
 import io.memoryos.api.ApiPostgresDatabase;
 import io.memoryos.api.security.ActorAuthenticationToken;
+import io.memoryos.connector.googledrive.DefaultGoogleDriveSourceService;
 import io.memoryos.connector.LarkCredentialService;
 import io.memoryos.connector.SharePointCredentialService;
 import io.memoryos.connector.lark.DefaultLarkSourceService;
@@ -77,6 +78,9 @@ abstract class SourceProviderApiTest {
 
     @MockitoBean
     DefaultSharePointSourceService sharePointSources;
+
+    @MockitoBean
+    DefaultGoogleDriveSourceService googleDriveSources;
 
     ActorAuthenticationToken owner;
 
