@@ -104,7 +104,8 @@ class PaddleOcrVlRoutingTest {
 
     @Test
     void aTextReportWithOneScannedPageSendsOnlyThatPageToPaddleOcrVl() throws Exception {
-        // #976: the text page keeps its text layer; the page without one is read by OCR and put back in its place.
+        // #976: Docling reads the text page alone from its text layer; the page without one is read by OCR alone,
+        // and each comes back to its own page.
         String layout = fixture("financial-statement-page.json");
         var sent = Collections.synchronizedList(new ArrayList<Integer>());
         serve(request -> {
@@ -121,6 +122,7 @@ class PaddleOcrVlRoutingTest {
             assertTrue(result.metadata().get("ocr_parser_configuration").endsWith(";lines=spotting-v2;linesTimeoutSeconds=600"));
             assertEquals("2", result.metadata().get("ocr_pages"));
             assertFalse(submittedOptions().path("do_ocr").asBoolean(true));
+            assertEquals(1, submittedPageCount(), "the text page alone, as a PDF of its own");
             assertEquals(List.of("", "spotting"), prompts);
             assertEquals(List.of(1, 1), sent, "the scanned page alone, as a PDF of its own");
             var document = mapper.readTree(result.structuredJson());
@@ -130,8 +132,6 @@ class PaddleOcrVlRoutingTest {
             for (int index = 1; index < blocks.size(); index++) {
                 assertEquals(index, blocks.get(index).path("index").asInt());
                 assertEquals(2, blocks.get(index).path("locations").get(0).path("page_no").asInt());
-                assertNotEquals("Chu ky", blocks.get(index).path("text").asString(),
-                        "the text layer's reading of the scanned page gives way to the OCR's");
             }
             assertTrue(result.normalizedText().startsWith("Doanh thu quy ba"));
             assertTrue(result.normalizedText().contains("11.030.333.521.790"));
@@ -139,14 +139,18 @@ class PaddleOcrVlRoutingTest {
                 assertEquals(2, line.path("page_no").asInt());
                 assertEquals(2, blocks.get(line.path("block").asInt()).path("locations").get(0).path("page_no").asInt());
             }
-            assertEquals(2, document.path("pages").size());
+            var pages = document.path("pages");
+            assertEquals(2, pages.size());
+            assertEquals(612, pages.get(0).path("width").asDouble(), 0.01, "Docling's size of its page");
+            assertEquals(842.04, pages.get(1).path("width").asDouble(), 0.01, "the scanned page's own size");
         }
     }
 
     @Test
     void aScannedCoverIsReadBeforeTheTextPagesItPrecedes() throws Exception {
         serve(200, fixture("financial-statement-page.json"));
-        when(docling.convertDocument(any())).thenReturn(doclingPage(2, "Doanh thu quy ba"));
+        // Docling's PDF holds the text page alone, as its page 1.
+        when(docling.convertDocument(any())).thenReturn(doclingPage(1, "Doanh thu quy ba"));
         try (var extractor = withPaddle()) {
             var result = extract(extractor, scanThenText(), "report.pdf");
 
@@ -189,7 +193,13 @@ class PaddleOcrVlRoutingTest {
     @Test
     void aChatAttachmentWithAScannedPageSendsThatPageFromBesideItsSpool() throws Exception {
         serve(200, fixture("financial-statement-page.json"));
-        when(docling.convertFile(any(), any(), any(), anyBoolean())).thenReturn(doclingPages());
+        var doclingPages = new ArrayList<Integer>();
+        when(docling.convertFile(any(), any(), any(), anyBoolean())).thenAnswer(call -> {
+            try (var pdf = Loader.loadPDF(call.<Path>getArgument(0).toFile())) {
+                doclingPages.add(pdf.getNumberOfPages());
+            }
+            return doclingPages();
+        });
         Path file = temporary.resolve("attachment.pdf");
         Files.write(file, textThenScan());
         try (var extractor = withPaddle()) {
@@ -198,10 +208,11 @@ class PaddleOcrVlRoutingTest {
             assertEquals("docling", result.metadata().get("parser"));
             assertEquals("2", result.metadata().get("ocr_pages"));
             assertTrue(result.normalizedText().contains("11.030.333.521.790"));
-            verify(docling).convertFile(eq(file), any(), any(), eq(false));
+            verify(docling).convertFile(argThat(sent -> !sent.equals(file)), any(), any(), eq(false));
+            assertEquals(List.of(1), doclingPages, "the text page alone, written beside the spool");
             assertEquals(List.of(""), prompts, "a Chat file locates no lines");
             try (var left = Files.list(temporary)) {
-                assertEquals(List.of(file), left.toList(), "the scanned pages' PDF is removed");
+                assertEquals(List.of(file), left.toList(), "both pages' PDFs are removed");
             }
         }
     }
@@ -523,16 +534,13 @@ class PaddleOcrVlRoutingTest {
                 List.of(), "success", ResponseType.IN_BODY);
     }
 
-    /** Docling's reading of {@link #textThenScan()}: the text page's sentence and a signature on the scanned page. */
+    /** Docling's reading of the text page of {@link #textThenScan()}, sent as a PDF of its own. */
     private BoundedDoclingClient.CanonicalResponse doclingPages() {
         var document = mapper.readTree("""
-                {"body":{"children":[{"$ref":"#/texts/0"},{"$ref":"#/texts/1"}]},
+                {"body":{"children":[{"$ref":"#/texts/0"}]},
                  "texts":[{"label":"text","text":"Doanh thu quy ba","prov":[{"page_no":1,
-                    "bbox":{"l":40,"t":750,"r":500,"b":700,"coord_origin":"BOTTOMLEFT"}}]},
-                  {"label":"text","text":"Chu ky","prov":[{"page_no":2,
-                    "bbox":{"l":40,"t":300,"r":100,"b":280,"coord_origin":"BOTTOMLEFT"}}]}],
-                 "pages":{"1":{"page_no":1,"size":{"width":612,"height":792}},
-                  "2":{"page_no":2,"size":{"width":842.04,"height":595.44}}}}
+                    "bbox":{"l":40,"t":750,"r":500,"b":700,"coord_origin":"BOTTOMLEFT"}}]}],
+                 "pages":{"1":{"page_no":1,"size":{"width":612,"height":792}}}}
                 """);
         return new BoundedDoclingClient.CanonicalResponse(mapper.createObjectNode().set("json_content", document),
                 List.of(), "success", ResponseType.IN_BODY);
@@ -554,6 +562,16 @@ class PaddleOcrVlRoutingTest {
             return pdf.getNumberOfPages();
         } catch (Exception unreadable) {
             return -1;
+        }
+    }
+
+    /** The page count of the PDF the last Docling request carried. */
+    private int submittedPageCount() throws Exception {
+        var request = ArgumentCaptor.forClass(ConvertDocumentRequest.class);
+        verify(docling, atLeastOnce()).convertDocument(request.capture());
+        String base64 = mapper.<JsonNode>valueToTree(request.getValue()).path("sources").get(0).path("base64_string").asString();
+        try (var pdf = Loader.loadPDF(Base64.getDecoder().decode(base64))) {
+            return pdf.getNumberOfPages();
         }
     }
 
