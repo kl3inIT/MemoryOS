@@ -122,7 +122,7 @@ class ResearchExecutorLiveTest {
                     for (var document : DOCUMENTS.entrySet()) {
                         var source = agent.evidence().register("doc:" + document.getKey(), id -> ChatSource.document(id,
                                 uuid(document.getKey()), uuid(document.getKey() + ":g"), document.getKey() + " report", 0, 0, 0,
-                                List.of(new ChatSource.Provenance(0, "[]"))), call);
+                                List.of(new ChatSource.Provenance(0, "[]", null))), call);
                         if (source != null) text.append("\n[").append(source.citationId()).append("] ").append(document.getValue());
                     }
                     return Tool.Result.text(text.toString());
