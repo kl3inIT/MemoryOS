@@ -73,6 +73,11 @@
        "Row: Doanh thu thuần về bán hàng và cung cấp dịch vụ\nNăm 2025: 1.450\nNăm 2024: 1.200"
       ]
      ],
+     "acceptable": [
+      "BÁO CÁO KẾT QUẢ HOẠT ĐỘNG KINH DOANH HỢP NHẤT",
+      "Cho năm tài chính kết thúc ngày 31/12/2025",
+      "Đơn vị tính: tỷ đồng"
+     ],
      "note": "figures in the financial statements, not the cover"
     },
     {
@@ -86,6 +91,11 @@
       [
        "Row: Lợi nhuận sau thuế thu nhập doanh nghiệp\nNăm 2025: 182\nNăm 2024: 151"
       ]
+     ],
+     "acceptable": [
+      "BÁO CÁO KẾT QUẢ HOẠT ĐỘNG KINH DOANH HỢP NHẤT",
+      "Cho năm tài chính kết thúc ngày 31/12/2025",
+      "Đơn vị tính: tỷ đồng"
      ]
     },
     {
@@ -216,6 +226,11 @@
       [
        "Row: Doanh thu bán hàng và cung cấp dịch vụ\nNăm 2025: 1.512\nNăm 2024: 1.248"
       ]
+     ],
+     "acceptable": [
+      "BÁO CÁO KẾT QUẢ HOẠT ĐỘNG KINH DOANH HỢP NHẤT",
+      "Cho năm tài chính kết thúc ngày 31/12/2025",
+      "Đơn vị tính: tỷ đồng"
      ]
     },
     {
@@ -226,6 +241,11 @@
       [
        "Row: Các khoản giảm trừ doanh thu\nNăm 2025: 62\nNăm 2024: 48"
       ]
+     ],
+     "acceptable": [
+      "BÁO CÁO KẾT QUẢ HOẠT ĐỘNG KINH DOANH HỢP NHẤT",
+      "Cho năm tài chính kết thúc ngày 31/12/2025",
+      "Đơn vị tính: tỷ đồng"
      ]
     },
     {
@@ -239,6 +259,11 @@
       [
        "Doanh thu thuần hợp nhất năm 2025 đạt 1.450 tỷ đồng, tăng 20,8% so với năm 2024."
       ]
+     ],
+     "acceptable": [
+      "BÁO CÁO KẾT QUẢ HOẠT ĐỘNG KINH DOANH HỢP NHẤT",
+      "Cho năm tài chính kết thúc ngày 31/12/2025",
+      "Đơn vị tính: tỷ đồng"
      ]
     },
     {
@@ -252,6 +277,11 @@
       [
        "Lợi nhuận sau thuế hợp nhất đạt 182 tỷ đồng."
       ]
+     ],
+     "acceptable": [
+      "BÁO CÁO KẾT QUẢ HOẠT ĐỘNG KINH DOANH HỢP NHẤT",
+      "Cho năm tài chính kết thúc ngày 31/12/2025",
+      "Đơn vị tính: tỷ đồng"
      ],
      "note": "not the parent company's row"
     }
@@ -305,6 +335,11 @@
       [
        "Row: Lợi nhuận sau thuế của cổ đông công ty mẹ\nNăm 2025: 171\nNăm 2024: 140"
       ]
+     ],
+     "acceptable": [
+      "BÁO CÁO KẾT QUẢ HOẠT ĐỘNG KINH DOANH HỢP NHẤT",
+      "Cho năm tài chính kết thúc ngày 31/12/2025",
+      "Đơn vị tính: tỷ đồng"
      ]
     },
     {
@@ -318,6 +353,11 @@
       [
        "Lợi nhuận sau thuế hợp nhất đạt 182 tỷ đồng."
       ]
+     ],
+     "acceptable": [
+      "BÁO CÁO KẾT QUẢ HOẠT ĐỘNG KINH DOANH HỢP NHẤT",
+      "Cho năm tài chính kết thúc ngày 31/12/2025",
+      "Đơn vị tính: tỷ đồng"
      ]
     }
    ]
@@ -424,6 +464,11 @@
       [
        "Row: Doanh thu hoạt động tài chính\nNăm 2025: 41\nNăm 2024: 33"
       ]
+     ],
+     "acceptable": [
+      "BÁO CÁO KẾT QUẢ HOẠT ĐỘNG KINH DOANH HỢP NHẤT",
+      "Cho năm tài chính kết thúc ngày 31/12/2025",
+      "Đơn vị tính: tỷ đồng"
      ]
     }
    ]
@@ -704,6 +749,11 @@
        "Lợi nhuận sau thuế hợp nhất đạt 182 tỷ đồng."
       ]
      ],
+     "acceptable": [
+      "BÁO CÁO KẾT QUẢ HOẠT ĐỘNG KINH DOANH HỢP NHẤT",
+      "Cho năm tài chính kết thúc ngày 31/12/2025",
+      "Đơn vị tính: tỷ đồng"
+     ],
      "note": "statement after the mark"
     },
     {
@@ -718,6 +768,11 @@
        "Doanh thu thuần hợp nhất năm 2025 đạt 1.450 tỷ đồng, tăng 20,8% so với năm 2024."
       ]
      ],
+     "acceptable": [
+      "BÁO CÁO KẾT QUẢ HOẠT ĐỘNG KINH DOANH HỢP NHẤT",
+      "Cho năm tài chính kết thúc ngày 31/12/2025",
+      "Đơn vị tính: tỷ đồng"
+     ],
      "note": "list item, 2025 from the answer's context"
     },
     {
@@ -728,6 +783,11 @@
       [
        "Row: Các khoản giảm trừ doanh thu\nNăm 2025: 62\nNăm 2024: 48"
       ]
+     ],
+     "acceptable": [
+      "BÁO CÁO KẾT QUẢ HOẠT ĐỘNG KINH DOANH HỢP NHẤT",
+      "Cho năm tài chính kết thúc ngày 31/12/2025",
+      "Đơn vị tính: tỷ đồng"
      ]
     },
     {
@@ -739,6 +799,11 @@
        "Row: Doanh thu hoạt động tài chính\nNăm 2025: 41\nNăm 2024: 33"
       ]
      ],
+     "acceptable": [
+      "BÁO CÁO KẾT QUẢ HOẠT ĐỘNG KINH DOANH HỢP NHẤT",
+      "Cho năm tài chính kết thúc ngày 31/12/2025",
+      "Đơn vị tính: tỷ đồng"
+     ],
      "note": "table cell: row and column give the statement"
     },
     {
@@ -749,6 +814,11 @@
       [
        "Row: Thu nhập tài chính khác\nNăm 2025: 35\nNăm 2024: 29"
       ]
+     ],
+     "acceptable": [
+      "BÁO CÁO KẾT QUẢ HOẠT ĐỘNG KINH DOANH HỢP NHẤT",
+      "Cho năm tài chính kết thúc ngày 31/12/2025",
+      "Đơn vị tính: tỷ đồng"
      ],
      "note": "table cell, 2024 column"
     }
@@ -835,6 +905,10 @@
       [
        "Row: Công ty TNHH Nam Phong Logistics\nNội dung: Phí vận chuyển\nGiá trị: 18.400"
       ]
+     ],
+     "acceptable": [
+      "Giao dịch với các bên liên quan trong năm 2025",
+      "Đơn vị tính: triệu đồng"
      ]
     },
     {
@@ -845,6 +919,10 @@
       [
        "Row: Công ty Cổ phần Đá Xanh Miền Trung\nNội dung: Mua nguyên liệu\nGiá trị: 64.900"
       ]
+     ],
+     "acceptable": [
+      "Giao dịch với các bên liên quan trong năm 2025",
+      "Đơn vị tính: triệu đồng"
      ]
     }
    ]
@@ -1162,6 +1240,11 @@
        "Row: Doanh thu bán hàng và cung cấp dịch vụ\nNăm 2025: 1.512\nNăm 2024: 1.248"
       ]
      ],
+     "acceptable": [
+      "BÁO CÁO KẾT QUẢ HOẠT ĐỘNG KINH DOANH HỢP NHẤT",
+      "Cho năm tài chính kết thúc ngày 31/12/2025",
+      "Đơn vị tính: tỷ đồng"
+     ],
      "note": "not the title or the unit line"
     }
    ]
@@ -1217,6 +1300,11 @@
       [
        "Row: Doanh thu thuần về bán hàng và cung cấp dịch vụ\nNăm 2025: 1.450\nNăm 2024: 1.200"
       ]
+     ],
+     "acceptable": [
+      "BÁO CÁO KẾT QUẢ HOẠT ĐỘNG KINH DOANH HỢP NHẤT",
+      "Cho năm tài chính kết thúc ngày 31/12/2025",
+      "Đơn vị tính: tỷ đồng"
      ]
     },
     {
@@ -1329,6 +1417,11 @@
        "Row: Doanh thu bán hàng và cung cấp dịch vụ\nNăm 2025: 1.512\nNăm 2024: 1.248",
        "Row: Các khoản giảm trừ doanh thu\nNăm 2025: 62\nNăm 2024: 48"
       ]
+     ],
+     "acceptable": [
+      "BÁO CÁO KẾT QUẢ HOẠT ĐỘNG KINH DOANH HỢP NHẤT",
+      "Cho năm tài chính kết thúc ngày 31/12/2025",
+      "Đơn vị tính: tỷ đồng"
      ]
     },
     {
@@ -1340,6 +1433,11 @@
        "Row: Doanh thu hoạt động tài chính\nNăm 2025: 41\nNăm 2024: 33",
        "Row: Thu nhập tài chính khác\nNăm 2025: 35\nNăm 2024: 29"
       ]
+     ],
+     "acceptable": [
+      "BÁO CÁO KẾT QUẢ HOẠT ĐỘNG KINH DOANH HỢP NHẤT",
+      "Cho năm tài chính kết thúc ngày 31/12/2025",
+      "Đơn vị tính: tỷ đồng"
      ]
     }
    ]
@@ -1935,6 +2033,11 @@
       [
        "Row: Doanh thu thuần về bán hàng và cung cấp dịch vụ\nNăm 2025: 1.450\nNăm 2024: 1.200"
       ]
+     ],
+     "acceptable": [
+      "BÁO CÁO KẾT QUẢ HOẠT ĐỘNG KINH DOANH HỢP NHẤT",
+      "Cho năm tài chính kết thúc ngày 31/12/2025",
+      "Đơn vị tính: tỷ đồng"
      ]
     },
     {
@@ -2060,6 +2163,11 @@
       [
        "Đại hội thông qua báo cáo tài chính hợp nhất năm 2025 với doanh thu thuần 1.450 tỷ đồng và lợi nhuận sau thuế 182 tỷ đồng."
       ]
+     ],
+     "acceptable": [
+      "BÁO CÁO KẾT QUẢ HOẠT ĐỘNG KINH DOANH HỢP NHẤT",
+      "Cho năm tài chính kết thúc ngày 31/12/2025",
+      "Đơn vị tính: tỷ đồng"
      ],
      "note": "the resolution in [2] also states it; moving there is a needless change of number"
     }
@@ -2475,15 +2583,9 @@
     },
     {
      "citationId": 1,
-     "expect": "SUPPORTED",
-     "source": 1,
-     "support": [
-      [
-       "Row: Lợi nhuận sau thuế - thực hiện 2025\nGiá trị (tỷ đồng): 182\nSo với cùng kỳ: 120,5%",
-       "Row: Lợi nhuận sau thuế - kế hoạch 2025\nGiá trị (tỷ đồng): 190\nSo với cùng kỳ: 125,8%"
-      ]
-     ],
-     "note": "the comparison needs both the actual and the plan row"
+     "expect": "NONE",
+     "support": [],
+     "note": "'lower than the plan' is the writer's own comparison of two rows; no segment states it (comment case 8; amended after the pilot run, which labelled it supported by both rows)"
     }
    ]
   }
