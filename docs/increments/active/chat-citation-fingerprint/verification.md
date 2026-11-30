@@ -21,6 +21,15 @@ own hash and access checks are proven only by the integration tests above. No br
 before the merge; after it, the owner's signed-in staging test covers the normal flow, and it changes no permission
 and deletes no document, so the integration tests are the only evidence for those cases.
 
+## The merge with #1011 (PR #1014, on main)
+
+Main, with #1014, was merged into this branch with a merge commit. #1011's behaviour is kept: a Document
+citation's selection has no match, the hover card and source list have no excerpt and no saved page, and the
+expanded dialog switches views with #1011's own bar (#1005's line under the header now carries only the note).
+#1014's own tests run here and pass: `chat-document-citation.test.tsx` and `chat-document-citation.spec.ts`. Their
+checks that every passage read starts at the first window now leave out #1005's one read of the cited window, the
+server check whose answer is not drawn; what the reader shows still starts at the first window.
+
 ## Each row of the owner's table, under the shared rule
 
 "Nothing drawn" below: no CSS highlight range, no PDF or picture box, no `data-cited`/`data-marked` row or passage, no

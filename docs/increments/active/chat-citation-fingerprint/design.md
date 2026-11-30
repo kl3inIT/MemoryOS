@@ -30,7 +30,9 @@ Where the cited text cannot be established, open the document and draw **nothing
 | The file has a newer generation and the person can still read the document | The current document, with a short note that it has changed since the answer, and no highlight |
 | The person can no longer read the document, or it was removed | Unavailable, as today |
 
-**The rule #1005, #1006 and #1011 share (owner, 2026-11-30).** From #1011's merge until #1006 merges, a Document
+**The rule #1005, #1006 and #1011 share (owner, 2026-11-30).** #1011 (PR #1014) is on main and merged into this
+branch with a merge commit; its selection without a match, its dialog toggle and its details without a page are
+kept, and #1005 adds the server's answer, the current version with its note and the conversation-file rule on top. From #1011's merge until #1006 merges, a Document
 citation in Chat draws nothing, jumps nowhere and shows no excerpt, even when the server confirms the fingerprint.
 So the first row, "As today", now means no highlight either; #1005 keeps its fingerprints, its server check, its
 answer, the current version with its note and its tests of those. Only #1006 brings highlights back, for verified
@@ -107,8 +109,8 @@ fingerprint, and `citationReading` builds the reader's selection from the answer
 
 - Any answer for a Document citation (`CITED` included, under the shared rule): the selection without matches, of
   the generation the server answered. The passages open at the start, no passage is marked, the original gets no
-  page, box, row, text or heading to draw, and the dialog shows no rail; since the rail held the dialog's switch
-  between the original and the passages, a row under the dialog's header holds it instead.
+  page, box, row, text or heading to draw, and the dialog shows no rail; #1011's own bar above the reader switches
+  the dialog between the original and the passages (merged from main with #1014).
 - `DOCUMENT_CHANGED` adds the note *Tài liệu đã thay đổi sau câu trả lời này.* above the reader (panel and dialog).
 - A conversation file citation (`fileLocation` at an indexed passage) keeps #954's selection on `CITED`, and none
   otherwise (`drawsPassage`): #1005's own table applies to it, so a file citation saved before fingerprints, moved or
