@@ -384,3 +384,8 @@
 {"n": 384, "round": "shipped-1", "set": "held-out", "case": "same-copy-two-possible-sources", "run": 3, "status": "ok", "rows": "shipped-held-out/raw.jsonl"}
 {"n": 385, "round": "shipped-1", "set": "held-out", "case": "two-facts-one-document", "run": 3, "status": "ok", "rows": "shipped-held-out/raw.jsonl"}
 {"n": 386, "round": "shipped-1", "set": "held-out", "case": "exemption-negation", "run": 3, "status": "ok", "rows": "shipped-held-out/raw.jsonl"}
+{"n":387,"at":"2026-11-30T22:45:05.864002021Z","set":"cases","case":"own-calculation","run":1}
+{"n":388,"at":"2026-11-30T22:45:05.889491806Z","set":"cases","case":"one-source-many-rules","run":1}
+{"n":389,"at":"2026-11-30T22:45:09.303261559Z","set":"cases","case":"stated-growth","run":1}
+{"n":390,"at":"2026-11-30T22:45:09.733772655Z","set":"cases","case":"conclusion-after-figures","run":1}
+{"n":391,"at":"2026-11-30T22:45:10.510701132Z","set":"cases","case":"plan-vs-actual-rows","run":1}

@@ -171,9 +171,18 @@ public final class CitationEvidence {
             does not support the statement. A title, a unit line, a column header or a cover page alone is not \
             support for a figure. When the statement holds several facts, return every segment needed for all of them; \
             when any part of the statement is stated by no segment, return an empty array: a partly supported statement \
-            is not supported. A figure the answer's writer computed (a sum, a difference, a growth rate, a share), a \
-            comparison or a judgement of its own, is supported only when a segment states it; that its inputs are \
-            stated is not enough. Look in every source, not only the one cited: the writer may have cited the wrong \
+            is not supported.
+
+            Some statements are drawn by the answer's writer rather than read in a document: a calculation (a sum, a \
+            total, a difference, a share, an average, a growth rate), a comparison (more or less than, above or below \
+            a target or another figure, the largest), a trend read from several figures, or a conclusion, judgement or \
+            explanation. Such a statement is supported only when a segment itself states that result. Segments that \
+            give only the figures or facts it was drawn from do not support it, even when all of them are there and \
+            the result is right: return an empty array. When one statement joins a stated fact with a result the \
+            writer drew, the whole statement is not supported either. A result the document states itself (that a \
+            figure rose, exceeded a target, or totals an amount) is supported by the segment that states it.
+
+            Look in every source, not only the one cited: the writer may have cited the wrong \
             number. Prefer segments of the cited source when they support the statement. Return the smallest set of \
             segments that supports the whole statement, never a segment just because it is near or similar.
 
