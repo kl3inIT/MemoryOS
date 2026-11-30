@@ -73,18 +73,7 @@ final class PagePictureOcrReader implements OcrReader {
     /** A page's text is one block without a position, so no line is located whatever {@code lines} asks. */
     @Override public @Nullable DocumentContent read(PaddleOcrVlClient.Input input, @Nullable PdfLayout layout,
             String filename, String mediaType, long maxInput, boolean lines) throws ExtractionException {
-        var reading = reading(layout == null ? List.of(image(input, mediaType)) : pdf(input, layout), maxInput);
-        if (reading == null) return null;
-        return DocumentAssembly.publish(mapper, reading.blocks(), layout == null ? List.of() : layout.sizes(), null,
-                mediaType, filename, reading.metadata(), settings.parser().replace('-', '_'));
-    }
-
-    @Override public @Nullable Reading readPages(PaddleOcrVlClient.Input input, PdfLayout layout, long maxInput,
-            boolean lines) throws ExtractionException {
-        return reading(pdf(input, layout), maxInput);
-    }
-
-    private @Nullable Reading reading(List<String> texts, long maxInput) {
+        List<String> texts = layout == null ? List.of(image(input, mediaType)) : pdf(input, layout);
         var blocks = new ArrayList<Block>();
         for (int index = 0; index < texts.size(); index++) {
             if (texts.get(index).isBlank()) continue;
@@ -92,8 +81,9 @@ final class PagePictureOcrReader implements OcrReader {
                     List.of(Location.page(index + 1, null)), null, null, null));
         }
         if (blocks.isEmpty()) return null;
-        return new Reading(blocks, List.of(),
-                Map.of("parser", settings.parser(), "parser_configuration", parserConfiguration(maxInput)));
+        return DocumentAssembly.publish(mapper, blocks, layout == null ? List.of() : layout.sizes(), null, mediaType,
+                filename, Map.of("parser", settings.parser(), "parser_configuration", parserConfiguration(maxInput)),
+                settings.parser().replace('-', '_'));
     }
 
     /** An image the reader takes is sent as it is; any other, or one too large, is sent as a JPEG. */

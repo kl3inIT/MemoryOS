@@ -3,6 +3,7 @@ package io.memoryos.ingestion.extraction;
 import io.memoryos.document.DocumentContent;
 import io.memoryos.document.ExtractedDocument.Block;
 import io.memoryos.document.ExtractedDocument.Line;
+import io.memoryos.document.ExtractedDocument.Page;
 import io.memoryos.document.ExtractionException;
 import io.memoryos.document.ExtractionFailure;
 import java.io.IOException;
@@ -37,30 +38,19 @@ final class PaddleOcrVlExtractor implements OcrReader {
 
     @Override public @Nullable DocumentContent read(PaddleOcrVlClient.Input input, @Nullable PdfLayout layout, String filename,
             String mediaType, long maxInput, boolean lines) throws ExtractionException {
-        var reading = reading(input, layout, maxInput, lines);
-        if (reading == null) return null;
-        return DocumentAssembly.publish(mapper, reading.blocks(), layout == null ? List.of() : layout.sizes(),
-                reading.lines(), null, mediaType, filename, reading.metadata(), "paddleocr_vl");
-    }
-
-    @Override public @Nullable Reading readPages(PaddleOcrVlClient.Input input, PdfLayout layout, long maxInput,
-            boolean lines) throws ExtractionException {
-        return reading(input, layout, maxInput, lines);
-    }
-
-    private @Nullable Reading reading(PaddleOcrVlClient.Input input, @Nullable PdfLayout layout, long maxInput,
-            boolean lines) throws ExtractionException {
         if (layout == null) admitImage(input, properties.maxPages());
         else if (layout.pages() < 1) throw DocumentAssembly.failure(ExtractionFailure.MALFORMED);
         else if (layout.pages() > properties.maxPages()) throw DocumentAssembly.failure(ExtractionFailure.WRITE_LIMIT);
         var type = layout == null ? PaddleOcrVlClient.FileType.IMAGE : PaddleOcrVlClient.FileType.PDF;
         var results = client.parse(input, type, PaddleOcrVlClient.Task.LAYOUT);
+        List<Page> pages = layout == null ? List.of() : layout.sizes();
         List<PdfLayout.Frame> frames = layout == null ? List.of() : layout.frames();
         var blocks = PaddleOcrVlDocument.blocks(results, frames);
         if (DocumentAssembly.semanticText(blocks).isBlank()) return null;
         List<Line> located = lines ? lines(input, type, frames, blocks) : List.of();
-        return new Reading(blocks, located,
-                Map.of("parser", "paddleocr-vl", "parser_configuration", properties.parserConfiguration(maxInput, lines)));
+        return DocumentAssembly.publish(mapper, blocks, pages, located, null, mediaType, filename,
+                Map.of("parser", "paddleocr-vl", "parser_configuration", properties.parserConfiguration(maxInput, lines)),
+                "paddleocr_vl");
     }
 
     /**
