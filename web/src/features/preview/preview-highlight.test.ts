@@ -184,6 +184,33 @@ describe("locatePassage", () => {
     });
   });
 
+  // Two rows of one table read the same, so their values cannot say which of them a passage cites.
+  const sales = {
+    raw: "Sales Name Qty Price Total Alice 10 20 200 Bob 5 6 30 Alice 10 20 200",
+    passage: "Row: Alice\nName: Alice\nQty: 10\nPrice: 20\nTotal: 200",
+  };
+
+  it("does not place a row whose values the table repeats, even under its heading", () => {
+    expect(highlighted(sales.raw, sales.passage, "Sales")).toEqual({ confidence: "none" });
+  });
+
+  it("does not read the column labels before the first row as identifying a repeated row", () => {
+    expect(highlighted(sales.raw, sales.passage)).toEqual({ confidence: "none" });
+  });
+
+  it("finds a row's values only on number boundaries, never inside longer numbers", () => {
+    const raw = "Sales A B C 11 2 33 x 1 2 3";
+    // "1 2 3" also reads inside "11 2 33", so the offsets, not the text, show which was taken.
+    expect(locatePassage(normalizeForMatch(raw), "A: 1\nB: 2\nC: 3", "Sales")).toEqual({
+      confidence: "exact",
+      start: raw.lastIndexOf("1 2 3"),
+      end: raw.length,
+    });
+    expect(highlighted("Sales A B C 11 2 33", "A: 1\nB: 2\nC: 3", "Sales")).toEqual({
+      confidence: "none",
+    });
+  });
+
   it("does not read the column without a header as a word of the table's first row", () => {
     expect(
       highlighted(
