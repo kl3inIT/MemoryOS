@@ -47,11 +47,14 @@ public final class StructuredDocumentChunker {
         var levels = new ArrayList<Integer>();
         int bareLevel = 0;
         int chunksAtBareHeading = 0;
-        @Nullable Block lastHeading = null;
         // Adjacent text blocks share one chunk up to the token bound; reports with thousands of
         // one-line paragraphs would otherwise exhaust MAX_CHUNKS. Headings and tables flush the
         // buffer so a merged chunk never crosses a section boundary.
         var pending = new StringBuilder();
+        // A heading also opens the text of the passage it heads, as LightRAG's HeadingGlue and Haystack's
+        // keep_headers do: the buffer starts with the headings no body has followed yet, each once, in
+        // document order, and only a body or a table writes them. Continuations do not repeat them.
+        boolean pendingBody = false;
         var pendingProvenance = mapper.createArrayNode();
         // The blocks whose location the pending passage cites, and so whose located lines it carries.
         var pendingBlocks = new ArrayList<Integer>();
@@ -64,14 +67,17 @@ public final class StructuredDocumentChunker {
             int blockIndex = block.index();
             Kind kind = block.kind();
             String text = block.text().strip();
-            if ((kind == Kind.HEADING || kind == Kind.TABLE) && !pending.isEmpty()) {
+            if ((kind == Kind.HEADING || kind == Kind.TABLE) && pendingBody) {
                 append(result, pending.toString(), prefix(title, headings), headings, pendingIndex,
                         mergedProvenance(pendingProvenance), linesJson(pendingBlocks, lines), 0);
                 pending.setLength(0);
                 pendingProvenance.removeAll();
                 pendingBlocks.clear();
                 pendingProvenanceChars = 0;
+                pendingBody = false;
             }
+            JsonNode location = provenance(block);
+            String provenance = mapper.writeValueAsString(location);
             if (kind == Kind.HEADING) {
                 int level = Math.clamp(block.headingLevel() == null ? 1 : block.headingLevel(), 1, 8);
                 // Docling reads every PDF section header at level 1, so "III. …" and its "1. …" are
@@ -87,27 +93,44 @@ public final class StructuredDocumentChunker {
                     levels.add(level);
                     bareLevel = level;
                     chunksAtBareHeading = result.size();
-                    lastHeading = block;
+                    if (pending.isEmpty()) pendingIndex = blockIndex;
+                    else pending.append("\n\n");
+                    pending.append(text);
+                    if (pendingProvenanceChars < 6000) {
+                        // A heading without a location adds none, so its passage keeps its body's shape.
+                        if (!location.isNull()) pendingProvenance.add(location);
+                        pendingBlocks.add(blockIndex);
+                        pendingProvenanceChars += provenance.length() + 1;
+                    }
                 }
             }
             String prefix = prefix(title, headings);
-            JsonNode location = provenance(block);
-            String provenance = mapper.writeValueAsString(location);
             if (kind == Kind.TABLE && block.table() != null) {
                 // A sheet names its own addressed rows; labelled tables sit under the heading trail.
                 String sheet = block.sheetName() == null ? text : block.sheetName();
                 String tablePrefix = block.table().hasColumnHeaders() || sheet.isBlank()
                         ? prefix : prefix(title, List.of(sheet));
+                var blocks = new ArrayList<>(pendingBlocks);
+                blocks.add(blockIndex);
+                var lead = pending.isEmpty() ? null
+                        : new Lead(pending.toString(), pendingProvenance.deepCopy(), linesJson(blocks, lines));
                 // Rows of a table on a page are cited by the table's box, so one row per passage buys no precision;
                 // they are read together. A workbook or document row keeps its own passage: its row is its citation.
                 var table = new TableContext(tablePrefix, headings, blockIndex, provenance,
                         block.locations().stream().anyMatch(at -> at.pageNo() != null),
-                        linesJson(List.of(blockIndex), lines));
+                        linesJson(List.of(blockIndex), lines), lead);
                 appendTable(result, block.table(), table, 0);
+                // A table without a passage leaves its headings to the next one.
+                if (lead != null && lead.taken) {
+                    pending.setLength(0);
+                    pendingProvenance.removeAll();
+                    pendingBlocks.clear();
+                    pendingProvenanceChars = 0;
+                }
             } else if (kind != Kind.HEADING && kind != Kind.IMAGE && !text.isEmpty()) {
                 if (pending.isEmpty()) {
                     pendingIndex = blockIndex;
-                } else if (tokens.estimate(prefix + pending + "\n\n" + text) > MAX_TOKENS) {
+                } else if (pendingBody && tokens.estimate(prefix + pending + "\n\n" + text) > MAX_TOKENS) {
                     append(result, pending.toString(), prefix, headings, pendingIndex,
                             mergedProvenance(pendingProvenance), linesJson(pendingBlocks, lines), 0);
                     pending.setLength(0);
@@ -116,8 +139,10 @@ public final class StructuredDocumentChunker {
                     pendingProvenanceChars = 0;
                     pendingIndex = blockIndex;
                 }
+                // Headings with a body too long to share a passage open its first part; append splits the rest.
                 if (!pending.isEmpty()) pending.append("\n\n");
                 pending.append(text);
+                pendingBody = true;
                 if (pendingProvenanceChars < 6000) {
                     pendingProvenance.add(location);
                     pendingBlocks.add(blockIndex);
@@ -125,15 +150,11 @@ public final class StructuredDocumentChunker {
                 }
             }
         }
+        // Headings with nothing after them close the document as a passage of their own, as Haystack's
+        // MarkdownHeaderSplitter keeps trailing headers; a document of headings alone is that passage.
         if (!pending.isEmpty()) {
             append(result, pending.toString(), prefix(title, headings), headings, pendingIndex,
                     mergedProvenance(pendingProvenance), linesJson(pendingBlocks, lines), 0);
-        }
-        if (result.isEmpty() && lastHeading != null) {
-            // A document of headings alone (a cover page, a titled picture) stays searchable by its last one.
-            int index = lastHeading.index();
-            append(result, lastHeading.text().strip(), prefix(title, headings), headings, index,
-                    mapper.writeValueAsString(provenance(lastHeading)), linesJson(List.of(index), lines), 0);
         }
         if (result.isEmpty()) throw new DocumentContentException("SEARCH_INDEX_NO_TEXT", "artifact has no searchable text");
         return List.copyOf(result);
@@ -171,6 +192,7 @@ public final class StructuredDocumentChunker {
 
     /** One block keeps its original provenance shape; merged blocks report every source location. */
     private String mergedProvenance(ArrayNode provenance) {
+        if (provenance.isEmpty()) return mapper.writeValueAsString(mapper.nullNode());
         if (provenance.size() == 1) return mapper.writeValueAsString(provenance.get(0));
         return mapper.writeValueAsString(provenance);
     }
@@ -178,12 +200,35 @@ public final class StructuredDocumentChunker {
     /**
      * What every passage of one table shares: its header, heading trail, block and provenance. {@code grouped}
      * reads consecutive rows into one passage up to the token bound, for a table on a page; {@code lines} are the
-     * OCR lines located in the table, which every passage of it carries, as every part of a split block does.
+     * OCR lines located in the table, which every passage of it carries, as every part of a split block does;
+     * {@code lead} the headings the table's first passage opens with, or null.
      */
     private record TableContext(String prefix, List<String> headings, int blockIndex, String provenance,
-            boolean grouped, @Nullable String lines) {
+            boolean grouped, @Nullable String lines, @Nullable Lead lead) {
         TableContext nested(String provenance) {
-            return new TableContext(prefix, headings, blockIndex, provenance, grouped, lines);
+            return new TableContext(prefix, headings, blockIndex, provenance, grouped, lines, lead);
+        }
+
+        /** What the next passage opens with: the lead and a blank line until a passage of the table has taken it. */
+        String opening() {
+            return lead == null || lead.taken ? "" : lead.text + "\n\n";
+        }
+    }
+
+    /**
+     * Headings no body has followed, which open a table's first passage: their text, their locations, and the lines
+     * of the headings and the table, which that passage carries in place of the table's alone.
+     */
+    private static final class Lead {
+        private final String text;
+        private final ArrayNode locations;
+        private final @Nullable String lines;
+        private boolean taken;
+
+        private Lead(String text, ArrayNode locations, @Nullable String lines) {
+            this.text = text;
+            this.locations = locations;
+            this.lines = lines;
         }
     }
 
@@ -313,8 +358,11 @@ public final class StructuredDocumentChunker {
         if (values.isEmpty()) return part;
         if (context.grouped()) {
             String text = (rowHeader.isBlank() ? "" : "Row: " + rowHeader + "\n") + String.join("\n", values);
-            if (tokens.estimate(context.prefix() + text) <= MAX_TOKENS) {
-                if (!group.text.isEmpty() && tokens.estimate(context.prefix() + group.text + "\n\n" + text) > MAX_TOKENS) {
+            // The table's first passage also holds the headings it opens with.
+            String opening = context.opening();
+            if (tokens.estimate(context.prefix() + opening + text) <= MAX_TOKENS) {
+                if (!group.text.isEmpty()
+                        && tokens.estimate(context.prefix() + opening + group.text + "\n\n" + text) > MAX_TOKENS) {
                     part = flush(result, context, group, part);
                 }
                 if (!group.text.isEmpty()) group.text.append("\n\n");
@@ -331,16 +379,15 @@ public final class StructuredDocumentChunker {
         for (String value : values) {
             part = appendCell(result, text, value, rowPrefix, context, location, part);
         }
-        if (!text.isEmpty()) part = append(result, text.toString(), rowPrefix, context.headings(), context.blockIndex(),
-                location, context.lines(), part);
+        if (!text.isEmpty()) part = passage(result, context, text.toString(), rowPrefix, location, part);
         return part;
     }
 
     /** Writes the rows read so far as one passage, which cites the first and the last of them. */
     private int flush(List<DocumentChunk> result, TableContext context, RowGroup group, int part) {
         if (group.text.isEmpty()) return part;
-        part = append(result, group.text.toString(), context.prefix(), context.headings(), context.blockIndex(),
-                tableLocation(context.provenance(), group.first, group.last), context.lines(), part);
+        part = passage(result, context, group.text.toString(), context.prefix(),
+                tableLocation(context.provenance(), group.first, group.last), part);
         group.text.setLength(0);
         group.first = -1;
         group.last = -1;
@@ -349,14 +396,34 @@ public final class StructuredDocumentChunker {
 
     private int appendCell(List<DocumentChunk> result, StringBuilder row, String value, String prefix,
             TableContext context, String provenance, int part) {
-        if (!row.isEmpty() && tokens.estimate(prefix + row + "\n" + value) > MAX_TOKENS) {
-            part = append(result, row.toString(), prefix, context.headings(), context.blockIndex(), provenance,
-                    context.lines(), part);
+        if (!row.isEmpty() && tokens.estimate(prefix + context.opening() + row + "\n" + value) > MAX_TOKENS) {
+            part = passage(result, context, row.toString(), prefix, provenance, part);
             row.setLength(0);
         }
         if (!row.isEmpty()) row.append('\n');
         row.append(value);
         return part;
+    }
+
+    /**
+     * Writes one passage of a table. The first opens with the lead's headings and cites their locations before the
+     * table's, and carries their lines with the table's; a lead longer than a passage splits as any text does.
+     */
+    private int passage(List<DocumentChunk> result, TableContext context, String text, String prefix,
+            String location, int part) {
+        var lead = context.lead();
+        if (lead == null || lead.taken) {
+            return append(result, text, prefix, context.headings(), context.blockIndex(), location, context.lines(), part);
+        }
+        lead.taken = true;
+        String cited = location;
+        if (!lead.locations.isEmpty()) {
+            var locations = lead.locations.deepCopy();
+            locations.add(mapper.readTree(location));
+            cited = mapper.writeValueAsString(locations);
+        }
+        return append(result, lead.text + "\n\n" + text, prefix, context.headings(), context.blockIndex(), cited,
+                lead.lines, part);
     }
 
     /** A table passage wraps the table's location with the first row it reads, and its last when that differs. */
@@ -366,11 +433,6 @@ public final class StructuredDocumentChunker {
         location.put("tableRow", first);
         if (last > first) location.put("tableRowEnd", last);
         return mapper.writeValueAsString(location);
-    }
-
-    private int append(List<DocumentChunk> result, String text, String prefix, List<String> headings,
-            int blockIndex, String provenance, int part) {
-        return append(result, text, prefix, headings, blockIndex, provenance, null, part);
     }
 
     /** @param lines the cited blocks' located lines; every part of a split block carries all of them */

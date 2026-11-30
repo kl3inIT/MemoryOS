@@ -139,9 +139,10 @@ function placedInPdfText(cited: Citations) {
  * when blocks run together (#948), so only the exact share falls when the locator regresses.
  * The passages it misses are a table row read as labelled cells (`Khoản chi: …`), which no rendered table holds
  * verbatim; the first Markdown passage, whose text keeps the file's `#` and `|` marks; and a sheet's header row,
- * which the workbook view renders as the column headings rather than as a row. Since a heading is no passage of
- * its own (#966), three passages of the Word and PDF originals in a row skip the heading between them, so no
- * section of them is exact; only an answer saved before its matching passage was recorded (#954) draws a range.
+ * which the workbook view renders as the column headings rather than as a row. A heading is no passage of its own
+ * (#966) but opens the text of the passage after it, so a section of three passages holds the headings between
+ * them as the original does; the Word and PDF sections still missed are those holding a table row. Only an answer
+ * saved before its matching passage was recorded (#954) draws a range.
  */
 const originals: {
   kind: string;
@@ -153,12 +154,12 @@ const originals: {
     kind: "docx",
     filename: `${NAME}.docx`,
     content: () => ({ kind: "docx", blob: new Blob([readFileSync(fixture(`${NAME}.docx`))]) }),
-    floor: { search: 0.62, section: 0, chat: 0.62 },
+    floor: { search: 0.62, section: 0.16, chat: 0.62 },
   },
   {
     kind: "pdf",
     filename: `${NAME}.pdf`,
-    floor: { search: 0.62, section: 0, chat: 0.62 },
+    floor: { search: 0.62, section: 0.25, chat: 0.62 },
   },
   {
     kind: "markdown",
