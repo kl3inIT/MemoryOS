@@ -1,7 +1,7 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema-jsonc.json",
-  "entry": ["src/routes/**/*.tsx", "scripts/**/*.{ts,mjs}", "tests/**/*.ts"],
-  "project": ["src/**/*.{ts,tsx,css}", "scripts/**/*.{ts,mjs}", "tests/**/*.ts"],
+  "entry": ["src/routes/**/*.tsx", "scripts/**/*.{ts,mjs}", "tests/**/*.{ts,tsx}"],
+  "project": ["src/**/*.{ts,tsx,css}", "scripts/**/*.{ts,mjs}", "tests/**/*.{ts,tsx}"],
   // The generated client, and the vendored shadcn primitives kept whole even where unused.
   "ignore": ["src/lib/hey-api/**", "src/components/ui/**"],
   // Runtime packages of the vendored shadcn primitives (carousel, input-otp), kept with them.

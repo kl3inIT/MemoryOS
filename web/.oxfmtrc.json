@@ -11,7 +11,10 @@
     "src/lib/cn-tables.ts",
     "src/features/chat/sources/citation-fixtures/**",
     "src/features/documents/lark-fixtures/**",
-    "test-results/**"
+    "test-results/**",
+    "tests/highlight-bench/authoring/passages.json",
+    "tests/highlight-bench/dataset/**",
+    "tests/highlight-bench/results/**"
   ],
   "sortTailwindcss": {
     "stylesheet": "./src/index.css",

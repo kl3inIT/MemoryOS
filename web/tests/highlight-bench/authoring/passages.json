@@ -1,0 +1,379 @@
+{
+ "bang-gia-lark": [
+  {
+   "ordinal": 0,
+   "content": "Title: Bảng giá dịch vụ 2026\nSection: Bảng giá\n[A1] Dịch vụ\n[B1] Mã số\n[C1] Đơn giá\n[D1] Ghi chú",
+   "provenanceJson": "{\"source\":{\"sheetIndex\":0},\"tableRow\":0}"
+  },
+  {
+   "ordinal": 1,
+   "content": "Title: Bảng giá dịch vụ 2026\nSection: Bảng giá\n[A2] Tư vấn triển khai\n[B2] VI.6\n[C2] 1.234.567\n[D2] Báo giá theo yêu cầu của người mua",
+   "provenanceJson": "{\"source\":{\"sheetIndex\":0},\"tableRow\":1}"
+  },
+  {
+   "ordinal": 2,
+   "content": "Title: Bảng giá dịch vụ 2026\nSection: Bảng giá\n[A3] Đào tạo người dùng\n[B3] VI.7\n[C3] 6500000\n[D3] Xem hợp đồng mẫu",
+   "provenanceJson": "{\"source\":{\"sheetIndex\":0},\"tableRow\":2}"
+  },
+  {
+   "ordinal": 3,
+   "content": "Title: Bảng giá dịch vụ 2026\nSection: Bảng giá\n[A4] Bảo trì hệ thống\n[B4] A\n[C4] 11.234.567",
+   "provenanceJson": "{\"source\":{\"sheetIndex\":0},\"tableRow\":3}"
+  }
+ ],
+ "bang-gia-pdf": [
+  {
+   "ordinal": 0,
+   "content": "Title: Phụ lục hợp đồng thuê kho 2026\nSection: Bảng giá dịch vụ kho\nBảng giá dịch vụ kho\n\nGiá chưa gồm thuế giá trị gia tăng, áp dụng từ ngày 1 tháng 1.",
+   "provenanceJson": "[{\"page_no\":1,\"bbox\":{\"l\":60.0,\"t\":742.0,\"r\":180.0,\"b\":728.0,\"coord_origin\":\"BOTTOMLEFT\"}},{\"page_no\":1,\"bbox\":{\"l\":60.0,\"t\":710.0,\"r\":432.0,\"b\":696.0,\"coord_origin\":\"BOTTOMLEFT\"}}]"
+  },
+  {
+   "ordinal": 1,
+   "content": "Title: Phụ lục hợp đồng thuê kho 2026\nSection: Bảng giá dịch vụ kho\nDịch vụ: Lưu kho thường\nMã: LK.1\nĐơn giá (đồng): 85.000\nGhi chú: Tính theo tấn mỗi ngày\n\nDịch vụ: Lưu kho lạnh\nMã: LK.2\nĐơn giá (đồng): 210.000\nGhi chú: Nhiệt độ dưới 5 độ\n\nDịch vụ: Bốc xếp thủ công\nMã: BX.1\nĐơn giá (đồng): 120.000\nGhi chú: Tính theo giờ công\n\nDịch vụ: Bốc xếp xe nâng\nMã: BX.2\nĐơn giá (đồng): 340.000\nGhi chú: Có người vận hành\n\nDịch vụ: Kiểm đếm\nMã: KD.1\nĐơn giá (đồng): 1.200.000\nGhi chú: Kèm biên bản kiểm đếm",
+   "provenanceJson": "{\"source\":{\"page_no\":1,\"bbox\":{\"l\":60.0,\"t\":678.0,\"r\":540.0,\"b\":564.0,\"coord_origin\":\"BOTTOMLEFT\"}},\"tableRow\":1,\"tableRowEnd\":5}"
+  }
+ ],
+ "bang-gia-pdf-anh": [
+  {
+   "ordinal": 0,
+   "content": "Title: Phụ lục hợp đồng thuê kho 2026 (ảnh)\nSection: Bảng giá dịch vụ kho\nBảng giá dịch vụ kho\n\nGiá chưa gồm thuế giá trị gia tăng, áp dụng từ ngày 1 tháng 1.",
+   "provenanceJson": "[{\"page_no\":1,\"bbox\":{\"l\":60.0,\"t\":742.0,\"r\":180.0,\"b\":728.0,\"coord_origin\":\"BOTTOMLEFT\",\"polygon\":[[60.0,742.0],[180.0,742.0],[180.0,728.0],[60.0,728.0]]}},{\"page_no\":1,\"bbox\":{\"l\":60.0,\"t\":710.0,\"r\":432.0,\"b\":696.0,\"coord_origin\":\"BOTTOMLEFT\",\"polygon\":[[60.0,710.0],[432.0,710.0],[432.0,696.0],[60.0,696.0]]}}]"
+  },
+  {
+   "ordinal": 1,
+   "content": "Title: Phụ lục hợp đồng thuê kho 2026 (ảnh)\nSection: Bảng giá dịch vụ kho\nDịch vụ: Lưu kho thường\nMã: LK.1\nĐơn giá (đồng): 85.000\nGhi chú: Tính theo tấn mỗi ngày\n\nDịch vụ: Lưu kho lạnh\nMã: LK.2\nĐơn giá (đồng): 210.000\nGhi chú: Nhiệt độ dưới 5 độ\n\nDịch vụ: Bốc xếp thủ công\nMã: BX.1\nĐơn giá (đồng): 120.000\nGhi chú: Tính theo giờ công\n\nDịch vụ: Bốc xếp xe nâng\nMã: BX.2\nĐơn giá (đồng): 340.000\nGhi chú: Có người vận hành\n\nDịch vụ: Kiểm đếm\nMã: KD.1\nĐơn giá (đồng): 1.200.000\nGhi chú: Kèm biên bản kiểm đếm",
+   "provenanceJson": "{\"source\":{\"page_no\":1,\"bbox\":{\"l\":60.0,\"t\":678.0,\"r\":540.0,\"b\":564.0,\"coord_origin\":\"BOTTOMLEFT\",\"polygon\":[[60.0,678.0],[540.0,678.0],[540.0,564.0],[60.0,564.0]]}},\"tableRow\":1,\"tableRowEnd\":5}"
+  }
+ ],
+ "khach-hang-csv": [
+  {
+   "ordinal": 0,
+   "content": "Title: Danh sách khách hàng quý 2\n[A1] Mã khách\n[B1] Tên khách hàng\n[C1] Khu vực\n[D1] Công nợ\n[E1] Ghi chú",
+   "provenanceJson": "{\"source\":null,\"tableRow\":0}"
+  },
+  {
+   "ordinal": 1,
+   "content": "Title: Danh sách khách hàng quý 2\n[A2] KH.01\n[B2] Xưởng cơ khí Đại Lộc\n[C2] Miền Trung\n[D2] 12.500.000\n[E2] Thanh toán cuối tháng",
+   "provenanceJson": "{\"source\":null,\"tableRow\":1}"
+  },
+  {
+   "ordinal": 2,
+   "content": "Title: Danh sách khách hàng quý 2\n[A3] KH.02\n[B3] Nhà máy giấy Bình An\n[C3] Miền Bắc\n[D3] 0\n[E3] Đã ký hợp đồng khung",
+   "provenanceJson": "{\"source\":null,\"tableRow\":2}"
+  },
+  {
+   "ordinal": 3,
+   "content": "Title: Danh sách khách hàng quý 2\n[A4] KH.03\n[B4] Cửa hàng vật tư Phú Mỹ\n[C4] Miền Nam\n[D4] 3.400.000\n[E4] Giao hàng trước, thu tiền sau",
+   "provenanceJson": "{\"source\":null,\"tableRow\":3}"
+  },
+  {
+   "ordinal": 4,
+   "content": "Title: Danh sách khách hàng quý 2\n[A5] KH.04\n[B5] Trạm trộn bê tông số 5\n[C5] Miền Nam\n[D5] 1.234.567\n[E5] Chờ đối chiếu công nợ",
+   "provenanceJson": "{\"source\":null,\"tableRow\":4}"
+  },
+  {
+   "ordinal": 5,
+   "content": "Title: Danh sách khách hàng quý 2\n[A6] KH.05\n[B6] Xưởng mộc Thanh Hà\n[C6] Miền Bắc\n[D6] 850.000\n[E6] Thanh toán cuối tháng",
+   "provenanceJson": "{\"source\":null,\"tableRow\":5}"
+  },
+  {
+   "ordinal": 6,
+   "content": "Title: Danh sách khách hàng quý 2\n[A7] KH.07\n[B7] Đại lý sơn Hòa Vang\n[C7] Miền Trung\n[D7] 0\n[E7] Ngừng giao dịch",
+   "provenanceJson": "{\"source\":null,\"tableRow\":6}"
+  },
+  {
+   "ordinal": 7,
+   "content": "Title: Danh sách khách hàng quý 2\n[A8] KH.07\n[B8] Đại lý sơn Hòa Vang\n[C8] Miền Trung\n[D8] 0\n[E8] Ngừng giao dịch",
+   "provenanceJson": "{\"source\":null,\"tableRow\":7}"
+  }
+ ],
+ "kiem-ke-xlsx": [
+  {
+   "ordinal": 0,
+   "content": "Title: Kiểm kê kho quý 2\nSection: Vật tư\n[A1] Mã vật tư\n[B1] Tên vật tư\n[C1] Số lượng\n[D1] Vị trí",
+   "provenanceJson": "{\"source\":{\"sheetIndex\":0,\"sheetName\":\"Vật tư\"},\"tableRow\":0}"
+  },
+  {
+   "ordinal": 1,
+   "content": "Title: Kiểm kê kho quý 2\nSection: Vật tư\n[A2] VT-101\n[B2] Băng keo chịu nhiệt\n[C2] 1.250.000\n[D2] Kệ A3",
+   "provenanceJson": "{\"source\":{\"sheetIndex\":0,\"sheetName\":\"Vật tư\"},\"tableRow\":1}"
+  },
+  {
+   "ordinal": 2,
+   "content": "Title: Kiểm kê kho quý 2\nSection: Vật tư\n[A3] VT-102\n[B3] Găng tay cao su\n[C3] 860\n[D3] Kệ B1",
+   "provenanceJson": "{\"source\":{\"sheetIndex\":0,\"sheetName\":\"Vật tư\"},\"tableRow\":2}"
+  },
+  {
+   "ordinal": 3,
+   "content": "Title: Kiểm kê kho quý 2\nSection: Thiết bị\n[A1] Mã thiết bị\n[B1] Tên thiết bị\n[C1] Tình trạng\n[D1] Người giữ",
+   "provenanceJson": "{\"source\":{\"sheetIndex\":1,\"sheetName\":\"Thiết bị\"},\"tableRow\":0}"
+  },
+  {
+   "ordinal": 4,
+   "content": "Title: Kiểm kê kho quý 2\nSection: Thiết bị\n[A2] TB-204\n[B2] Máy quét mã vạch\n[C2] Đang dùng\n[D2] Tổ nhập hàng",
+   "provenanceJson": "{\"source\":{\"sheetIndex\":1,\"sheetName\":\"Thiết bị\"},\"tableRow\":1}"
+  },
+  {
+   "ordinal": 5,
+   "content": "Title: Kiểm kê kho quý 2\nSection: Thiết bị\n[A3] TB-205\n[B3] Xe đẩy tay\n[C3] Hỏng bánh\n[D3] Tổ xuất hàng",
+   "provenanceJson": "{\"source\":{\"sheetIndex\":1,\"sheetName\":\"Thiết bị\"},\"tableRow\":2}"
+  },
+  {
+   "ordinal": 6,
+   "content": "Title: Kiểm kê kho quý 2\nSection: Thiết bị\n[A4] TB-206\n[B4] Máy in nhãn\n[C4] Đang dùng\n[D4] Tổ nhập hàng",
+   "provenanceJson": "{\"source\":{\"sheetIndex\":1,\"sheetName\":\"Thiết bị\"},\"tableRow\":3}"
+  }
+ ],
+ "mat-khau-md": [
+  {
+   "ordinal": 0,
+   "content": "Title: Cẩm nang nhân viên mới\n# Hướng dẫn đặt mật khẩu\n\nMật khẩu dài ít nhất **mười hai ký tự** và không chứa tên đăng nhập. Đổi mật khẩu mỗi *chín mươi ngày*.\n\n- Không gửi mật khẩu qua thư điện tử.\n- Báo phòng Công nghệ khi nghi ngờ bị lộ mật khẩu.\n\nXem [quy định bảo mật](https://example.com/bao-mat) trước khi cấp quyền cho nhà thầu.",
+   "provenanceJson": "null"
+  }
+ ],
+ "nghiem-thu-scan": [
+  {
+   "ordinal": 0,
+   "content": "Title: Biên bản nghiệm thu kho lạnh\nSection: BIÊN BẢN NGHIỆM THU KHO LẠNH > 1. Thành phần\nBIÊN BẢN NGHIỆM THU KHO LẠNH\n\n1. Thành phần\n\nHôm nay, ngày 12 tháng 3 năm 2026, hai bên cùng nghiệm thu kho lạnh số 4. Bên giao: Công ty Cổ phần Sao Thuận, đại diện là Tổ lắp đặt số 2.",
+   "provenanceJson": "[{\"page_no\":1,\"bbox\":{\"l\":60.0,\"t\":742.0,\"r\":228.0,\"b\":728.0,\"coord_origin\":\"BOTTOMLEFT\",\"polygon\":[[60.0,742.0],[228.0,742.0],[228.0,728.0],[60.0,728.0]]}},{\"page_no\":1,\"bbox\":{\"l\":60.0,\"t\":710.0,\"r\":138.0,\"b\":696.0,\"coord_origin\":\"BOTTOMLEFT\",\"polygon\":[[60.0,710.0],[138.0,710.0],[138.0,696.0],[60.0,696.0]]}},{\"page_no\":1,\"bbox\":{\"l\":60.0,\"t\":678.0,\"r\":498.0,\"b\":648.0,\"coord_origin\":\"BOTTOMLEFT\",\"polygon\":[[60.0,678.0],[498.0,678.0],[498.0,648.0],[60.0,648.0]]}}]"
+  },
+  {
+   "ordinal": 1,
+   "content": "Title: Biên bản nghiệm thu kho lạnh\nSection: BIÊN BẢN NGHIỆM THU KHO LẠNH > 2. Kết quả vận hành\n2. Kết quả vận hành\n\nNhiệt độ trong kho đạt âm 18 độ sau sáu giờ vận hành. Máy nén chạy ổn định, không có tiếng ồn bất thường.",
+   "provenanceJson": "[{\"page_no\":1,\"bbox\":{\"l\":60.0,\"t\":630.0,\"r\":174.0,\"b\":616.0,\"coord_origin\":\"BOTTOMLEFT\",\"polygon\":[[60.0,630.0],[174.0,630.0],[174.0,616.0],[60.0,616.0]]}},{\"page_no\":1,\"bbox\":{\"l\":60.0,\"t\":598.0,\"r\":510.0,\"b\":568.0,\"coord_origin\":\"BOTTOMLEFT\",\"polygon\":[[60.0,598.0],[510.0,598.0],[510.0,568.0],[60.0,568.0]]}}]"
+  },
+  {
+   "ordinal": 2,
+   "content": "Title: Biên bản nghiệm thu kho lạnh\nSection: BIÊN BẢN NGHIỆM THU KHO LẠNH > 3. Công nợ\n3. Công nợ\n\nCác khoản phải trả người bán được đối chiếu mỗi quý. Công nợ quá hạn báo cáo Ban Giám đốc trước ngày 5 của tháng sau.",
+   "provenanceJson": "[{\"page_no\":1,\"bbox\":{\"l\":60.0,\"t\":550.0,\"r\":120.0,\"b\":536.0,\"coord_origin\":\"BOTTOMLEFT\",\"polygon\":[[60.0,550.0],[120.0,550.0],[120.0,536.0],[60.0,536.0]]}},{\"page_no\":1,\"bbox\":{\"l\":60.0,\"t\":518.0,\"r\":516.0,\"b\":488.0,\"coord_origin\":\"BOTTOMLEFT\",\"polygon\":[[60.0,518.0],[516.0,518.0],[516.0,488.0],[60.0,488.0]]}}]"
+  },
+  {
+   "ordinal": 3,
+   "content": "Title: Biên bản nghiệm thu kho lạnh\nSection: BIÊN BẢN NGHIỆM THU KHO LẠNH > 4. Bảo hành\n4. Bảo hành\n\nThời hạn bảo hành là 24 tháng kể từ ngày ký. Bên giao sửa chữa miễn phí các lỗi do lắp đặt trong thời hạn này.\n\nBiên bản lập thành bốn bản có giá trị như nhau, mỗi bên giữ hai bản.",
+   "provenanceJson": "[{\"page_no\":2,\"bbox\":{\"l\":60.0,\"t\":742.0,\"r\":126.0,\"b\":728.0,\"coord_origin\":\"BOTTOMLEFT\",\"polygon\":[[60.0,742.0],[126.0,742.0],[126.0,728.0],[60.0,728.0]]}},{\"page_no\":2,\"bbox\":{\"l\":60.0,\"t\":710.0,\"r\":510.0,\"b\":680.0,\"coord_origin\":\"BOTTOMLEFT\",\"polygon\":[[60.0,710.0],[510.0,710.0],[510.0,680.0],[60.0,680.0]]}},{\"page_no\":2,\"bbox\":{\"l\":60.0,\"t\":662.0,\"r\":468.0,\"b\":648.0,\"coord_origin\":\"BOTTOMLEFT\",\"polygon\":[[60.0,662.0],[468.0,662.0],[468.0,648.0],[60.0,648.0]]}}]"
+  }
+ ],
+ "noi-quy-pdf": [
+  {
+   "ordinal": 0,
+   "content": "Title: Nội quy kho hàng 2026\nSection: Nội quy kho hàng năm 2026 > 1. Giờ làm việc\nNội quy kho hàng năm 2026\n\n1. Giờ làm việc\n\nKho mở cửa từ 7 giờ 30 đến 17 giờ các ngày trong tuần. Nhân viên kho có mặt trước giờ mở cửa mười lăm phút để kiểm tra niêm phong.\n\nNgày nghỉ lễ, kho chỉ nhận hàng khi có lệnh xuất nhập của Giám đốc vận hành.",
+   "provenanceJson": "[{\"page_no\":1,\"bbox\":{\"l\":60.0,\"t\":742.0,\"r\":210.0,\"b\":728.0,\"coord_origin\":\"BOTTOMLEFT\"}},{\"page_no\":1,\"bbox\":{\"l\":60.0,\"t\":710.0,\"r\":150.0,\"b\":696.0,\"coord_origin\":\"BOTTOMLEFT\"}},{\"page_no\":1,\"bbox\":{\"l\":60.0,\"t\":678.0,\"r\":510.0,\"b\":648.0,\"coord_origin\":\"BOTTOMLEFT\"}},{\"page_no\":1,\"bbox\":{\"l\":60.0,\"t\":630.0,\"r\":516.0,\"b\":616.0,\"coord_origin\":\"BOTTOMLEFT\"}}]"
+  },
+  {
+   "ordinal": 1,
+   "content": "Title: Nội quy kho hàng 2026\nSection: Nội quy kho hàng năm 2026 > 2. Nhập hàng\n2. Nhập hàng\n\nHàng nhập kho phải kèm phiếu giao hàng và biên bản kiểm đếm. Thủ kho đối chiếu số lượng, ghi mã lô VI.6 và ký nhận trong ngày. Hàng thiếu chứng từ được để ở khu chờ xử lý không quá 48 giờ.\n\nGiá trị mỗi lô hàng không vượt quá 1.234.567.000 đồng nếu không có bảo hiểm hàng hóa.",
+   "provenanceJson": "[{\"page_no\":1,\"bbox\":{\"l\":60.0,\"t\":598.0,\"r\":132.0,\"b\":584.0,\"coord_origin\":\"BOTTOMLEFT\"}},{\"page_no\":1,\"bbox\":{\"l\":60.0,\"t\":566.0,\"r\":528.0,\"b\":520.0,\"coord_origin\":\"BOTTOMLEFT\"}},{\"page_no\":2,\"bbox\":{\"l\":60.0,\"t\":742.0,\"r\":540.0,\"b\":712.0,\"coord_origin\":\"BOTTOMLEFT\"}}]"
+  },
+  {
+   "ordinal": 2,
+   "content": "Title: Nội quy kho hàng 2026\nSection: Nội quy kho hàng năm 2026 > 3. An toàn\n3. An toàn\n\nXe nâng chỉ do người có chứng chỉ vận hành điều khiển. Người đi bộ không vào làn xe nâng khi đèn cảnh báo bật sáng.\n\nBình chữa cháy được kiểm tra mỗi tháng một lần; kết quả ghi vào sổ theo dõi.",
+   "provenanceJson": "[{\"page_no\":2,\"bbox\":{\"l\":60.0,\"t\":694.0,\"r\":120.0,\"b\":680.0,\"coord_origin\":\"BOTTOMLEFT\"}},{\"page_no\":2,\"bbox\":{\"l\":60.0,\"t\":662.0,\"r\":540.0,\"b\":632.0,\"coord_origin\":\"BOTTOMLEFT\"}},{\"page_no\":2,\"bbox\":{\"l\":60.0,\"t\":614.0,\"r\":516.0,\"b\":600.0,\"coord_origin\":\"BOTTOMLEFT\"}}]"
+  },
+  {
+   "ordinal": 3,
+   "content": "Title: Nội quy kho hàng 2026\nSection: Nội quy kho hàng năm 2026 > 4. Xử lý vi phạm\n4. Xử lý vi phạm\n\nNhân viên làm mất hàng bồi thường theo giá trị ghi trên phiếu giao hàng. Vi phạm lần thứ hai bị đình chỉ công việc.",
+   "provenanceJson": "[{\"page_no\":2,\"bbox\":{\"l\":60.0,\"t\":582.0,\"r\":156.0,\"b\":568.0,\"coord_origin\":\"BOTTOMLEFT\"}},{\"page_no\":2,\"bbox\":{\"l\":60.0,\"t\":550.0,\"r\":540.0,\"b\":520.0,\"coord_origin\":\"BOTTOMLEFT\"}}]"
+  },
+  {
+   "ordinal": 4,
+   "content": "Title: Nội quy kho hàng 2026\nSection: Nội quy kho hàng năm 2026 > 5. Sơ đồ\n5. Sơ đồ\n\nSơ đồ làn xe nâng và lối thoát hiểm khu B",
+   "provenanceJson": "[{\"page_no\":2,\"bbox\":{\"l\":60.0,\"t\":502.0,\"r\":108.0,\"b\":488.0,\"coord_origin\":\"BOTTOMLEFT\"}},{\"page_no\":2,\"bbox\":{\"l\":60.0,\"t\":470.0,\"r\":540.0,\"b\":306.0,\"coord_origin\":\"BOTTOMLEFT\"}}]"
+  }
+ ],
+ "noi-quy-pdf-phong-cu": [
+  {
+   "ordinal": 0,
+   "content": "Title: Nội quy kho hàng 2026 (phông cũ)\nSection: Nội quy kho hàng năm 2026 > 1. Giờ làm việc\nNội quy kho hàng năm 2026\n\n1. Giờ làm việc\n\nKho mở cửa từ 7 giờ 30 đến 17 giờ các ngày trong tuần. Nhân viên kho có mặt trước giờ mở cửa mười lăm phút để kiểm tra niêm phong.\n\nNgày nghỉ lễ, kho chỉ nhận hàng khi có lệnh xuất nhập của Giám đốc vận hành.",
+   "provenanceJson": "[{\"page_no\":1,\"bbox\":{\"l\":60.0,\"t\":742.0,\"r\":210.0,\"b\":728.0,\"coord_origin\":\"BOTTOMLEFT\"}},{\"page_no\":1,\"bbox\":{\"l\":60.0,\"t\":710.0,\"r\":150.0,\"b\":696.0,\"coord_origin\":\"BOTTOMLEFT\"}},{\"page_no\":1,\"bbox\":{\"l\":60.0,\"t\":678.0,\"r\":510.0,\"b\":648.0,\"coord_origin\":\"BOTTOMLEFT\"}},{\"page_no\":1,\"bbox\":{\"l\":60.0,\"t\":630.0,\"r\":516.0,\"b\":616.0,\"coord_origin\":\"BOTTOMLEFT\"}}]"
+  },
+  {
+   "ordinal": 1,
+   "content": "Title: Nội quy kho hàng 2026 (phông cũ)\nSection: Nội quy kho hàng năm 2026 > 2. Nhập hàng\n2. Nhập hàng\n\nHàng nhập kho phải kèm phiếu giao hàng và biên bản kiểm đếm. Thủ kho đối chiếu số lượng, ghi mã lô VI.6 và ký nhận trong ngày. Hàng thiếu chứng từ được để ở khu chờ xử lý không quá 48 giờ.\n\nGiá trị mỗi lô hàng không vượt quá 1.234.567.000 đồng nếu không có bảo hiểm hàng hóa.",
+   "provenanceJson": "[{\"page_no\":1,\"bbox\":{\"l\":60.0,\"t\":598.0,\"r\":132.0,\"b\":584.0,\"coord_origin\":\"BOTTOMLEFT\"}},{\"page_no\":1,\"bbox\":{\"l\":60.0,\"t\":566.0,\"r\":528.0,\"b\":520.0,\"coord_origin\":\"BOTTOMLEFT\"}},{\"page_no\":2,\"bbox\":{\"l\":60.0,\"t\":742.0,\"r\":540.0,\"b\":712.0,\"coord_origin\":\"BOTTOMLEFT\"}}]"
+  },
+  {
+   "ordinal": 2,
+   "content": "Title: Nội quy kho hàng 2026 (phông cũ)\nSection: Nội quy kho hàng năm 2026 > 3. An toàn\n3. An toàn\n\nXe nâng chỉ do người có chứng chỉ vận hành điều khiển. Người đi bộ không vào làn xe nâng khi đèn cảnh báo bật sáng.\n\nBình chữa cháy được kiểm tra mỗi tháng một lần; kết quả ghi vào sổ theo dõi.",
+   "provenanceJson": "[{\"page_no\":2,\"bbox\":{\"l\":60.0,\"t\":694.0,\"r\":120.0,\"b\":680.0,\"coord_origin\":\"BOTTOMLEFT\"}},{\"page_no\":2,\"bbox\":{\"l\":60.0,\"t\":662.0,\"r\":540.0,\"b\":632.0,\"coord_origin\":\"BOTTOMLEFT\"}},{\"page_no\":2,\"bbox\":{\"l\":60.0,\"t\":614.0,\"r\":516.0,\"b\":600.0,\"coord_origin\":\"BOTTOMLEFT\"}}]"
+  },
+  {
+   "ordinal": 3,
+   "content": "Title: Nội quy kho hàng 2026 (phông cũ)\nSection: Nội quy kho hàng năm 2026 > 4. Xử lý vi phạm\n4. Xử lý vi phạm\n\nNhân viên làm mất hàng bồi thường theo giá trị ghi trên phiếu giao hàng. Vi phạm lần thứ hai bị đình chỉ công việc.",
+   "provenanceJson": "[{\"page_no\":2,\"bbox\":{\"l\":60.0,\"t\":582.0,\"r\":156.0,\"b\":568.0,\"coord_origin\":\"BOTTOMLEFT\"}},{\"page_no\":2,\"bbox\":{\"l\":60.0,\"t\":550.0,\"r\":540.0,\"b\":520.0,\"coord_origin\":\"BOTTOMLEFT\"}}]"
+  },
+  {
+   "ordinal": 4,
+   "content": "Title: Nội quy kho hàng 2026 (phông cũ)\nSection: Nội quy kho hàng năm 2026 > 5. Sơ đồ\n5. Sơ đồ\n\nSơ đồ làn xe nâng và lối thoát hiểm khu B",
+   "provenanceJson": "[{\"page_no\":2,\"bbox\":{\"l\":60.0,\"t\":502.0,\"r\":108.0,\"b\":488.0,\"coord_origin\":\"BOTTOMLEFT\"}},{\"page_no\":2,\"bbox\":{\"l\":60.0,\"t\":470.0,\"r\":540.0,\"b\":306.0,\"coord_origin\":\"BOTTOMLEFT\"}}]"
+  }
+ ],
+ "phieu-thu-anh": [
+  {
+   "ordinal": 0,
+   "content": "Title: Hồ sơ quyết toán quý hai\nSection: PHIẾU THU TIỀN MẶT SỐ 27\nPHIẾU THU TIỀN MẶT SỐ 27\n\nNgười nộp tiền: Đội xe vận tải số 3, kho Tân Phong. Lý do nộp: hoàn trả tạm ứng chuyến hàng ngày 8 tháng 4.\n\nSố tiền: 12.500.000 đồng. Kèm theo hai chứng từ gốc. Thủ quỹ đã nhận đủ số tiền và ghi sổ trong ngày.",
+   "provenanceJson": "[{\"page_no\":1,\"bbox\":{\"l\":60.0,\"t\":58.0,\"r\":396.0,\"b\":88.0,\"coord_origin\":\"TOPLEFT\",\"frame_width\":1000.0,\"frame_height\":1400.0,\"polygon\":[[60.0,58.0],[396.0,58.0],[396.0,88.0],[60.0,88.0]]}},{\"page_no\":1,\"bbox\":{\"l\":60.0,\"t\":146.0,\"r\":830.0,\"b\":220.0,\"coord_origin\":\"TOPLEFT\",\"frame_width\":1000.0,\"frame_height\":1400.0,\"polygon\":[[60.0,146.0],[830.0,146.0],[830.0,220.0],[60.0,220.0]]}},{\"page_no\":1,\"bbox\":{\"l\":60.0,\"t\":278.0,\"r\":788.0,\"b\":352.0,\"coord_origin\":\"TOPLEFT\",\"frame_width\":1000.0,\"frame_height\":1400.0,\"polygon\":[[60.0,278.0],[788.0,278.0],[788.0,352.0],[60.0,352.0]]}}]"
+  }
+ ],
+ "quy-che-docx": [
+  {
+   "ordinal": 0,
+   "content": "Title: Quy chế công tác phí năm 2026\nSection: Quy chế công tác phí năm 2026 > 1. Phạm vi áp dụng\nQuy chế công tác phí năm 2026\n\n1. Phạm vi áp dụng\n\nQuy chế này áp dụng cho toàn bộ nhân viên chính thức của công ty khi được cử đi công tác trong nước.\n\nNhân viên thử việc được hưởng bảy mươi phần trăm các mức phụ cấp quy định tại quy chế này.",
+   "provenanceJson": "[null,null]"
+  },
+  {
+   "ordinal": 1,
+   "content": "Title: Quy chế công tác phí năm 2026\nSection: Quy chế công tác phí năm 2026 > 2. Mức phụ cấp\n2. Mức phụ cấp\n\nNhân viên đi công tác được phụ cấp lưu trú 350.000 đồng một ngày, tính từ ngày khởi hành đến ngày trở về.\n\nChuyến công tác dưới nửa ngày được phụ cấp một nửa mức lưu trú.",
+   "provenanceJson": "[null,null]"
+  },
+  {
+   "ordinal": 2,
+   "content": "Title: Quy chế công tác phí năm 2026\nSection: Quy chế công tác phí năm 2026 > 2. Mức phụ cấp\nKhoản chi: Tiền phòng nghỉ\nMức tối đa: 1.200.000 đồng/đêm\nChứng từ: Hóa đơn tài chính",
+   "provenanceJson": "{\"source\":null,\"tableRow\":1}"
+  },
+  {
+   "ordinal": 3,
+   "content": "Title: Quy chế công tác phí năm 2026\nSection: Quy chế công tác phí năm 2026 > 2. Mức phụ cấp\nKhoản chi: Vé máy bay\nMức tối đa: Hạng phổ thông\nChứng từ: Thẻ lên máy bay",
+   "provenanceJson": "{\"source\":null,\"tableRow\":2}"
+  },
+  {
+   "ordinal": 4,
+   "content": "Title: Quy chế công tác phí năm 2026\nSection: Quy chế công tác phí năm 2026 > 2. Mức phụ cấp\nKhoản chi: Đi lại nội thành\nMức tối đa: 300.000 đồng/ngày\nChứng từ: Hóa đơn taxi",
+   "provenanceJson": "{\"source\":null,\"tableRow\":3}"
+  },
+  {
+   "ordinal": 5,
+   "content": "Title: Quy chế công tác phí năm 2026\nSection: Quy chế công tác phí năm 2026 > 3. Thanh toán\n3. Thanh toán\n\nHồ sơ thanh toán nộp cho phòng Kế toán trong vòng mười ngày làm việc sau khi kết thúc chuyến công tác.\n\nKhoản tạm ứng chưa sử dụng phải được hoàn trả cùng hồ sơ thanh toán.",
+   "provenanceJson": "[null,null]"
+  },
+  {
+   "ordinal": 6,
+   "content": "Title: Quy chế công tác phí năm 2026\nSection: Quy chế công tác phí năm 2026 > 4. Công tác nước ngoài\n4. Công tác nước ngoài\n\nNhân viên được cử đi công tác nước ngoài được phụ cấp lưu trú 50 đô la Mỹ một ngày, thanh toán theo tỷ giá bán ra của Ngân hàng Ngoại thương vào ngày tạm ứng.\n\nChi phí bảo hiểm du lịch, thị thực và lệ phí sân bay được thanh toán theo hóa đơn thực tế, không tính vào mức phụ cấp lưu trú.\n\nTrưởng đơn vị phê duyệt kế hoạch công tác nước ngoài ít nhất mười lăm ngày trước ngày khởi hành, trừ trường hợp khẩn cấp do Tổng giám đốc quyết định.",
+   "provenanceJson": "[null,null,null]"
+  },
+  {
+   "ordinal": 7,
+   "content": "Title: Quy chế công tác phí năm 2026\nSection: Quy chế công tác phí năm 2026 > 5. Trách nhiệm\n5. Trách nhiệm\n\nPhòng Hành chính đặt vé và phòng nghỉ cho đoàn công tác từ ba người trở lên, theo danh sách nhà cung cấp đã được công ty lựa chọn.\n\nNhân viên kê khai sai hoặc sử dụng chứng từ không hợp lệ phải hoàn trả toàn bộ khoản đã thanh toán và bị xem xét kỷ luật theo nội quy lao động.\n\nQuy chế có hiệu lực từ ngày 1 tháng 1 năm 2026 và thay thế quy chế công tác phí ban hành năm 2023.",
+   "provenanceJson": "[null,null,null]"
+  }
+ ],
+ "quy-che-lark": [
+  {
+   "ordinal": 0,
+   "content": "Title: Quy chế chi tiêu nội bộ\nSection: Quy chế chi tiêu nội bộ > 1. Phạm vi áp dụng\nQuy chế chi tiêu nội bộ\n\n1. Phạm vi áp dụng\n\nCác khoản nợ phải trả người bán ngắn hạn được đối chiếu mỗi quý. Công nợ quá hạn báo cáo Ban Giám đốc.\n\nĐơn xin nghỉ\nphép gửi trưởng phòng trước ba ngày làm việc.\n\nChi phí quản lý doanh nghiệp tăng 12% so với cùng kỳ.",
+   "provenanceJson": "[null,null,null]"
+  },
+  {
+   "ordinal": 1,
+   "content": "Title: Quy chế chi tiêu nội bộ\nSection: Quy chế chi tiêu nội bộ > 1. Phạm vi áp dụng > 2. Định mức công tác phí\n2. Định mức công tác phí\n\nMức trần một chuyến là 1.234.567 đồng, theo mục VI.6 của phụ lục.\n\nHạng A được đi máy bay, hạng B đi tàu hỏa. Mẫu đề nghị tạm ứng",
+   "provenanceJson": "[null,null]"
+  },
+  {
+   "ordinal": 2,
+   "content": "Title: Quy chế chi tiêu nội bộ\nSection: Quy chế chi tiêu nội bộ > 1. Phạm vi áp dụng > 2. Định mức công tác phí\nKhoản chi: Tiền phòng nghỉ\nMức tối đa: 1.200.000 đồng/đêm",
+   "provenanceJson": "{\"source\":null,\"tableRow\":1}"
+  },
+  {
+   "ordinal": 3,
+   "content": "Title: Quy chế chi tiêu nội bộ\nSection: Quy chế chi tiêu nội bộ > 1. Phạm vi áp dụng > 2. Định mức công tác phí\nKhoản chi: Đi lại nội thành\nMức tối đa: 300.000 đồng/ngày",
+   "provenanceJson": "{\"source\":null,\"tableRow\":2}"
+  },
+  {
+   "ordinal": 4,
+   "content": "Title: Quy chế chi tiêu nội bộ\nSection: Quy chế chi tiêu nội bộ > 1. Phạm vi áp dụng > 3. Số liệu\n3. Số liệu\n\n[A1] Tiền gửi ngân hàng\n[B1] 11.063.864.240",
+   "provenanceJson": "{\"source\":null,\"tableRow\":0}"
+  },
+  {
+   "ordinal": 5,
+   "content": "Title: Quy chế chi tiêu nội bộ\nSection: Quy chế chi tiêu nội bộ > 1. Phạm vi áp dụng > 3. Số liệu\n[A2] Tiền mặt\n[B2] 1.418.536.380",
+   "provenanceJson": "{\"source\":null,\"tableRow\":1}"
+  },
+  {
+   "ordinal": 6,
+   "content": "Title: Quy chế chi tiêu nội bộ\nSection: Quy chế chi tiêu nội bộ > 1. Phạm vi áp dụng > 3. Số liệu\n[A1] Nguyên giá tài sản\n[B1] 799.759.838",
+   "provenanceJson": "{\"source\":null,\"tableRow\":0}"
+  },
+  {
+   "ordinal": 7,
+   "content": "Title: Quy chế chi tiêu nội bộ\nSection: Quy chế chi tiêu nội bộ > 1. Phạm vi áp dụng > 3. Số liệu\n[A1] Mục\n[B1] Đơn giá",
+   "provenanceJson": "{\"source\":null,\"tableRow\":0}"
+  },
+  {
+   "ordinal": 8,
+   "content": "Title: Quy chế chi tiêu nội bộ\nSection: Quy chế chi tiêu nội bộ > 1. Phạm vi áp dụng > 3. Số liệu\n[A2] Thuê xe\n[B2] 850000",
+   "provenanceJson": "{\"source\":null,\"tableRow\":1}"
+  },
+  {
+   "ordinal": 9,
+   "content": "Title: Quy chế chi tiêu nội bộ\nSection: Quy chế chi tiêu nội bộ > 1. Phạm vi áp dụng > 4. Chu kỳ sản xuất kinh doanh thông thường\n4. Chu kỳ sản xuất kinh doanh thông thường\n\nHoạt động của Công ty thường không quá 12 tháng. Kỳ kế toán bắt đầu từ ngày 01 tháng 01.",
+   "provenanceJson": "null"
+  },
+  {
+   "ordinal": 10,
+   "content": "Title: Quy chế chi tiêu nội bộ\nSection: Quy chế chi tiêu nội bộ > 1. Phạm vi áp dụng > 5. Thanh toán\n5. Thanh\ntoán\n\nHồ sơ nộp phòng Tài chính trong vòng mười ngày.",
+   "provenanceJson": "null"
+  },
+  {
+   "ordinal": 11,
+   "content": "Title: Quy chế chi tiêu nội bộ\nSection: Quy chế chi tiêu nội bộ > 1. Phạm vi áp dụng > 5. Thanh toán\n[A1] Mục\n[B1] Đơn giá",
+   "provenanceJson": "{\"source\":null,\"tableRow\":0}"
+  },
+  {
+   "ordinal": 12,
+   "content": "Title: Quy chế chi tiêu nội bộ\nSection: Quy chế chi tiêu nội bộ > 1. Phạm vi áp dụng > 5. Thanh toán\n[A2] Thuê xe\n[B2] 850000",
+   "provenanceJson": "{\"source\":null,\"tableRow\":1}"
+  }
+ ],
+ "quy-che-md": [
+  {
+   "ordinal": 0,
+   "content": "Title: Quy chế công tác phí năm 2026\n# Quy chế công tác phí năm 2026\n\n## 1. Phạm vi áp dụng\n\nQuy chế này áp dụng cho toàn bộ nhân viên chính thức của công ty khi được cử đi công tác trong nước.\n\nNhân viên thử việc được hưởng bảy mươi phần trăm các mức phụ cấp quy định tại quy chế này.\n\n## 2. Mức phụ cấp\n\nNhân viên đi công tác được phụ cấp lưu trú 350.000 đồng một ngày, tính từ ngày khởi hành đến ngày trở về.\n\nChuyến công tác dưới nửa ngày được phụ cấp một nửa mức lưu trú.\n\n| Khoản chi | Mức tối đa | Chứng từ |\n|---|---|---|\n| Tiền phòng nghỉ | 1.200.000 đồng/đêm | Hóa đơn tài chính |\n| Vé máy bay | Hạng phổ thông | Thẻ lên máy bay |\n| Đi lại nội thành | 300.000 đồng/ngày | Hóa đơn taxi |\n\n## 3. Thanh toán\n\nHồ sơ thanh toán nộp cho phòng Kế toán trong vòng mười ngày làm việc sau khi kết thúc chuyến công tác.\n\nKhoản tạm ứng chưa sử dụng phải được hoàn trả cùng hồ sơ thanh toán.\n\n## 4. Công tác nước ngoài\n\nNhân viên được cử đi công tác nước ngoài được phụ cấp lưu trú 50 đô la Mỹ một ngày, thanh toán theo tỷ giá bán ra của Ngân hàng Ngoại thương vào ngày tạm ứng.\n\nChi phí bảo hiểm du lịch, thị thực và lệ phí sân bay được thanh toán theo hóa đơn thực tế, không tính vào mức phụ cấp lưu trú.\n\nTrưởng đơn vị phê duyệt kế hoạch công tác nước ngoài ít nhất mười lăm ngày trước ngày khởi hành, trừ trường hợp khẩn cấp do Tổng giám đốc quyết định.\n\n## 5. Trách nhiệm\n\nPhòng Hành chính đặt vé và phòng nghỉ cho đoàn công tác từ ba người trở lên, theo danh sách nhà cung cấp đã được công ty lựa chọn.\n\nNhân viên kê khai sai hoặc sử dụng chứng từ không hợp lệ phải hoàn trả toàn bộ khoản đã thanh toán và bị xem xét kỷ luật theo nội quy lao",
+   "provenanceJson": "null"
+  },
+  {
+   "ordinal": 1,
+   "content": "Title: Quy chế công tác phí năm 2026\nđộng.\n\nQuy chế có hiệu lực từ ngày 1 tháng 1 năm 2026 và thay thế quy chế công tác phí ban hành năm 2023.",
+   "provenanceJson": "null"
+  }
+ ],
+ "quy-che-txt": [
+  {
+   "ordinal": 0,
+   "content": "Title: Quy chế công tác phí năm 2026\nQUY CHẾ CÔNG TÁC PHÍ NĂM 2026\n\n1. Phạm vi áp dụng\n\nQuy chế này áp dụng cho toàn bộ nhân viên chính thức của công ty khi được cử đi công tác trong nước.\n\nNhân viên thử việc được hưởng bảy mươi phần trăm các mức phụ cấp quy định tại quy chế này.\n\n2. Mức phụ cấp\n\nNhân viên đi công tác được phụ cấp lưu trú 350.000 đồng một ngày, tính từ ngày khởi hành đến ngày trở về.\n\nChuyến công tác dưới nửa ngày được phụ cấp một nửa mức lưu trú.\n\nTiền phòng nghỉ: 1.200.000 đồng/đêm, chứng từ: Hóa đơn tài chính.\nVé máy bay: Hạng phổ thông, chứng từ: Thẻ lên máy bay.\nĐi lại nội thành: 300.000 đồng/ngày, chứng từ: Hóa đơn taxi.\n\n3. Thanh toán\n\nHồ sơ thanh toán nộp cho phòng Kế toán trong vòng mười ngày làm việc sau khi kết thúc chuyến công tác.\n\nKhoản tạm ứng chưa sử dụng phải được hoàn trả cùng hồ sơ thanh toán.\n\n4. Công tác nước ngoài\n\nNhân viên được cử đi công tác nước ngoài được phụ cấp lưu trú 50 đô la Mỹ một ngày, thanh toán theo tỷ giá bán ra của Ngân hàng Ngoại thương vào ngày tạm ứng.\n\nChi phí bảo hiểm du lịch, thị thực và lệ phí sân bay được thanh toán theo hóa đơn thực tế, không tính vào mức phụ cấp lưu trú.\n\nTrưởng đơn vị phê duyệt kế hoạch công tác nước ngoài ít nhất mười lăm ngày trước ngày khởi hành, trừ trường hợp khẩn cấp do Tổng giám đốc quyết định.\n\n5. Trách nhiệm\n\nPhòng Hành chính đặt vé và phòng nghỉ cho đoàn công tác từ ba người trở lên, theo danh sách nhà cung cấp đã được công ty lựa chọn.\n\nNhân viên kê khai sai hoặc sử dụng chứng từ không hợp lệ phải hoàn trả toàn bộ khoản đã thanh toán và bị xem xét kỷ luật theo nội quy lao động.\n\nQuy chế có hiệu lực từ ngày",
+   "provenanceJson": "null"
+  },
+  {
+   "ordinal": 1,
+   "content": "Title: Quy chế công tác phí năm 2026\n1 tháng 1 năm 2026 và thay thế quy chế công tác phí ban hành năm 2023.",
+   "provenanceJson": "null"
+  }
+ ],
+ "quy-che-xlsx": [
+  {
+   "ordinal": 0,
+   "content": "Title: Quy chế công tác phí năm 2026\nSection: Phụ cấp\n[A1] Khoản chi\n[B1] Mức tối đa\n[C1] Chứng từ",
+   "provenanceJson": "{\"source\":{\"sheetIndex\":0,\"sheetName\":\"Phụ cấp\"},\"tableRow\":0}"
+  },
+  {
+   "ordinal": 1,
+   "content": "Title: Quy chế công tác phí năm 2026\nSection: Phụ cấp\n[A2] Tiền phòng nghỉ\n[B2] 1.200.000 đồng/đêm\n[C2] Hóa đơn tài chính",
+   "provenanceJson": "{\"source\":{\"sheetIndex\":0,\"sheetName\":\"Phụ cấp\"},\"tableRow\":1}"
+  },
+  {
+   "ordinal": 2,
+   "content": "Title: Quy chế công tác phí năm 2026\nSection: Phụ cấp\n[A3] Vé máy bay\n[B3] Hạng phổ thông\n[C3] Thẻ lên máy bay",
+   "provenanceJson": "{\"source\":{\"sheetIndex\":0,\"sheetName\":\"Phụ cấp\"},\"tableRow\":2}"
+  },
+  {
+   "ordinal": 3,
+   "content": "Title: Quy chế công tác phí năm 2026\nSection: Phụ cấp\n[A4] Đi lại nội thành\n[B4] 300.000 đồng/ngày\n[C4] Hóa đơn taxi",
+   "provenanceJson": "{\"source\":{\"sheetIndex\":0,\"sheetName\":\"Phụ cấp\"},\"tableRow\":3}"
+  }
+ ],
+ "thong-bao-txt": [
+  {
+   "ordinal": 0,
+   "content": "Title: Văn bản số 14\nTHÔNG BÁO\n\nKính gửi các phòng ban,\n\nCông ty nghỉ Tết Dương lịch từ ngày 1 đến hết ngày 3 tháng 1.\nBộ phận trực kho làm việc theo ca riêng do trưởng kho phân công.\n\nNhân viên làm thêm giờ trong ba ngày này được tính lương gấp ba. Phòng Nhân sự tổng hợp bảng chấm công trước ngày 10.",
+   "provenanceJson": "null"
+  }
+ ]
+}

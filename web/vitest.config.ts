@@ -29,7 +29,11 @@ export default defineConfig({
         extends: true,
         test: {
           name: "logic",
-          include: ["src/**/*.test.ts", "scripts/**/*.test.mjs"],
+          include: [
+            "src/**/*.test.ts",
+            "scripts/**/*.test.mjs",
+            "tests/highlight-bench/**/*.test.ts",
+          ],
           environment: "node",
         },
       },
