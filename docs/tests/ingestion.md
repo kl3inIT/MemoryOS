@@ -414,3 +414,16 @@ The real Orca Source flow was exercised against the deliberately stopped isolate
 | PaddleOCR-VL: HTTP 429, 502, 503 and a connection dropped mid-request are `CONNECTION_FAILED`; 500 and 400 stay `INTERNAL`, a passed deadline stays `TIMEOUT` | `PaddleOcrVlClientTest` |
 
 Not yet run: stopping `paddleocr-vl-api` on staging during an upload of scanned PDFs and watching the files index after it returns.
+
+## PDF routing by page measured — #976, 2026-11-30
+
+The rule that sends a PDF with any page under 100 characters of text layer to the OCR reader whole was measured
+against routing by page (text pages to Docling without OCR, thin pages to PaddleOCR-VL) on staging with the RAG
+benchmark's retrieval config, on the 22 benchmark PDFs that have both kinds of page, each option read the same day
+and paired by question. Routing by page was no better on recall@10, nDCG@10, MRR@10, passage recall@10, tempting
+first or extraction coverage; against the release's reading after it, it ranked lower (nDCG@10 −3.1 [−6.0, −0.4],
+MRR@10 −4.9 [−9.4, −0.7] over 97 questions), while the release read twice moved by up to 2.4 points. Every evidence
+figure was found verbatim under both. Staging's Docling (4 GiB) could not read four of the annual reports routing by
+page would take from OCR. The rule stays; the numbers, runs and commands are in the
+[increment](../increments/active/pdf-page-ocr-routing/verification.md) and the rows in
+`tools/rag-benchmark/results/retrieval-976-*.jsonl`.
