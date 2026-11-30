@@ -981,6 +981,38 @@ class ChatPersistenceIntegrationTest {
                 .param("id", pair.assistantMessageId()).update(), "Stored sources stay bounded to 1 MiB");
     }
 
+    /**
+     * #1005: every cited passage keeps a fingerprint, so the evidence's byte estimate counts it. The largest citations a
+     * turn keeps, each passage at the last ordinal with the provenance and title JSON escapes six times over, stay under
+     * the column's byte bound and read back whole.
+     */
+    @Test
+    void theLargestCitationsWithFingerprintsStayUnderTheStoredByteBoundAndReadBackWhole() {
+        var session = sessions.create(owner, "Largest citations");
+        var pair = reserve(session, session.rootMessageId(), UUID.randomUUID(), "Question");
+        var evidence = new ChatEvidence();
+        var call = new ChatToolEvent.Call("search-1", "search_knowledge");
+        String title = "\u0001".repeat(1024);
+        String location = "\u0001".repeat(8192);
+        // Passages of 8 KiB first, then windows of the most passages, then single passages, until the estimate refuses.
+        for (int passages : List.of(20, 60, 1)) {
+            String json = passages == 60 ? "[]" : location;
+            while (evidence.register(UUID.randomUUID().toString(), id -> ChatSource.document(id, UUID.randomUUID(),
+                    UUID.randomUUID(), title, 10000 - passages, 9999, 9999, IntStream.range(10000 - passages, 10000)
+                            .mapToObj(ordinal -> new ChatSource.Provenance(ordinal, json, "f".repeat(64))).toList()), call) != null) {
+                assertTrue(evidence.snapshot().size() < 1000);
+            }
+        }
+        var sources = evidence.snapshot();
+        assertTrue(sources.stream().anyMatch(source -> source.provenance().size() == 20));
+        assertTrue(new JdbcChatRepository(jdbc).finish(session.id(), pair.assistantMessageId(), ChatMessage.Status.COMPLETED,
+                "Answer [1]", null, null, null, null, null, sources));
+        long stored = jdbc.sql("SELECT octet_length(sources::text) FROM chat_message WHERE id = :id")
+                .param("id", pair.assistantMessageId()).query(Long.class).single();
+        assertTrue(stored > 1_000_000 && stored <= ChatEvidence.MAX_BYTES, "stored " + stored + " bytes");
+        assertEquals(sources, sessions.history(owner, session.id(), null, 20).getLast().sources());
+    }
+
     @Test
     void researchClarificationAndPlanAreStoredWithTheTerminalOutcomeAndBounded() {
         var session = sessions.create(owner, "Research state");

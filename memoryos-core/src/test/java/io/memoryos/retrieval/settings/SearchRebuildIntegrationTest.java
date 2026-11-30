@@ -4,6 +4,7 @@ import io.memoryos.connector.SourceSearchMocks;
 import io.memoryos.shared.Sha256;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -20,6 +21,8 @@ import static org.mockito.Mockito.when;
 import com.zaxxer.hikari.HikariDataSource;
 import io.memoryos.TestDatabase;
 import io.memoryos.connector.DocumentAccess;
+import io.memoryos.connector.SourceCollectionScopeResolver;
+import io.memoryos.connector.SourceDocumentAccessResolver;
 import io.memoryos.connector.SourceSearchService;
 import io.memoryos.document.DocumentChanged;
 import io.memoryos.document.DocumentChunk;
@@ -46,6 +49,11 @@ import io.memoryos.objectstorage.ObjectContent;
 import io.memoryos.objectstorage.ObjectKey;
 import io.memoryos.objectstorage.ObjectMetadata;
 import io.memoryos.objectstorage.ObjectStorage;
+import io.memoryos.retrieval.CitationState;
+import io.memoryos.retrieval.CitedDocument;
+import io.memoryos.retrieval.CitedPassage;
+import io.memoryos.retrieval.DocumentSearchService;
+import io.memoryos.retrieval.SearchDocumentUnavailableException;
 import io.memoryos.retrieval.SearchHit;
 import io.memoryos.retrieval.SearchTimings;
 import io.memoryos.retrieval.opensearch.OpenSearchGateway;
@@ -75,6 +83,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.UnaryOperator;
 import org.junit.jupiter.api.AfterEach;
@@ -138,6 +147,12 @@ class SearchRebuildIntegrationTest {
         Process(int rebuildWindow) throws Exception { this(rebuildWindow, UnaryOperator.identity()); }
 
         Process(int rebuildWindow, UnaryOperator<OpenSearchGateway> gateways) throws Exception {
+            this(rebuildWindow, gateways, UnaryOperator.identity());
+        }
+
+        /** A process of a release whose chunker gives {@code chunking} of what this release's chunker gives. */
+        Process(int rebuildWindow, UnaryOperator<OpenSearchGateway> gateways, UnaryOperator<List<DocumentChunk>> chunking)
+                throws Exception {
             var mapper = new ObjectMapper();
             var repository = new JdbcSearchSettingsRepository(jdbc);
             var credentials = new EmbeddingProviderCredentials(MASTER_KEY);
@@ -147,8 +162,13 @@ class SearchRebuildIntegrationTest {
                     ObservationRegistry.NOOP, usage, "");
             var storage = mock(ObjectStorage.class);
             when(storage.open(any())).thenAnswer(call -> content(objects.get(call.<ObjectKey>getArgument(0).value())));
-            chunks = new DocumentChunkService(new JdbcDocumentChunkRepository(jdbc, mapper), storage,
-                    new StructuredDocumentChunker(mapper));
+            var stored = new JdbcDocumentChunkRepository(jdbc, mapper) {
+                @Override
+                public boolean publish(ArtifactReader reader, List<DocumentChunk> chunks) {
+                    return super.publish(reader, chunking.apply(chunks));
+                }
+            };
+            chunks = new DocumentChunkService(stored, storage, new StructuredDocumentChunker(mapper));
             var sourceSearch = mock(SourceSearchService.class);
             when(sourceSearch.indexMetadata(any(), any(), any())).thenReturn(List.of());
             when(sourceSearch.indexAccess(any(), ArgumentMatchers.any(DocumentId.class)))
@@ -511,6 +531,83 @@ class SearchRebuildIntegrationTest {
         assertEquals(0, count("search_settings WHERE status='FUTURE'"), "PRESENT now has the release's convention");
     }
 
+    /**
+     * #1005: a Chat citation keeps its passage's ordinal and the fingerprint of the passage's body, computed from the
+     * text the index served. A rebuild under another chunk convention numbers the same generation's passages again, so
+     * the passage now at the saved ordinal is another text; an edit gives a new generation, which opens instead of the
+     * old one; a reader who lost access, or a removed document, opens nothing.
+     */
+    @Test
+    void aSavedCitationIsComparedWithTheServedTextAfterAConventionRebuildAnEditALostAccessAndARemoval() throws Exception {
+        // The release that answered chunked with an earlier convention, which gave every document an overview first.
+        process = new Process(2, UnaryOperator.identity(), SearchRebuildIntegrationTest::withOverviewPassage);
+        process.generations.present();
+        jdbc.sql("UPDATE search_settings SET chunk_convention='structured-cl100k-768-v2' WHERE status='PRESENT'").update();
+        process.generations.invalidate();
+        var document = publishSections(null, "Báo cáo tài chính mẫu", List.of(
+                "Doanh thu", "Doanh thu thuần năm 2026 đạt 120 tỷ đồng.",
+                "Thu nhập tài chính", "Thu nhập tài chính năm 2026 đạt 8 tỷ đồng.",
+                "Chi phí", "Chi phí bán hàng năm 2026 là 15 tỷ đồng."));
+        process.drain();
+        jdbc.sql("UPDATE documents SET chunk_convention='structured-cl100k-768-v2' WHERE id=:id")
+                .param("id", document.value()).update();
+        var generation = generation(document);
+        var actor = new ActorId(UUID.randomUUID());
+        var readable = new AtomicBoolean(true);
+
+        // The answer cited the net revenue passage, ordinal 1 then, and saved the fingerprint of the text it read.
+        var answered = citations(actor, readable).citation(actor, document.value(), generation, 0, new CitedPassage(1, null));
+        assertEquals(CitationState.UNCONFIRMED, answered.citation(), "A citation saved without a fingerprint is never drawn");
+        assertTrue(text(answered, 1).contains("Doanh thu thuần năm 2026 đạt 120 tỷ đồng."));
+        String fingerprint = DocumentChunk.fingerprint(text(answered, 1));
+        assertEquals(CitationState.CITED, citations(actor, readable)
+                .citation(actor, document.value(), generation, 0, new CitedPassage(1, fingerprint)).citation());
+
+        // This release rebuilds the index under its own convention: same generation, passages numbered again.
+        process = new Process(2);
+        process.settings.rebuildForChunkConvention();
+        process.rebuildCompletely();
+        process.maintenance.reconcile();
+        assertTrue(process.settings.switchAutomaticWhenComplete());
+        assertEquals(DocumentChunk.CONVENTION, process.generations.present().generation().chunkConvention());
+        var rebuilt = citations(actor, readable).citation(actor, document.value(), generation, 0, new CitedPassage(1, fingerprint));
+        assertEquals(generation, rebuilt.document().generation());
+        assertTrue(text(rebuilt, 1).contains("Thu nhập tài chính năm 2026"), "Ordinal 1 now holds the financial income passage");
+        assertEquals(CitationState.UNCONFIRMED, rebuilt.citation(), "Another text at the saved ordinal is not the cited text");
+        // The cited text moved, it did not change: its body keeps the fingerprint under the new convention.
+        assertEquals(fingerprint, DocumentChunk.fingerprint(text(rebuilt, 0)));
+        assertEquals(CitationState.CITED, citations(actor, readable)
+                .citation(actor, document.value(), generation, 0, new CitedPassage(0, fingerprint)).citation());
+
+        // The file is edited: the citation opens the current generation, never the one it was saved with.
+        publishSections(document, "Báo cáo tài chính mẫu", List.of(
+                "Doanh thu", "Doanh thu thuần năm 2026 đạt 125 tỷ đồng.",
+                "Chi phí", "Chi phí bán hàng năm 2026 là 15 tỷ đồng."));
+        process.drain();
+        var edited = generation(document);
+        assertNotEquals(generation, edited);
+        var changed = citations(actor, readable).citation(actor, document.value(), generation, 0, new CitedPassage(1, fingerprint));
+        assertEquals(CitationState.DOCUMENT_CHANGED, changed.citation());
+        assertEquals(edited, changed.document().generation());
+        assertTrue(text(changed, 0).contains("125 tỷ đồng"));
+        assertTrue(changed.document().passages().stream().noneMatch(passage -> passage.content().contains("120 tỷ đồng")),
+                "The old generation's text is never served");
+
+        // A reader who can no longer read the document opens nothing.
+        readable.set(false);
+        assertThrows(SearchDocumentUnavailableException.class, () -> citations(actor, readable)
+                .citation(actor, document.value(), generation, 0, new CitedPassage(1, fingerprint)));
+        readable.set(true);
+
+        // The document is removed: its citation opens nothing either.
+        tx.executeWithoutResult(_ -> documents.removeUnreferenced(new TenantId(tenant), List.of(document)));
+        process.drain();
+        assertThrows(SearchDocumentUnavailableException.class, () -> citations(actor, readable)
+                .citation(actor, document.value(), generation, 0, new CitedPassage(1, fingerprint)));
+        assertThrows(SearchDocumentUnavailableException.class, () -> citations(actor, readable)
+                .citation(actor, document.value(), edited, 0, new CitedPassage(0, null)));
+    }
+
     @Test
     void aDocumentPresentServesThatFailedInTheFutureBlocksTheSwitchEvenWhenTheTotalsMatch() {
         var corpus = seedCorpus();
@@ -637,6 +734,23 @@ class SearchRebuildIntegrationTest {
                 {"index":0,"kind":"HEADING","headingLevel":1,"text":%s},
                 {"index":1,"kind":"PARAGRAPH","text":%s,"provenance":[{"page_no":1}]}]}
                 """.formatted(quote(title), quote(text));
+        return publishArtifact(existing, title, text, json);
+    }
+
+    /** A document of sections, each a heading and then its paragraph: {@code headingsAndTexts} alternates the two. */
+    private DocumentId publishSections(DocumentId existing, String title, List<String> headingsAndTexts) {
+        var blocks = new ArrayList<String>();
+        for (int index = 0; index < headingsAndTexts.size(); index++) {
+            blocks.add(index % 2 == 0
+                    ? "{\"index\":%d,\"kind\":\"HEADING\",\"headingLevel\":1,\"text\":%s}".formatted(index, quote(headingsAndTexts.get(index)))
+                    : "{\"index\":%d,\"kind\":\"PARAGRAPH\",\"text\":%s,\"provenance\":[{\"page_no\":%d}]}"
+                            .formatted(index, quote(headingsAndTexts.get(index)), index / 2 + 1));
+        }
+        String json = "{\"schema\":\"memoryos-extraction-v1\",\"blocks\":[" + String.join(",", blocks) + "]}";
+        return publishArtifact(existing, title, String.join("\n\n", headingsAndTexts), json);
+    }
+
+    private DocumentId publishArtifact(DocumentId existing, String title, String text, String json) {
         byte[] bytes = json.getBytes(StandardCharsets.UTF_8);
         UUID artifact = UUID.randomUUID();
         String key = "extracted/" + artifact;
@@ -646,6 +760,33 @@ class SearchRebuildIntegrationTest {
         artifacts.finishWrite(new TenantId(tenant), artifact);
         return tx.execute(_ -> documents.publish(new TenantId(tenant), existing,
                 new DocumentContent("text/plain", title, text, Map.of(), json, artifact), sha));
+    }
+
+    /** What the earlier convention's chunker gave: an overview passage first, so every later passage is one higher. */
+    private static List<DocumentChunk> withOverviewPassage(List<DocumentChunk> chunks) {
+        String overview = "Title: Tổng quan\n\nTổng quan báo cáo.";
+        var older = new ArrayList<DocumentChunk>();
+        older.add(new DocumentChunk(0, overview, List.of(), chunks.getFirst().blockIndex(), 0, "[]", Sha256.hex(overview), 8));
+        chunks.forEach(chunk -> older.add(new DocumentChunk(chunk.ordinal() + 1, chunk.content(), chunk.headings(),
+                chunk.blockIndex(), chunk.part(), chunk.provenanceJson(), chunk.contentSha256(), chunk.tokenCount(),
+                chunk.linesJson())));
+        return older;
+    }
+
+    /** The Chat citation reader over this process's served index and chunks, for an active member of the Tenant. */
+    private DocumentSearchService citations(ActorId actor, AtomicBoolean readable) {
+        var membership = mock(TenantAccessResolver.class);
+        when(membership.findActiveTenant(actor)).thenReturn(Optional.of(new TenantId(tenant)));
+        var access = mock(SourceDocumentAccessResolver.class);
+        when(access.canRead(any(), any())).thenAnswer(_ -> readable.get());
+        return new DocumentSearchService(membership, authorization, access, process.chunks, process.index,
+                new SimpleMeterRegistry(), mock(SourceSearchService.class), mock(SourceCollectionScopeResolver.class),
+                new SearchTimings(new SimpleMeterRegistry(), ObservationRegistry.NOOP));
+    }
+
+    private static String text(CitedDocument served, int ordinal) {
+        return served.document().passages().stream().filter(passage -> passage.ordinal() == ordinal).findFirst()
+                .orElseThrow().content();
     }
 
     private static String quote(String value) { return new ObjectMapper().writeValueAsString(value); }
