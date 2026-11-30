@@ -36,12 +36,16 @@ public class JdbcChatCitationCheckRepository {
 
     record Result(List<ChatCitationEvidence.Occurrence> occurrences) {}
 
-    /** Starts the check of {@code message}, to be waited for {@code deadline} by the database's clock; false when it has one. */
+    /**
+     * Starts the check of {@code message}, to be waited for {@code deadline} by the database's clock. True when it is
+     * running now, as when a retried save reserves it again; false once it was settled, which is never undone.
+     */
     public boolean begin(TenantId tenant, UUID message, Duration deadline) {
         return jdbc.sql("""
                         INSERT INTO chat_citation_check(message_id, tenant_id, status, deadline_at)
                         VALUES (:message, :tenant, 'CHECKING', CURRENT_TIMESTAMP + make_interval(secs => :seconds))
-                        ON CONFLICT (message_id) DO NOTHING
+                        ON CONFLICT (message_id) DO UPDATE SET status = chat_citation_check.status
+                        WHERE chat_citation_check.status = 'CHECKING'
                         """).param("message", message).param("tenant", tenant.value())
                 .param("seconds", deadline.toSeconds()).update() == 1;
     }

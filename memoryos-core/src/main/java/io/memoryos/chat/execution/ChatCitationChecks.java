@@ -38,8 +38,8 @@ import org.slf4j.LoggerFactory;
 
 /**
  * #1006: checks, after an answer is saved, which segments of the passages its model read support each cited
- * statement. It never delays, changes or blocks the answer: the row is written before the answer's stream finishes,
- * and the check runs afterwards on the turn executor, in the process that ran the turn, as {@link ChatCompactions}
+ * statement. It never delays, changes or blocks the answer: the row is written just before the answer is saved, in
+ * its own statement, and the check runs after the answer is saved on the turn executor, in the process that ran the turn, as {@link ChatCompactions}
  * does; one call per answer, no retry. Whatever goes wrong settles the row {@code FAILED}, which opens every
  * citation of the answer without a highlight; a row whose process died is read as failed past its deadline.
  */
@@ -83,21 +83,26 @@ public final class ChatCitationChecks implements AutoCloseable {
     }
 
     /**
-     * After {@code assistant} was saved as a completed answer and before its stream finishes: starts its check when
-     * it cites a Document source in prose. Never throws.
+     * Before {@code assistant} is saved as a completed answer: writes its check as running when it cites a Document
+     * source in prose, so a reader that sees the answer also sees that it is being checked. Never throws; false when
+     * no check was written.
      */
-    public void begin(ActorId actor, TenantId tenant, UUID session, UUID assistant, String content, List<ChatSource> sources) {
+    public boolean reserve(TenantId tenant, UUID assistant, String content, List<ChatSource> sources) {
         try {
             var documents = sources.stream().filter(source -> source.documentId() != null)
                     .map(ChatSource::citationId).collect(Collectors.toSet());
             if (documents.isEmpty() || CitationOccurrences.of(content).stream()
-                    .noneMatch(occurrence -> documents.contains(occurrence.citationId()))) return;
-            if (!checks.begin(tenant, assistant, DEADLINE)) return;
+                    .noneMatch(occurrence -> documents.contains(occurrence.citationId()))) return false;
+            return checks.begin(tenant, assistant, DEADLINE);
         } catch (RuntimeException failure) {
             LOG.atWarn().addKeyValue("event", "chat.citation_check.not_started").addKeyValue("message_id", assistant)
                     .addKeyValue("error_type", failure.getClass().getName()).log("Chat citation check not started");
-            return;
+            return false;
         }
+    }
+
+    /** After the answer was saved completed: runs the check {@link #reserve} wrote, off the answer's path. Never throws. */
+    public void start(ActorId actor, UUID session, UUID assistant) {
         if (calls == null || !running.tryAcquire()) {
             fail(assistant, "REFUSED");
             return;
@@ -116,6 +121,11 @@ public final class ChatCitationChecks implements AutoCloseable {
             running.release();
             fail(assistant, "REFUSED");
         }
+    }
+
+    /** The answer a check was reserved for was not saved completed: it is not checked. Never throws. */
+    public void abandon(UUID assistant) {
+        fail(assistant, "UNREADABLE");
     }
 
     void check(ActorId actor, UUID session, UUID assistant) {

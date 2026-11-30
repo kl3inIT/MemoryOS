@@ -1,6 +1,7 @@
 package io.memoryos.chat.execution;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -84,6 +85,11 @@ class ChatCitationChecksTest {
                         List.of(new SearchPage.Passage(ordinal, content, "[]")), ordinal, 10, false), null));
     }
 
+    /** What the turn does: reserves the check before saving the answer and starts it once the answer is saved. */
+    private void check(ChatCitationChecks checker, String content, List<ChatSource> cited) {
+        if (checker.reserve(tenant, assistant, content, cited)) checker.start(actor, session, assistant);
+    }
+
     private UUID checkModel() {
         var binding = ModelBinding.builder(new SpringAiLlmService("check-model", "fixture", mock(ChatModel.class)),
                 p -> p, POLICY, 32000, 4096, false, false).build();
@@ -116,7 +122,7 @@ class ChatCitationChecksTest {
         var model = checkModel();
         replies("{\"c1\": [\"s3\"]}");
 
-        citationChecks.begin(actor, tenant, session, assistant, ANSWER, sources);
+        check(citationChecks, ANSWER, sources);
 
         verify(checks).begin(tenant, assistant, ChatCitationChecks.DEADLINE);
         verify(checks).settle(eq(assistant), argThat(occurrences -> {
@@ -138,15 +144,15 @@ class ChatCitationChecksTest {
         readable();
         checkModel();
         replies("{\"c1\": []}");
-        citationChecks.begin(actor, tenant, session, assistant, ANSWER, sources);
+        check(citationChecks, ANSWER, sources);
         verify(calls).generateObject(any(), anyString(), argThat(input -> input.contains("<passage section=\"Kết quả kinh doanh\">")
                 && input.contains("[1]{c1}") && !input.contains("Title: ")), eq(String.class), any(), anyInt(), eq(0.0), any());
     }
 
     @Test
     void anAnswerWithoutADocumentCitationInProseStartsNoCheck() {
-        citationChecks.begin(actor, tenant, session, assistant, "Không trích dẫn. `[1]` [3]", sources);
-        citationChecks.begin(actor, tenant, session, assistant, "Theo web [1].",
+        check(citationChecks, "Không trích dẫn. `[1]` [3]", sources);
+        check(citationChecks, "Theo web [1].",
                 List.of(ChatSource.web(1, "Web", new ChatSource.WebLocation("https://example.test", "x", Instant.EPOCH))));
         verifyNoInteractions(checks, calls, search);
     }
@@ -157,7 +163,7 @@ class ChatCitationChecksTest {
         checkModel();
         when(calls.generateObject(any(), anyString(), anyString(), eq(String.class), any(), anyInt(), eq(0.0), any()))
                 .thenThrow(TurnFailure.DEADLINE.exception());
-        citationChecks.begin(actor, tenant, session, assistant, ANSWER, sources);
+        check(citationChecks, ANSWER, sources);
         verify(checks).fail(assistant, "MODEL");
         verify(checks, never()).settle(any(), any(), any());
     }
@@ -167,7 +173,7 @@ class ChatCitationChecksTest {
         readable();
         checkModel();
         replies("Không rõ.");
-        citationChecks.begin(actor, tenant, session, assistant, ANSWER, sources);
+        check(citationChecks, ANSWER, sources);
         verify(checks).fail(assistant, "MODEL");
     }
 
@@ -175,7 +181,7 @@ class ChatCitationChecksTest {
     void aPassageThatIsNoLongerTheTextTheModelReadFailsTheWholeCheckWithoutACall() {
         readable();
         served(figuresId, figuresGeneration, 4, "Title: Báo cáo tài chính.pdf\nMột văn bản khác ở cùng vị trí.");
-        citationChecks.begin(actor, tenant, session, assistant, ANSWER, sources);
+        check(citationChecks, ANSWER, sources);
         verify(checks).fail(assistant, "UNREADABLE");
         verifyNoInteractions(calls);
     }
@@ -184,7 +190,7 @@ class ChatCitationChecksTest {
     void aDocumentTheAskerCanNoLongerReadFailsTheCheck() {
         readable();
         when(search.citation(actor, coverId, coverGeneration, 0, null)).thenThrow(new SearchDocumentUnavailableException());
-        citationChecks.begin(actor, tenant, session, assistant, ANSWER, sources);
+        check(citationChecks, ANSWER, sources);
         verify(checks).fail(assistant, "UNREADABLE");
         verifyNoInteractions(calls);
     }
@@ -195,7 +201,7 @@ class ChatCitationChecksTest {
         when(search.citation(actor, coverId, coverGeneration, 0, null)).thenReturn(new CitedDocument(
                 new SearchDocument(coverId, UUID.randomUUID(), "t", "application/pdf",
                         List.of(new SearchPage.Passage(0, COVER, "[]")), 0, 1, false), CitationState.DOCUMENT_CHANGED));
-        citationChecks.begin(actor, tenant, session, assistant, ANSWER, sources);
+        check(citationChecks, ANSWER, sources);
         verify(checks).fail(assistant, "UNREADABLE");
         verifyNoInteractions(calls);
     }
@@ -204,7 +210,7 @@ class ChatCitationChecksTest {
     void aSpentBudgetMakesNoCall() {
         readable();
         doThrow(mock(AiUsageLimitException.class)).when(spending).enforce(actor);
-        citationChecks.begin(actor, tenant, session, assistant, ANSWER, sources);
+        check(citationChecks, ANSWER, sources);
         verify(checks).fail(assistant, "BUDGET");
         verifyNoInteractions(calls);
     }
@@ -214,7 +220,7 @@ class ChatCitationChecksTest {
         readable();
         String longAnswer = "x".repeat(30_000) + " [1]";
         when(checks.answer(session, assistant)).thenReturn(Optional.of(new JdbcChatCitationCheckRepository.Answer(longAnswer, sources)));
-        citationChecks.begin(actor, tenant, session, assistant, longAnswer, sources);
+        check(citationChecks, longAnswer, sources);
         verify(checks).fail(assistant, "LIMIT");
         verifyNoInteractions(calls);
     }
@@ -224,14 +230,14 @@ class ChatCitationChecksTest {
         when(checks.begin(eq(tenant), eq(assistant), any())).thenReturn(true);
         var refusing = new ChatCitationChecks(checks, persistence, models, calls, search, spending,
                 task -> { throw new RejectedExecutionException(); }, 1, meters);
-        refusing.begin(actor, tenant, session, assistant, ANSWER, sources);
+        check(refusing, ANSWER, sources);
         verify(checks).fail(assistant, "REFUSED");
     }
 
     @Test
     void anExistingCheckIsNotStartedTwice() {
         when(checks.begin(eq(tenant), eq(assistant), any())).thenReturn(false);
-        citationChecks.begin(actor, tenant, session, assistant, ANSWER, sources);
+        check(citationChecks, ANSWER, sources);
         verify(checks, never()).answer(any(), any());
         verifyNoInteractions(calls);
     }
@@ -239,7 +245,16 @@ class ChatCitationChecksTest {
     @Test
     void aRowThatCannotBeWrittenLeavesTheAnswerAlone() {
         doThrow(new IllegalStateException("database down")).when(checks).begin(any(), any(), any());
-        citationChecks.begin(actor, tenant, session, assistant, ANSWER, sources);
+        check(citationChecks, ANSWER, sources);
+        verifyNoInteractions(calls, search);
+    }
+
+    @Test
+    void anAnswerSavedAsAnythingButCompletedIsNotChecked() {
+        when(checks.begin(eq(tenant), eq(assistant), any())).thenReturn(true);
+        assertTrue(citationChecks.reserve(tenant, assistant, ANSWER, sources));
+        citationChecks.abandon(assistant);
+        verify(checks).fail(assistant, "UNREADABLE");
         verifyNoInteractions(calls, search);
     }
 
@@ -248,7 +263,7 @@ class ChatCitationChecksTest {
         when(checks.begin(eq(tenant), eq(assistant), any())).thenReturn(true);
         var held = new ArrayList<Runnable>();
         var holding = new ChatCitationChecks(checks, persistence, models, calls, search, spending, held::add, 1, meters);
-        holding.begin(actor, tenant, session, assistant, ANSWER, sources);
+        check(holding, ANSWER, sources);
         holding.close();
         verify(checks).failAll(List.of(assistant), "INTERRUPTED");
         assertEquals(Duration.ofMinutes(3), ChatCitationChecks.DEADLINE);

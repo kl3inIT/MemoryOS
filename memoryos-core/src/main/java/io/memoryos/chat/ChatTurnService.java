@@ -1160,6 +1160,13 @@ public final class ChatTurnService implements AutoCloseable {
                 var outcome = run.outcome;
                 if (outcome == null) return;
                 if (!run.persisted) {
+                    // #1006: written before the answer, so whoever reads the answer finds its check. Deep research,
+                    // the Agent Builder and a stopped or failed answer are not checked.
+                    boolean checking = citationChecks != null && accepting.get() && !run.deleted
+                            && !run.setup.research().enabled() && run.setup.builder() == null
+                            && outcome.status() == ChatMessage.Status.COMPLETED
+                            && citationChecks.reserve(run.setup.tenant(), run.setup.assistantMessageId(), outcome.content(),
+                                    outcome.sources());
                     var saved = persistence.finishAndRead(run.setup.sessionId(), run.setup.assistantMessageId(), outcome.status(),
                             outcome.content(), outcome.failure(), run.setup.model(), run.accounting.shown().input(),
                             run.accounting.shown().output(), run.accounting.shown().cost(), outcome.sources(), outcome.activity(), outcome.research(),
@@ -1171,12 +1178,11 @@ public final class ChatTurnService implements AutoCloseable {
                     var context = context(run.accounting);
                     if (context != null && saved.status() == ChatMessage.Status.COMPLETED)
                         persistence.recordContext(run.setup.sessionId(), run.setup.assistantMessageId(), context);
-                    // #1006: written before the stream finishes, so a browser told the answer is done finds the check.
-                    // Deep research and the Agent Builder are not checked; a stopped or failed answer is not either.
-                    if (citationChecks != null && accepting.get() && !run.deleted && !run.setup.research().enabled()
-                            && run.setup.builder() == null && saved.status() == ChatMessage.Status.COMPLETED)
-                        citationChecks.begin(run.setup.actor(), run.setup.tenant(), run.setup.sessionId(),
-                                run.setup.assistantMessageId(), outcome.content(), outcome.sources());
+                    if (checking) {
+                        if (saved.status() == ChatMessage.Status.COMPLETED)
+                            citationChecks.start(run.setup.actor(), run.setup.sessionId(), run.setup.assistantMessageId());
+                        else citationChecks.abandon(run.setup.assistantMessageId());
+                    }
                     if (!run.deleted) streams.finish(run.setup.assistantMessageId(), saved.status(), saved.failureCode(), false,
                             saved.status() == ChatMessage.Status.COMPLETED ? context : null);
                     run.persisted = true;
