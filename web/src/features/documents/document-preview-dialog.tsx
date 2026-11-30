@@ -18,7 +18,7 @@ import { useAppTranslation } from "@/i18n/use-app-translation";
 import { CitationRail } from "./citation-rail";
 import { DocumentPreviewContent } from "./document-preview-content";
 import { documentOriginalReader } from "./document-original-reader";
-import { useDocumentReading } from "./document-reading";
+import { useDocumentReading, type CitedPassage } from "./document-reading";
 import { DocumentSourceIcon } from "./document-source-icon";
 import type { DocumentSourceType } from "./document-source-presentation";
 import type { EvidenceView } from "./evidence-order";
@@ -62,6 +62,10 @@ type DocumentPreviewDialogProps = {
   fileId?: string;
   /** Which evidence the reader was on when they expanded; it chooses what the dialog opens showing. */
   view?: EvidenceView;
+  /** A Chat citation's passage, whose text is drawn only where the server confirms it. */
+  citedPassage?: CitedPassage;
+  /** A short line under the header about what is shown, such as a document that changed since the answer. */
+  notice?: string;
 };
 
 /**
@@ -77,9 +81,11 @@ export function DocumentPreviewDialog({
   variant = "search",
   fileId,
   view,
+  citedPassage,
+  notice,
 }: DocumentPreviewDialogProps) {
   const ui = useAppTranslation();
-  const reading = useDocumentReading(selection, variant, fileId);
+  const reading = useDocumentReading(selection, variant, fileId, citedPassage);
   const kind = previewKind(selection.title, selection.mediaType || "application/octet-stream");
   const size = previewSize(kind);
   const reader = fileId
@@ -210,6 +216,15 @@ export function DocumentPreviewDialog({
           full={full}
           onFull={() => setFull((open) => !open)}
         />
+        {/* A Chat citation whose document changed since the answer says so under the header (#1005). */}
+        {notice ? (
+          <p
+            role="status"
+            className="shrink-0 border-b border-border-subtle px-5 py-2 font-secondary-body text-content-secondary sm:px-6"
+          >
+            {notice}
+          </p>
+        ) : null}
 
         <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
           {/* min-w-0 keeps a wide original — a workbook with many columns — from pushing the rail out. */}

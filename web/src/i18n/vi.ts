@@ -47,6 +47,7 @@ export const vi = {
     download: "Tải bản gốc",
     fileExcerpt: "Tệp đính kèm · Mở đoạn trích dẫn.",
     wholeFile: "Tệp đính kèm · Trích dẫn toàn tệp.",
+    documentChanged: "Tài liệu đã thay đổi sau câu trả lời này.",
   },
   feedback: {
     optional: "Thêm lý do hoặc góp ý (không bắt buộc).",

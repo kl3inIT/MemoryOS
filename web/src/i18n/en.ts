@@ -47,6 +47,7 @@ export const en = {
     download: "Download original",
     fileExcerpt: "Attachment · Open the cited passage.",
     wholeFile: "Attachment · Whole-file citation.",
+    documentChanged: "The document has changed since this answer.",
   },
   feedback: {
     optional: "Add a reason or a comment (optional).",

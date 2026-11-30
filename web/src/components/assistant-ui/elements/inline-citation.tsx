@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, type ComponentProps, type ReactNode } from "react";
+import { useId, useRef, type ComponentProps, type ReactNode } from "react";
 import { HoverCard } from "radix-ui";
 import { cn } from "@/lib/utils";
 
@@ -22,15 +22,39 @@ export function InlineCitation({
   icon?: ReactNode;
 }) {
   const previewId = useId();
+  const trigger = useRef<HTMLButtonElement>(null);
+  // Pressed since the pointer last entered or the focus last arrived: the click opened the source, not the card.
+  const pressed = useRef(false);
   return (
-    <HoverCard.Root open={open} onOpenChange={onOpenChange} openDelay={100} closeDelay={150}>
+    <HoverCard.Root
+      open={open}
+      onOpenChange={(next) => {
+        // Radix starts an opening on pointer enter and another on focus and loses the first, which on a busy page runs
+        // after the mark was clicked and left, with nothing left to close it. A card opens only while its mark is
+        // hovered or focused, and not after a click until the pointer comes back, as Radix's Tooltip does.
+        if (next && (pressed.current || !trigger.current?.matches(":hover, :focus"))) return;
+        onOpenChange(next);
+      }}
+      openDelay={100}
+      closeDelay={150}
+    >
       <HoverCard.Trigger asChild>
         <button
           {...props}
+          ref={trigger}
           type="button"
           data-slot="inline-citation"
           aria-describedby={open ? previewId : undefined}
+          onPointerEnter={(event) => {
+            pressed.current = false;
+            props.onPointerEnter?.(event);
+          }}
+          onBlur={(event) => {
+            pressed.current = false;
+            props.onBlur?.(event);
+          }}
           onClick={(event) => {
+            pressed.current = true;
             onOpenChange(false);
             onClick?.(event);
           }}

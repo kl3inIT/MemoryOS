@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { ASSISTANTS_SHOWN } from "../../src/lib/assistants-shown";
 import { fulfillPdfRange, rangedBytes, rangedHandbookPdf } from "../fixtures/ranged-pdf";
-import { fixtureModels, fixtureSource } from "../fixtures/chat-data";
+import { fixtureFingerprints, fixtureModels, fixtureSource } from "../fixtures/chat-data";
 import { expectNoSeriousA11yViolations } from "./axe";
 
 const identity = {
@@ -19,6 +19,24 @@ const identity = {
   ],
   scopedCapabilities: [],
 };
+
+/**
+ * What the Chat passage reader answers of a saved citation (#1005): another generation served than the cited one,
+ * or, in the window holding the named passage, whether its fingerprint is the saved one.
+ */
+function citationOf(
+  url: URL,
+  passages: readonly { ordinal: number }[],
+  served = { generation: fixtureSource.generation!, prints: fixtureFingerprints },
+) {
+  if (url.searchParams.get("generation") !== served.generation) return "DOCUMENT_CHANGED";
+  const ordinal = url.searchParams.get("ordinal");
+  if (ordinal === null || !passages.some((passage) => passage.ordinal === Number(ordinal)))
+    return null;
+  return url.searchParams.get("fingerprint") === served.prints[Number(ordinal)]
+    ? "CITED"
+    : "UNCONFIRMED";
+}
 
 test("shows the concrete inherited Luna model grouped under its provider", async ({ page }) => {
   await page.route("**/api/identity/me", (route) => route.fulfill({ json: identity }));
@@ -327,22 +345,26 @@ test("grounds prose citations in message sources, opens the cited document unmar
     const url = new URL(route.request().url());
     documentReads.push(url);
     const from = Number(url.searchParams.get("from"));
+    const passages = Array.from({ length: 5 - from }, (_, index) => from + index).map(
+      (ordinal) => ({
+        ordinal,
+        content:
+          ordinal === 3
+            ? "Annual leave is 17 days."
+            : ordinal === 4
+              ? "Applies to full-time employees."
+              : `Handbook context ${ordinal}. `.repeat(120),
+        provenanceJson: "{}",
+      }),
+    );
     return route.fulfill({
       json: {
         ...fixtureSource,
         firstOrdinal: from,
         totalChunks: 5,
         hasMore: false,
-        passages: Array.from({ length: 5 - from }, (_, index) => from + index).map((ordinal) => ({
-          ordinal,
-          content:
-            ordinal === 3
-              ? "Annual leave is 17 days."
-              : ordinal === 4
-                ? "Applies to full-time employees."
-                : `Handbook context ${ordinal}. `.repeat(120),
-          provenanceJson: "{}",
-        })),
+        passages,
+        citation: citationOf(url, passages),
       },
     });
   });
@@ -395,6 +417,10 @@ test("grounds prose citations in message sources, opens the cited document unmar
     "data-rendered",
     "true",
   );
+  // The server confirmed the passage, yet nothing is drawn until #1006 shows its evidence.
+  await expect
+    .poll(() => documentReads.some((url) => url.searchParams.get("ordinal") === "3"))
+    .toBe(true);
   await expect(panel.locator('[data-slot="pdf-citation-box"]')).toHaveCount(0);
   expect(new Set(originalReads.map(({ url }) => url.searchParams.get("generation")))).toEqual(
     new Set([fixtureSource.generation]),
@@ -433,6 +459,7 @@ test("grounds prose citations in message sources, opens the cited document unmar
   await expect(panel).toBeHidden();
   await expect(citation).toBeFocused();
   await expect(page.getByRole("button", { name: "Dừng trả lời" })).toHaveCount(0);
+  const readsBeforeReload = documentReads.length;
   await page.reload();
   await expect(citation).toHaveCount(1);
   await page.getByRole("button", { name: "Nguồn 1", exact: true }).click();
@@ -452,11 +479,128 @@ test("grounds prose citations in message sources, opens the cited document unmar
   await expect(page.getByRole("alert")).toContainText("không còn khả dụng hoặc đã thay đổi");
   await page.getByRole("button", { name: "Đóng nguồn" }).click();
   await expect(page.getByText("17 days", { exact: true })).toBeVisible();
+  // Each opening checks its citation once (#1005): one read naming the cited passage (3), from its window (1), whose
+  // answer is not drawn. Every other read is the document's first window, of the saved generation.
+  const checks = (reads: URL[]) =>
+    reads
+      .filter((url) => url.searchParams.has("ordinal"))
+      .map((url) => [url.searchParams.get("ordinal"), url.searchParams.get("from")]);
+  expect(checks(documentReads.slice(0, readsBeforeReload))).toEqual([["3", "1"]]);
+  expect(checks(documentReads.slice(readsBeforeReload))).toEqual([["3", "1"]]);
   for (const url of documentReads) {
     expect(url.searchParams.get("generation")).toBe(fixtureSource.generation);
-    expect(url.searchParams.get("from")).toBe("0");
+    if (!url.searchParams.has("ordinal")) expect(url.searchParams.get("from")).toBe("0");
   }
 });
+
+for (const mobile of [false, true]) {
+  test(`a saved citation opens unmarked when its passage moved, and on the current version when the file changed, on ${mobile ? "phone" : "desktop"}`, async ({
+    page,
+  }) => {
+    const size = mobile ? "phone" : "desktop";
+    await page.setViewportSize(mobile ? { width: 390, height: 844 } : { width: 1440, height: 900 });
+    const session = await (
+      await page.request.post("/api/chat/test-fixture", { data: { mode: "grounded" } })
+    ).json();
+    // A rebuild under another chunk convention moved another passage to the cited ordinal 3.
+    let served = {
+      generation: fixtureSource.generation!,
+      prints: { ...fixtureFingerprints, 3: "5".repeat(64) },
+    };
+    await page.route(`**/api/chat/documents/${fixtureSource.documentId}?*`, (route) => {
+      const url = new URL(route.request().url());
+      const from = Number(url.searchParams.get("from"));
+      const passages = Array.from({ length: 6 - from }, (_, index) => from + index).map(
+        (ordinal) => ({
+          ordinal,
+          content:
+            ordinal === 3 ? "Overtime is paid at 150 percent." : `Handbook section ${ordinal}.`,
+          provenanceJson: "{}",
+        }),
+      );
+      return route.fulfill({
+        json: {
+          ...fixtureSource,
+          generation: served.generation,
+          firstOrdinal: from,
+          totalChunks: 6,
+          hasMore: false,
+          passages,
+          citation: citationOf(url, passages, served),
+        },
+      });
+    });
+    const originalPdf = rangedHandbookPdf();
+    const originalReads: URL[] = [];
+    await page.route(`**/api/chat/documents/${fixtureSource.documentId}/original?*`, (route) => {
+      originalReads.push(new URL(route.request().url()));
+      return fulfillPdfRange(route, originalPdf);
+    });
+    await page.goto(`/chat/${session.id}`);
+    await page
+      .getByRole("textbox", { name: "Câu hỏi", exact: true })
+      .fill("How much annual leave?");
+    await page.getByRole("button", { name: "Gửi câu hỏi" }).click();
+    const citation = page.getByRole("button", { name: "Mở nguồn 1: Employee handbook" });
+    await expect(citation).toHaveCount(1);
+    await expect(page.getByRole("button", { name: "Dừng trả lời" })).toHaveCount(0);
+
+    await citation.click();
+    const panel = mobile
+      ? page.getByRole("dialog")
+      : page.getByRole("complementary", { name: "Nguồn" });
+    await expect(panel.getByRole("tab", { name: "Tệp gốc" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    await expect(panel.locator('[data-slot="pdf-page"][data-page="1"]')).toHaveAttribute(
+      "data-rendered",
+      "true",
+    );
+    await expect(panel.locator('[data-slot="pdf-citation-box"]')).toHaveCount(0);
+    await expect(panel.getByText("Tài liệu đã thay đổi sau câu trả lời này.")).toHaveCount(0);
+    await page.screenshot({ path: `../output/playwright/citation-moved-original-${size}.png` });
+    await panel.getByRole("tab", { name: "Đoạn trích" }).click();
+    await expect(panel.getByText("Handbook section 0.")).toBeVisible();
+    await expect(panel.getByRole("article", { name: "Đoạn được chọn" })).toHaveCount(0);
+    await expect(panel.getByRole("button", { name: "Về đoạn trích dẫn" })).toHaveCount(0);
+    await page.screenshot({ path: `../output/playwright/citation-moved-passages-${size}.png` });
+    await panel.getByRole("button", { name: "Đóng nguồn" }).click();
+    await expect(panel).toBeHidden();
+
+    // The file was replaced since the answer; the person can still read it.
+    const current = "40000000-0000-4000-8000-000000000002";
+    served = { generation: current, prints: fixtureFingerprints };
+    await citation.click();
+    await expect(panel.getByText("Tài liệu đã thay đổi sau câu trả lời này.")).toBeVisible();
+    await expect(panel.locator('[data-slot="pdf-page"][data-page="1"]')).toHaveAttribute(
+      "data-rendered",
+      "true",
+    );
+    await expect(panel.locator('[data-slot="pdf-citation-box"]')).toHaveCount(0);
+    expect(originalReads.at(-1)?.searchParams.get("generation")).toBe(current);
+    await page.screenshot({ path: `../output/playwright/citation-changed-original-${size}.png` });
+    await panel.getByRole("tab", { name: "Đoạn trích" }).click();
+    await expect(panel.getByText("Handbook section 0.")).toBeVisible();
+    await expect(panel.getByRole("article", { name: "Đoạn được chọn" })).toHaveCount(0);
+    await page.screenshot({ path: `../output/playwright/citation-changed-passages-${size}.png` });
+    if (!mobile) {
+      await panel.getByRole("button", { name: "Mở rộng" }).click();
+      const dialog = page.getByRole("dialog");
+      await expect(dialog.getByText("Tài liệu đã thay đổi sau câu trả lời này.")).toBeVisible();
+      await expect(dialog.getByText("Handbook section 0.")).toBeVisible();
+      await expect(dialog.getByRole("article", { name: "Đoạn được chọn" })).toHaveCount(0);
+      await expect(dialog.getByRole("complementary")).toHaveCount(0);
+      await dialog.getByRole("button", { name: "Tệp gốc" }).click();
+      await expect(dialog.locator('[data-slot="pdf-page"][data-page="1"]')).toHaveAttribute(
+        "data-rendered",
+        "true",
+      );
+      await expect(dialog.locator('[data-slot="pdf-citation-box"]')).toHaveCount(0);
+      await page.screenshot({ path: "../output/playwright/citation-changed-dialog-desktop.png" });
+    }
+  });
+}
 
 for (const mode of [
   "grounded-gap",
@@ -828,6 +972,8 @@ for (const mobile of [false, true]) {
                   : "Submit requests to your manager.",
             },
           ],
+          // The server found each cited passage's text where it was cited.
+          citation: "CITED",
         },
       });
     });

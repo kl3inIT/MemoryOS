@@ -4,6 +4,7 @@ import com.embabel.agent.api.annotation.LlmTool;
 import io.memoryos.chat.ChatEvidence;
 import io.memoryos.chat.ChatException;
 import io.memoryos.chat.ChatSource;
+import io.memoryos.document.DocumentChunk;
 import io.memoryos.library.UserFileService;
 import io.memoryos.library.LibraryException;
 import io.memoryos.retrieval.SearchTasks;
@@ -65,7 +66,8 @@ public final class FileReaderTool {
             if (tokens.estimate(output + text) + 256 > availableTokens.getAsInt()) break;
             checkActive.run();
             var source = evidence.file(hit.fileId(), hit.passage().title(), hit.passage().mediaType(),
-                    new ChatSource.FileLocation(null, null, hit.passage().generation(), hit.passage().ordinal()));
+                    new ChatSource.FileLocation(null, null, hit.passage().generation(), hit.passage().ordinal(),
+                            DocumentChunk.fingerprint(hit.passage().content())));
             output.append(source == null ? "" : "[" + source.citationId() + "] ").append(text);
         }
         checkActive.run();
@@ -95,7 +97,7 @@ public final class FileReaderTool {
             if (text.isEmpty() && !window.text().isEmpty()) return "Insufficient remaining context to read file.";
             var file = text.isEmpty() ? null : files.get(actor, id);
             var source = file == null ? null : evidence.file(id, file.filename(), file.mediaType(),
-                    new ChatSource.FileLocation(offset, text.codePointCount(0, text.length()), null, null));
+                    new ChatSource.FileLocation(offset, text.codePointCount(0, text.length()), null, null, null));
             return (source == null ? "" : "[" + source.citationId() + "] ") + "File " + id + ", offset=" + offset + ", next_offset=" + (offset + text.codePointCount(0, text.length()))
                     + ", total_characters=" + window.totalCharacters() + "\n" + text;
         } catch (ChatException | LibraryException unavailable) { return "File unavailable or invalid character range."; }

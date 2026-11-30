@@ -12,6 +12,7 @@ import io.memoryos.chat.ChatEvidence;
 import io.memoryos.chat.ChatToolActivity;
 import io.memoryos.chat.ChatToolEvent;
 import io.memoryos.chat.ChatSource;
+import io.memoryos.document.DocumentChunk;
 import io.memoryos.chat.prompts.SearchPrompts;
 import io.memoryos.connector.DocumentSourceMetadata;
 import io.memoryos.connector.SourceSearchScope;
@@ -597,7 +598,8 @@ public final class SearchTool implements AutoCloseable {
         checkActive.run();
         var source = evidence.register(key, id -> ChatSource.document(id, hit.documentId(), hit.generation(), hit.title(),
                 included.getFirst().ordinal(), included.getLast().ordinal(), anchor,
-                included.stream().map(p -> new ChatSource.Provenance(p.ordinal(), p.provenanceJson())).toList())
+                included.stream().map(p -> new ChatSource.Provenance(p.ordinal(), p.provenanceJson(),
+                        DocumentChunk.fingerprint(p.content()))).toList())
                 .described(hit.mediaType(), hit.origins().stream().map(origin -> origin.type()).distinct().toList(),
                         DocumentSourceMetadata.providerUrl(hit.origins())), call());
         if (source != null) output.append(evidenceText(source.citationId(), hit.title(), included, sandboxName));

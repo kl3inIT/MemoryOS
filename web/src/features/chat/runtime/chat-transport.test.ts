@@ -433,11 +433,11 @@ describe("MemoryOS ChatTransport using the generated HTTP/SSE clients", () => {
   it("captures the configuration ID before sending and forwards the accepted selection", async () => {
     const fetch = fixture(() => sse(delta + terminal()));
     const transport = new MemoryOsChatTransport(session);
-    transport.selectModel(fixtureSource.documentId);
+    transport.selectModel(fixtureSource.documentId!);
     const accepted = vi.fn();
     transport.listenModelSelection(accepted);
     const pending = send(transport);
-    transport.selectModel(fixtureSource.generation);
+    transport.selectModel(fixtureSource.generation!);
     await collect(await pending);
     const [input, init] = fetch.mock.calls[0] ?? [];
     assert.isDefined(input);
@@ -582,6 +582,11 @@ describe("MemoryOS ChatTransport using the generated HTTP/SSE clients", () => {
     ],
     ["provenance outside range", { provenance: [{ ordinal: 2, provenanceJson: "{}" }] }],
     ["oversized provenance", { provenance: [{ ordinal: 3, provenanceJson: "x".repeat(8193) }] }],
+    ["matched passage outside range", { matchingOrdinal: 5 }],
+    [
+      "malformed fingerprint",
+      { provenance: [{ ordinal: 3, provenanceJson: "{}", fingerprint: "F".repeat(64) }] },
+    ],
   ])("rejects %s before exposing history citations", (_name, overrides) => {
     expect(() =>
       toUiMessages([{ ...row, sources: [{ ...fixtureSource, ...overrides }] }]),
@@ -593,7 +598,10 @@ describe("MemoryOS ChatTransport using the generated HTTP/SSE clients", () => {
       ...fixtureSource,
       startOrdinal: 9999,
       endOrdinal: 9999,
-      provenance: [{ ordinal: 9999, provenanceJson: "x".repeat(8192) }],
+      matchingOrdinal: 9999,
+      provenance: [
+        { ordinal: 9999, provenanceJson: "x".repeat(8192), fingerprint: "f".repeat(64) },
+      ],
     };
     expect(toUiMessages([{ ...row, sources: [source] }])[0]?.metadata?.sources).toEqual([source]);
   });

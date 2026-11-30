@@ -1,10 +1,11 @@
 package io.memoryos.api.chat;
 
+import io.memoryos.api.chat.contract.ChatCitedDocumentResponse;
 import io.memoryos.api.security.CurrentActor;
 import io.memoryos.api.search.DocumentOriginalResponses;
 import io.memoryos.api.search.contract.DocumentSpreadsheetResponse;
-import io.memoryos.api.search.contract.SearchDocumentResponse;
 import io.memoryos.iam.IdentityContext;
+import io.memoryos.retrieval.CitedPassage;
 import io.memoryos.retrieval.DocumentOriginalService;
 import io.memoryos.retrieval.DocumentSearchService;
 import jakarta.servlet.http.HttpServletResponse;
@@ -71,11 +72,18 @@ class ChatDocumentController {
     }
 
     @GetMapping("/{documentId}")
-    @Operation(operationId = "readChatDocumentPassages", summary = "Read current document passages around a Chat citation")
-    @ApiResponse(responseCode = "200", description = "Authorized document passages", useReturnTypeSchema = true)
-    ResponseEntity<SearchDocumentResponse> passages(@CurrentActor IdentityContext identity,
-            @PathVariable UUID documentId, @RequestParam UUID generation, @RequestParam(defaultValue = "0") int from) {
-        return ResponseEntity.ok()
-                .body(SearchDocumentResponse.from(documents.citation(identity.actorId(), documentId, generation, from)));
+    @Operation(operationId = "readChatDocumentPassages", summary = "Read current document passages around a Chat citation, "
+            + "and whether the cited passage still holds the cited text")
+    @ApiResponse(responseCode = "200", description = "Authorized passages of the current generation", useReturnTypeSchema = true)
+    ResponseEntity<ChatCitedDocumentResponse> passages(@CurrentActor IdentityContext identity,
+            @PathVariable UUID documentId,
+            @Parameter(description = "The generation the citation was saved with; another one being served is reported, not refused")
+            @RequestParam UUID generation, @RequestParam(defaultValue = "0") int from,
+            @Parameter(description = "The cited passage's ordinal, 0 to 9999")
+            @RequestParam(required = false) @Nullable Integer ordinal,
+            @Parameter(description = "The SHA-256 of the cited passage's body saved with the citation, 64 lowercase hex characters")
+            @RequestParam(required = false) @Nullable String fingerprint) {
+        return ResponseEntity.ok().body(ChatCitedDocumentResponse.from(documents.citation(identity.actorId(), documentId,
+                generation, from, CitedPassage.of(ordinal, fingerprint))));
     }
 }

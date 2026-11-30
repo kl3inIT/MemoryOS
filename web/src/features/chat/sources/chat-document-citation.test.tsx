@@ -237,7 +237,14 @@ describe("a Chat citation of an indexed document", () => {
       const panel = await screen.findByRole("dialog");
       // The passages of a Markdown file open first, from the document's first passage.
       expect(await within(panel).findByText("Nội dung mục 0.")).toBeVisible();
-      expect(passageReads.map((url) => url.searchParams.get("from"))).toEqual(["0"]);
+      // The reader reads from the first window; the one read naming the cited passage is #1005's check, whose
+      // answer is not shown (only a changed file's note is).
+      expect(
+        passageReads
+          .filter((url) => !url.searchParams.has("ordinal"))
+          .map((url) => url.searchParams.get("from")),
+      ).toEqual(["0"]);
+      expect(passageReads.filter((url) => url.searchParams.has("ordinal"))).toHaveLength(1);
       expect(within(panel).queryByText(/Phụ cấp lưu trú/)).toBeNull();
       expect(within(panel).queryByRole("article", { name: "Đoạn được chọn" })).toBeNull();
       expect(panel.querySelector("[aria-current]")).toBeNull();
@@ -292,7 +299,11 @@ describe("a Chat citation of an indexed document", () => {
       expect(dialog.querySelector('[data-slot="citation-rail"]')).toBeNull();
       expect(within(dialog).queryByText("Các đoạn được trích dẫn")).toBeNull();
       expect(within(dialog).queryByText(/Đã đánh dấu|Không tìm thấy|Đang tìm/)).toBeNull();
-      expect(passageReads.every((url) => url.searchParams.get("from") === "0")).toBe(true);
+      expect(
+        passageReads
+          .filter((url) => !url.searchParams.has("ordinal"))
+          .every((url) => url.searchParams.get("from") === "0"),
+      ).toBe(true);
       // The original is one click away, as before, and marks nothing.
       fireEvent.click(within(dialog).getByRole("button", { name: "Tệp gốc" }));
       await within(dialog).findByText("Nội dung mục 29.", {}, { timeout: 20_000 });

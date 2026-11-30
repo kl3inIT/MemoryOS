@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { citationSelection } from "./chat-citation-selection";
+import { readSourceLocation } from "@/features/documents/source-provenance";
+import { citationReading, citationSelection, citedPassage } from "./chat-citation-selection";
 import { sourceSchema } from "./chat-evidence";
 
 // A 2-page text PDF whose whole text is the window of five passages Chat gave the model (ordinals 3–7); search
@@ -58,5 +59,70 @@ describe("a Chat citation of a document (#1011)", () => {
 
   it("refuses a match outside the cited range", () => {
     expect(() => source(8)).toThrow();
+  });
+});
+
+describe("what a saved citation opens once the server has answered (#1005)", () => {
+  const current = "6b2c3d4e-5f60-4b7c-9d8e-0f1a2b3c4d5e";
+
+  it("draws nothing of a Document citation even when the server confirmed its text, until #1006", () => {
+    // A confirmed citation is served at the generation it was saved with.
+    const saved = "5a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
+    const opened = citationReading(source(5), "CITED", saved);
+    expect(opened.generation).toBe(saved);
+    expect(opened.matches).toEqual([]);
+  });
+
+  it("draws a conversation file's passage only when the server confirmed its text", () => {
+    const file = sourceSchema.parse({
+      citationId: 1,
+      fileId: "7c3d4e5f-6a7b-4c8d-9e0f-1a2b3c4d5e6f",
+      fileLocation: {
+        offset: null,
+        count: null,
+        generation: "5a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
+        ordinal: 4,
+        fingerprint: "a".repeat(64),
+      },
+      title: "bao-cao.txt",
+      documentId: null,
+      generation: null,
+      startOrdinal: 0,
+      endOrdinal: 0,
+      provenance: [],
+      mediaType: "text/plain",
+    });
+    expect(citationReading(file, "CITED", file.fileLocation!.generation!).matches).toHaveLength(1);
+    expect(citationReading(file, "UNCONFIRMED", file.fileLocation!.generation!).matches).toEqual(
+      [],
+    );
+  });
+
+  it("gives the original no page, box, row or text when the text is not confirmed", () => {
+    for (const saved of [source(5), source()]) {
+      const opened = citationReading(saved, "UNCONFIRMED", saved.generation!);
+      expect(opened.matches).toEqual([]);
+      expect(readSourceLocation(opened.matches[0]?.provenance ?? [])).toMatchObject({
+        pages: [],
+        boxes: [],
+      });
+    }
+  });
+
+  it("opens the generation the server serves when the file changed", () => {
+    const opened = citationReading(source(5), "DOCUMENT_CHANGED", current);
+    expect(opened.generation).toBe(current);
+    expect(opened.matches).toEqual([]);
+  });
+
+  it("names the matched passage with its saved fingerprint, and a legacy one without", () => {
+    const fingerprint = "a".repeat(64);
+    const printed = sourceSchema.parse({
+      ...source(5),
+      provenance: window.map((chunk) => ({ ...chunk, fingerprint })),
+    });
+    expect(citedPassage(printed)).toEqual({ ordinal: 5, fingerprint });
+    expect(citedPassage(source(5))).toEqual({ ordinal: 5 });
+    expect(citedPassage(source())).toEqual({ ordinal: 3 });
   });
 });

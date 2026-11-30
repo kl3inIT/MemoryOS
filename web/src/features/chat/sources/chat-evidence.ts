@@ -4,6 +4,11 @@ import { documentSourceTypesSchema } from "@/features/documents/document-source-
 
 // Presentation-only metadata recorded when the evidence was cited; older answers omit both.
 const mediaTypeSchema = z.string().min(1).max(160).nullish();
+// The SHA-256 of a cited passage's body, which the server compares when the citation is read; older answers omit it.
+const fingerprintSchema = z
+  .string()
+  .regex(/^[0-9a-f]{64}$/)
+  .nullish();
 const sourceTypesSchema = documentSourceTypesSchema.optional();
 // Zod runs a refinement even after its own URL check failed, so a malformed URL must fail, not throw.
 function parsedUrl(url: string): URL | undefined {
@@ -40,7 +45,11 @@ const documentSourceSchema = z
     matchingOrdinal: z.number().int().min(0).max(9999).nullish(),
     provenance: z
       .array(
-        z.object({ ordinal: z.number().int().nonnegative(), provenanceJson: z.string().max(8192) }),
+        z.object({
+          ordinal: z.number().int().nonnegative(),
+          provenanceJson: z.string().max(8192),
+          fingerprint: fingerprintSchema,
+        }),
       )
       .min(1)
       .max(60),
@@ -104,12 +113,14 @@ export const sourceSchema = z.union([
           count: z.number().int().min(1).max(16000),
           generation: z.null(),
           ordinal: z.null(),
+          fingerprint: z.null().optional(),
         }),
         z.object({
           offset: z.null(),
           count: z.null(),
           generation: z.string().uuid(),
           ordinal: z.number().int().min(0).max(9999),
+          fingerprint: fingerprintSchema,
         }),
       ])
       .nullish(),

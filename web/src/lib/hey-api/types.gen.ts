@@ -3596,22 +3596,22 @@ export type ChatMessageResearchCitation = {
 
 export type ChatSource = {
     citationId: number;
-    documentId?: string;
-    generation?: string;
+    documentId?: string | null;
+    generation?: string | null;
     title: string;
     startOrdinal: number;
     endOrdinal: number;
     /**
      * The passage search matched inside the cited range; null for file and Web citations and for answers saved before it was recorded
      */
-    matchingOrdinal?: number;
+    matchingOrdinal?: number | null;
     provenance: Array<Provenance>;
-    fileId?: string;
-    fileLocation?: FileLocation;
-    web?: WebLocation;
-    mediaType?: string;
+    fileId?: string | null;
+    fileLocation?: FileLocation | null;
+    web?: WebLocation | null;
+    mediaType?: string | null;
     sourceTypes: Array<'FILE' | 'GOOGLE_DRIVE' | 'SHAREPOINT' | 'LARK'>;
-    providerUrl?: string;
+    providerUrl?: string | null;
 };
 
 export type ChatToolApp = {
@@ -3622,10 +3622,11 @@ export type ChatToolApp = {
 };
 
 export type FileLocation = {
-    offset?: number;
-    count?: number;
-    generation?: string;
-    ordinal?: number;
+    offset?: number | null;
+    count?: number | null;
+    generation?: string | null;
+    ordinal?: number | null;
+    fingerprint?: string | null;
 };
 
 export type GeneratedFileRef = {
@@ -3661,6 +3662,10 @@ export type Interval = {
 export type Provenance = {
     ordinal: number;
     provenanceJson: string;
+    /**
+     * SHA-256 of the passage body the model read, 64 lowercase hex characters; null for answers saved before it was recorded
+     */
+    fingerprint?: string | null;
 };
 
 export type ReadingDocument = {
@@ -4287,6 +4292,24 @@ export type ChatSpreadsheetSheet = {
     name?: string;
     csv?: string;
     truncated?: boolean;
+};
+
+export type ChatCitedDocument = {
+    documentId: string;
+    /**
+     * The generation served, the current one; it is the cited one unless citation is DOCUMENT_CHANGED
+     */
+    generation: string;
+    title: string;
+    mediaType: string;
+    passages: Array<Passage>;
+    firstOrdinal: number;
+    totalChunks: number;
+    hasMore: boolean;
+    /**
+     * CITED when the cited generation is served and the passage at the cited ordinal is the cited text; UNCONFIRMED when it is served but that passage's text differs or no fingerprint was given; DOCUMENT_CHANGED when another generation is served; null when no ordinal was given, or this window of the cited generation does not hold it
+     */
+    citation: 'CITED' | 'UNCONFIRMED' | 'DOCUMENT_CHANGED' | null;
 };
 
 export type ChatFilePolicyResponse = {
@@ -19758,6 +19781,14 @@ export type ReadChatFilePassagesData = {
     query: {
         generation: string;
         from?: number;
+        /**
+         * The cited passage's ordinal, 0 to 9999
+         */
+        ordinal?: number | null;
+        /**
+         * The SHA-256 of the cited passage's body saved with the citation, 64 lowercase hex characters
+         */
+        fingerprint?: string | null;
     };
     url: '/api/chat/files/{fileId}/passages';
 };
@@ -19793,9 +19824,9 @@ export type ReadChatFilePassagesError = ReadChatFilePassagesErrors[keyof ReadCha
 
 export type ReadChatFilePassagesResponses = {
     /**
-     * Authorized file passages
+     * Authorized file passages of the current generation
      */
-    200: SearchDocument;
+    200: ChatCitedDocument;
 };
 
 export type ReadChatFilePassagesResponse = ReadChatFilePassagesResponses[keyof ReadChatFilePassagesResponses];
@@ -20162,8 +20193,19 @@ export type ReadChatDocumentPassagesData = {
         documentId: string;
     };
     query: {
+        /**
+         * The generation the citation was saved with; another one being served is reported, not refused
+         */
         generation: string;
         from?: number;
+        /**
+         * The cited passage's ordinal, 0 to 9999
+         */
+        ordinal?: number | null;
+        /**
+         * The SHA-256 of the cited passage's body saved with the citation, 64 lowercase hex characters
+         */
+        fingerprint?: string | null;
     };
     url: '/api/chat/documents/{documentId}';
 };
@@ -20191,9 +20233,9 @@ export type ReadChatDocumentPassagesError = ReadChatDocumentPassagesErrors[keyof
 
 export type ReadChatDocumentPassagesResponses = {
     /**
-     * Authorized document passages
+     * Authorized passages of the current generation
      */
-    200: SearchDocument;
+    200: ChatCitedDocument;
 };
 
 export type ReadChatDocumentPassagesResponse = ReadChatDocumentPassagesResponses[keyof ReadChatDocumentPassagesResponses];

@@ -5668,7 +5668,7 @@ export const previewChatFileSpreadsheet = <ThrowOnError extends boolean = true>(
 });
 
 /**
- * Read current owner-private indexed file passages at a cited position
+ * Read current owner-private indexed file passages at a cited position, and whether the cited passage still holds the cited text
  */
 export const readChatFilePassages = <ThrowOnError extends boolean = true>(options: Options<ReadChatFilePassagesData, ThrowOnError>): RequestResult<ReadChatFilePassagesResponses, ReadChatFilePassagesErrors, ThrowOnError> => (options.client ?? client).get<ReadChatFilePassagesResponses, ReadChatFilePassagesErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, {
@@ -5785,7 +5785,7 @@ export const downloadChatExport = <ThrowOnError extends boolean = true>(options:
 });
 
 /**
- * Read current document passages around a Chat citation
+ * Read current document passages around a Chat citation, and whether the cited passage still holds the cited text
  */
 export const readChatDocumentPassages = <ThrowOnError extends boolean = true>(options: Options<ReadChatDocumentPassagesData, ThrowOnError>): RequestResult<ReadChatDocumentPassagesResponses, ReadChatDocumentPassagesErrors, ThrowOnError> => (options.client ?? client).get<ReadChatDocumentPassagesResponses, ReadChatDocumentPassagesErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }, {
