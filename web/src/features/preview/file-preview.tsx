@@ -11,10 +11,12 @@ import {
 import { IconButton } from "@/components/ui/icon-button";
 import { useAppTranslation } from "@/i18n/use-app-translation";
 import {
+  firstDrawn,
   paintCitations,
   placeCitations,
   placementStatus,
   placeQuery,
+  revealRange,
   type CitationConfidence,
 } from "./citation-highlight";
 import { CsvView } from "./csv-view";
@@ -503,9 +505,9 @@ function HighlightedText({
     if (!root || !drawing) return undefined;
     // A view that draws the same citation again leaves the reader where they have scrolled to.
     const redrawn = shown.current > 0 && shown.current !== drawing;
-    const open = (element: Element | null | undefined) => {
+    const open = (range: Range | undefined) => {
       shown.current = drawing;
-      if (!redrawn) element?.scrollIntoView({ block: "center" });
+      if (!redrawn && range) revealRange(range);
     };
     if (!citations.length) {
       // A link that carries the question and no citation: its words and their sentences, never the whole text.
@@ -513,8 +515,7 @@ function HighlightedText({
       const { marks = [], focus = [] } = placeQuery(root, terms);
       if (!marks.length) return undefined;
       const release = paintCitations([{ confidence: "exact", marks, focus }], 0);
-      const first = marks[0]?.range.startContainer;
-      open(first?.nodeType === Node.ELEMENT_NODE ? (first as Element) : first?.parentElement);
+      open(marks[0]?.range);
       return release;
     }
     const placements = placeCitations(
@@ -542,12 +543,12 @@ function HighlightedText({
         return status === "outlined" ? (found.get(index) ?? "unread") : status;
       }),
     );
-    const opened = placements[active]?.range ?? placements.find((found) => found.range)?.range;
-    const anchor =
-      opened?.startContainer.nodeType === Node.ELEMENT_NODE
-        ? (opened.startContainer as Element)
-        : opened?.startContainer.parentElement;
-    open(anchor);
+    const chosen = placements[active];
+    open(
+      (chosen && firstDrawn(chosen)) ??
+        chosen?.range ??
+        placements.find((found) => found.range)?.range,
+    );
     return () => {
       swapped?.disconnect();
       release();

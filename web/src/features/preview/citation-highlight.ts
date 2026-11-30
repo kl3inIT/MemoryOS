@@ -46,6 +46,7 @@ const UNPLACED: CitationPlacement = { confidence: "none" };
 
 /** The highlight names the stylesheet paints; see `::highlight()` in `styles/base.css`. */
 const RELATED_HIGHLIGHT = "memoryos-citation";
+const PASSAGE_HIGHLIGHT = "memoryos-citation-passage";
 const TERM_HIGHLIGHT = "memoryos-citation-term";
 const WORD_HIGHLIGHT = "memoryos-citation-word";
 const OUTLINE_HIGHLIGHT = "memoryos-citation-outline";
@@ -121,6 +122,41 @@ export function wordsOnly(placement: CitationPlacement): CitationPlacement {
   return placement.marks?.length
     ? { ...placement, focus: placement.marks.map((mark) => mark.range) }
     : placement;
+}
+
+/**
+ * Brings `range` to the middle of its view: the element it stands in, then, when that element is taller than the view
+ * and leaves it out of sight (a passage or a source file is one long text), the range itself.
+ */
+export function revealRange(range: Range) {
+  const { startContainer } = range;
+  const element =
+    startContainer.nodeType === Node.ELEMENT_NODE
+      ? (startContainer as Element)
+      : startContainer.parentElement;
+  element?.scrollIntoView({ block: "center" });
+  const view = element && scrollerOf(element);
+  if (!view) return;
+  const marked = range.getBoundingClientRect();
+  const shown = view.getBoundingClientRect();
+  if (marked.top >= shown.top && marked.bottom <= shown.bottom) return;
+  view.scrollTop += (marked.top + marked.bottom - shown.top - shown.bottom) / 2;
+}
+
+/** The nearest element around `element` that scrolls it up and down. */
+function scrollerOf(element: Element): Element | undefined {
+  for (let node: Element | null = element; node; node = node.parentElement)
+    if (
+      node.scrollHeight > node.clientHeight &&
+      /auto|scroll/.test(getComputedStyle(node).overflowY)
+    )
+      return node;
+  return undefined;
+}
+
+/** The first range a placement draws for the question: its first mark, or its first sentence closest in meaning. */
+export function firstDrawn({ marks, meaning }: CitationPlacement): Range | undefined {
+  return marks?.[0]?.range ?? meaning?.[0];
 }
 
 /** How many placements name each cell: a header cell may be named by several rows. */
@@ -259,9 +295,9 @@ function within(
 
 /**
  * Paints the citation being read, `active`, in the three marks every viewer shares. Without a question the
- * passage is the related mark. With one, the sentences that hold the question are, with the whole question in
- * the darker step and a lone word underlined over them; a passage matched by meaning points at its closest
- * sentences. With a question a passage is never filled whole: one with no word and no sentence to point at is
+ * passage is marked as cited. With one, the sentences that hold the question are the related mark, faint, with the
+ * whole question in the darker step and a lone word underlined over them; a passage matched by meaning points at its
+ * closest sentences. With a question a passage is never filled whole: one with no word and no sentence to point at is
  * only edged. The other citations are not drawn: a second strength of the light mark would be one more level to
  * tell apart, and the steps reach them.
  *
@@ -290,7 +326,8 @@ export function paintCitations(
   const { marks = [], focus = [], meaning = [] } = chosen ?? {};
   // `marks` is there, empty or not, only when a question was asked.
   const asked = chosen?.marks !== undefined;
-  paint(RELATED_HIGHLIGHT, marks.length ? focus : asked ? meaning : [chosen?.range]);
+  paint(RELATED_HIGHLIGHT, marks.length ? focus : meaning);
+  paint(PASSAGE_HIGHLIGHT, asked ? [] : [chosen?.range]);
   paint(OUTLINE_HIGHLIGHT, asked && !marks.length && !meaning.length ? [chosen?.range] : []);
   // The marks sit on top of the related mark, whichever was registered last.
   paint(

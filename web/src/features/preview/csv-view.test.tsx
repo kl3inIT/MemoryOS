@@ -129,6 +129,28 @@ describe("CsvView", () => {
     expect(cells(row)[0]).not.toHaveAttribute("data-marked");
   });
 
+  it("brings the first marked cell of the row being read into view, once", () => {
+    painted();
+    const scrolled: Element[] = [];
+    vi.spyOn(HTMLElement.prototype, "scrollIntoView").mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      scrolled.push(this);
+    });
+    const wide = "Khu vực,A,B,C,Ghi chú\nHà Nội,1,2,3,Kho hàng\nĐà Nẵng,4,5,6,Quán bán hàng\n";
+    const terms = { phrase: "hàng", words: ["hàng"] };
+    const view = (active: number, zoomed = false) => (
+      <CsvView csv={wide} cited={[1, 2]} active={active} terms={terms} truncated={zoomed} />
+    );
+    const { rerender } = render(view(2));
+    expect(scrolled.map((cell) => cell.textContent)).toEqual(["Quán bán hàng"]);
+    rerender(view(2, true));
+    expect(scrolled).toHaveLength(1);
+    rerender(view(1));
+    expect(scrolled.map((cell) => cell.textContent)).toEqual(["Quán bán hàng", "Kho hàng"]);
+    vi.restoreAllMocks();
+  });
+
   it("clears its marks when it leaves the page", () => {
     const marks = painted();
     const { unmount } = render(

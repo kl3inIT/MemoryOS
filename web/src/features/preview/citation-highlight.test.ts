@@ -1,6 +1,13 @@
 // @vitest-environment jsdom
+import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { paintCitations, placeCitations, placementStatus, placeQuery } from "./citation-highlight";
+import {
+  paintCitations,
+  placeCitations,
+  placementStatus,
+  placeQuery,
+  revealRange,
+} from "./citation-highlight";
 
 function render(html: string) {
   document.body.innerHTML = `<div id="doc">${html}</div>`;
@@ -268,11 +275,36 @@ describe("paintCitations", () => {
   it("edges a passage with nothing of the question to mark, and fills it only without a question", () => {
     paint("Chi phí quản lý tăng.", "doanh thu");
     expect(texts("memoryos-citation")).toBeUndefined();
+    expect(texts("memoryos-citation-passage")).toBeUndefined();
     expect(texts("memoryos-citation-outline")).toEqual(["Chi phí quản lý tăng."]);
     // A Chat citation passes no question.
     paint("Chi phí quản lý tăng.");
-    expect(texts("memoryos-citation")).toEqual(["Chi phí quản lý tăng."]);
+    expect(texts("memoryos-citation-passage")).toEqual(["Chi phí quản lý tăng."]);
+    expect(texts("memoryos-citation")).toBeUndefined();
     expect(texts("memoryos-citation-outline")).toBeUndefined();
+  });
+
+  it("marks the sentence holding the words faintly, and the words over it", () => {
+    paint("Chi phí quản lý tăng. Doanh thu giảm.", "chi phí bán hàng");
+    expect(texts("memoryos-citation")).toEqual(["Chi phí quản lý tăng."]);
+    expect(texts("memoryos-citation-word")).toEqual(["Chi", "phí"]);
+    expect(texts("memoryos-citation-passage")).toBeUndefined();
+    const words = registry.get("memoryos-citation-word") as unknown as { priority: number };
+    const sentence = registry.get("memoryos-citation") as unknown as { priority: number };
+    expect(words.priority).toBeGreaterThan(sentence.priority);
+  });
+
+  it("is painted at less than half the strength of a passage cited without a question", () => {
+    const css = readFileSync("src/styles/base.css", "utf8");
+    const strength = (name: string) =>
+      Number(
+        new RegExp(`::highlight\\(${name}\\) \\{[^}]*--pdf-highlight\\) (\\d+)%`).exec(css)?.[1],
+      );
+    expect(strength("memoryos-citation-passage")).toBe(55);
+    expect(strength("memoryos-citation")).toBeLessThan(55 / 2);
+    expect(strength("memoryos-citation")).toBeGreaterThan(0);
+    // A lone word over it keeps the theme's own ink: the document's would not be read on a dark sheet.
+    expect(/::highlight\(memoryos-citation-word\) \{[^}]*\bcolor:/.test(css)).toBe(false);
   });
 
   it("takes back only its own marks, not those another reader has painted since", () => {
@@ -282,6 +314,37 @@ describe("paintCitations", () => {
     expect(texts("memoryos-citation-term")).toEqual(["Doanh thu"]);
     second();
     expect(registry.size).toBe(0);
+  });
+});
+
+describe("revealRange", () => {
+  const rect = (top: number, bottom: number) => ({ top, bottom }) as DOMRect;
+  /** A paragraph 2000 pixels tall in a view of 400, with "phép" at `top`. */
+  function tall(top: number) {
+    const view = render("<p>Người lao động được nghỉ phép năm.</p>") as HTMLElement;
+    view.style.overflowY = "auto";
+    Object.defineProperty(view, "scrollHeight", { value: 2000 });
+    Object.defineProperty(view, "clientHeight", { value: 400 });
+    view.getBoundingClientRect = () => rect(0, 400);
+    const paragraph = view.querySelector("p")!;
+    const scrolled = vi.fn();
+    paragraph.scrollIntoView = scrolled;
+    const range = document.createRange();
+    const text = paragraph.firstChild as Text;
+    range.setStart(text, text.data.indexOf("phép"));
+    range.setEnd(text, text.data.indexOf("phép") + 4);
+    range.getBoundingClientRect = () => rect(top, top + 20);
+    revealRange(range);
+    expect(scrolled).toHaveBeenCalledExactlyOnceWith({ block: "center" });
+    return view.scrollTop;
+  }
+
+  it("brings a mark that its tall paragraph left out of view to the middle of it", () => {
+    expect(tall(900)).toBe(710);
+  });
+
+  it("leaves a mark that is in view where it is", () => {
+    expect(tall(100)).toBe(0);
   });
 });
 

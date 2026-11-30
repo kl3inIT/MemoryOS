@@ -51,6 +51,8 @@ it("draws the OCR's outline until the lines are read, then one polygon per line 
   const clip = lines.querySelector("clipPath");
   expect(clip?.querySelector("polygon")?.getAttribute("points")).toBe("0,0.8 0.9,0 1,0.2 0.1,1");
   expect(lines.querySelector("g")?.getAttribute("clip-path")).toBe(`url(#${clip?.id})`);
+  // No question was asked: nothing is faint.
+  expect(lines.querySelector("[data-faint]")).toBeNull();
   expect(lines.querySelector("polygon[data-band]")?.getAttribute("class")).not.toContain("stroke");
 });
 
@@ -59,7 +61,7 @@ it("keeps the rounded box for a region with neither outline nor lines", () => {
   expect(screen.getByRole("img", { name: "Vùng" }).tagName.toLowerCase()).toBe("span");
 });
 
-it("draws the question over the lines that hold it, which take the light mark", () => {
+it("draws the question over the lines that hold it, which are marked faintly", () => {
   const line: [number, number][] = [
     [0, 0.1],
     [1, 0.1],
@@ -92,6 +94,12 @@ it("draws the question over the lines that hold it, which take the light mark", 
     />,
   );
   const region = screen.getByRole("img", { name: "Vùng" });
+  // The lines are drawn as one group, at less than half their strength without a question, under the marks.
+  const faint = region.querySelector("g[data-faint]");
+  expect(Number(faint?.getAttribute("opacity"))).toBeLessThan(0.5);
+  expect(Number(faint?.getAttribute("opacity"))).toBeGreaterThan(0);
+  expect(faint?.querySelectorAll("polygon[data-band]")).toHaveLength(2);
+  expect(faint?.querySelector("[data-mark]")).toBeNull();
   // Every stroke drawn is the one light mark.
   const strokes = [...region.querySelectorAll("polygon[data-band]")];
   expect(strokes.map((stroke) => stroke.getAttribute("class"))).toEqual([
@@ -115,13 +123,14 @@ it("draws the question over the lines that hold it, which take the light mark", 
   expect(word!.querySelector("polyline")?.getAttribute("points")).toBe("0,0.8 0.7,0.8");
 });
 
-it.each(["bar", "outline"] as const)(
+it.each(["hidden", "outline"] as const)(
   "never fills a region that holds none of the question (%s)",
   (variant) => {
     const { container, rerender } = render(
       <CitationRegion slot="pdf-citation-box" label="Vùng" style={{}} variant={variant} />,
     );
-    expect(screen.getByRole("img", { name: "Vùng" })).toHaveAttribute("data-variant", variant);
+    const region = () => container.querySelector('[data-slot="pdf-citation-box"]');
+    expect(region()).toHaveAttribute("data-variant", variant);
     expect(container.innerHTML).not.toMatch(/(bg|fill)-pdf-highlight[" ]/);
 
     // A tilted block is told by its own outline, as it would be filled in it.
@@ -136,8 +145,12 @@ it.each(["bar", "outline"] as const)(
     );
     expect(container.innerHTML).not.toMatch(/(bg|fill)-pdf-highlight[" ]/);
     const edge = container.querySelector("polygon");
-    if (variant === "bar") expect(edge).toBeNull();
-    else {
+    if (variant === "hidden") {
+      // It only takes the region's place, for the reader to be scrolled to: nothing of it is drawn or named.
+      expect(region()).toBeEmptyDOMElement();
+      expect(screen.queryByRole("img")).toBeNull();
+    } else {
+      expect(screen.getByRole("img", { name: "Vùng" })).toBe(region());
       expect(edge?.getAttribute("points")).toBe("0,0.8 0.9,0 1,0.2 0.1,1");
       expect(edge?.getAttribute("class")).toContain("fill-none");
     }

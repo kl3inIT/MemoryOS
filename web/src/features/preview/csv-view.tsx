@@ -91,6 +91,8 @@ export function CsvView({
     if (opened >= 0) rows.scrollToIndex(opened, { align: "center" });
   }, [opened, rows]);
 
+  // The row whose first mark the reader was taken to: a row drawn again when it scrolls back leaves them where they are.
+  const revealed = useRef<{ row: number; terms: QueryTerms | undefined }>(undefined);
   // The rows drawn paint one registry between them, so each tells the sheet what it found.
   const placed = useRef(new Map<number, CitationPlacement>());
   const release = useRef<() => void>(undefined);
@@ -111,6 +113,14 @@ export function CsvView({
       ],
       0,
     );
+  }, []);
+  // The row is brought to the middle above; the cell of its first mark may still lie beside the view of a wide sheet.
+  const onCurrent = useCallback((row: number, placement: CitationPlacement, asked: QueryTerms) => {
+    if (revealed.current?.row === row && revealed.current.terms === asked) return;
+    revealed.current = { row, terms: asked };
+    placement.marks?.[0]?.range.startContainer.parentElement
+      ?.closest("td, th")
+      ?.scrollIntoView({ block: "nearest", inline: "center" });
   }, []);
 
   if (!sheet.widths.length)
@@ -163,6 +173,7 @@ export function CsvView({
                   asked={asked}
                   terms={searched(sheetRow) ? terms : undefined}
                   onPlaced={onPlaced}
+                  onCurrent={active === sheetRow ? onCurrent : undefined}
                 />
               );
             })}
@@ -198,6 +209,7 @@ const SheetRow = memo(function SheetRow({
   asked,
   terms,
   onPlaced,
+  onCurrent,
 }: {
   index: number;
   /** Measures the row: the cells of a marked one may take several lines. */
@@ -211,6 +223,8 @@ const SheetRow = memo(function SheetRow({
   terms?: QueryTerms;
   /** Where the question was found in this row, or nothing once it is no longer marked. */
   onPlaced: (row: number, placement: CitationPlacement | undefined) => void;
+  /** Told what was found in the row being read. */
+  onCurrent?: (row: number, placement: CitationPlacement, terms: QueryTerms) => void;
 }) {
   const element = useRef<HTMLTableRowElement>(null);
   const [marked, setMarked] = useState(false);
@@ -233,12 +247,13 @@ const SheetRow = memo(function SheetRow({
     setMarked(found);
     if (!found) return undefined;
     onPlaced(index, placement);
+    onCurrent?.(index, placement, terms);
     const unname = nameMarkedCells(placement);
     return () => {
       unname();
       onPlaced(index, undefined);
     };
-  }, [index, terms, row, onPlaced]);
+  }, [index, terms, row, onPlaced, onCurrent]);
   return (
     <TableRow
       ref={attach}

@@ -2,9 +2,11 @@ import { cn } from "@/lib/utils";
 import { useAppTranslation } from "@/i18n/use-app-translation";
 import { useEffect, useRef, useState } from "react";
 import {
+  firstDrawn,
   paintCitations,
   placementStatus,
   placeQuery,
+  revealRange,
   type CitationConfidence,
   type CitationPlacement,
 } from "@/features/preview/citation-highlight";
@@ -55,6 +57,8 @@ export function DocumentPreviewContent({
   const terms = variant === "search" ? selection.terms : undefined;
   const asked = Boolean(terms?.phrase.trim());
   const [marked, setMarked] = useState(false);
+  // The passages and the mark in them the reader was last taken to, so marking them again leaves them where they are.
+  const revealed = useRef<{ data: unknown; match: unknown; mark: string }>(undefined);
   const report = useRef(onPlaced);
   useEffect(() => {
     report.current = onPlaced;
@@ -95,12 +99,18 @@ export function DocumentPreviewContent({
     const painted = found || Boolean(joined.meaning?.length);
     const release = painted ? paintCitations([joined], 0) : undefined;
     if (activeMatch) report.current?.(placementStatus(joined, activeMatch.kind));
-    if (found && !activeMatch) {
-      const first = joined.marks?.[0]?.range.startContainer;
-      (first?.nodeType === Node.ELEMENT_NODE
-        ? (first as Element)
-        : first?.parentElement
-      )?.scrollIntoView({ block: "center" });
+    const first = firstDrawn(joined);
+    const last = revealed.current;
+    if (
+      first &&
+      !(
+        last?.data === detail.data &&
+        last?.match === activeMatch &&
+        last?.mark === first.toString()
+      )
+    ) {
+      revealed.current = { data: detail.data, match: activeMatch, mark: first.toString() };
+      revealRange(first);
     }
     return release;
   }, [terms, meaning, detail.data, activeMatch, from]);
