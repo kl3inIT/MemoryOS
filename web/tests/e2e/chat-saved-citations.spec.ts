@@ -437,6 +437,8 @@ function watchErrors(page: Page) {
     if (
       message.type() === "error" &&
       !text.startsWith("Failed to load resource") &&
+      // pdf.js's own note on the 404 the test answered for an unavailable original.
+      !text.startsWith("Warning: ResponseException: Unexpected server response (404)") &&
       text !== "Unable to preventDefault inside passive event listener invocation."
     )
       errors.push(`console: ${text}`);
@@ -583,7 +585,7 @@ test.describe("on a phone with touch", () => {
         const session = await savedConversation(page, [
           {
             content: "Theo báo cáo, chỉ tiêu được hỏi nằm ở nguồn này [1].",
-            sources: [savedSource(format, DOCUMENT, false)],
+            sources: [savedSource(format, DOCUMENT, kind === "legacy")],
           },
         ]);
         await page.goto(`/chat/${session.id}`);
