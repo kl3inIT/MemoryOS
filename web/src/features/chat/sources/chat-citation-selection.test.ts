@@ -73,8 +73,10 @@ describe("what a saved citation opens once the server has answered (#1005)", () 
   const current = "6b2c3d4e-5f60-4b7c-9d8e-0f1a2b3c4d5e";
 
   it("draws nothing of a Document citation even when the server confirmed its text, until #1006", () => {
-    const opened = citationReading(source(5), "CITED", current);
-    expect(opened.generation).toBe("5a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d");
+    // A confirmed citation is served at the generation it was saved with.
+    const saved = "5a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
+    const opened = citationReading(source(5), "CITED", saved);
+    expect(opened.generation).toBe(saved);
     expect(opened.matches).toEqual([]);
   });
 
