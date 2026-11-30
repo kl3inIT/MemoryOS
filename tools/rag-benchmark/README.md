@@ -110,6 +110,18 @@ python promptfoo/build_config.py --mode retrieval --typing --label hybrid --out 
 python promptfoo/summary.py retrieval-typing.json
 ```
 
+### Search by role
+
+`--mode access` searches all 120 questions as each of the 7 roles (840 rows) and scores two things in code
+([method](METHOD.md#77-search-access-by-role)): `search_leakage`, the number of documents the role may not read that a
+page listed or a count gave away (target 0, one is a failure), and `recall_at_10` over the evidence the role may read.
+It needs the offline token of every role, and no Chat.
+
+```bash
+python promptfoo/build_config.py --mode access --label release --out promptfoo/access.yaml
+python promptfoo/summary.py access.json --by role=exec,role=finance,role=legal,role=governance,role=ir,role=hr,role=outsider
+```
+
 ## Recorded results and the reference workbook
 
 `results/` keeps every reported run as compact JSON lines (one row per question and role: each metric's score

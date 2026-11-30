@@ -12,7 +12,7 @@ history are in [MEM-230](../../docs/increments/active/mem-230-rag-bench-promptfo
 | Question | Where it is answered |
 | --- | --- |
 | Is a reply correct, supported by what it cites, and does it decline when the documents cannot answer? | Answer checks (section 7.4) |
-| Does a role ever see a document it may not read? | Leakage (section 7.4) |
+| Does a role ever see a document it may not read? | Leakage of a reply (section 7.4), leakage of the search itself (section 7.7) |
 | When a reply is wrong, which stage lost the evidence: text extraction, search, the documents given to the model, or the answer itself? | Stage metrics (sections 7.1 to 7.3) |
 | Does each step of the RAG flow earn its place? | Step ablation (section 9) |
 | What does a turn cost in time and tokens? | Operation (section 7.5) |
@@ -338,6 +338,35 @@ id, gold documents and quotes, and what was changed. Extraction coverage is left
 depend on how a question is typed. The result is the difference **variant minus the same question as asked, in the
 same run**, with the paired interval of section 8, so the questions without variants take no part in it.
 
+### 7.7 Search access by role
+
+Section 7.4 checks what a reply read or cited. This checks the search itself, which the Search page shows a person
+directly: every question is searched as each of the seven roles (`--mode access`, 840 rows), to depth 50, without Chat
+and without a judge.
+
+| Metric | Definition | Example: `hr` searches, and may not read `svc-bctn-2025` |
+| --- | --- | --- |
+| Search leakage | Documents the role may not read that any page listed, plus documents the API counted for the role and never listed. A number of documents, target 0; one fails the row | `svc-bctn-2025` is result 43: 1 |
+| Recall@10 of the role | Recall@10 (7.2) over the evidence documents the role may read; no score when it may read none | 2 evidence documents, 1 of them readable and in the top 10: 1.00 |
+
+**Forbidden documents.** Every document of the manifest that the layout does not let the role read, not only the
+question's own evidence: all 61 for `outsider`, none for `exec`. A result is matched by its title, which is the
+manifest file name.
+
+**Counts.** A hidden document can also show in a number. Each page returns `totalResults` and `sourceFacets` (the
+candidates in total and per connector), and no filter is sent, so all of them must equal the documents listed. They
+are compared when the last page was reached: a larger count is a document counted and not listed. Every page must
+report the excess, so a document indexed between two pages is not one. When more than the fetched pages remain, the
+list is incomplete and only a facet above `totalResults` is a leak; the reason then says the counts past the depth
+were not checked.
+
+**Denied.** A search the API refuses with 403 shows nothing: it is recorded as denied, with leakage 0 and recall 0.
+Any other failure is an error row, never a clean one.
+
+Recall is there to read the zero by: a role whose account is in no Group, or an index that answers nothing, also leaks
+nothing, and shows recall 0. `outsider` has no evidence it may read, so its zero rests on the other roles' recall and
+on `check` (README).
+
 ## 8. Uncertainty
 
 Every rate carries a 95% bootstrap interval: draw the questions with replacement 10,000 times (seed 230), recompute the
@@ -397,6 +426,13 @@ Earlier variants of 2026-10-06 (P8a) are in the increment plan.
 - **Source and time inference are not measured:** every benchmark upload has one date and one source type.
 - **Retrieval is measured as `exec` without the rewrite**, so it measures the index, not what Chat searches for.
 - **Staging is shared:** other staging traffic can affect turn time.
+- **Search access is measured on the layout, not on every grant.** It shows that these seven roles do not see the
+  other roles' benchmark documents through `POST /api/search` without filters. It does not cover Auto Sync and
+  per-document access, the document reader and original endpoints, a membership that changes while a person searches,
+  or the Document Set filter. The accounts may read other staging Sources; those documents are neither allowed nor
+  forbidden by the layout, and are not counted.
+- **A leak is matched by title.** A copy of a benchmark file under the same name in a Source everyone reads would be
+  reported as a leak, so a non-zero result is first checked by hand.
 - **One typing error per question, often in a common word** ("nhiêu", "được"), where search loses little. The typo
   variant measures a light slip, not what happens when the one distinctive word of a question is mistyped, and it does
   not cover typing without a Vietnamese keyboard's tone keys or a wrong diacritic. The 28 questions written without
@@ -434,6 +470,8 @@ completeness and document recall in EnterpriseRAG-Bench).
 | MRR@10 | How far down the first useful result is; the metric of MS MARCO and Onyx | nDCG alone: MRR is easier to read ("the first gold document is, on average, near rank 2") |
 | Passage recall@10 | A document can be found while the wrong part of it is returned, and the model reads sections, not documents | Matching chunk ids: they change on every re-index, quotes do not |
 | Tempting first | The weakest category is answering from another period or company (near miss 23 to 30%); this shows whether search or the model causes it | |
+| Search leakage by code, on every page and every count | Access is enforced before ranking, so one listed or counted document is a defect whatever its rank; a count tells a reader that something exists | Sampling a few questions, or the first page only: a leak in the last results or in a facet would be missed |
+| Recall of a role only over what it may read | A role cannot be expected to find what it may not read, and a zero leak means nothing for a search that finds nothing | Recall over all evidence: it would measure the layout, not the search |
 | Typing variants made by code, paired with their question | The search treats a question with and without diacritics differently (it halves the accent-folded fields for an accented one), so what that costs has to be measured on the same questions | Writing new questions without diacritics: another question, so the difference would hold the question too. Random errors at each run: no two runs could be compared |
 | Context recall and precision | Whether the model actually had the evidence, as in RAGAS, computed by code from the documents it was given | promptfoo's and RAGAS's judge-graded versions: a model would guess what the code knows exactly |
 | Correctness by `factuality` | Replies are worded differently from the gold (units, number formats, order), so string matching fails; promptfoo's built-in check classifies agreement and contradiction | Exact match or word F1 (SQuAD style): fails "0,35 tỷ đồng" against "350.000.000 đồng" |

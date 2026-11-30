@@ -29,6 +29,8 @@ SEED = 230
 ASKED = "asked"
 # Pairs of metrics graded by two judges on the same rows.
 AGREEMENT = [("correctness", "correctness_sol"), ("completeness", "completeness_sol")]
+# Metrics that count documents instead of scoring a share of something.
+COUNTS = {"search_leakage"}
 
 Row = dict[str, object]
 
@@ -125,12 +127,21 @@ def by_question(
 
 
 def fmt(
-    point: float | None, low: float | None, high: float | None, n: int, scale: float = 100
+    point: float | None,
+    low: float | None,
+    high: float | None,
+    n: int,
+    scale: float = 100,
+    unit: str = "%",
 ) -> str:
     if point is None:
         return "–"
-    unit = "%" if scale == 100 else " s"
     return f"{point * scale:.1f}{unit} [{low * scale:.1f}, {high * scale:.1f}] (n={n})"
+
+
+def metric_value(metric: str, value: tuple, n: int) -> str:
+    """A metric's mean with its interval, as a share or, for a count, as documents per row."""
+    return fmt(*value, n, scale=1, unit="") if metric in COUNTS else fmt(*value, n)
 
 
 def metric_table(rows: list[Row], strata: list[str]) -> list[str]:
@@ -144,7 +155,7 @@ def metric_table(rows: list[Row], strata: list[str]) -> list[str]:
         for subset in [rows] + [[r for r in rows if f"{r[k]}" == v] for k, v in _strata(strata)]:
             clusters = by_question(subset, lambda r, m=metric: r["scores"].get(m))
             n = sum(len(v) for v in clusters.values())
-            cells.append(fmt(*bootstrap(clusters, mean), n))
+            cells.append(metric_value(metric, bootstrap(clusters, mean), n))
         lines.append(f"| {metric} | " + " | ".join(cells) + " |")
     return lines
 
@@ -159,8 +170,8 @@ def latency(rows: list[Row]) -> list[str]:
     )
     n = sum(len(v) for v in clusters.values())
     return [
-        f"Turn time p50: {fmt(*bootstrap(clusters, percentile(0.5)), n, scale=1)}",
-        f"Turn time p95: {fmt(*bootstrap(clusters, percentile(0.95)), n, scale=1)}",
+        f"Turn time p50: {fmt(*bootstrap(clusters, percentile(0.5)), n, scale=1, unit=' s')}",
+        f"Turn time p95: {fmt(*bootstrap(clusters, percentile(0.95)), n, scale=1, unit=' s')}",
     ]
 
 
@@ -207,7 +218,7 @@ def paired(rows: list[Row], against: list[Row], strata: list[str] = ()) -> list[
                 if twin and metric in row["scores"] and metric in twin["scores"]:
                     clusters[str(row["id"])].append(row["scores"][metric] - twin["scores"][metric])
             n = sum(len(v) for v in clusters.values())
-            cells.append(fmt(*bootstrap(clusters, mean), n))
+            cells.append(metric_value(metric, bootstrap(clusters, mean), n))
         lines.append(f"| {metric} | " + " | ".join(cells) + " |")
     return lines
 

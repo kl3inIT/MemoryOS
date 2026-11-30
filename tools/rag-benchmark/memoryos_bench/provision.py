@@ -44,6 +44,18 @@ def source_of(document: dict) -> str:
     return "noise" if document["use"] == "noise" else document["department"]
 
 
+def readable_documents(manifest: dict, layout: dict) -> dict[str, set[str]]:
+    """The documents each role may read, through its Groups and the Sources' Groups."""
+    return {
+        role: {
+            d["id"]
+            for d in manifest["documents"]
+            if set(groups) & set(layout["sources"][source_of(d)]["groups"])
+        }
+        for role, groups in layout["roles"].items()
+    }
+
+
 def fingerprint(manifest: dict, layout: dict) -> str:
     """Names the corpus a run was measured on: documents, where they live and who reads them."""
     canonical = {

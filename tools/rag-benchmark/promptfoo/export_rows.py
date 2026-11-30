@@ -53,8 +53,17 @@ def rows(path: Path) -> list[dict]:
                 "top10": ranked,
                 "seconds": output.get("seconds"),
             }
+            | _access(output)
         )
     return out
+
+
+def _access(output: dict) -> dict:
+    """What an access row searched: how much was listed, and whether its counts could be checked."""
+    search = output.get("search")
+    if not search:
+        return {}
+    return {"search": {k: search[k] for k in ("listed", "complete", "denied")}}
 
 
 def _failed(row: dict) -> bool:
