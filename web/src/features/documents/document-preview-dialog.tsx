@@ -213,6 +213,18 @@ export function DocumentPreviewDialog({
         <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
           {/* min-w-0 keeps a wide original — a workbook with many columns — from pushing the rail out. */}
           <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+            {/* A Chat citation of a document carries no match either (#1011), and keeps its passages one click away. */}
+            {reader && selection.matches.length === 0 && variant === "chat" ? (
+              <div className="flex shrink-0 justify-end border-b border-border-subtle px-5 py-2 sm:px-6">
+                <Button
+                  size="sm"
+                  prominence="internal"
+                  onClick={() => setPassages((shown) => !shown)}
+                >
+                  {passages ? ui("Tệp gốc") : ui("Toàn bộ đoạn trích")}
+                </Button>
+              </div>
+            ) : null}
             {reader && !passages ? (
               <LazyOriginalView
                 reader={reader}
@@ -247,21 +259,7 @@ export function DocumentPreviewDialog({
               />
             )}
           </div>
-          {/*
-            A document opened from the library carries no citation, so it shows the original alone. A Chat citation
-            of a document carries none either (#1011), and keeps its passages one click from the original.
-          */}
-          {reader && selection.matches.length === 0 && variant === "chat" ? (
-            <div className="flex shrink-0 justify-end border-t border-border-subtle px-5 py-2.5 lg:border-t-0 lg:border-l">
-              <Button
-                size="sm"
-                prominence="internal"
-                onClick={() => setPassages((shown) => !shown)}
-              >
-                {passages ? ui("Tệp gốc") : ui("Toàn bộ đoạn trích")}
-              </Button>
-            </div>
-          ) : null}
+          {/* A document opened from the library carries no citation, so it shows the original alone. */}
           {reader && selection.matches.length > 0 ? (
             <CitationRail
               entries={selection.matches.map((match, index) => ({

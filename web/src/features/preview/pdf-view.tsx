@@ -766,7 +766,8 @@ export function PdfView({
               </span>
             </ToolbarGroup>
           )}
-          {pageCount && !cited.includes(currentPage) ? (
+          {/* An original opened with no cited page (a Library file, a Chat citation since #1011) has nothing to return to. */}
+          {pageCount && pages.length > 0 && !cited.includes(currentPage) ? (
             <ToolbarGroup>
               <Button size="sm" prominence="internal" onClick={returnToCitation}>
                 {ui("Về đoạn trích dẫn")}
