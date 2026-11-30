@@ -265,6 +265,74 @@ describe("a saved Document citation", () => {
   });
 });
 
+describe("a saved Document citation's details", () => {
+  // #1011's rule, which #1005 keeps: the details show no page or sheet that came from the cited passage or its
+  // window, since the reader opens at the document's start (the stored provenance and the API keep them).
+  const onPage = documentSource({
+    citationId: 1,
+    title: "bao-cao.pdf",
+    mediaType: "application/pdf",
+    provenance: [3, 4, 5].map((ordinal) => ({
+      ordinal,
+      provenanceJson: `[{"page_no":2,"bbox":{"l":72,"t":700,"r":300,"b":680,"coord_origin":"BOTTOMLEFT"}}]`,
+      fingerprint: ordinal === 4 ? REVENUE_PRINT : "3".repeat(64),
+    })),
+  } as Partial<ChatSource>);
+  const onSheet = documentSource({
+    citationId: 2,
+    title: "bao-cao.xlsx",
+    mediaType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    provenance: [3, 4, 5].map((ordinal) => ({
+      ordinal,
+      provenanceJson: `{"source":{"sheetIndex":0,"sheetName":"Kết quả"},"tableRow":${ordinal}}`,
+      fingerprint: ordinal === 4 ? REVENUE_PRINT : "3".repeat(64),
+    })),
+  } as Partial<ChatSource>);
+
+  it("show no saved page or sheet in the source list or the panel's header", async () => {
+    serve(unchanged);
+    const onSelect = vi.fn();
+    const { rerender } = render(
+      <QueryClientProvider client={client()}>
+        <ChatSourcePanel
+          id="sources"
+          sources={[onPage, onSheet]}
+          roomy
+          onSelect={onSelect}
+          onClose={vi.fn()}
+          restoreFocus={vi.fn()}
+        />
+      </QueryClientProvider>,
+    );
+    for (const [name, type] of [
+      ["Đọc nguồn 1: bao-cao.pdf", "PDF"],
+      ["Đọc nguồn 2: bao-cao.xlsx", "Excel"],
+    ]) {
+      const row = screen.getByRole("button", { name });
+      expect(row).toHaveTextContent(type!);
+      expect(row).not.toHaveTextContent("Trang");
+    }
+    for (const citationId of [1, 2]) {
+      rerender(
+        <QueryClientProvider client={client()}>
+          <ChatSourcePanel
+            id="sources"
+            sources={[onPage, onSheet]}
+            citationId={citationId}
+            roomy
+            onSelect={onSelect}
+            onClose={vi.fn()}
+            restoreFocus={vi.fn()}
+          />
+        </QueryClientProvider>,
+      );
+      const details = (await screen.findByRole("heading", { level: 3 })).nextElementSibling;
+      expect(details).toHaveTextContent(`Nguồn ${citationId}`);
+      expect(details).not.toHaveTextContent("Trang");
+    }
+  });
+});
+
 describe("a saved conversation file citation", () => {
   it("marks nothing when a rebuild moved another passage to its ordinal", async () => {
     serve(renumbered);
@@ -273,6 +341,18 @@ describe("a saved conversation file citation", () => {
     expect(await screen.findByText("Đoạn số 0 của báo cáo.")).toBeVisible();
     expect(marked()).toHaveLength(0);
     expect(asked[0]?.get("fingerprint")).toBe(REVENUE_PRINT);
+  });
+
+  it("marks nothing when it was saved before fingerprints", async () => {
+    serve(unchanged);
+    openPanel({
+      ...fileSource,
+      fileLocation: { ...fileSource.fileLocation!, fingerprint: undefined },
+    } as ChatSource);
+
+    expect(await screen.findByText("Đoạn số 0 của báo cáo.")).toBeVisible();
+    expect(marked()).toHaveLength(0);
+    expect(asked[0]?.has("fingerprint")).toBe(false);
   });
 
   it("still marks its passage when the text is there", async () => {

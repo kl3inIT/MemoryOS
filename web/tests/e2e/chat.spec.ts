@@ -407,7 +407,9 @@ test("grounds prose citations in message sources, opens the cited range, and pre
     "true",
   );
   await expect(citation).toHaveAttribute("aria-current", "true");
-  await expect(panel).toContainText("Nguồn 1 · PDF · Google Drive · Trang 1");
+  // No page from the cited passage in the details (#1011's rule).
+  await expect(panel).toContainText("Nguồn 1 · PDF · Google Drive");
+  await expect(panel).not.toContainText("Google Drive · Trang");
   await expect(
     panel.getByRole("link", { name: "Mở Employee handbook trong Google Drive" }),
   ).toHaveAttribute("href", fixtureSource.providerUrl!);
