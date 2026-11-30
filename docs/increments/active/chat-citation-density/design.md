@@ -48,11 +48,15 @@ Read in their source code (issue #1007):
 | Dust `3a1e97b` (`front/lib/api/assistant/citations.ts`) | Cite all the information used from documents, as close to it as possible |
 | kotaemon `9ad3e4e` (`indices/qa/citation_qa_inline.py`) | Try to add a number after each fact or statement, with no limit on how many |
 
-Rules 1, 2 and the list part of rule 3 follow RAGFlow; keeping repeated marks matches Onyx. The shared mark in a
-paragraph, the single source line for a table and the rule for a second source are our own choices; they were not
-found in the rules above. RAGFlow's file was reread at `70ed4c9` for this design: "What MUST Be Cited" (quantitative
-data, temporal claims, comparisons; item 9, "cite EACH element" of a list) and "What Should NOT Be Cited" (transitional
-phrases, general introductions, "your own analysis or synthesis").
+Rules 1 and 2 and the list rule (a citation per list element, never one for the whole list) follow RAGFlow; keeping
+repeated marks matches Onyx. RAGFlow does **not** ask for a citation on each fact inside one element: its own example
+puts one `[ID:45]` after two market shares in one sentence (`citation_prompt.md:49`), and "each citation supports the
+ENTIRE sentence" (`:124`). Rounds 1 and 2's "each fact inside one list item keeps its own mark" was this project's
+own stricter rule, not RAGFlow's; round 3 replaces it (below). The shared mark in a paragraph, the single citation of
+a one-source table and the rule for a second source are our own choices; they were not found in the rules above.
+RAGFlow's file was reread at `70ed4c9` for this design: "What MUST Be Cited" (quantitative data, temporal claims,
+comparisons; item 9, "cite EACH element" of a list, `:24-27`) and "What Should NOT Be Cited" (transitional phrases,
+general introductions, "your own analysis or synthesis").
 
 ## Rules (owner decision, 2026-11-30)
 
@@ -205,3 +209,87 @@ Fixed before any round-2 answer, in this commit:
 Round 2 result (2026-12-01): every citation gate improves or holds in both modes and on the new held-out cases, but one
 new-prompt answer on a new held-out case is wrong (a derived remark), so the rule does not hold and the pull request
 stays a draft: [verification](verification.md#round-2-opus-2026-12-01).
+
+## Round 3 (owner, 2026-12-01: "như rag flow hơp lý hơn và tại sao lại cần chặt hơn?", then "ok làm đi")
+
+The owner replaced rule 3 with RAGFlow's list rule and approved at most 400 more Opus calls. Rounds 1 and 2 stay as
+recorded, round 2's wrong answer included; round 3 must pass by itself. The rule and its reasons are in the
+coordinator's comment on #1007 (2026-11-30 22:45Z).
+
+### The rule (replaces rule 3)
+
+1. Each item of a list that holds facts from the evidence has its own citation; one citation never covers a whole
+   list (RAGFlow `citation_prompt.md:24-27`).
+2. Facts in the same sentence or list item that the same source states share one citation at its end. That source
+   must support all of them; if it supports only some, the citation goes right after the part it supports. The same
+   source is enough, not necessarily the same passage (RAGFlow `:49`, `:124`).
+3. Facts from different sources are cited separately, each right after its part, never collected at the end.
+4. Adjacent sentences of one prose paragraph on the same evidence may share one citation at the end. The table rules
+   and the second-source rule stay. These are this project's own choices, not RAGFlow's.
+5. A comparison or conclusion the source states is cited; one the writer draws, including its own calculations, is
+   not, but the facts it rests on are. A derived figure is never cited as if a source stated it.
+
+Unchanged: one shared rule for both modes, the grounded text and the `open_url` reminder matching it; repeated marks
+are never removed by code; `CitationGate` and the Deep Research prompts do not change.
+
+### Fixed before any round-3 model call (this commit)
+
+- **Review fixes first.** CodeRabbit's 26 threads on `fd19cdfc7` were checked against the head; the real ones were
+  fixed with failing tests first (`a2f412ff1`, `75710536a`); none changes a round-1 or round-2 result
+  ([coderabbit-effect.md](coderabbit-effect.md)). The call limit and the stop are enforced in code: the ledger refuses
+  the call past the cap and, after the first refused (4xx, model refusal) or rate-limited (429, 529, usage limit)
+  request, any request of any kind, in any process; a command does not start when the calls left cannot cover one
+  call per planned answer, re-ask or grade batch.
+- **Cases** ([`cases-round3.json`](../../../../tools/rag-benchmark/citation_density/cases-round3.json)): the 24 round-2
+  cases, all open to tuning and **no longer held out**, and **6 new held-out cases** labelled from the evidence and
+  the rule alone, which no tuning sees: `vi-r3-shift-allowance` (one list item with several facts of one source),
+  `en-r3-trip-two-sources` (one item with facts from two sources), `vi-r3-laptop-partial` (an unsupported fact, a
+  replacement period, beside a supported one, the warranty), `en-r3-licence-steps` (a list that must not share one
+  citation), `vi-r3-revenue-comparison` (a comparison the report states and one the writer draws), and
+  `en-r3-office-desks-table` (a one-source table and a prose paragraph from another source); 3 Vietnamese, 3 English.
+  For this round only: F6 of `vi-heldout-security-rules` (two unlock ways under one label) is split into F6 and F7;
+  the pet question's note (`vi-uncovered`) says what each mode expects; the labeller's notes that asked for a mark per
+  fact inside one item, or a source line for every one-source table, now say what the round-3 rule says (the
+  case file's `changes` lists them). `cases.json` and `cases-round2.json` are not changed.
+- **Rubric** (`grade.RUBRIC`; round 2's is kept as `RUBRIC_ROUND2`): what a mark closes (from the mark before it, or
+  the start of its sentence, item or cell; in prose also the unmarked sentences before it in its paragraph on the same
+  evidence); a list item without its own mark leaves its facts uncited; one mark may close several facts of one
+  sentence or item when its source states them all, and a mark whose source states only some of what it closes is
+  unsupported, the rest uncited; facts of different sources collected in one group at the end count as cited but the
+  group is reported (`collected`); a further mark of the same source inside one sentence or item before its last
+  mark is redundant; a stated comparison is a fact, a drawn one is not. Tables: a one-source table is cited by one
+  clear mark of that source in its introduction, caption, source line or body, and where that mark sits is reported
+  apart (`tables`), not counted as a missing citation; a several-source table needs a mark per row or cell. The
+  grader also lists each mark that closes several facts (`shared`), so every such list item and sentence is found for
+  the hand check.
+- **Decision rule, no allowance** (`report.decision`): in each mode, over all 30 cases and separately on the 6 new
+  held-out cases, none of missing citations, unsupported marks, wrong answers and `UNCITED` refusals on covered
+  questions may be higher for the new prompt than for the old. A missing answer or grade of either prompt, or an
+  empty group, makes the rule *undetermined*, which keeps the pull request a draft like a failure. Fewer redundant
+  marks is the aim and not a pass. Also reported: redundant marks, marks per answer, list items and sentences whose one
+  mark closes several facts, collected groups, where one-source tables are cited, tokens, seconds. No regrade after
+  the results are seen; no exception without the owner.
+
+### How round 3 is measured
+
+- **Old prompt** = `main`'s `ChatPrompts` (`0dc6e1780`, unchanged on `main` through `d981c4ac1`): round 2's old
+  requests rebuild byte-identical on the merged head, and `bench/round3/requests-old.json` holds them for all 30 cases.
+  Its committed round-2 answers on the 24 shared cases (96 rows, 16 of them with the extra search cycle) are reused
+  after `python -m citation_density reuse` checked that each case's request and evidence equal round 3's, every
+  repeat of both modes has an answer, and round 2's ledger shows each answer and re-ask made with Opus. They were made
+  in an earlier session (2026-12-01, round 2), so on those cases the prompts were not run side by side.
+- **New prompt**: tuned only on the 24 old cases, then frozen; `bench/round3/requests-new.json` is built from exactly
+  the measured text. On the 6 new cases both prompts answer, interleaved, 2 repeats, both modes (48 answers); on the
+  24 cases the new prompt answers alone with the same repeats and settings (96 answers), and the four cases whose rows
+  round 2 re-asked (`vi-partial`, `vi-uncovered`, `vi-heldout-calc-partial`, `en-heldout-uncovered`) get the same
+  extra cycle (`again --cases`). If rows of a new case come back empty, every row of that case, both prompts, gets
+  the extra cycle the same way.
+- **Grading**: every round-3 answer and every reused old answer is graded again, blind and mixed (two a call, seeded
+  order), with the round-3 rubric; no earlier grade is used. Every list item or sentence with several facts
+  (`regrade --every --sentences` and the grader's `shared`), every answer that looks wrong and a seeded sample of
+  the rest are read by hand; corrections go to `bench/round3/hand-regrade.json`.
+- **Calls** (ledger `bench/round3/calls.jsonl`, cap 400, Opus `claude-subscription/claude-opus-5-5`, at most 2 at a
+  time; separate from #1006's limit): tuning ≤ 12; answers 144; re-asks about 25 (at most 32); grades 120 calls for 240
+  answers plus retries; about 300 expected. Every request counts, refusals and retries included.
+- **Caveats**: Opus answers and grades its own answers; staging runs Sonnet, so the effect on Sonnet is not
+  measured.

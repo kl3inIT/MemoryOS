@@ -102,7 +102,7 @@ Totals over all repeats; in brackets, the lowest and highest value of one repeat
 
 ### Re-asked rows (final inference only)
 
-| Mode | Prompt | Rows | Final inference input / output tokens (mean) | Seconds of both re-ask calls (median) | Empty first try: output tokens / seconds (mean) |
+| Mode | Prompt | Rows | Final inference input / output tokens (mean) | Seconds of the re-ask, one or two calls (median) | First try under `tool_choice` none, answered or empty: output tokens / seconds (mean) |
 | --- | --- | --- | --- | --- | --- |
 | grounded | old | 8 | 3311 / 478 | 6.3 | 180 / 2.3 |
 | grounded | new | 8 | 3469 / 454 | 5.6 | 320 / 3.8 |
@@ -110,6 +110,8 @@ Totals over all repeats; in brackets, the lowest and highest value of one repeat
 | standard | new | 8 | 3248 / 533 | 6.4 | 308 / 3.6 |
 
 Cases: `en-heldout-uncovered`, `vi-heldout-calc-partial`, `vi-partial`, `vi-uncovered` (all 8 rows of each).
+
+Headings corrected in round 3 (values unchanged): every row of these cases was re-asked, so 15 of the 32 first tries had answered and 15 re-asks were one call (the model did not search again); the old headings said "both re-ask calls" and "empty first try".
 
 ### Per case (sums over repeats)
 

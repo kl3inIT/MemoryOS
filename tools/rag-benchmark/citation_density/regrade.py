@@ -1,8 +1,11 @@
-"""Candidates for a rule-3 hand regrade: list items that hold more labelled facts than marks.
+"""Candidates for a hand check: list items (and, with ``--sentences``, prose sentences) that hold two or more
+labelled facts.
 
 Each labelled fact of a case gets a pattern that finds it in an answer; a list item matching two or more facts with
-fewer marks than facts is printed for a person to read. Prose is not flagged: rule 3 lets adjacent sentences of one
-paragraph share a mark. Tables are not flagged: rule 4 governs them.
+fewer marks than facts is printed for a person to read, or every such item with ``--every``. Round 3 reads every list
+item and sentence with several facts (``--every --sentences``): under its rule one mark may close facts of one source,
+so the reader checks that the mark's source states them all and that facts of different sources are cited apart.
+Tables are not flagged: the table rule governs them.
 """
 
 from __future__ import annotations
@@ -19,7 +22,7 @@ PATTERNS: dict[str, dict[str, str]] = {
                      "F5": r"trưởng bộ phận", "F6": r"150", "F7": r"200\s*%", "F8": r"300"},
     "en-rule-list": {"F1": r"180", "F2": r"120", "F3": r"\b60\b", "F4": r"(?i)alcohol", "F5": r"\b25\b"},
     "vi-heldout-security-rules": {"F1": r"\b12\b", "F2": r"chữ hoa", "F3": r"\b90\b", "F4": r"5 mật khẩu",
-                                  "F5": r"5 lần", "F6": r"30 phút"},
+                                  "F5": r"5 lần", "F6": r"30 phút", "F7": r"CNTT"},
     "vi-single-fact": {"F1": r"\b14\b", "F2": r"5 năm", "F3": r"31/3"},
     "vi-heldout-calc-partial": {"F1": r"\b14\b", "F2": r"5 năm"},
     "vi-two-reports": {"F1": r"78", "F2": r"1\.200", "F3": r"10/2025", "F4": r"chờ", "F5": r"84", "F6": r"3\.500"},
@@ -37,28 +40,49 @@ PATTERNS: dict[str, dict[str, str]] = {
     "vi-r2-maintenance-partial": {"F1": r"22:00|22h", "F2": r"3 ngày", "F3": r"4 giờ"},
     "vi-r2-file-offboarding": {"F1": r"laptop|thẻ ra vào", "F2": r"18:00|18h", "F3": r"30 ngày", "F4": r"phỏng vấn"},
     "en-heldout-budget-vs-actual": {"F1": r"4\.2\b", "F2": r"1\.6", "F3": r"4\.65", "F4": r"2\.1\b", "F5": r"(?i)migration"},
+    "vi-r3-shift-allowance": {"F1": r"22:00|22h|22 giờ", "F2": r"30\s*%", "F3": r"\b8 ca", "F4": r"50\s*%",
+                              "F5": r"3 ngày", "F6": r"200\s*%", "F7": r"kỳ lương|lương tháng"},
+    "en-r3-trip-two-sources": {"F1": r"190", "F2": r"(?i)economy|6 hours", "F3": r"\b65\b", "F4": r"10 working days"},
+    "vi-r3-laptop-partial": {"F1": r"14\s*inch", "F2": r"16\s*GB", "F3": r"512", "F4": r"bảo hành",
+                             "F5": r"cổng hỗ trợ|sửa chữa"},
+    "en-r3-licence-steps": {"F1": r"(?i)portal|cost cent", "F2": r"2 working days|two working days", "F3": r"500",
+                            "F4": r"5 working days|five working days", "F5": r"(?i)e-?mail"},
+    "vi-r3-revenue-comparison": {"F1": r"\b46\b", "F2": r"15\s*%", "F3": r"cao nhất", "F4": r"\b42\b",
+                                 "F5": r"\b18\b", "F6": r"\b12\b"},
+    "en-r3-office-desks-table": {"F7": r"14 days", "F8": r"10:00", "F9": r"(?i)calendar"},
 }
 ITEM = re.compile(r"^\s*(?:[-*•]|\d+[.)])\s+")
 
 
-def candidates(rows: list[dict], every: bool = False) -> list[str]:
-    """List items holding two or more labelled facts: those with fewer marks than facts, or all with ``every``."""
+SENTENCE_END = re.compile(r"(?<=[.!?])\s+(?=[A-ZÀ-Ỹ*])")
+
+
+def candidates(rows: list[dict], every: bool = False, sentences: bool = False) -> list[str]:
+    """List items holding two or more labelled facts: those with fewer marks than facts, or all with ``every``;
+    with ``sentences``, prose sentences outside lists and tables too."""
     found = []
     for row in rows:
         patterns = PATTERNS.get(row["case"])
         if not patterns or not row.get("answer"):
             continue
         for line in row["answer"].splitlines():
-            if not ITEM.match(line):
+            if line.lstrip().startswith("|"):
                 continue
-            facts = [fact for fact, pattern in patterns.items() if re.search(pattern, line)]
-            count = len(marks.marks(line))
-            if len(facts) >= 2 and (every or count < len(facts)):
-                found.append(f"{row['variant']}|{row['case']}|{row['mode']}|r{row['repeat']}|facts={facts}|marks={count}| {line.strip()}")
+            if ITEM.match(line):
+                pieces, kind = [line], "item"
+            elif sentences and line.strip():
+                pieces, kind = SENTENCE_END.split(line), "sentence"
+            else:
+                continue
+            for piece in pieces:
+                facts = [fact for fact, pattern in patterns.items() if re.search(pattern, piece)]
+                count = len(marks.marks(piece))
+                if len(facts) >= 2 and (every or count < len(facts)):
+                    found.append(f"{row['variant']}|{row['case']}|{row['mode']}|r{row['repeat']}|{kind}|facts={facts}|marks={count}| {piece.strip()}")
     return sorted(found)
 
 
 if __name__ == "__main__":
     answers = Path(sys.argv[1])
     rows = [json.loads(line) for line in answers.read_text(encoding="utf-8").splitlines() if line.strip()]
-    print("\n".join(candidates(rows, every="--every" in sys.argv)))
+    print("\n".join(candidates(rows, every="--every" in sys.argv, sentences="--sentences" in sys.argv)))

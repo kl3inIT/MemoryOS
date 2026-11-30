@@ -1,11 +1,11 @@
-"""python -m citation_density {answer,grade,report,sample} — see README.md."""
+"""python -m citation_density {answer,again,grade,reuse,report,sample} — see README.md."""
 
 from __future__ import annotations
 
 import argparse
 from pathlib import Path
 
-from . import gateway, grade, report, run
+from . import gateway, grade, report, reuse, run
 
 SONNET = "claude-subscription/claude-sonnet-5-5"
 GRADER = "codex-subscription/gpt-6-luna"
@@ -54,7 +54,19 @@ def main() -> None:
     judge.add_argument("--wire", default="openai", choices=["openai", "anthropic"])
     judge.add_argument("--ledger", type=Path, required=True)
     judge.add_argument("--cap", type=int, default=400)
+    judge.add_argument("--rubric", default="round3", choices=sorted(grade.RUBRICS))
     judge.add_argument("--per-call", type=_positive, default=1, help="answers graded in one call, in a seeded random order")
+
+    reuse_cmd = sub.add_parser("reuse", help="copy an earlier round's answers of one prompt after checking them")
+    reuse_cmd.add_argument("--answers", type=Path, required=True)
+    reuse_cmd.add_argument("--ledger", type=Path, required=True, help="the earlier round's ledger")
+    reuse_cmd.add_argument("--requests", type=Path, required=True, help="the earlier round's requests of the prompt")
+    reuse_cmd.add_argument("--into-requests", type=Path, required=True, help="this round's requests of the same prompt")
+    reuse_cmd.add_argument("--out", type=Path, required=True)
+    reuse_cmd.add_argument("--variant", default="old")
+    reuse_cmd.add_argument("--model", required=True)
+    reuse_cmd.add_argument("--repeats", type=_positive, default=2)
+    reuse_cmd.add_argument("--label", required=True, help="such as round2")
 
     tables = sub.add_parser("report", help="print the before-and-after tables")
     tables.add_argument("--answers", type=Path, nargs="+", required=True)
@@ -84,11 +96,16 @@ def main() -> None:
                 print(f"{changed} rows asked again in {args.out}")
             else:
                 written = grade.grade(args.answers, args.cases, _variants(args.variant), args.out, model=args.model,
-                                      wire=args.wire, ledger=ledger, per_call=args.per_call)
+                                      wire=args.wire, ledger=ledger, per_call=args.per_call, rubric=args.rubric)
                 print(f"{written} usable grades written to {args.out}")
         reason = ledger.stopped()
         if reason:
             raise SystemExit(f"the run is stopped: {reason}")
+    elif args.command == "reuse":
+        copied = reuse.check_and_copy(source_answers=args.answers, source_ledger=args.ledger, source_requests=args.requests,
+                                      target_requests=args.into_requests, out=args.out, variant=args.variant,
+                                      model=args.model, repeats=args.repeats, label=args.label)
+        print(f"{copied} rows reused into {args.out}")
     elif args.command == "report":
         print(report.report(report.load(args.answers, args.grades, args.cases, args.adjust), args.variants,
                             expected=report.expected(args.cases, args.repeats)))

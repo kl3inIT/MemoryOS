@@ -87,7 +87,8 @@ class _Gateway(BaseHTTPRequestHandler):
                         "facts": [] if type(self).broken else [
                             {"id": "F1", "stated": True, "cited": True}, {"id": "F2", "stated": True, "cited": True},
                             {"id": "F3", "stated": False, "cited": False}],
-                        "other_document_facts": [], "wrong": False, "wrong_why": answer, "names_gap": None}
+                        "other_document_facts": [], "shared": [], "collected": [], "tables": [],
+                        "wrong": False, "wrong_why": answer, "names_gap": None}
             rows = re.split(r"=== Row ([A-Z]) ===\n", content)
             graded = [{"row": label, **verdict(part)} for label, part in zip(rows[1::2], rows[2::2])]
             reply = verdict(content) if len(rows) == 1 else {"rows": graded[:1] if type(self).only_first_row else graded}
@@ -340,9 +341,12 @@ def test_no_request_starts_after_another_worker_was_rate_limited(scripted: type[
     run.run({"old": _requests(tmp_path / "requests.json")}, answers, model="m", repeats=2, ledger=ledger)
     assert len(scripted.seen) == 2
     assert ledger.stopped()
-    # The stop holds for the whole run: a later command sends nothing either.
+    # The stop holds for the whole run: a later command, of any kind, sends nothing either.
     scripted.script = [_ok()]
-    run.run({"old": _requests(tmp_path / "requests.json")}, answers, model="m", repeats=2, ledger=ledger)
+    with pytest.raises(SystemExit, match="stopped"):
+        run.run({"old": _requests(tmp_path / "requests.json")}, answers, model="m", repeats=2, ledger=ledger)
+    with pytest.raises(gateway.Stopped):
+        gateway.post("/v1/messages", {"model": "grader"}, ledger=ledger, purpose="grade x")
     assert len(scripted.seen) == 2
 
 
@@ -537,3 +541,55 @@ def test_per_call_below_one_is_refused(monkeypatch: pytest.MonkeyPatch, tmp_path
         with pytest.raises(SystemExit) as stopped:
             cli.main()
         assert stopped.value.code == 2
+
+
+def test_a_run_whose_calls_left_cannot_cover_it_does_not_start(fake_gateway: type[_Gateway], tmp_path: Path) -> None:
+    ledger = gateway.Ledger(tmp_path / "calls.jsonl", 3)
+    with pytest.raises(SystemExit, match="4 answers need at least 4 calls; 3 of 3 are left"):
+        run.run({"old": _requests(tmp_path / "requests.json")}, tmp_path / "a.jsonl", model="m", repeats=2, ledger=ledger)
+    assert not fake_gateway.seen and ledger.count("m") == 0
+
+
+def test_reuse_copies_an_earlier_rounds_rows_only_when_request_model_and_ledger_match(tmp_path: Path) -> None:
+    from citation_density import reuse
+    before = _requests(tmp_path / "before.json")
+    after = tmp_path / "after.json"
+    entries = json.loads(before.read_text(encoding="utf-8"))
+    after.write_text(json.dumps([{**e, "split": "tune"} for e in entries]), encoding="utf-8")
+    answers, ledger = tmp_path / "answers.jsonl", tmp_path / "calls.jsonl"
+    rows = [{"variant": "old", "case": "vi-single-fact", "mode": m, "repeat": 1, "answer": "14 ngày [1].", "status": 200,
+             "split": "heldout"} for m in ("grounded", "standard")]
+    answers.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+    ledger.write_text("".join(json.dumps({"model": "opus", "purpose": f"answer old vi-single-fact {m} r1"}) + "\n"
+                              for m in ("grounded", "standard")), encoding="utf-8")
+    args = {"source_answers": answers, "source_ledger": ledger, "source_requests": before, "target_requests": after,
+            "variant": "old", "repeats": 1, "label": "round2"}
+    with pytest.raises(SystemExit, match="not opus-b"):
+        reuse.check_and_copy(**args, out=tmp_path / "x.jsonl", model="opus-b")
+    changed = [{**e, "request": {**e["request"], "system": "other"}} for e in entries]
+    after.write_text(json.dumps(changed), encoding="utf-8")
+    with pytest.raises(SystemExit, match="request or evidence differs"):
+        reuse.check_and_copy(**args, out=tmp_path / "x.jsonl", model="opus")
+    after.write_text(json.dumps([{**e, "split": "tune"} for e in entries]), encoding="utf-8")
+    out = tmp_path / "reused.jsonl"
+    assert reuse.check_and_copy(**args, out=out, model="opus") == 2
+    copied = [json.loads(line) for line in out.read_text(encoding="utf-8").splitlines()]
+    assert {r["split"] for r in copied} == {"tune"} and {r["reused_from"] for r in copied} == {"round2"}
+    # A run resumes past the reused rows (same model and request) and asks nothing.
+    assert run.done_keys(out, {("old", r["case"], r["mode"], 1): ("opus", r["request_sha"]) for r in copied}) == {
+        ("old", "vi-single-fact", "grounded", 1), ("old", "vi-single-fact", "standard", 1)}
+
+
+def test_a_round_3_grade_needs_its_shared_collected_and_tables_lists() -> None:
+    case = {"labels": {"facts": [{"id": "F1"}]}}
+    good = {"marks": [{"id": "m1", "verdict": "needed"}], "facts": [{"id": "F1", "stated": True, "cited": True}],
+            "other_document_facts": [], "shared": [{"mark": "m1", "where": "list_item", "facts": ["F1", "x"]}],
+            "collected": [], "tables": [{"sources": [1], "cited_by": "introduction"}], "wrong": False, "names_gap": None}
+    assert grade.complete(good, _found("m1"), case, "round3")
+    assert not grade.complete({**good, "tables": None}, _found("m1"), case, "round3")
+    assert not grade.complete({**good, "tables": [{"sources": [1], "cited_by": "footnote"}]}, _found("m1"), case, "round3")
+    assert not grade.complete({**good, "shared": [{"mark": "m1", "where": "table"}]}, _found("m1"), case, "round3")
+    # Round 2's grades never had these lists.
+    assert grade.complete({k: v for k, v in good.items() if k not in ("shared", "collected", "tables")}, _found("m1"), case)
+    rows = report.measure({"answer": "A [1].", "sources": 1, "mode": "grounded", "grade": good}, case)
+    assert rows["m_shared_items"] == 1 and rows["m_tables_one_source_off_source_line"] == 1

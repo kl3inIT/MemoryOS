@@ -9,11 +9,12 @@ Python standard library only.
 
 | Path | Holds |
 | --- | --- |
-| `cases.json` | the synthetic questions with fixed evidence and their labels; `split` `heldout` marks the cases the new text was not written against |
+| `cases.json`, `cases-round2.json`, `cases-round3.json` | each round's synthetic questions with fixed evidence and their labels; `split` `heldout` marks the cases the new text was not written against (round 3: the 6 `heldout-r3` cases) |
 | `marks.py` | marks as `CitationGate` reads them, groups, the `uncited` test |
-| `gateway.py` | gateway calls and the ledger that counts every attempt and refuses one past the cap |
+| `gateway.py` | gateway calls and the ledger: it counts every attempt under a file lock, refuses one past the cap, holds one process at a time, and after the first refused or rate-limited request records a stop that refuses every later request |
 | `run.py` | the answers, both prompts interleaved inside each repeat, at most 2 at a time, resumable |
-| `grade.py` | the blind grader and its rubric |
+| `grade.py` | the blind grader and its rubrics (`RUBRIC`, round 3; `RUBRIC_ROUND2`); each grade carries the sha of the answer text it graded |
+| `reuse.py` | copies an earlier round's answers of one prompt after checking request, evidence, repeats and ledger |
 | `report.py` | the before-and-after tables and the hand-check sample |
 
 ## Run
@@ -40,8 +41,13 @@ python -m citation_density sample --answers $B/answers.jsonl --grades $B/grades.
 wire). The #1007 run used `--model claude-subscription/claude-opus-5-5` for both (`grade --wire anthropic`), because the
 gateway refused the Task's key for Sonnet and Luna; when one model answers and grades, say so.
 `report --adjust hand-regrade.json` adds the uncited facts a hand regrade found; `python -m citation_density.regrade
-answers.jsonl` prints the list items a rule-3 regrade must read. A rate limit stops either command and keeps
-the rows; running it again continues.
+answers.jsonl --every --sentences` prints every list item and sentence with several labelled facts for the hand
+check. A rate limit or a refused request stops the whole run and keeps the rows: the ledger then holds a stop, and
+no command sends anything until a person removes it (round 3: never without the owner). A command whose calls left
+cannot cover one call per planned answer, re-ask or grade batch does not start. Rows record the model and request
+fingerprint, so a resume with another model or request is refused; a grade counts only for the exact answer text it
+graded, and rows without a usable grade are graded again on the next run. `report` says *undetermined* when an
+expected answer or grade is missing.
 
 The request declares the turn's tools and sets `tool_choice` to `none`, so the model answers the inference being
 measured instead of searching again. A model that thinks by default may then end with no text when it wanted another

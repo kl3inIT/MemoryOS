@@ -38,3 +38,17 @@ its go-ahead for the exact head; then the pull request merges and this increment
 3. Measurement: 192 answers, 49 again calls, 98 grade calls; 349 of the 400 approved calls (`0d814e591` answers). Done.
 4. Hand check of every multi-fact list item and a sample; decision table. Done: the rule does not hold (one wrong
    answer, standard, held-out); draft until the owner decides.
+
+## Round 3 (2026-12-01)
+
+1. Merge `main` (`d981c4ac1`); round 2's old requests rebuild byte-identical. Done (`c0223842e`).
+2. CodeRabbit's 26 threads: failing tests, then the fixes; effect on rounds 1 and 2 recorded (none). Done
+   (`a2f412ff1`, `75710536a`, `ca83048d2`).
+3. Round-3 rubric, decision rule, `cases-round3.json` (6 new held-out cases, F6 split, notes for the new rule), old
+   requests for all 30 cases, reuse check, report fixes (re-ask headings, undetermined), committed before any call;
+   pushed and CI green on that head before any call.
+4. New prompt: the round-3 rule in `CITATION_GUIDANCE`, the grounded sentence and the `open_url` reminder; tuning on
+   the 24 old cases only (≤ 12 calls); frozen; `bench/round3/requests-new.json`.
+5. Measurement: reuse the old answers, answer, re-ask, grade every answer blind; hand check; decision table.
+6. Spec, matrix, roadmap row and the pull request; full checks; CI green on the final head. The pull request stays a
+   draft for the coordinator's review.

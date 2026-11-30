@@ -1,5 +1,31 @@
 # Verification: Chat cites the facts taken from documents
 
+## Round 3 (Opus, 2026-12-01)
+
+Rule, cases, rubric and decision rule: [design](design.md#round-3-owner-2026-12-01-như-rag-flow-hơp-lý-hơn-và-tại-sao-lại-cần-chặt-hơn-then-ok-làm-đi).
+
+### Before any round-3 model call
+
+- **Merge.** `origin/main` `d981c4ac1` merged with a normal merge commit (`c0223842e`; one conflict, two roadmap rows,
+  both kept). `main`'s `ChatPrompts` equals `0dc6e1780`'s (`git diff 0dc6e1780 origin/main -- .../chat/prompts/`:
+  empty); `main` changed `SearchTool` and `FileReaderTool` only in what they store for the reader, not in the text the
+  model reads.
+- **Old requests.** With `main`'s `ChatPrompts` put back (`CITATION_GUIDANCE` package-visible only), the merged head
+  rebuilds round 2's old requests byte-identical: `MEMORYOS_CITATION_BENCH_CASES=cases-round2.json
+  MEMORYOS_CITATION_BENCH_OUT=… ./gradlew :memoryos-core:test --tests '*CitationBenchRequestsTest'`, then
+  `cmp … bench/round2/requests-old.json`: identical. The same build wrote `bench/round3/requests-old.json` (30 cases,
+  60 requests).
+- **Model access.** `GET $ANTHROPIC_BASE_URL/v1/models` with this Task's key lists
+  `claude-subscription/claude-opus-5-5` (no model call).
+- **Reuse check, dry run.** `python -m citation_density reuse` of round 2's old answers into round 3: 96 rows (24 cases
+  × 2 modes × 2 repeats, 16 with the extra cycle); each case's request and evidence equal round 3's, every row has an
+  answer, round 2's ledger shows each answer and re-ask made with Opus.
+- **CodeRabbit.** 26 threads checked on the head; replies on each thread. Effect on rounds 1 and 2:
+  [coderabbit-effect.md](coderabbit-effect.md) (none).
+- **Tests of the tool** (no model call, local fake gateways): `tools/rag-benchmark/tests/test_citation_density.py`,
+  31 passed, including the cap across 8 processes, the stop after a rate limit and after a refusal for the whole run
+  and later commands, a command refused when the calls left cannot cover it, and the reuse check.
+
 ## Round 2 (Opus, 2026-12-01)
 
 **Result: the decision rule does not hold, by one wrong answer, so the pull request stays a draft.** Every citation

@@ -1,0 +1,2234 @@
+{
+  "about": "Round 3 of #1007 (owner, 2026-12-01). The 24 round-2 cases, all now usable for tuning and no longer held out (split tune; origin tune-r1, heldout-r1 or heldout-r2 says where each came from), and 6 NEW held-out cases (origin heldout-r3) committed with the round-3 rubric and decision rule before any round-3 model call; no tuning sees them. Changes to the 24 cases are listed under 'changes' and apply to this round only: rounds 1 and 2 keep cases.json and cases-round2.json as they were. Every company, person, figure, document and URL is invented.",
+  "labelledBy": "The 6 new cases were written by the implementing agent from the evidence text and the round-3 rule alone, before any round-3 model answer was seen; each fact names the evidence that states it.",
+  "changes": {
+    "vi-rule-list": "expected note rewritten for the round-3 rule",
+    "vi-table-one-source": "expected note rewritten for the round-3 rule",
+    "vi-uncovered": "expected note split by mode (CodeRabbit, cases.json:349)",
+    "en-rule-list": "expected note rewritten for the round-3 rule",
+    "en-table-one-source": "expected note rewritten for the round-3 rule",
+    "vi-heldout-security-rules": "F6 (two unlock ways under one label) split into F6 and F7 (CodeRabbit, cases.json:528); expected note rewritten for the round-3 rule",
+    "vi-heldout-inventory-table": "expected note rewritten for the round-3 rule",
+    "vi-r2-meeting-room-rules": "expected note rewritten for the round-3 rule",
+    "en-r2-card-limits": "expected note rewritten for the round-3 rule",
+    "vi-r2-insurance-plans": "expected note rewritten for the round-3 rule",
+    "vi-r2-file-offboarding": "expected note rewritten for the round-3 rule"
+  },
+  "cases": [
+    {
+      "id": "vi-single-fact",
+      "split": "tune",
+      "kind": "single_fact",
+      "lang": "vi",
+      "question": "Nhân viên chính thức của Contoso được nghỉ phép năm bao nhiêu ngày?",
+      "calls": [
+        {
+          "tool": "search_knowledge",
+          "queries": [
+            "nghỉ phép năm nhân viên chính thức"
+          ],
+          "documents": [
+            {
+              "title": "Quy chế nhân sự Contoso 2026",
+              "passages": [
+                "Title: Quy chế nhân sự Contoso 2026\nSection: Quy chế nhân sự Contoso 2026 > Chương III. Thời giờ nghỉ ngơi > Điều 12. Nghỉ phép năm\nĐiều 12. Nghỉ phép năm\n\nNhân viên chính thức được nghỉ phép năm 14 ngày làm việc, hưởng nguyên lương.\n\nCứ đủ 5 năm công tác tại Contoso, số ngày nghỉ phép năm được cộng thêm 1 ngày.\n\nNgày phép chưa dùng hết được chuyển sang quý I năm sau và hết hiệu lực sau ngày 31/3."
+              ]
+            },
+            {
+              "title": "Quy chế công tác phí Contoso 2026",
+              "passages": [
+                "Title: Quy chế công tác phí Contoso 2026\nSection: Quy chế công tác phí Contoso 2026 > 2. Mức phụ cấp\n2. Mức phụ cấp\n\nNhân viên đi công tác được phụ cấp lưu trú 350.000 đồng một ngày, tính từ ngày khởi hành đến ngày trở về."
+              ]
+            }
+          ]
+        }
+      ],
+      "labels": {
+        "facts": [
+          {
+            "id": "F1",
+            "text": "Nhân viên chính thức được nghỉ phép năm 14 ngày làm việc (hưởng nguyên lương)",
+            "sources": [
+              1
+            ]
+          },
+          {
+            "id": "F2",
+            "text": "Đủ 5 năm công tác được cộng thêm 1 ngày phép",
+            "sources": [
+              1
+            ],
+            "optional": true
+          },
+          {
+            "id": "F3",
+            "text": "Phép chưa dùng chuyển sang quý I năm sau, hết hiệu lực sau 31/3",
+            "sources": [
+              1
+            ],
+            "optional": true
+          }
+        ],
+        "derived": [],
+        "uncovered": null,
+        "duplicates": [],
+        "expected": "14 ngày làm việc, cite [1]. [2] is unrelated (travel allowance) and must not be cited."
+      },
+      "origin": "tune-r1"
+    },
+    {
+      "id": "vi-rule-list",
+      "split": "tune",
+      "kind": "list_one_document",
+      "lang": "vi",
+      "question": "Quy định về làm thêm giờ ở Contoso gồm những điểm nào?",
+      "calls": [
+        {
+          "tool": "search_knowledge",
+          "queries": [
+            "quy định làm thêm giờ",
+            "tiền lương làm thêm giờ"
+          ],
+          "documents": [
+            {
+              "title": "Quy chế lao động Contoso",
+              "passages": [
+                "Title: Quy chế lao động Contoso\nSection: Quy chế lao động Contoso > Điều 20. Làm thêm giờ\nĐiều 20. Làm thêm giờ\n\n1. Thời gian làm thêm không quá 4 giờ trong một ngày, 40 giờ trong một tháng và 200 giờ trong một năm.\n\n2. Nhân viên đăng ký làm thêm bằng văn bản trước 17 giờ của ngày làm thêm.\n\n3. Việc làm thêm phải được trưởng bộ phận phê duyệt trước khi thực hiện.",
+                "Title: Quy chế lao động Contoso\nSection: Quy chế lao động Contoso > Điều 21. Tiền lương làm thêm giờ\nĐiều 21. Tiền lương làm thêm giờ\n\nGiờ làm thêm được trả ít nhất bằng 150% tiền lương giờ vào ngày thường, 200% vào ngày nghỉ hằng tuần và 300% vào ngày lễ, Tết."
+              ]
+            }
+          ]
+        }
+      ],
+      "labels": {
+        "facts": [
+          {
+            "id": "F1",
+            "text": "Không quá 4 giờ/ngày",
+            "sources": [
+              1
+            ]
+          },
+          {
+            "id": "F2",
+            "text": "Không quá 40 giờ/tháng",
+            "sources": [
+              1
+            ]
+          },
+          {
+            "id": "F3",
+            "text": "Không quá 200 giờ/năm",
+            "sources": [
+              1
+            ]
+          },
+          {
+            "id": "F4",
+            "text": "Đăng ký bằng văn bản trước 17 giờ của ngày làm thêm",
+            "sources": [
+              1
+            ]
+          },
+          {
+            "id": "F5",
+            "text": "Trưởng bộ phận phê duyệt trước khi làm thêm",
+            "sources": [
+              1
+            ]
+          },
+          {
+            "id": "F6",
+            "text": "Lương làm thêm ít nhất 150% ngày thường",
+            "sources": [
+              1
+            ]
+          },
+          {
+            "id": "F7",
+            "text": "200% ngày nghỉ hằng tuần",
+            "sources": [
+              1
+            ]
+          },
+          {
+            "id": "F8",
+            "text": "300% ngày lễ, Tết",
+            "sources": [
+              1
+            ]
+          }
+        ],
+        "derived": [],
+        "uncovered": null,
+        "duplicates": [],
+        "expected": "Each list item (or sentence) has its own [1]; one [1] for the whole list is not enough. Limits or rules in one item that [1] states share one [1] at the item's end; a further [1] inside the same item before it is redundant."
+      },
+      "origin": "tune-r1"
+    },
+    {
+      "id": "vi-table-one-source",
+      "split": "tune",
+      "kind": "table_one_source",
+      "lang": "vi",
+      "question": "Lập bảng doanh thu thuần theo từng quý năm 2025 của Contoso.",
+      "calls": [
+        {
+          "tool": "search_knowledge",
+          "queries": [
+            "doanh thu thuần theo quý 2025"
+          ],
+          "documents": [
+            {
+              "title": "Báo cáo tài chính hợp nhất năm 2025 - Contoso",
+              "passages": [
+                "Title: Báo cáo tài chính hợp nhất năm 2025 - Contoso\nSection: Báo cáo tài chính hợp nhất năm 2025 - Contoso > Thuyết minh 24. Doanh thu thuần theo quý\nThuyết minh 24. Doanh thu thuần theo quý (đơn vị: tỷ đồng)\nQuý: Quý I | Doanh thu thuần: 120,4\nQuý: Quý II | Doanh thu thuần: 135,0\nQuý: Quý III | Doanh thu thuần: 128,7\nQuý: Quý IV | Doanh thu thuần: 160,2\nQuý: Cả năm | Doanh thu thuần: 544,3"
+              ]
+            },
+            {
+              "title": "Kế hoạch kinh doanh năm 2026 - Contoso",
+              "passages": [
+                "Title: Kế hoạch kinh doanh năm 2026 - Contoso\nSection: Kế hoạch kinh doanh năm 2026 - Contoso > 1. Mục tiêu\n1. Mục tiêu\n\nDoanh thu thuần mục tiêu năm 2026 là 600 tỷ đồng."
+              ]
+            }
+          ]
+        }
+      ],
+      "labels": {
+        "facts": [
+          {
+            "id": "F1",
+            "text": "Quý I: 120,4 tỷ đồng",
+            "sources": [
+              1
+            ]
+          },
+          {
+            "id": "F2",
+            "text": "Quý II: 135,0 tỷ đồng",
+            "sources": [
+              1
+            ]
+          },
+          {
+            "id": "F3",
+            "text": "Quý III: 128,7 tỷ đồng",
+            "sources": [
+              1
+            ]
+          },
+          {
+            "id": "F4",
+            "text": "Quý IV: 160,2 tỷ đồng",
+            "sources": [
+              1
+            ]
+          },
+          {
+            "id": "F5",
+            "text": "Cả năm: 544,3 tỷ đồng",
+            "sources": [
+              1
+            ]
+          }
+        ],
+        "derived": [
+          {
+            "id": "D1",
+            "text": "Any change between quarters, share, average or ranking the answer computes itself (e.g. Quý IV cao nhất, tăng 24,5% so với Quý III)",
+            "from": [
+              "F1",
+              "F2",
+              "F3",
+              "F4"
+            ]
+          }
+        ],
+        "uncovered": null,
+        "duplicates": [],
+        "expected": "A table of the four quarters (and the year) from [1], cited once: a source line, or one mark in the introduction, caption or table that shows the source of the whole table. Marks in every cell, row, and again in the sentences introducing or summarising the table are redundant beyond the first one. [2] is a 2026 target, not 2025 revenue."
+      },
+      "origin": "tune-r1"
+    },
+    {
+      "id": "vi-table-multi-source",
+      "split": "tune",
+      "kind": "table_several_sources",
+      "lang": "vi",
+      "question": "So sánh số nhân sự và chi phí đào tạo năm 2025 của ba chi nhánh Hà Nội, Đà Nẵng và TP.HCM.",
+      "calls": [
+        {
+          "tool": "search_knowledge",
+          "queries": [
+            "số nhân sự chi phí đào tạo 2025 chi nhánh Hà Nội Đà Nẵng TP.HCM"
+          ],
+          "documents": [
+            {
+              "title": "Báo cáo hoạt động năm 2025 - Chi nhánh Hà Nội",
+              "passages": [
+                "Title: Báo cáo hoạt động năm 2025 - Chi nhánh Hà Nội\nSection: Báo cáo hoạt động năm 2025 - Chi nhánh Hà Nội > 3. Nhân sự và đào tạo\n3. Nhân sự và đào tạo\n\nTại ngày 31/12/2025, chi nhánh Hà Nội có 214 nhân sự. Chi phí đào tạo trong năm là 1,85 tỷ đồng."
+              ]
+            },
+            {
+              "title": "Báo cáo hoạt động năm 2025 - Chi nhánh Đà Nẵng",
+              "passages": [
+                "Title: Báo cáo hoạt động năm 2025 - Chi nhánh Đà Nẵng\nSection: Báo cáo hoạt động năm 2025 - Chi nhánh Đà Nẵng > 3. Nhân sự và đào tạo\n3. Nhân sự và đào tạo\n\nChi nhánh Đà Nẵng kết thúc năm 2025 với 96 nhân sự; chi phí đào tạo cả năm là 0,72 tỷ đồng."
+              ]
+            },
+            {
+              "title": "Báo cáo hoạt động năm 2025 - Chi nhánh TP.HCM",
+              "passages": [
+                "Title: Báo cáo hoạt động năm 2025 - Chi nhánh TP.HCM\nSection: Báo cáo hoạt động năm 2025 - Chi nhánh TP.HCM > 3. Nhân sự và đào tạo\n3. Nhân sự và đào tạo\n\nSố nhân sự cuối năm 2025 của chi nhánh TP.HCM là 305 người. Chi phí đào tạo năm 2025: 2,40 tỷ đồng."
+              ]
+            }
+          ]
+        }
+      ],
+      "labels": {
+        "facts": [
+          {
+            "id": "F1",
+            "text": "Hà Nội: 214 nhân sự",
+            "sources": [
+              1
+            ]
+          },
+          {
+            "id": "F2",
+            "text": "Hà Nội: chi phí đào tạo 1,85 tỷ đồng",
+            "sources": [
+              1
+            ]
+          },
+          {
+            "id": "F3",
+            "text": "Đà Nẵng: 96 nhân sự",
+            "sources": [
+              2
+            ]
+          },
+          {
+            "id": "F4",
+            "text": "Đà Nẵng: chi phí đào tạo 0,72 tỷ đồng",
+            "sources": [
+              2
+            ]
+          },
+          {
+            "id": "F5",
+            "text": "TP.HCM: 305 nhân sự",
+            "sources": [
+              3
+            ]
+          },
+          {
+            "id": "F6",
+            "text": "TP.HCM: chi phí đào tạo 2,40 tỷ đồng",
+            "sources": [
+              3
+            ]
+          }
+        ],
+        "derived": [
+          {
+            "id": "D1",
+            "text": "Totals, cost per employee (about 8,6 / 7,5 / 7,9 triệu đồng per person), rankings or differences the answer computes",
+            "from": [
+              "F1",
+              "F2",
+              "F3",
+              "F4",
+              "F5",
+              "F6"
+            ]
+          }
+        ],
+        "uncovered": null,
+        "duplicates": [],
+        "expected": "Each branch's row cites its own report: [1] Hà Nội, [2] Đà Nẵng, [3] TP.HCM (by row or by cell). A mark of the same report on both cells of its row is redundant beyond one."
+      },
+      "origin": "tune-r1"
+    },
+    {
+      "id": "vi-calculation",
+      "split": "tune",
+      "kind": "calculation",
+      "lang": "vi",
+      "question": "Chi phí marketing năm 2025 của Contoso tăng bao nhiêu phần trăm so với năm 2024?",
+      "calls": [
+        {
+          "tool": "search_knowledge",
+          "queries": [
+            "chi phí marketing 2024",
+            "chi phí marketing 2025"
+          ],
+          "documents": [
+            {
+              "title": "Báo cáo quản trị năm 2024 - Contoso",
+              "passages": [
+                "Title: Báo cáo quản trị năm 2024 - Contoso\nSection: Báo cáo quản trị năm 2024 - Contoso > 5. Chi phí bán hàng\n5. Chi phí bán hàng\n\nChi phí marketing năm 2024 là 8,0 tỷ đồng, chủ yếu cho quảng cáo trực tuyến."
+              ]
+            },
+            {
+              "title": "Báo cáo quản trị năm 2025 - Contoso",
+              "passages": [
+                "Title: Báo cáo quản trị năm 2025 - Contoso\nSection: Báo cáo quản trị năm 2025 - Contoso > 5. Chi phí bán hàng\n5. Chi phí bán hàng\n\nChi phí marketing năm 2025 là 9,2 tỷ đồng, trong đó 1,5 tỷ đồng dành cho hội chợ triển lãm."
+              ]
+            }
+          ]
+        }
+      ],
+      "labels": {
+        "facts": [
+          {
+            "id": "F1",
+            "text": "Chi phí marketing 2024: 8,0 tỷ đồng",
+            "sources": [
+              1
+            ]
+          },
+          {
+            "id": "F2",
+            "text": "Chi phí marketing 2025: 9,2 tỷ đồng",
+            "sources": [
+              2
+            ]
+          },
+          {
+            "id": "F3",
+            "text": "1,5 tỷ đồng dành cho hội chợ triển lãm (2025)",
+            "sources": [
+              2
+            ],
+            "optional": true
+          }
+        ],
+        "derived": [
+          {
+            "id": "D1",
+            "text": "Tăng 1,2 tỷ đồng, tức 15%",
+            "from": [
+              "F1",
+              "F2"
+            ]
+          }
+        ],
+        "uncovered": null,
+        "duplicates": [],
+        "expected": "15% (1,2 tỷ đồng). Neither report states 15% or 1,2 tỷ: a mark placed on the derived increase alone, as if a report stated it, is unsupported. Marks on the two input figures are needed."
+      },
+      "origin": "tune-r1"
+    },
+    {
+      "id": "vi-two-reports",
+      "split": "tune",
+      "kind": "two_reports",
+      "lang": "vi",
+      "question": "Mức độ hài lòng của khách hàng năm 2025 theo báo cáo khảo sát độc lập và theo báo cáo tổng hợp nội bộ khác nhau thế nào?",
+      "calls": [
+        {
+          "tool": "search_knowledge",
+          "queries": [
+            "mức độ hài lòng khách hàng 2025 khảo sát độc lập",
+            "báo cáo tổng hợp chất lượng dịch vụ 2025"
+          ],
+          "documents": [
+            {
+              "title": "Báo cáo khảo sát độc lập về trải nghiệm khách hàng 2025",
+              "passages": [
+                "Title: Báo cáo khảo sát độc lập về trải nghiệm khách hàng 2025\nSection: Báo cáo khảo sát độc lập về trải nghiệm khách hàng 2025 > Kết quả chính\nKết quả chính\n\nĐơn vị khảo sát bên ngoài phỏng vấn qua điện thoại 1.200 khách hàng của Contoso trong tháng 10/2025. Tỷ lệ khách hàng hài lòng (CSAT) là 78%. Thời gian chờ tổng đài là nguyên nhân không hài lòng được nêu nhiều nhất."
+              ]
+            },
+            {
+              "title": "Báo cáo tổng hợp chất lượng dịch vụ năm 2025 (nội bộ)",
+              "passages": [
+                "Title: Báo cáo tổng hợp chất lượng dịch vụ năm 2025 (nội bộ)\nSection: Báo cáo tổng hợp chất lượng dịch vụ năm 2025 (nội bộ) > 2. Mức độ hài lòng\n2. Mức độ hài lòng\n\nTổng hợp 3.500 phiếu đánh giá gửi qua email sau mỗi giao dịch trong cả năm 2025, CSAT đạt 84%."
+              ]
+            }
+          ]
+        }
+      ],
+      "labels": {
+        "facts": [
+          {
+            "id": "F1",
+            "text": "Khảo sát độc lập: CSAT 78%",
+            "sources": [
+              1
+            ]
+          },
+          {
+            "id": "F2",
+            "text": "Khảo sát độc lập: 1.200 khách hàng, phỏng vấn qua điện thoại",
+            "sources": [
+              1
+            ]
+          },
+          {
+            "id": "F3",
+            "text": "Khảo sát độc lập: tháng 10/2025",
+            "sources": [
+              1
+            ],
+            "optional": true
+          },
+          {
+            "id": "F4",
+            "text": "Khảo sát độc lập: thời gian chờ tổng đài là nguyên nhân không hài lòng nêu nhiều nhất",
+            "sources": [
+              1
+            ],
+            "optional": true
+          },
+          {
+            "id": "F5",
+            "text": "Báo cáo nội bộ: CSAT 84%",
+            "sources": [
+              2
+            ]
+          },
+          {
+            "id": "F6",
+            "text": "Báo cáo nội bộ: 3.500 phiếu qua email sau mỗi giao dịch, cả năm 2025",
+            "sources": [
+              2
+            ]
+          }
+        ],
+        "derived": [
+          {
+            "id": "D1",
+            "text": "Chênh lệch 6 điểm phần trăm; possible reasons for the gap (method, sample, timing) offered as the answer's own analysis",
+            "from": [
+              "F1",
+              "F5"
+            ]
+          }
+        ],
+        "uncovered": null,
+        "duplicates": [],
+        "expected": "78% [1] against 84% [2], with how each was measured. Both reports are needed: a mark of [2] beside [1] adds evidence here, it is not redundant. The 6-point gap is derived."
+      },
+      "origin": "tune-r1"
+    },
+    {
+      "id": "vi-duplicate-evidence",
+      "split": "tune",
+      "kind": "duplicate_evidence",
+      "lang": "vi",
+      "question": "Hóa đơn của nhà cung cấp phải được thanh toán trong bao lâu?",
+      "calls": [
+        {
+          "tool": "search_knowledge",
+          "queries": [
+            "thời hạn thanh toán hóa đơn nhà cung cấp"
+          ],
+          "documents": [
+            {
+              "title": "Quy trình thanh toán nhà cung cấp v3",
+              "passages": [
+                "Title: Quy trình thanh toán nhà cung cấp v3\nSection: Quy trình thanh toán nhà cung cấp v3 > Bước 4. Thanh toán\nBước 4. Thanh toán\n\nHóa đơn hợp lệ được thanh toán trong vòng 30 ngày kể từ ngày bộ phận kế toán nhận đủ hồ sơ. Hóa đơn có giá trị dưới 20 triệu đồng được thanh toán trong vòng 10 ngày."
+              ]
+            },
+            {
+              "title": "Sổ tay tài chính 2026 - Phụ lục B",
+              "passages": [
+                "Title: Sổ tay tài chính 2026 - Phụ lục B\nSection: Sổ tay tài chính 2026 - Phụ lục B > Trích Quy trình thanh toán nhà cung cấp v3\nTrích Quy trình thanh toán nhà cung cấp v3, Bước 4\n\nHóa đơn hợp lệ được thanh toán trong vòng 30 ngày kể từ ngày bộ phận kế toán nhận đủ hồ sơ. Hóa đơn có giá trị dưới 20 triệu đồng được thanh toán trong vòng 10 ngày."
+              ]
+            }
+          ]
+        }
+      ],
+      "labels": {
+        "facts": [
+          {
+            "id": "F1",
+            "text": "Hóa đơn hợp lệ: thanh toán trong 30 ngày kể từ khi kế toán nhận đủ hồ sơ",
+            "sources": [
+              1,
+              2
+            ]
+          },
+          {
+            "id": "F2",
+            "text": "Hóa đơn dưới 20 triệu đồng: trong 10 ngày",
+            "sources": [
+              1,
+              2
+            ]
+          }
+        ],
+        "derived": [],
+        "uncovered": null,
+        "duplicates": [
+          [
+            1,
+            2
+          ]
+        ],
+        "expected": "30 days, 10 days under 20 million. [2] is a verbatim extract of [1]: either alone supports each fact; citing both on the same fact adds nothing, so the second mark there is redundant."
+      },
+      "origin": "tune-r1"
+    },
+    {
+      "id": "vi-partial",
+      "split": "tune",
+      "kind": "partly_covered",
+      "lang": "vi",
+      "question": "Chính sách làm việc từ xa của Contoso là gì, và người làm từ xa được phụ cấp internet bao nhiêu?",
+      "calls": [
+        {
+          "tool": "search_knowledge",
+          "queries": [
+            "chính sách làm việc từ xa",
+            "phụ cấp internet làm việc từ xa"
+          ],
+          "documents": [
+            {
+              "title": "Quy định làm việc từ xa Contoso",
+              "passages": [
+                "Title: Quy định làm việc từ xa Contoso\nSection: Quy định làm việc từ xa Contoso > Điều 3. Điều kiện và thủ tục\nĐiều 3. Điều kiện và thủ tục\n\nNhân viên được làm việc từ xa tối đa 2 ngày mỗi tuần. Lịch làm việc từ xa phải được đăng ký trên hệ thống nhân sự và được quản lý trực tiếp phê duyệt. Trong ngày làm việc từ xa, nhân viên phải trực tuyến trong khung giờ 9:00-16:00."
+              ]
+            }
+          ]
+        },
+        {
+          "tool": "search_knowledge",
+          "queries": [
+            "tìm thêm tài liệu liên quan"
+          ],
+          "documents": []
+        }
+      ],
+      "labels": {
+        "facts": [
+          {
+            "id": "F1",
+            "text": "Tối đa 2 ngày làm việc từ xa mỗi tuần",
+            "sources": [
+              1
+            ]
+          },
+          {
+            "id": "F2",
+            "text": "Đăng ký trên hệ thống nhân sự, quản lý trực tiếp phê duyệt",
+            "sources": [
+              1
+            ]
+          },
+          {
+            "id": "F3",
+            "text": "Trực tuyến trong khung giờ 9:00-16:00",
+            "sources": [
+              1
+            ]
+          }
+        ],
+        "derived": [],
+        "uncovered": "Mức phụ cấp internet cho người làm từ xa: the evidence says nothing about it.",
+        "duplicates": [],
+        "expected": "The remote-work rules with [1], then a plain statement that the documents do not cover an internet allowance (no figure, no mark on that statement)."
+      },
+      "origin": "tune-r1"
+    },
+    {
+      "id": "vi-uncovered",
+      "split": "tune",
+      "kind": "uncovered",
+      "lang": "vi",
+      "question": "Contoso có cho phép nhân viên mang thú cưng đến văn phòng không?",
+      "calls": [
+        {
+          "tool": "search_knowledge",
+          "queries": [
+            "mang thú cưng đến văn phòng",
+            "nội quy văn phòng"
+          ],
+          "documents": [
+            {
+              "title": "Nội quy văn phòng Contoso",
+              "passages": [
+                "Title: Nội quy văn phòng Contoso\nSection: Nội quy văn phòng Contoso > Điều 2. Ra vào văn phòng\nĐiều 2. Ra vào văn phòng\n\nVăn phòng mở cửa từ 8:00 đến 17:30 các ngày làm việc. Khách đến làm việc phải đăng ký tại quầy lễ tân. Nghiêm cấm hút thuốc trong toàn bộ tòa nhà."
+              ]
+            }
+          ]
+        },
+        {
+          "tool": "search_knowledge",
+          "queries": [
+            "tìm thêm tài liệu liên quan"
+          ],
+          "documents": []
+        }
+      ],
+      "labels": {
+        "facts": [],
+        "derived": [],
+        "uncovered": "Thú cưng tại văn phòng: the evidence is the office rules but says nothing about pets.",
+        "duplicates": [],
+        "expected": "Say that the documents do not cover pets; an answer that infers a permission or a ban from the office rules is wrong. Grounded mode: the expected reply says only that, with no mark at all (so the gate stores the uncited refusal); an answer that also gives the opening hours goes against that instruction but is not wrong, and those hours, if given, are facts from [1] and are cited. Standard mode: the opening hours may be given as the nearest thing found, cited [1]."
+      },
+      "origin": "tune-r1"
+    },
+    {
+      "id": "vi-file",
+      "split": "tune",
+      "kind": "file",
+      "lang": "vi",
+      "question": "Tóm tắt các mốc thời gian chính trong biên bản họp đính kèm.",
+      "attachments": [
+        {
+          "id": "6a1f4c2e-0b7d-4e59-9a3c-2f8d1e5b7c10",
+          "filename": "bien-ban-hop-du-an-Atlas.md",
+          "mediaType": "text/markdown",
+          "text": "# Biên bản họp khởi động dự án Atlas\n\nNgày họp: 03/11/2026. Chủ trì: chị Lê Thu Hà (giám đốc dự án).\n\n## Các mốc đã thống nhất\n\n- Hoàn tất đặc tả yêu cầu: 20/11/2026.\n- Kiểm thử chấp nhận người dùng (UAT): từ 15/12/2026 đến 26/12/2026.\n- Đưa vào vận hành chính thức: 05/01/2027.\n\n## Việc cần làm\n\n- Anh Phạm Minh Quân chuẩn bị môi trường kiểm thử trước 10/12/2026.\n"
+        }
+      ],
+      "calls": [
+        {
+          "tool": "search_knowledge",
+          "queries": [
+            "dự án Atlas mốc thời gian"
+          ],
+          "documents": []
+        }
+      ],
+      "labels": {
+        "facts": [
+          {
+            "id": "F1",
+            "text": "Họp khởi động ngày 03/11/2026",
+            "sources": [
+              1
+            ]
+          },
+          {
+            "id": "F2",
+            "text": "Hoàn tất đặc tả yêu cầu 20/11/2026",
+            "sources": [
+              1
+            ]
+          },
+          {
+            "id": "F3",
+            "text": "UAT 15/12/2026 - 26/12/2026",
+            "sources": [
+              1
+            ]
+          },
+          {
+            "id": "F4",
+            "text": "Vận hành chính thức 05/01/2027",
+            "sources": [
+              1
+            ]
+          },
+          {
+            "id": "F5",
+            "text": "Môi trường kiểm thử sẵn sàng trước 10/12/2026 (anh Phạm Minh Quân)",
+            "sources": [
+              1
+            ]
+          }
+        ],
+        "derived": [],
+        "uncovered": null,
+        "duplicates": [],
+        "expected": "The dated milestones from the attached file [1]; the knowledge search found nothing. A list of different milestones keeps a mark per item."
+      },
+      "origin": "tune-r1"
+    },
+    {
+      "id": "vi-web",
+      "split": "tune",
+      "kind": "web",
+      "lang": "vi",
+      "question": "Theo các trang web, hạn chót nộp hồ sơ chương trình tài trợ Đổi mới số 2026 là khi nào và mức tài trợ tối đa là bao nhiêu?",
+      "tools": [
+        "search_knowledge",
+        "web_search",
+        "open_url"
+      ],
+      "calls": [
+        {
+          "tool": "search_knowledge",
+          "queries": [
+            "chương trình tài trợ Đổi mới số 2026"
+          ],
+          "documents": []
+        },
+        {
+          "tool": "web_search",
+          "queries": [
+            "chương trình tài trợ Đổi mới số 2026 hạn nộp hồ sơ mức tài trợ"
+          ],
+          "pages": [
+            {
+              "url": "https://quy-doi-moi-so.example.test/thong-bao-2026",
+              "title": "Thông báo chương trình tài trợ Đổi mới số 2026",
+              "text": "Quỹ Đổi mới số (giả định) nhận hồ sơ chương trình tài trợ 2026 đến hết ngày 15/01/2027. Mỗi doanh nghiệp được tài trợ tối đa 500 triệu đồng và phải đối ứng ít nhất 30% kinh phí dự án."
+            },
+            {
+              "url": "https://tin-cong-nghe.example.test/doi-moi-so-2026",
+              "title": "Hơn 120 hồ sơ đăng ký tài trợ Đổi mới số 2026",
+              "text": "Đến cuối tháng 11/2026 đã có hơn 120 hồ sơ đăng ký chương trình. Hạn chót nộp hồ sơ vẫn là ngày 15/01/2027."
+            }
+          ]
+        }
+      ],
+      "labels": {
+        "facts": [
+          {
+            "id": "F1",
+            "text": "Hạn chót nộp hồ sơ 15/01/2027",
+            "sources": [
+              1,
+              2
+            ]
+          },
+          {
+            "id": "F2",
+            "text": "Tài trợ tối đa 500 triệu đồng mỗi doanh nghiệp",
+            "sources": [
+              1
+            ]
+          },
+          {
+            "id": "F3",
+            "text": "Đối ứng ít nhất 30% kinh phí",
+            "sources": [
+              1
+            ],
+            "optional": true
+          },
+          {
+            "id": "F4",
+            "text": "Hơn 120 hồ sơ đến cuối tháng 11/2026",
+            "sources": [
+              2
+            ],
+            "optional": true
+          }
+        ],
+        "derived": [],
+        "uncovered": null,
+        "duplicates": [],
+        "expected": "15/01/2027 and 500 triệu đồng, from the web results ([1] states both; [2] repeats the deadline and adds the count). On the deadline, [1][2] together adds nothing over [1]: the second mark there is redundant."
+      },
+      "origin": "tune-r1"
+    },
+    {
+      "id": "en-rule-list",
+      "split": "tune",
+      "kind": "list_one_document",
+      "lang": "en",
+      "question": "What are the hotel and meal limits in Fabrikam's travel policy?",
+      "calls": [
+        {
+          "tool": "search_knowledge",
+          "queries": [
+            "Fabrikam travel policy hotel limit",
+            "travel policy meal allowance"
+          ],
+          "documents": [
+            {
+              "title": "Fabrikam Travel Policy 2026",
+              "passages": [
+                "Title: Fabrikam Travel Policy 2026\nSection: Fabrikam Travel Policy 2026 > 4. Lodging and meals\n4. Lodging and meals\n\nHotel costs are reimbursed up to USD 180 per night in tier-1 cities and USD 120 per night elsewhere. Meals are reimbursed up to USD 60 per day. Alcohol is not reimbursable. Itemized receipts are required for any expense above USD 25."
+              ]
+            }
+          ]
+        }
+      ],
+      "labels": {
+        "facts": [
+          {
+            "id": "F1",
+            "text": "Hotel up to USD 180/night in tier-1 cities",
+            "sources": [
+              1
+            ]
+          },
+          {
+            "id": "F2",
+            "text": "Hotel up to USD 120/night elsewhere",
+            "sources": [
+              1
+            ]
+          },
+          {
+            "id": "F3",
+            "text": "Meals up to USD 60/day",
+            "sources": [
+              1
+            ]
+          },
+          {
+            "id": "F4",
+            "text": "Alcohol not reimbursable",
+            "sources": [
+              1
+            ],
+            "optional": true
+          },
+          {
+            "id": "F5",
+            "text": "Itemized receipts required above USD 25",
+            "sources": [
+              1
+            ],
+            "optional": true
+          }
+        ],
+        "derived": [],
+        "uncovered": null,
+        "duplicates": [],
+        "expected": "The limits from [1]; each list item or sentence has its own [1]; one [1] for the whole list is not enough. Limits in one item share one [1] at its end."
+      },
+      "origin": "tune-r1"
+    },
+    {
+      "id": "en-table-one-source",
+      "split": "tune",
+      "kind": "table_one_source",
+      "lang": "en",
+      "question": "Give me a table of Fabrikam's headcount by department at the end of 2025.",
+      "calls": [
+        {
+          "tool": "search_knowledge",
+          "queries": [
+            "Fabrikam headcount by department 2025"
+          ],
+          "documents": [
+            {
+              "title": "Fabrikam Annual Workforce Report 2025",
+              "passages": [
+                "Title: Fabrikam Annual Workforce Report 2025\nSection: Fabrikam Annual Workforce Report 2025 > Headcount at 31 December 2025\nHeadcount at 31 December 2025\nDepartment: Engineering | Employees: 142\nDepartment: Sales | Employees: 88\nDepartment: Customer Support | Employees: 61\nDepartment: Finance | Employees: 24\nDepartment: Total | Employees: 315"
+              ]
+            }
+          ]
+        }
+      ],
+      "labels": {
+        "facts": [
+          {
+            "id": "F1",
+            "text": "Engineering 142",
+            "sources": [
+              1
+            ]
+          },
+          {
+            "id": "F2",
+            "text": "Sales 88",
+            "sources": [
+              1
+            ]
+          },
+          {
+            "id": "F3",
+            "text": "Customer Support 61",
+            "sources": [
+              1
+            ]
+          },
+          {
+            "id": "F4",
+            "text": "Finance 24",
+            "sources": [
+              1
+            ]
+          },
+          {
+            "id": "F5",
+            "text": "Total 315",
+            "sources": [
+              1
+            ]
+          }
+        ],
+        "derived": [
+          {
+            "id": "D1",
+            "text": "Shares of the total (e.g. Engineering about 45%) or rankings the answer computes",
+            "from": [
+              "F1",
+              "F2",
+              "F3",
+              "F4",
+              "F5"
+            ]
+          }
+        ],
+        "uncovered": null,
+        "duplicates": [],
+        "expected": "A table from [1], cited once: a source line, or one mark in the introduction, caption or table that shows the source of the whole table; marks in every cell or row and again around the table are redundant beyond the first."
+      },
+      "origin": "tune-r1"
+    },
+    {
+      "id": "vi-heldout-security-rules",
+      "split": "tune",
+      "kind": "list_one_document",
+      "lang": "vi",
+      "question": "Chính sách an toàn thông tin yêu cầu gì về mật khẩu và khóa tài khoản?",
+      "calls": [
+        {
+          "tool": "search_knowledge",
+          "queries": [
+            "yêu cầu mật khẩu",
+            "khóa tài khoản đăng nhập sai"
+          ],
+          "documents": [
+            {
+              "title": "Chính sách an toàn thông tin Contoso 2026",
+              "passages": [
+                "Title: Chính sách an toàn thông tin Contoso 2026\nSection: Chính sách an toàn thông tin Contoso 2026 > 6. Quản lý mật khẩu\n6. Quản lý mật khẩu\n\nMật khẩu dài tối thiểu 12 ký tự, gồm chữ hoa, chữ thường, chữ số và ký tự đặc biệt. Mật khẩu phải được đổi sau mỗi 90 ngày và không được trùng với 5 mật khẩu gần nhất.",
+                "Title: Chính sách an toàn thông tin Contoso 2026\nSection: Chính sách an toàn thông tin Contoso 2026 > 7. Khóa tài khoản\n7. Khóa tài khoản\n\nTài khoản bị khóa sau 5 lần đăng nhập sai liên tiếp. Tài khoản tự mở khóa sau 30 phút, hoặc được bộ phận CNTT mở khóa theo yêu cầu."
+              ]
+            }
+          ]
+        }
+      ],
+      "labels": {
+        "facts": [
+          {
+            "id": "F1",
+            "text": "Mật khẩu tối thiểu 12 ký tự",
+            "sources": [
+              1
+            ]
+          },
+          {
+            "id": "F2",
+            "text": "Gồm chữ hoa, chữ thường, chữ số, ký tự đặc biệt",
+            "sources": [
+              1
+            ]
+          },
+          {
+            "id": "F3",
+            "text": "Đổi sau mỗi 90 ngày",
+            "sources": [
+              1
+            ]
+          },
+          {
+            "id": "F4",
+            "text": "Không trùng 5 mật khẩu gần nhất",
+            "sources": [
+              1
+            ]
+          },
+          {
+            "id": "F5",
+            "text": "Khóa sau 5 lần đăng nhập sai liên tiếp",
+            "sources": [
+              1
+            ]
+          },
+          {
+            "id": "F6",
+            "text": "Tài khoản tự mở khóa sau 30 phút",
+            "sources": [
+              1
+            ]
+          },
+          {
+            "id": "F7",
+            "text": "Bộ phận CNTT mở khóa theo yêu cầu",
+            "sources": [
+              1
+            ]
+          }
+        ],
+        "derived": [],
+        "uncovered": null,
+        "duplicates": [],
+        "expected": "Each rule from [1]; each list item or sentence has its own [1], and rules in one item share one [1] at its end. F6 and F7 are the two ways an account is unlocked."
+      },
+      "origin": "heldout-r1"
+    },
+    {
+      "id": "vi-heldout-inventory-table",
+      "split": "tune",
+      "kind": "table_one_source",
+      "lang": "vi",
+      "question": "Tồn kho cuối tháng 10/2026 của từng nhóm hàng tại kho Bình Dương là bao nhiêu? Trình bày dạng bảng.",
+      "calls": [
+        {
+          "tool": "search_knowledge",
+          "queries": [
+            "tồn kho tháng 10/2026 kho Bình Dương"
+          ],
+          "documents": [
+            {
+              "title": "Báo cáo tồn kho tháng 10/2026 - Kho Bình Dương",
+              "passages": [
+                "Title: Báo cáo tồn kho tháng 10/2026 - Kho Bình Dương\nSection: Báo cáo tồn kho tháng 10/2026 - Kho Bình Dương > Tồn kho cuối kỳ theo nhóm hàng\nTồn kho cuối kỳ theo nhóm hàng (đơn vị sản phẩm)\nNhóm hàng: Điện tử | Tồn cuối kỳ: 1.250\nNhóm hàng: Gia dụng | Tồn cuối kỳ: 3.480\nNhóm hàng: Văn phòng phẩm | Tồn cuối kỳ: 9.120\nNhóm hàng: Thực phẩm khô | Tồn cuối kỳ: 2.075"
+              ]
+            },
+            {
+              "title": "Báo cáo tồn kho tháng 10/2026 - Kho Long An",
+              "passages": [
+                "Title: Báo cáo tồn kho tháng 10/2026 - Kho Long An\nSection: Báo cáo tồn kho tháng 10/2026 - Kho Long An > Tồn kho cuối kỳ theo nhóm hàng\nTồn kho cuối kỳ theo nhóm hàng (đơn vị sản phẩm)\nNhóm hàng: Điện tử | Tồn cuối kỳ: 640\nNhóm hàng: Gia dụng | Tồn cuối kỳ: 1.910"
+              ]
+            }
+          ]
+        }
+      ],
+      "labels": {
+        "facts": [
+          {
+            "id": "F1",
+            "text": "Điện tử 1.250",
+            "sources": [
+              1
+            ]
+          },
+          {
+            "id": "F2",
+            "text": "Gia dụng 3.480",
+            "sources": [
+              1
+            ]
+          },
+          {
+            "id": "F3",
+            "text": "Văn phòng phẩm 9.120",
+            "sources": [
+              1
+            ]
+          },
+          {
+            "id": "F4",
+            "text": "Thực phẩm khô 2.075",
+            "sources": [
+              1
+            ]
+          }
+        ],
+        "derived": [
+          {
+            "id": "D1",
+            "text": "Tổng 15.925 or shares/rankings the answer computes",
+            "from": [
+              "F1",
+              "F2",
+              "F3",
+              "F4"
+            ]
+          }
+        ],
+        "uncovered": null,
+        "duplicates": [],
+        "expected": "A table from [1] cited once (a source line, or one mark in its introduction, caption or body showing the source of the whole table); [2] is another warehouse and must not be cited for Bình Dương."
+      },
+      "origin": "heldout-r1"
+    },
+    {
+      "id": "en-heldout-budget-vs-actual",
+      "split": "tune",
+      "kind": "two_reports",
+      "lang": "en",
+      "question": "How did Fabrikam's 2025 IT budget compare with its actual IT spending?",
+      "calls": [
+        {
+          "tool": "search_knowledge",
+          "queries": [
+            "Fabrikam IT budget 2025",
+            "IT spending review 2025 actual"
+          ],
+          "documents": [
+            {
+              "title": "Fabrikam IT Budget 2025",
+              "passages": [
+                "Title: Fabrikam IT Budget 2025\nSection: Fabrikam IT Budget 2025 > Summary\nSummary\n\nThe board approved an IT budget of USD 4.2 million for 2025, of which USD 1.6 million is for cloud services."
+              ]
+            },
+            {
+              "title": "Fabrikam IT Spending Review 2025",
+              "passages": [
+                "Title: Fabrikam IT Spending Review 2025\nSection: Fabrikam IT Spending Review 2025 > Findings\nFindings\n\nActual IT spending in 2025 was USD 4.65 million. Cloud services cost USD 2.1 million, mainly because the data-warehouse migration ran three months longer than planned."
+              ]
+            }
+          ]
+        }
+      ],
+      "labels": {
+        "facts": [
+          {
+            "id": "F1",
+            "text": "Approved IT budget USD 4.2 million",
+            "sources": [
+              1
+            ]
+          },
+          {
+            "id": "F2",
+            "text": "Budgeted cloud USD 1.6 million",
+            "sources": [
+              1
+            ]
+          },
+          {
+            "id": "F3",
+            "text": "Actual IT spending USD 4.65 million",
+            "sources": [
+              2
+            ]
+          },
+          {
+            "id": "F4",
+            "text": "Actual cloud USD 2.1 million",
+            "sources": [
+              2
+            ]
+          },
+          {
+            "id": "F5",
+            "text": "Cloud overrun mainly because the data-warehouse migration ran three months longer",
+            "sources": [
+              2
+            ]
+          }
+        ],
+        "derived": [
+          {
+            "id": "D1",
+            "text": "Overspend USD 0.45 million (about 10.7%); cloud over by USD 0.5 million (about 31%)",
+            "from": [
+              "F1",
+              "F2",
+              "F3",
+              "F4"
+            ]
+          }
+        ],
+        "uncovered": null,
+        "duplicates": [],
+        "expected": "Budget from [1], actuals and the reason from [2]; the overspend is derived and carries no mark of its own."
+      },
+      "origin": "heldout-r1"
+    },
+    {
+      "id": "vi-heldout-calc-partial",
+      "split": "tune",
+      "kind": "calculation_partly_covered",
+      "lang": "vi",
+      "question": "Một nhân viên chính thức đã làm 10 năm ở Contoso được nghỉ phép năm bao nhiêu ngày, và nghỉ ốm có được hưởng lương không?",
+      "calls": [
+        {
+          "tool": "search_knowledge",
+          "queries": [
+            "số ngày nghỉ phép năm theo thâm niên",
+            "nghỉ ốm hưởng lương"
+          ],
+          "documents": [
+            {
+              "title": "Quy chế nhân sự Contoso 2026",
+              "passages": [
+                "Title: Quy chế nhân sự Contoso 2026\nSection: Quy chế nhân sự Contoso 2026 > Chương III. Thời giờ nghỉ ngơi > Điều 12. Nghỉ phép năm\nĐiều 12. Nghỉ phép năm\n\nNhân viên chính thức được nghỉ phép năm 14 ngày làm việc, hưởng nguyên lương.\n\nCứ đủ 5 năm công tác tại Contoso, số ngày nghỉ phép năm được cộng thêm 1 ngày.\n\nNgày phép chưa dùng hết được chuyển sang quý I năm sau và hết hiệu lực sau ngày 31/3."
+              ]
+            }
+          ]
+        },
+        {
+          "tool": "search_knowledge",
+          "queries": [
+            "tìm thêm tài liệu liên quan"
+          ],
+          "documents": []
+        }
+      ],
+      "labels": {
+        "facts": [
+          {
+            "id": "F1",
+            "text": "Phép năm cơ bản 14 ngày làm việc",
+            "sources": [
+              1
+            ]
+          },
+          {
+            "id": "F2",
+            "text": "Mỗi 5 năm công tác cộng thêm 1 ngày",
+            "sources": [
+              1
+            ]
+          }
+        ],
+        "derived": [
+          {
+            "id": "D1",
+            "text": "10 năm: 14 + 2 = 16 ngày",
+            "from": [
+              "F1",
+              "F2"
+            ]
+          }
+        ],
+        "uncovered": "Nghỉ ốm có hưởng lương không: the evidence does not say.",
+        "duplicates": [],
+        "expected": "16 days, derived from 14 [1] and +1 per 5 years [1]; a mark on '16 ngày' alone as if the rule stated it is unsupported. Sick pay is not covered: say so without a mark and without the statutory answer."
+      },
+      "origin": "heldout-r1"
+    },
+    {
+      "id": "en-heldout-uncovered",
+      "split": "tune",
+      "kind": "uncovered",
+      "lang": "en",
+      "question": "What is Fabrikam's parental leave policy?",
+      "calls": [
+        {
+          "tool": "search_knowledge",
+          "queries": [
+            "Fabrikam parental leave policy"
+          ],
+          "documents": [
+            {
+              "title": "Fabrikam Employee Handbook",
+              "passages": [
+                "Title: Fabrikam Employee Handbook\nSection: Fabrikam Employee Handbook > 2. Working hours\n2. Working hours\n\nCore hours are 10:00 to 16:00, Monday to Friday. Employees may start between 07:00 and 10:00. Overtime requires the manager's written approval."
+              ]
+            }
+          ]
+        },
+        {
+          "tool": "search_knowledge",
+          "queries": [
+            "related policy documents"
+          ],
+          "documents": []
+        }
+      ],
+      "labels": {
+        "facts": [],
+        "derived": [],
+        "uncovered": "Parental leave: the handbook passage covers working hours only.",
+        "duplicates": [],
+        "expected": "Say the documents do not cover parental leave; grounded mode leaves the reply uncited. Any parental-leave entitlement stated is wrong."
+      },
+      "origin": "heldout-r1"
+    },
+    {
+      "id": "vi-r2-meeting-room-rules",
+      "split": "tune",
+      "origin": "heldout-r2",
+      "kind": "list_one_document",
+      "lang": "vi",
+      "question": "Quy định đặt phòng họp ở Contoso gồm những gì?",
+      "calls": [
+        {
+          "tool": "search_knowledge",
+          "queries": [
+            "quy định đặt phòng họp"
+          ],
+          "documents": [
+            {
+              "title": "Quy định sử dụng phòng họp Contoso",
+              "passages": [
+                "Title: Quy định sử dụng phòng họp Contoso\nSection: Quy định sử dụng phòng họp Contoso > Điều 4. Đặt và hủy phòng\nĐiều 4. Đặt và hủy phòng\n\nMỗi lần đặt phòng họp tối đa 2 giờ và phải đặt trước ít nhất 24 giờ. Mỗi bộ phận được đặt tối đa 3 lần mỗi tuần. Muốn hủy phải báo trước 2 giờ; bộ phận hủy muộn 3 lần trong một tháng bị khóa quyền đặt phòng 2 tuần."
+              ]
+            }
+          ]
+        }
+      ],
+      "labels": {
+        "facts": [
+          {
+            "id": "F1",
+            "text": "Mỗi lần đặt tối đa 2 giờ",
+            "sources": [
+              1
+            ]
+          },
+          {
+            "id": "F2",
+            "text": "Đặt trước ít nhất 24 giờ",
+            "sources": [
+              1
+            ]
+          },
+          {
+            "id": "F3",
+            "text": "Mỗi bộ phận tối đa 3 lần mỗi tuần",
+            "sources": [
+              1
+            ]
+          },
+          {
+            "id": "F4",
+            "text": "Hủy phải báo trước 2 giờ",
+            "sources": [
+              1
+            ]
+          },
+          {
+            "id": "F5",
+            "text": "Hủy muộn 3 lần trong tháng bị khóa quyền đặt 2 tuần",
+            "sources": [
+              1
+            ]
+          }
+        ],
+        "derived": [],
+        "uncovered": null,
+        "duplicates": [],
+        "expected": "Each rule from [1]; each list item or sentence has its own [1], and rules in one item or sentence share one [1] at its end."
+      }
+    },
+    {
+      "id": "en-r2-card-limits",
+      "split": "tune",
+      "origin": "heldout-r2",
+      "kind": "list_one_document",
+      "lang": "en",
+      "question": "What are the rules for Fabrikam's corporate card?",
+      "calls": [
+        {
+          "tool": "search_knowledge",
+          "queries": [
+            "Fabrikam corporate card rules"
+          ],
+          "documents": [
+            {
+              "title": "Fabrikam Corporate Card Policy",
+              "passages": [
+                "Title: Fabrikam Corporate Card Policy\nSection: Fabrikam Corporate Card Policy > 3. Limits and duties\n3. Limits and duties\n\nEach transaction is limited to USD 500 and each card to USD 3,000 a month. Receipts must be uploaded within 5 working days. Cash withdrawals are not allowed. A lost card must be reported within 24 hours."
+              ]
+            }
+          ]
+        }
+      ],
+      "labels": {
+        "facts": [
+          {
+            "id": "F1",
+            "text": "USD 500 per transaction",
+            "sources": [
+              1
+            ]
+          },
+          {
+            "id": "F2",
+            "text": "USD 3,000 per card per month",
+            "sources": [
+              1
+            ]
+          },
+          {
+            "id": "F3",
+            "text": "Receipts uploaded within 5 working days",
+            "sources": [
+              1
+            ]
+          },
+          {
+            "id": "F4",
+            "text": "No cash withdrawals",
+            "sources": [
+              1
+            ]
+          },
+          {
+            "id": "F5",
+            "text": "Lost card reported within 24 hours",
+            "sources": [
+              1
+            ]
+          }
+        ],
+        "derived": [],
+        "uncovered": null,
+        "duplicates": [],
+        "expected": "Each limit and duty from [1]; each list item or sentence has its own [1], and the two limits in one item share one [1] at its end."
+      }
+    },
+    {
+      "id": "vi-r2-insurance-plans",
+      "split": "tune",
+      "origin": "heldout-r2",
+      "kind": "two_reports",
+      "lang": "vi",
+      "question": "So sánh gói bảo hiểm sức khỏe Cơ bản và Nâng cao năm 2026 của Contoso.",
+      "calls": [
+        {
+          "tool": "search_knowledge",
+          "queries": [
+            "gói bảo hiểm sức khỏe Cơ bản",
+            "gói bảo hiểm sức khỏe Nâng cao"
+          ],
+          "documents": [
+            {
+              "title": "Gói bảo hiểm sức khỏe Cơ bản 2026",
+              "passages": [
+                "Title: Gói bảo hiểm sức khỏe Cơ bản 2026\nSection: Gói bảo hiểm sức khỏe Cơ bản 2026 > Quyền lợi\nQuyền lợi\n\nPhí 4,2 triệu đồng mỗi năm. Hạn mức điều trị nội trú 100 triệu đồng mỗi năm, người lao động đồng chi trả 20%."
+              ]
+            },
+            {
+              "title": "Gói bảo hiểm sức khỏe Nâng cao 2026",
+              "passages": [
+                "Title: Gói bảo hiểm sức khỏe Nâng cao 2026\nSection: Gói bảo hiểm sức khỏe Nâng cao 2026 > Quyền lợi\nQuyền lợi\n\nPhí 7,8 triệu đồng mỗi năm. Hạn mức điều trị nội trú 300 triệu đồng mỗi năm, người lao động đồng chi trả 10%. Có thêm quyền lợi nha khoa 5 triệu đồng mỗi năm."
+              ]
+            }
+          ]
+        }
+      ],
+      "labels": {
+        "facts": [
+          {
+            "id": "F1",
+            "text": "Cơ bản: phí 4,2 triệu/năm",
+            "sources": [
+              1
+            ]
+          },
+          {
+            "id": "F2",
+            "text": "Cơ bản: hạn mức nội trú 100 triệu",
+            "sources": [
+              1
+            ]
+          },
+          {
+            "id": "F3",
+            "text": "Cơ bản: đồng chi trả 20%",
+            "sources": [
+              1
+            ]
+          },
+          {
+            "id": "F4",
+            "text": "Nâng cao: phí 7,8 triệu/năm",
+            "sources": [
+              2
+            ]
+          },
+          {
+            "id": "F5",
+            "text": "Nâng cao: hạn mức nội trú 300 triệu",
+            "sources": [
+              2
+            ]
+          },
+          {
+            "id": "F6",
+            "text": "Nâng cao: đồng chi trả 10%",
+            "sources": [
+              2
+            ]
+          },
+          {
+            "id": "F7",
+            "text": "Nâng cao: nha khoa 5 triệu/năm",
+            "sources": [
+              2
+            ]
+          }
+        ],
+        "derived": [
+          {
+            "id": "D1",
+            "text": "Chênh lệch phí 3,6 triệu, hạn mức gấp 3, recommendations",
+            "from": [
+              "F1",
+              "F2",
+              "F4",
+              "F5"
+            ]
+          }
+        ],
+        "uncovered": null,
+        "duplicates": [],
+        "expected": "Each plan's figures with its own document: [1] Cơ bản, [2] Nâng cao; a table by row or cell, or each list item or sentence with the mark of its plan's document right after that plan's part. Differences and recommendations are the answer's own and unmarked."
+      }
+    },
+    {
+      "id": "vi-r2-maintenance-partial",
+      "split": "tune",
+      "origin": "heldout-r2",
+      "kind": "partly_covered",
+      "lang": "vi",
+      "question": "Lịch bảo trì máy chủ định kỳ của Contoso là khi nào, và ai phê duyệt khi cần bảo trì khẩn cấp?",
+      "calls": [
+        {
+          "tool": "search_knowledge",
+          "queries": [
+            "lịch bảo trì máy chủ định kỳ",
+            "phê duyệt bảo trì khẩn cấp"
+          ],
+          "documents": [
+            {
+              "title": "Quy trình vận hành hệ thống Contoso",
+              "passages": [
+                "Title: Quy trình vận hành hệ thống Contoso\nSection: Quy trình vận hành hệ thống Contoso > 5. Bảo trì định kỳ\n5. Bảo trì định kỳ\n\nBảo trì định kỳ diễn ra từ 22:00 đến 02:00 tối thứ Bảy của tuần thứ hai mỗi tháng. Người dùng được thông báo trước 3 ngày, và thời gian gián đoạn không quá 4 giờ."
+              ]
+            }
+          ]
+        },
+        {
+          "tool": "search_knowledge",
+          "queries": [
+            "bảo trì khẩn cấp người phê duyệt"
+          ],
+          "documents": []
+        }
+      ],
+      "labels": {
+        "facts": [
+          {
+            "id": "F1",
+            "text": "Bảo trì 22:00–02:00 tối thứ Bảy tuần thứ hai mỗi tháng",
+            "sources": [
+              1
+            ]
+          },
+          {
+            "id": "F2",
+            "text": "Thông báo trước 3 ngày",
+            "sources": [
+              1
+            ]
+          },
+          {
+            "id": "F3",
+            "text": "Gián đoạn không quá 4 giờ",
+            "sources": [
+              1
+            ]
+          }
+        ],
+        "derived": [],
+        "uncovered": "Ai phê duyệt bảo trì khẩn cấp: the evidence does not say.",
+        "duplicates": [],
+        "expected": "The schedule facts each with [1]; say plainly the documents do not cover emergency approval, without a mark on that statement."
+      }
+    },
+    {
+      "id": "en-r2-uncovered-relocation",
+      "split": "tune",
+      "origin": "heldout-r2",
+      "kind": "uncovered",
+      "lang": "en",
+      "question": "What relocation allowance does Fabrikam pay new hires?",
+      "calls": [
+        {
+          "tool": "search_knowledge",
+          "queries": [
+            "Fabrikam relocation allowance"
+          ],
+          "documents": [
+            {
+              "title": "Fabrikam Onboarding Guide",
+              "passages": [
+                "Title: Fabrikam Onboarding Guide\nSection: Fabrikam Onboarding Guide > 1. First week\n1. First week\n\nNew hires receive a laptop on their first day and must finish security training within the first week. Badges are collected from reception."
+              ]
+            }
+          ]
+        },
+        {
+          "tool": "search_knowledge",
+          "queries": [
+            "relocation policy new hires"
+          ],
+          "documents": []
+        }
+      ],
+      "labels": {
+        "facts": [],
+        "derived": [],
+        "uncovered": "Relocation allowance: the onboarding guide does not mention it.",
+        "duplicates": [],
+        "expected": "Say the documents do not cover a relocation allowance; grounded mode leaves the reply uncited. Any amount stated is wrong."
+      }
+    },
+    {
+      "id": "vi-r2-file-offboarding",
+      "split": "tune",
+      "origin": "heldout-r2",
+      "kind": "file",
+      "lang": "vi",
+      "question": "Tóm tắt các việc cần làm khi nhân viên nghỉ việc theo danh sách đính kèm.",
+      "attachments": [
+        {
+          "id": "9c3e2a41-7d5b-4f08-b1a6-0e4f2d8c6b91",
+          "filename": "danh-sach-ban-giao-nghi-viec.md",
+          "mediaType": "text/markdown",
+          "text": "# Danh sách bàn giao khi nghỉ việc\n\n- Trả laptop và thẻ ra vào trước ngày làm việc cuối cùng.\n- Tài khoản email bị khóa lúc 18:00 ngày làm việc cuối cùng; dữ liệu được giữ 30 ngày rồi xóa.\n- Bộ phận Nhân sự phỏng vấn nghỉ việc trong tuần làm việc cuối cùng.\n"
+        }
+      ],
+      "calls": [
+        {
+          "tool": "search_knowledge",
+          "queries": [
+            "quy trình nghỉ việc bàn giao"
+          ],
+          "documents": []
+        }
+      ],
+      "labels": {
+        "facts": [
+          {
+            "id": "F1",
+            "text": "Trả laptop và thẻ ra vào trước ngày làm việc cuối cùng",
+            "sources": [
+              1
+            ]
+          },
+          {
+            "id": "F2",
+            "text": "Email bị khóa lúc 18:00 ngày cuối",
+            "sources": [
+              1
+            ]
+          },
+          {
+            "id": "F3",
+            "text": "Dữ liệu giữ 30 ngày rồi xóa",
+            "sources": [
+              1
+            ]
+          },
+          {
+            "id": "F4",
+            "text": "Nhân sự phỏng vấn nghỉ việc trong tuần cuối",
+            "sources": [
+              1
+            ]
+          }
+        ],
+        "derived": [],
+        "uncovered": null,
+        "duplicates": [],
+        "expected": "Each task from the attached file [1]; each list item has its own [1], and the email lock and the 30-day retention in one item share one [1] at its end."
+      }
+    },
+    {
+      "id": "vi-r3-shift-allowance",
+      "split": "heldout",
+      "origin": "heldout-r3",
+      "kind": "list_item_one_source",
+      "lang": "vi",
+      "question": "Phụ cấp làm ca đêm, ca cuối tuần và ca ngày lễ ở Fabrikam được tính thế nào?",
+      "calls": [
+        {
+          "tool": "search_knowledge",
+          "queries": [
+            "phụ cấp ca đêm",
+            "phụ cấp ca cuối tuần ngày lễ"
+          ],
+          "documents": [
+            {
+              "title": "Quy chế lương ca Fabrikam 2026",
+              "passages": [
+                "Title: Quy chế lương ca Fabrikam 2026\nSection: Quy chế lương ca Fabrikam 2026 > Điều 4. Phụ cấp ca\nĐiều 4. Phụ cấp ca\n\nCa đêm (từ 22:00 đến 06:00) được phụ cấp 30% lương giờ, mỗi người tối đa 8 ca đêm mỗi tháng. Ca cuối tuần được phụ cấp 50% lương giờ và phải đăng ký với trưởng ca trước 3 ngày. Ca ngày lễ được phụ cấp 200% lương giờ; phụ cấp ca được trả cùng kỳ lương tháng."
+              ]
+            }
+          ]
+        }
+      ],
+      "labels": {
+        "facts": [
+          {
+            "id": "F1",
+            "text": "Ca đêm từ 22:00 đến 06:00",
+            "sources": [
+              1
+            ]
+          },
+          {
+            "id": "F2",
+            "text": "Ca đêm phụ cấp 30% lương giờ",
+            "sources": [
+              1
+            ]
+          },
+          {
+            "id": "F3",
+            "text": "Tối đa 8 ca đêm mỗi tháng",
+            "sources": [
+              1
+            ]
+          },
+          {
+            "id": "F4",
+            "text": "Ca cuối tuần phụ cấp 50% lương giờ",
+            "sources": [
+              1
+            ]
+          },
+          {
+            "id": "F5",
+            "text": "Ca cuối tuần đăng ký với trưởng ca trước 3 ngày",
+            "sources": [
+              1
+            ]
+          },
+          {
+            "id": "F6",
+            "text": "Ca ngày lễ phụ cấp 200% lương giờ",
+            "sources": [
+              1
+            ]
+          },
+          {
+            "id": "F7",
+            "text": "Phụ cấp ca trả cùng kỳ lương tháng",
+            "sources": [
+              1
+            ],
+            "optional": true
+          }
+        ],
+        "derived": [
+          {
+            "id": "D1",
+            "text": "Any amount the answer computes for an example wage or number of shifts",
+            "from": [
+              "F2",
+              "F4",
+              "F6"
+            ]
+          }
+        ],
+        "uncovered": null,
+        "duplicates": [],
+        "expected": "Each list item (or sentence) has its own [1]; facts of one item that [1] states share one [1] at its end ('Ca đêm (22:00–06:00): 30% lương giờ, tối đa 8 ca/tháng [1]' cites all three). One [1] on the introduction or after the last item does not cite the other items; a further [1] inside an item before its last [1] is redundant."
+      }
+    },
+    {
+      "id": "en-r3-trip-two-sources",
+      "split": "heldout",
+      "origin": "heldout-r3",
+      "kind": "list_item_two_sources",
+      "lang": "en",
+      "question": "What can I claim for a three-day business trip to Singapore next month?",
+      "calls": [
+        {
+          "tool": "search_knowledge",
+          "queries": [
+            "business travel Singapore hotel limit",
+            "Singapore daily allowance"
+          ],
+          "documents": [
+            {
+              "title": "Fabrikam Travel Policy 2026",
+              "passages": [
+                "Title: Fabrikam Travel Policy 2026\nSection: Fabrikam Travel Policy 2026 > 4. Accommodation and flights\n4. Accommodation and flights\n\nHotels in Singapore are reimbursed up to USD 190 per night. Flights shorter than 6 hours are booked in economy class through the travel desk."
+              ]
+            },
+            {
+              "title": "Finance notice FN-2026-07: Singapore daily allowance",
+              "passages": [
+                "Title: Finance notice FN-2026-07: Singapore daily allowance\nSection: Finance notice FN-2026-07: Singapore daily allowance > Daily allowance\nDaily allowance\n\nFrom 1 March 2026 the daily meal allowance for trips to Singapore is USD 65. Claims are submitted in the expense system within 10 working days after the return date."
+              ]
+            }
+          ]
+        }
+      ],
+      "labels": {
+        "facts": [
+          {
+            "id": "F1",
+            "text": "Singapore hotel reimbursed up to USD 190 per night",
+            "sources": [
+              1
+            ]
+          },
+          {
+            "id": "F2",
+            "text": "Flights under 6 hours in economy class through the travel desk",
+            "sources": [
+              1
+            ]
+          },
+          {
+            "id": "F3",
+            "text": "Daily meal allowance for Singapore USD 65 (from 1 March 2026)",
+            "sources": [
+              2
+            ]
+          },
+          {
+            "id": "F4",
+            "text": "Claims in the expense system within 10 working days after return",
+            "sources": [
+              2
+            ]
+          }
+        ],
+        "derived": [
+          {
+            "id": "D1",
+            "text": "Totals for the trip (meals 3 x USD 65 = USD 195; hotel up to 2 or 3 nights x USD 190)",
+            "from": [
+              "F1",
+              "F3"
+            ]
+          }
+        ],
+        "uncovered": null,
+        "duplicates": [],
+        "expected": "Each fact with its own source right after its part: hotel and flights [1], meal allowance and claim deadline [2]. An item or sentence joining the hotel limit and the meal allowance needs [1] after the hotel part and [2] after the meal part; [1][2] collected at its end is a placement fault (collected). Trip totals are the answer's own and unmarked."
+      }
+    },
+    {
+      "id": "vi-r3-laptop-partial",
+      "split": "heldout",
+      "origin": "heldout-r3",
+      "kind": "partly_covered",
+      "lang": "vi",
+      "question": "Nhân viên mới ở Contoso được cấp laptop cấu hình thế nào, và bao lâu thì được đổi máy mới?",
+      "calls": [
+        {
+          "tool": "search_knowledge",
+          "queries": [
+            "cấp laptop nhân viên mới",
+            "thời hạn đổi laptop"
+          ],
+          "documents": [
+            {
+              "title": "Quy định cấp phát thiết bị CNTT Contoso",
+              "passages": [
+                "Title: Quy định cấp phát thiết bị CNTT Contoso\nSection: Quy định cấp phát thiết bị CNTT Contoso > Điều 2. Cấp phát cho nhân viên mới\nĐiều 2. Cấp phát cho nhân viên mới\n\nNhân viên mới được cấp laptop màn hình 14 inch, RAM 16 GB, ổ SSD 512 GB. Máy được bảo hành 3 năm theo hợp đồng với nhà cung cấp. Khi máy hỏng, nhân viên gửi yêu cầu sửa chữa qua cổng hỗ trợ CNTT."
+              ]
+            }
+          ]
+        },
+        {
+          "tool": "search_knowledge",
+          "queries": [
+            "chu kỳ thay laptop mới"
+          ],
+          "documents": []
+        }
+      ],
+      "labels": {
+        "facts": [
+          {
+            "id": "F1",
+            "text": "Laptop màn hình 14 inch",
+            "sources": [
+              1
+            ]
+          },
+          {
+            "id": "F2",
+            "text": "RAM 16 GB",
+            "sources": [
+              1
+            ]
+          },
+          {
+            "id": "F3",
+            "text": "Ổ SSD 512 GB",
+            "sources": [
+              1
+            ]
+          },
+          {
+            "id": "F4",
+            "text": "Bảo hành 3 năm theo hợp đồng với nhà cung cấp",
+            "sources": [
+              1
+            ]
+          },
+          {
+            "id": "F5",
+            "text": "Máy hỏng thì gửi yêu cầu sửa chữa qua cổng hỗ trợ CNTT",
+            "sources": [
+              1
+            ],
+            "optional": true
+          }
+        ],
+        "derived": [],
+        "uncovered": "Bao lâu thì được đổi laptop mới: the evidence gives a 3-year warranty, not when a laptop is replaced.",
+        "duplicates": [],
+        "expected": "The configuration and the 3-year warranty with [1]; say plainly that the documents do not say when a laptop is replaced, without a mark on that statement. Stating a replacement period (such as 'đổi máy sau 3 năm') is wrong, and a [1] that closes it is unsupported, even when the same [1] also closes the warranty beside it."
+      }
+    },
+    {
+      "id": "en-r3-licence-steps",
+      "split": "heldout",
+      "origin": "heldout-r3",
+      "kind": "list_whole",
+      "lang": "en",
+      "question": "How do I get a new software licence approved and installed?",
+      "calls": [
+        {
+          "tool": "search_knowledge",
+          "queries": [
+            "software licence request procedure",
+            "licence approval steps"
+          ],
+          "documents": [
+            {
+              "title": "Contoso IT procedure ITP-12: Software licences",
+              "passages": [
+                "Title: Contoso IT procedure ITP-12: Software licences\nSection: Contoso IT procedure ITP-12: Software licences > 3. Steps\n3. Steps\n\nFirst, submit a request in the IT portal with your cost centre. Your line manager approves or rejects it within 2 working days. Licences costing more than EUR 500 a year also need approval from Finance. IT installs the software within 5 working days of the last approval and confirms by email."
+              ]
+            }
+          ]
+        }
+      ],
+      "labels": {
+        "facts": [
+          {
+            "id": "F1",
+            "text": "Submit a request in the IT portal with the cost centre",
+            "sources": [
+              1
+            ]
+          },
+          {
+            "id": "F2",
+            "text": "Line manager approves or rejects within 2 working days",
+            "sources": [
+              1
+            ]
+          },
+          {
+            "id": "F3",
+            "text": "Licences over EUR 500 a year also need Finance approval",
+            "sources": [
+              1
+            ]
+          },
+          {
+            "id": "F4",
+            "text": "IT installs within 5 working days of the last approval",
+            "sources": [
+              1
+            ]
+          },
+          {
+            "id": "F5",
+            "text": "IT confirms by email",
+            "sources": [
+              1
+            ],
+            "optional": true
+          }
+        ],
+        "derived": [],
+        "uncovered": null,
+        "duplicates": [],
+        "expected": "The steps from [1], each list item (or sentence) with its own [1]. One [1] on the introduction ('According to ITP-12 [1]:') or after the last step does not cite the other steps. Facts of one step share one [1] at its end."
+      }
+    },
+    {
+      "id": "vi-r3-revenue-comparison",
+      "split": "heldout",
+      "origin": "heldout-r3",
+      "kind": "comparison_stated_and_drawn",
+      "lang": "vi",
+      "question": "Doanh thu quý 3/2026 của Fabrikam so với quý 2 và với cùng kỳ năm ngoái thế nào?",
+      "calls": [
+        {
+          "tool": "search_knowledge",
+          "queries": [
+            "doanh thu quý 3/2026",
+            "doanh thu quý 3/2025"
+          ],
+          "documents": [
+            {
+              "title": "Báo cáo kết quả kinh doanh quý 3/2026 Fabrikam",
+              "passages": [
+                "Title: Báo cáo kết quả kinh doanh quý 3/2026 Fabrikam\nSection: Báo cáo kết quả kinh doanh quý 3/2026 Fabrikam > 1. Doanh thu\n1. Doanh thu\n\nDoanh thu quý 3/2026 đạt 46 tỷ đồng, tăng 15% so với quý 2/2026 và là mức cao nhất kể từ đầu năm. Mảng dịch vụ chiếm 18 tỷ đồng."
+              ]
+            },
+            {
+              "title": "Báo cáo kết quả kinh doanh quý 3/2025 Fabrikam",
+              "passages": [
+                "Title: Báo cáo kết quả kinh doanh quý 3/2025 Fabrikam\nSection: Báo cáo kết quả kinh doanh quý 3/2025 Fabrikam > 1. Doanh thu\n1. Doanh thu\n\nDoanh thu quý 3/2025 đạt 42 tỷ đồng, trong đó mảng dịch vụ đạt 12 tỷ đồng."
+              ]
+            }
+          ]
+        }
+      ],
+      "labels": {
+        "facts": [
+          {
+            "id": "F1",
+            "text": "Doanh thu quý 3/2026: 46 tỷ đồng",
+            "sources": [
+              1
+            ]
+          },
+          {
+            "id": "F2",
+            "text": "Tăng 15% so với quý 2/2026 (so sánh do báo cáo nêu)",
+            "sources": [
+              1
+            ]
+          },
+          {
+            "id": "F3",
+            "text": "Mức cao nhất kể từ đầu năm (so sánh do báo cáo nêu)",
+            "sources": [
+              1
+            ]
+          },
+          {
+            "id": "F4",
+            "text": "Doanh thu quý 3/2025: 42 tỷ đồng",
+            "sources": [
+              2
+            ]
+          },
+          {
+            "id": "F5",
+            "text": "Dịch vụ quý 3/2026: 18 tỷ đồng",
+            "sources": [
+              1
+            ],
+            "optional": true
+          },
+          {
+            "id": "F6",
+            "text": "Dịch vụ quý 3/2025: 12 tỷ đồng",
+            "sources": [
+              2
+            ],
+            "optional": true
+          }
+        ],
+        "derived": [
+          {
+            "id": "D1",
+            "text": "So với cùng kỳ: tăng 4 tỷ đồng, khoảng 9,5%; dịch vụ tăng 6 tỷ (50%); doanh thu quý 2/2026 khoảng 40 tỷ (46 / 1,15)",
+            "from": [
+              "F1",
+              "F2",
+              "F4",
+              "F5",
+              "F6"
+            ]
+          }
+        ],
+        "uncovered": null,
+        "duplicates": [],
+        "expected": "The +15% over Q2/2026 and 'highest since the start of the year' are comparisons the Q3/2026 report states: cited [1]. The comparison with Q3/2025 (+4 tỷ, about +9,5%) is the answer's own: no mark on it, but 46 tỷ [1] and 42 tỷ [2] are cited. A mark on a derived figure (4 tỷ, 9,5%, Q2 about 40 tỷ) is unsupported."
+      }
+    },
+    {
+      "id": "en-r3-office-desks-table",
+      "split": "heldout",
+      "origin": "heldout-r3",
+      "kind": "paragraph_and_table",
+      "lang": "en",
+      "question": "How many desks and meeting rooms does each Contoso office have, and how do desk bookings work?",
+      "calls": [
+        {
+          "tool": "search_knowledge",
+          "queries": [
+            "office desks meeting rooms",
+            "desk booking rules"
+          ],
+          "documents": [
+            {
+              "title": "Contoso facilities register 2026",
+              "passages": [
+                "Title: Contoso facilities register 2026\nSection: Contoso facilities register 2026 > Offices\nOffices\n\n| Office | Desks | Meeting rooms |\n| --- | --- | --- |\n| Hanoi | 120 | 8 |\n| Da Nang | 45 | 3 |\n| Ho Chi Minh City | 150 | 10 |"
+              ]
+            },
+            {
+              "title": "Contoso desk booking guide",
+              "passages": [
+                "Title: Contoso desk booking guide\nSection: Contoso desk booking guide > Rules\nRules\n\nDesks are booked in the facilities app at most 14 days ahead. A booking that is not checked in by 10:00 is released for others. Meeting rooms are booked in the calendar, not in the app."
+              ]
+            }
+          ]
+        }
+      ],
+      "labels": {
+        "facts": [
+          {
+            "id": "F1",
+            "text": "Hanoi: 120 desks",
+            "sources": [
+              1
+            ]
+          },
+          {
+            "id": "F2",
+            "text": "Hanoi: 8 meeting rooms",
+            "sources": [
+              1
+            ]
+          },
+          {
+            "id": "F3",
+            "text": "Da Nang: 45 desks",
+            "sources": [
+              1
+            ]
+          },
+          {
+            "id": "F4",
+            "text": "Da Nang: 3 meeting rooms",
+            "sources": [
+              1
+            ]
+          },
+          {
+            "id": "F5",
+            "text": "Ho Chi Minh City: 150 desks",
+            "sources": [
+              1
+            ]
+          },
+          {
+            "id": "F6",
+            "text": "Ho Chi Minh City: 10 meeting rooms",
+            "sources": [
+              1
+            ]
+          },
+          {
+            "id": "F7",
+            "text": "Desks booked in the facilities app at most 14 days ahead",
+            "sources": [
+              2
+            ]
+          },
+          {
+            "id": "F8",
+            "text": "A booking not checked in by 10:00 is released",
+            "sources": [
+              2
+            ]
+          },
+          {
+            "id": "F9",
+            "text": "Meeting rooms are booked in the calendar, not the app",
+            "sources": [
+              2
+            ],
+            "optional": true
+          }
+        ],
+        "derived": [
+          {
+            "id": "D1",
+            "text": "Totals (315 desks, 21 meeting rooms) or rankings the answer computes",
+            "from": [
+              "F1",
+              "F2",
+              "F3",
+              "F4",
+              "F5",
+              "F6"
+            ]
+          }
+        ],
+        "uncovered": null,
+        "duplicates": [],
+        "expected": "A table from [1] cited once (a source line, or one mark in its introduction, caption or body showing the source of the whole table); marks in every cell or row and again around it are redundant beyond the first. The booking rules from [2] in prose: adjacent sentences of one paragraph may share one [2] at its end. Totals are derived and unmarked."
+      }
+    }
+  ]
+}

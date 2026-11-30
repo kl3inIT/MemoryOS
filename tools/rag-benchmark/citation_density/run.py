@@ -121,6 +121,16 @@ def answer_row(entry: dict[str, Any], variant: str, repeat: int, reply: gateway.
     }
 
 
+def _enough(ledger: gateway.Ledger, model: str, needed: int, what: str) -> None:
+    """Refuses to start when the ledger holds a stop, or when the calls left cannot cover at least one call each."""
+    reason = ledger.stopped()
+    if reason:
+        raise SystemExit(f"the run is stopped: {reason}")
+    left = ledger.cap - ledger.count(model)
+    if needed > left:
+        raise SystemExit(f"{needed} {what} need at least {needed} calls; {left} of {ledger.cap} are left")
+
+
 def run(variants: dict[str, Path], out: Path, *, model: str, repeats: int, ledger: gateway.Ledger,
         only: set[str] | None = None, concurrency: int = 2, tool_choice: str = "none") -> int:
     """Returns the number of rows written. Stops the whole run at the first refused or rate-limited request, after a
@@ -142,6 +152,7 @@ def run(variants: dict[str, Path], out: Path, *, model: str, repeats: int, ledge
                 twin = indexed[name][(entry["case"], entry["mode"])]
                 if (name, twin["case"], twin["mode"], repeat) not in done:
                     plan.append((name, repeat, twin))
+    _enough(ledger, model, len(plan), "answers")
     stop = threading.Event()
     lock = threading.Lock()
     written = 0
@@ -218,6 +229,9 @@ def again(variants: dict[str, Path], out: Path, *, model: str, ledger: gateway.L
     rows = read_rows(out)
     loaded = {name: {(e["case"], e["mode"]): e for e in load_requests(path)} for name, path in variants.items()}
     changed = 0
+    asked = [r for r in rows if not (r.get("answer") is None or ("extra_search" in r)
+                                     or (r["answer"].strip() and r["case"] not in (cases or set())))]
+    _enough(ledger, model, len(asked), "re-asked rows")
     for position, row in enumerate(rows):
         # Every row of a listed case goes through the extra cycle, answered or not, so both prompts get the same cycles.
         if row.get("answer") is None or ("extra_search" in row) or (row["answer"].strip() and row["case"] not in (cases or set())):

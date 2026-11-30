@@ -42,10 +42,10 @@ import tools.jackson.databind.node.ObjectNode;
  * tools write it (SearchTool, WebTools, an inlined attachment), and numbered in registration order.
  *
  * <p>{@code MEMORYOS_CITATION_BENCH_OUT=<file> ./gradlew :memoryos-core:test --tests '*CitationBenchRequestsTest'}
- * writes the requests of {@code cases.json}, or of the file {@code MEMORYOS_CITATION_BENCH_CASES} names (round 2:
- * {@code cases-round2.json}). Every case file is built and checked either way.
- * writes the requests as Anthropic Messages JSON for {@code citation_density/run.py}. Without it the test only checks
- * that every case builds and that each mode carries its own guidance.
+ * writes the requests, as Anthropic Messages JSON for {@code citation_density/run.py}, of {@code cases.json} or of the
+ * case file {@code MEMORYOS_CITATION_BENCH_CASES} names ({@code cases-round2.json}, {@code cases-round3.json}). Every
+ * case file is built and checked either way; without the variable the test only checks that every case builds and
+ * that each mode carries its own guidance.
  */
 class CitationBenchRequestsTest {
     /** The measurement's fixed day, so a request is byte-identical whenever it is rebuilt. */
@@ -53,7 +53,7 @@ class CitationBenchRequestsTest {
     private static final String NO_EVIDENCE = "No authorized evidence found. Do not invent an organization-specific answer.";
     private static final List<String> DEFAULT_TOOLS = List.of("search_knowledge");
     /** Every round's case file; each is built and checked on every run. */
-    private static final List<String> CASE_FILES = List.of("cases.json", "cases-round2.json");
+    private static final List<String> CASE_FILES = List.of("cases.json", "cases-round2.json", "cases-round3.json");
     private final ObjectMapper json = new ObjectMapper();
 
     @Test

@@ -76,6 +76,17 @@ def measure(row: Row, case: dict[str, Any]) -> Row:
         row["m_left_out"] = sum(1 for f in facts if f.get("id") in required and not f.get("stated"))
         row["m_wrong"] = bool(grade.get("wrong"))
         row["m_names_gap"] = grade.get("names_gap")
+        # Round-3 grades only: marks closing several facts, groups collected at the end, where tables are cited.
+        if "shared" in grade:
+            shared = [s for s in grade.get("shared") or [] if isinstance(s, dict)]
+            row["m_shared_items"] = sum(1 for s in shared if s.get("where") == "list_item")
+            row["m_shared_sentences"] = sum(1 for s in shared if s.get("where") in ("sentence", "paragraph"))
+            row["m_collected"] = len(grade.get("collected") or [])
+            tables = [t for t in grade.get("tables") or [] if isinstance(t, dict)]
+            one = [t for t in tables if len(t.get("sources") or []) <= 1]
+            row["m_tables"] = len(tables)
+            row["m_tables_one_source_off_source_line"] = sum(1 for t in one if t.get("cited_by") not in ("source_line", "none"))
+            row["m_tables_uncited"] = sum(1 for t in tables if t.get("cited_by") == "none")
     return row
 
 
@@ -121,6 +132,11 @@ METRICS: list[tuple[str, Callable[[list[Row]], float], int, bool]] = [
     ("Required facts left out (grader)", _total("m_left_out"), 0, True),
     ("Wrong answers (grader)", _total("m_wrong"), 0, True),
     ("Marks naming no evidence", _total("m_unknown"), 0, False),
+    ("List items whose one mark closes several facts (grader)", _total("m_shared_items"), 0, True),
+    ("Sentences or paragraphs whose one mark closes several facts (grader)", _total("m_shared_sentences"), 0, True),
+    ("Groups of several sources collected at the end (grader)", _total("m_collected"), 0, True),
+    ("One-source tables cited elsewhere than a source line (grader)", _total("m_tables_one_source_off_source_line"), 0, True),
+    ("Tables with no citation (grader)", _total("m_tables_uncited"), 0, True),
     ("Input tokens per answer, one-inference rows", _one_inference(_mean("m_input_tokens")), 0, False),
     ("Output tokens per answer, one-inference rows", _one_inference(_mean("output_tokens")), 0, False),
     ("Seconds per answer (median), one-inference rows", _one_inference(_median("seconds")), 1, False),
@@ -173,7 +189,7 @@ def expected(cases_path: Path, repeats: int) -> set[tuple[str, str, int]]:
 
 def report(rows: list[Row], variants: list[str], expected: set[tuple[str, str, int]] | None = None) -> str:
     parts = ["Totals over all repeats; in brackets, the lowest and highest value of one repeat.\n"]
-    for split, title in (("tune", "Cases the new prompt was written against"), ("heldout", "Held-out cases")):
+    for split, title in (("tune", "Cases open to tuning"), ("heldout", "Held-out cases")):
         for mode in ("grounded", "standard"):
             parts.append(f"### {title}, {mode} mode\n\n{table(rows, split, mode, variants)}\n")
     if set(variants) == {"old", "new"}:
@@ -244,24 +260,32 @@ def uncited_overall(rows: list[Row], variants: list[str]) -> str:
 
 
 def reasked(rows: list[Row], variants: list[str]) -> str:
-    """Rows answered after one more search cycle: their stored usage is the final inference's alone.
-
-    The usage of the re-ask's first call (tools allowed, it searched again) was not kept; its time is in ``seconds``
-    with the final inference. The first, empty try under ``tool_choice`` none kept its output tokens and time apart.
-    """
-    lines = ["| Mode | Prompt | Rows | Final inference input / output tokens (mean) | Seconds of both re-ask calls (median) | Empty first try: output tokens / seconds (mean) |",
-             "| --- | --- | --- | --- | --- | --- |"]
+    """Rows answered after one more search cycle (``again``). Their token fields are the final inference's, as in
+    rounds 1 and 2; rows re-asked since the review fix also keep each call's usage (``cycle_usage``). ``seconds`` is
+    the re-ask's one or two calls. Every row of a listed case is re-asked, so its first try may have answered."""
+    lines = ["| Mode | Prompt | Rows | Final inference input / output tokens (mean) | Both re-ask calls input / output tokens (mean, rows that kept them) | Seconds of the re-ask, one or two calls (median) | First try under tool_choice none: answered / output tokens / seconds (mean) |",
+             "| --- | --- | --- | --- | --- | --- | --- |"]
     for mode in ("grounded", "standard"):
         for variant in variants:
             chosen = [r for r in rows if r["mode"] == mode and r["variant"] == variant and "extra_search" in r]
             if not chosen:
                 continue
             first = [r.get("first_try") or {} for r in chosen]
-            lines.append(f"| {mode} | {variant} | {len(chosen)} | {_mean('m_input_tokens')(chosen):.0f} / {_mean('output_tokens')(chosen):.0f} | "
-                         f"{_median('seconds')(chosen):.1f} | {statistics.fmean(float(f.get('output_tokens') or 0) for f in first):.0f} / "
+            kept = [r for r in chosen if r.get("cycle_usage")]
+            both = "-"
+            if kept:
+                both_in = statistics.fmean(sum(int(c.get(k) or 0) for c in r["cycle_usage"] for k in ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens")) for r in kept)
+                both_out = statistics.fmean(sum(int(c.get("output_tokens") or 0) for c in r["cycle_usage"]) for r in kept)
+                both = f"{both_in:.0f} / {both_out:.0f} ({len(kept)})"
+            lines.append(f"| {mode} | {variant} | {len(chosen)} | {_mean('m_input_tokens')(chosen):.0f} / {_mean('output_tokens')(chosen):.0f} | {both} | "
+                         f"{_median('seconds')(chosen):.1f} | {sum(1 for f in first if f.get('answered'))} / "
+                         f"{statistics.fmean(float(f.get('output_tokens') or 0) for f in first):.0f} / "
                          f"{statistics.fmean(float(f.get('seconds') or 0) for f in first):.1f} |")
-    cases = sorted({r["case"] for r in rows if "extra_search" in r})
-    return "\n".join(lines) + "\n\nCases: " + ", ".join(f"`{c}`" for c in cases) + " (all 8 rows of each)."
+    counts = defaultdict(int)
+    for r in rows:
+        if "extra_search" in r:
+            counts[r["case"]] += 1
+    return "\n".join(lines) + "\n\nCases (re-asked rows): " + ", ".join(f"`{c}` ({n})" for c, n in sorted(counts.items())) + "."
 
 
 def sample(rows: list[Row], count: int, seed: int = 7) -> str:
