@@ -91,7 +91,7 @@ public final class SelectionOperations {
     }
 
     private void end(TenantId tenant, SourceId source, String status, String code) {
-        jdbc.sql("UPDATE source_selection_operations SET status = :status, error_code = :code, "
+        jdbc.sql("UPDATE source_selection_operations SET status = :status, error_code = :code, error_item_id = NULL, "
                         + "completed_at = CURRENT_TIMESTAMP, " + WorkLeases.RELEASE + """
 
                 WHERE tenant_id = :tenant AND source_id = :source AND status IN ('NOT_STARTED', 'IN_PROGRESS')
@@ -174,14 +174,16 @@ public final class SelectionOperations {
                 .param("token", work.claimToken()).query(UUID.class).optional().isPresent();
     }
 
-    public void finish(Work work, String status, @Nullable String code) {
+    /** Ends the claimed request; {@code item} names the provider item whose verification failed it, if one did. */
+    public void finish(Work work, String status, @Nullable String code, @Nullable String item) {
         jdbc.sql("""
                 UPDATE source_selection_operations
-                SET status = :status, error_code = :code, completed_at = CURRENT_TIMESTAMP,
+                SET status = :status, error_code = :code, error_item_id = :item, completed_at = CURRENT_TIMESTAMP,
                     claim_token = NULL, lease_expires_at = NULL
                 WHERE tenant_id = :tenant AND id = :id AND claim_token = :token AND status = 'IN_PROGRESS'
                   AND lease_expires_at > CURRENT_TIMESTAMP
-                """).param("status", status).param("code", code).param("tenant", work.tenantId().value())
+                """).param("status", status).param("code", code).param("item", item, Types.VARCHAR)
+                .param("tenant", work.tenantId().value())
                 .param("id", work.operationId().value()).param("token", work.claimToken()).update();
     }
 
@@ -196,7 +198,7 @@ public final class SelectionOperations {
                 SET status = CASE WHEN failure_attempts + :failure >= :maxFailures THEN 'FAILED' ELSE 'NOT_STARTED' END,
                     completed_at = CASE WHEN failure_attempts + :failure >= :maxFailures THEN CURRENT_TIMESTAMP ELSE NULL END,
                     elapsed_millis = elapsed_millis + :elapsed, failure_attempts = failure_attempts + :failure,
-                    error_code = :error,
+                    error_code = :error, error_item_id = NULL,
                 """ + WorkLeases.RELEASE + """
                 ,
                     next_dispatch_at = CURRENT_TIMESTAMP + :backoffMillis * INTERVAL '1 millisecond'
@@ -212,7 +214,8 @@ public final class SelectionOperations {
     public SourceOperationView operation(ResultSet r, int ignored) throws SQLException {
         return new SourceOperationView(new SourceOperationId(r.getObject("id", UUID.class)), type,
                 JdbcSourceRepository.operationStatus(r.getString("status")), r.getTimestamp("created_at").toInstant(),
-                JdbcSourceRepository.instant(r, "completed_at"), r.getString("error_code"));
+                JdbcSourceRepository.instant(r, "completed_at"), r.getString("error_code"),
+                r.getString("error_item_id"));
     }
 
     /** The Source a request targets and where its verification stands. */

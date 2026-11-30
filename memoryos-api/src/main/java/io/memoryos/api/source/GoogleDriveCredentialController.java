@@ -2,6 +2,7 @@ package io.memoryos.api.source;
 
 import io.memoryos.api.security.CurrentActor;
 import io.memoryos.api.source.contract.GoogleDriveAuthorizationResponse;
+import io.memoryos.api.source.contract.GoogleDriveBrowseResponse;
 import io.memoryos.api.source.contract.GoogleDriveCredentialResponse;
 import io.memoryos.api.source.contract.GoogleDriveServiceAccountRequest;
 import io.memoryos.api.source.contract.RevokeGoogleDriveCredentialRequest;
@@ -10,6 +11,7 @@ import io.memoryos.connector.CredentialId;
 import io.memoryos.connector.GoogleDriveAccountClient;
 import io.memoryos.connector.GoogleDriveAuthorizationService;
 import io.memoryos.connector.GoogleDriveServiceAccountService;
+import io.memoryos.connector.GoogleDriveSourceService;
 import io.memoryos.connector.SourceException;
 import io.memoryos.iam.IdentityContext;
 import io.swagger.v3.oas.annotations.Operation;
@@ -20,6 +22,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import java.util.List;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 import org.springframework.http.MediaType;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -31,6 +34,7 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.bind.annotation.ResponseStatus;
 
@@ -43,11 +47,24 @@ final class GoogleDriveCredentialController {
     private final GoogleDriveAuthorizationService authorizations;
     private final GoogleDriveAccountClient accounts;
     private final GoogleDriveServiceAccountService serviceAccounts;
+    private final GoogleDriveSourceService sources;
 
     GoogleDriveCredentialController(GoogleDriveAuthorizationService authorizations,
-            GoogleDriveAccountClient accounts, GoogleDriveServiceAccountService serviceAccounts) {
+            GoogleDriveAccountClient accounts, GoogleDriveServiceAccountService serviceAccounts,
+            GoogleDriveSourceService sources) {
         this.authorizations = authorizations; this.accounts = accounts;
-        this.serviceAccounts = serviceAccounts;
+        this.serviceAccounts = serviceAccounts; this.sources = sources;
+    }
+
+    @Operation(operationId = "browseGoogleDriveCredential",
+            summary = "List one level of a credential's My Drive and Shared drives for choosing a Source selection")
+    @GetMapping("/{credentialId}/browse")
+    ResponseEntity<GoogleDriveBrowseResponse> browse(@CurrentActor IdentityContext identity,
+            @PathVariable UUID credentialId,
+            @RequestParam(required = false) @Nullable String parentId,
+            @RequestParam(required = false) @Nullable String cursor) {
+        return ResponseEntity.ok().body(GoogleDriveBrowseResponse.from(
+                sources.browse(identity.actorId(), new CredentialId(credentialId), parentId, cursor)));
     }
 
     @Operation(operationId = "listGoogleDriveCredentials", summary = "List reusable Tenant-owned Google Drive credentials")

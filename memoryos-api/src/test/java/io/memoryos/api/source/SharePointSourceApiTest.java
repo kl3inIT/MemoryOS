@@ -149,7 +149,7 @@ class SharePointSourceApiTest extends SourceProviderApiTest {
     void synchronizeSchedulesARun() throws Exception {
         when(sharePointSources.synchronize(any(), any())).thenReturn(new SourceOperationView(
                 new SourceOperationId(UUID.randomUUID()), SourceOperationType.SYNC_SOURCE,
-                SourceOperationStatus.NOT_STARTED, Instant.now(), null, null));
+                SourceOperationStatus.NOT_STARTED, Instant.now(), null, null, null));
 
         mockMvc.perform(post("/api/sources/{id}/sharepoint/sync", SOURCE)
                         .with(authentication(owner))
@@ -179,7 +179,7 @@ class SharePointSourceApiTest extends SourceProviderApiTest {
     private static SelectionReceipt receipt() {
         return new SelectionReceipt(new SourceId(SOURCE), new SourceOperationView(
                 new SourceOperationId(UUID.randomUUID()), SourceOperationType.VALIDATE_SHAREPOINT_SELECTION,
-                SourceOperationStatus.NOT_STARTED, Instant.now(), null, null));
+                SourceOperationStatus.NOT_STARTED, Instant.now(), null, null, null));
     }
 
     private static Configuration configuration() {

@@ -23,13 +23,19 @@ import type {
   CreateGoogleDriveSourceData,
   GoogleDriveCredentialResponse,
 } from "@/lib/hey-api/types.gen";
+import { sourceStatusMessage } from "@/features/sources/shared/source-errors";
 import { SourceCreationStatus } from "@/features/sources/shared/source-creation-status";
 import { useSourceCreation } from "@/features/sources/shared/use-source-creation";
 import { googleDriveCredentialReady } from "./google-drive-credential";
 import { GoogleDriveCredentialDialog } from "./google-drive-credential-dialog";
 import { GoogleDriveCredentialStep } from "./google-drive-credential-step";
 import { GoogleDriveIcon } from "./google-drive-icon";
-import { googleDriveSelectionError, parseGoogleDriveLinks } from "./google-drive-selection";
+import { combinedLinks } from "./google-drive-picker-selection";
+import {
+  googleDriveSelectionError,
+  parseGoogleDriveLinks,
+  withFailedGoogleDriveLink,
+} from "./google-drive-selection";
 import { useGoogleDriveSourceForm } from "./google-drive-source-draft";
 import { GoogleDriveSourceForm } from "./google-drive-source-form";
 
@@ -70,6 +76,11 @@ function GoogleDriveSourceSetup() {
     enabled: canManage,
     retry: false,
   });
+  // Declared before the creation hook, which reads the pasted links to name the one that failed.
+  const form = useGoogleDriveSourceForm({
+    onEdit: () => creation.edit(() => {}),
+    onSubmit: create,
+  });
   const creation = useSourceCreation({
     provider: "drive",
     recover: (requestId) => getGoogleDriveSelectionRequestOptions({ path: { requestId } }),
@@ -77,6 +88,13 @@ function GoogleDriveSourceSetup() {
     failureCode: "SOURCE_GOOGLE_SELECTION_FAILED",
     errorKind: "google-drive",
     refresh: () => credentials.refetch(),
+    failureMessage: (code, itemId) =>
+      withFailedGoogleDriveLink(
+        sourceStatusMessage(code),
+        itemId,
+        parseGoogleDriveLinks(form.state.values.linksText),
+        form.state.values.picked,
+      ),
   });
   const { tracking, error, setError, frozen } = creation;
   const selected = credentials.data?.find((credential) => credential.id === credentialId);
@@ -90,10 +108,6 @@ function GoogleDriveSourceSetup() {
   });
   const [dialogBusy, setDialogBusy] = useState(false);
   const [credentialsBusy, setCredentialsBusy] = useState(false);
-  const form = useGoogleDriveSourceForm({
-    onEdit: () => creation.edit(() => {}),
-    onSubmit: create,
-  });
   const draft = useStore(form.store, (state) => state.values);
   const modalTrigger = useRef<HTMLButtonElement | null>(null);
   const busy = dialogBusy || credentialsBusy || createSource.isPending;
@@ -101,7 +115,10 @@ function GoogleDriveSourceSetup() {
     name: draft.sourceName.trim(),
     credentialId: selected?.id ?? "",
     scopeMode: draft.scopeMode,
-    links: draft.scopeMode === "GENERAL" ? [] : parseGoogleDriveLinks(draft.linksText),
+    links:
+      draft.scopeMode === "GENERAL"
+        ? []
+        : combinedLinks(draft.picked, parseGoogleDriveLinks(draft.linksText)),
     groupIds:
       draft.access === "PRIVATE" && draft.groupIds.size > 0 ? [...draft.groupIds] : undefined,
     access: draft.access,
@@ -225,6 +242,7 @@ function GoogleDriveSourceSetup() {
           submitDisabled={submitDisabled}
           creation={creation}
           onBack={() => void navigate({ search: { credentialId } })}
+          onCredentialProblem={() => void credentials.refetch()}
         />
       ) : (
         <GoogleDriveCredentialStep

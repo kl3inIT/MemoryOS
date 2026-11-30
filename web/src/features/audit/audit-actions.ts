@@ -58,6 +58,7 @@ const actionLabels: Record<string, AppCopy> = {
   "source.pause": "Paused a source",
   "source.resume": "Resumed a source",
   "source.item_remove": "Removed a document from a source",
+  "source.reindex": "Reindexed every file of a source",
   "credential.create": "Added a credential",
   "credential.update": "Updated a credential",
   "credential.delete": "Deleted a credential",

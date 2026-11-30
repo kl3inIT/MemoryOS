@@ -42,6 +42,10 @@ export type SourceOperation = {
     createdAt: string;
     completedAt: string | null;
     errorCode: string | null;
+    /**
+     * The provider item (a Google Drive file ID) whose verification failed a selection; null otherwise.
+     */
+    errorItemId: string | null;
 };
 
 export type UpdateSharePointScheduleRequest = {
@@ -1772,6 +1776,21 @@ export type UpdateLarkPauseRequest = {
     paused: boolean;
 };
 
+export type SourceReindexResponse = {
+    /**
+     * Files queued for indexing again.
+     */
+    queued: number;
+    /**
+     * Files whose current version already had queued or running indexing.
+     */
+    alreadyQueued: number;
+    /**
+     * Files the per-file reindex would refuse: out of scope, excluded or read under another credential revision.
+     */
+    skipped: number;
+};
+
 export type UpdateSourceGroupsRequest = {
     /**
      * Ordinary groups. Global managers may clear all groups; scoped managers must retain at least one managed group.
@@ -3375,6 +3394,22 @@ export type GroupCapability = {
     description: string;
     editable: boolean;
     implies: Array<'SYSTEM_ADMIN' | 'SYSTEM_BASIC' | 'SEARCH_READ' | 'CHAT_READ' | 'CHAT_WRITE' | 'IMAGE_GENERATE' | 'LLM_GATEWAY_USE' | 'USERS_MANAGE' | 'GROUPS_READ' | 'GROUPS_MANAGE' | 'SOURCES_READ' | 'SOURCES_MANAGE' | 'SOURCES_DELETE' | 'MODELS_MANAGE' | 'MCP_MANAGE' | 'AGENTS_CREATE' | 'AGENTS_MANAGE' | 'AUDIT_READ' | 'CHAT_HISTORY_READ'>;
+};
+
+export type GoogleDriveBrowseItemResponse = {
+    id: string;
+    name: string;
+    mimeType: string | null;
+    kind: 'MY_DRIVE' | 'SHARED_DRIVE' | 'FOLDER' | 'FILE';
+    selectable: boolean;
+    supported: boolean;
+    expandable: boolean;
+};
+
+export type GoogleDriveBrowseResponse = {
+    credentialRevision: number;
+    items: Array<GoogleDriveBrowseItemResponse>;
+    nextCursor: string | null;
 };
 
 export type WebAvailabilityResponse = {
@@ -10178,6 +10213,45 @@ export type ReindexSourceItemResponses = {
 
 export type ReindexSourceItemResponse = ReindexSourceItemResponses[keyof ReindexSourceItemResponses];
 
+export type ListSourceIndexAttemptsData = {
+    body?: never;
+    path: {
+        sourceId: string;
+    };
+    query?: {
+        cursor?: string | null;
+        size?: number;
+    };
+    url: '/api/sources/{sourceId}/index-attempts';
+};
+
+export type ListSourceIndexAttemptsResponses = {
+    /**
+     * OK
+     */
+    200: SourceOperationPage;
+};
+
+export type ListSourceIndexAttemptsResponse = ListSourceIndexAttemptsResponses[keyof ListSourceIndexAttemptsResponses];
+
+export type ReindexSourceData = {
+    body?: never;
+    path: {
+        sourceId: string;
+    };
+    query?: never;
+    url: '/api/sources/{sourceId}/index-attempts';
+};
+
+export type ReindexSourceResponses = {
+    /**
+     * Accepted
+     */
+    202: SourceReindexResponse;
+};
+
+export type ReindexSourceResponse = ReindexSourceResponses[keyof ReindexSourceResponses];
+
 export type ListSourceGroupsData = {
     body?: never;
     path: {
@@ -16053,27 +16127,6 @@ export type ListSourceItemsResponses = {
 
 export type ListSourceItemsResponse = ListSourceItemsResponses[keyof ListSourceItemsResponses];
 
-export type ListSourceIndexAttemptsData = {
-    body?: never;
-    path: {
-        sourceId: string;
-    };
-    query?: {
-        cursor?: string | null;
-        size?: number;
-    };
-    url: '/api/sources/{sourceId}/index-attempts';
-};
-
-export type ListSourceIndexAttemptsResponses = {
-    /**
-     * OK
-     */
-    200: SourceOperationPage;
-};
-
-export type ListSourceIndexAttemptsResponse = ListSourceIndexAttemptsResponses[keyof ListSourceIndexAttemptsResponses];
-
 export type GetGoogleDriveConfigurationData = {
     body?: never;
     path: {
@@ -17292,6 +17345,27 @@ export type ListGoogleDriveCredentialsResponses = {
 };
 
 export type ListGoogleDriveCredentialsResponse = ListGoogleDriveCredentialsResponses[keyof ListGoogleDriveCredentialsResponses];
+
+export type BrowseGoogleDriveCredentialData = {
+    body?: never;
+    path: {
+        credentialId: string;
+    };
+    query?: {
+        parentId?: string | null;
+        cursor?: string | null;
+    };
+    url: '/api/credentials/google-drive/{credentialId}/browse';
+};
+
+export type BrowseGoogleDriveCredentialResponses = {
+    /**
+     * OK
+     */
+    200: GoogleDriveBrowseResponse;
+};
+
+export type BrowseGoogleDriveCredentialResponse = BrowseGoogleDriveCredentialResponses[keyof BrowseGoogleDriveCredentialResponses];
 
 export type GetChatWebAvailabilityData = {
     body?: never;

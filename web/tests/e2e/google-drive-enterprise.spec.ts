@@ -213,6 +213,25 @@ async function enterprisePage(page: Page, existing = false) {
   await page.route("**/api/credentials/google-drive", (route) =>
     route.fulfill({ json: [{ ...credential, sourceCount: saved.size }] }),
   );
+  await page.route(`**/api/credentials/google-drive/${credential.id}/browse**`, (route) =>
+    route.fulfill({
+      json: {
+        credentialRevision: credential.credentialRevision,
+        nextCursor: null,
+        items: [
+          {
+            id: "my-drive",
+            name: "My Drive",
+            mimeType: "application/vnd.google-apps.folder",
+            kind: "MY_DRIVE",
+            selectable: false,
+            supported: false,
+            expandable: true,
+          },
+        ],
+      },
+    }),
+  );
   await page.route("**/api/source-operations/**", (route) => {
     const operation = proposals.find((proposal) =>
       route.request().url().endsWith(proposal.operation.id),
@@ -519,6 +538,7 @@ test("creation recovers an accepted request after a lost response and reload bef
   server.loseNextCreateResponse();
   await page.goto(`/admin/sources/new/google-drive?credentialId=${credential.id}&step=connector`);
   await page.getByLabel("Source name").fill(source.name);
+  await page.getByRole("button", { name: "Paste links instead" }).click();
   await page.getByRole("textbox", { name: "File or folder links" }).fill(fileLink);
   await page.getByRole("button", { name: "Create Source", exact: true }).click();
   await expect(page.getByRole("button", { name: "Retry Create Source" })).toBeEnabled();
@@ -544,6 +564,7 @@ test("one credential creates independent Specific and General sources with separ
   const server = await enterprisePage(page);
   await page.goto(`/admin/sources/new/google-drive?credentialId=${credential.id}&step=connector`);
   await page.getByLabel("Source name").fill(source.name);
+  await page.getByRole("button", { name: "Paste links instead" }).click();
   await page.getByRole("textbox", { name: "File or folder links" }).fill(fileLink);
   await page.getByRole("button", { name: "Create Source", exact: true }).click();
   await expect(page.getByText("Pending validation", { exact: true })).toBeVisible();

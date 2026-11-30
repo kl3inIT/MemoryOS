@@ -27,6 +27,7 @@ import io.memoryos.connector.ConnectorCleanupPort;
 import io.memoryos.connector.SourceAccess;
 import io.memoryos.connector.SourcePermissions;
 import io.memoryos.connector.SourceException;
+import io.memoryos.connector.SourceReindexResult;
 import io.memoryos.connector.SourceId;
 import io.memoryos.connector.SourceItemView;
 import io.memoryos.connector.SourceManagementService;
@@ -1077,6 +1078,95 @@ class PostgresSourceLifecycleTest {
         assertEquals(previouslyIndexed.lastIndexedAt(), reindexing.lastIndexedAt());
         assertEquals(pending.id(), reindexing.latestAttempt().id());
         assertNull(reindexing.latestAttempt().completedAt());
+    }
+
+    @Test
+    void reindexAllQueuesEveryCurrentFileOnce() {
+        SourceId sourceId = service.createFileSource(owner, "Everything", List.of(), null).id();
+        for (int index = 0; index < 30; index++)
+            upload(owner, sourceId, "file-" + index + ".txt", ("content " + index).getBytes(StandardCharsets.UTF_8));
+        completeQueuedIndexing();
+        int before = countAttempts();
+
+        assertEquals(new SourceReindexResult(30, 0, 0), service.reindexSource(owner, sourceId));
+        assertEquals(before + 30, countAttempts());
+        assertEquals(30, jdbcClient.sql("""
+                        SELECT COUNT(DISTINCT pair_sequence) FROM index_attempts
+                        WHERE connector_credential_pair_id = :source AND status = 'NOT_STARTED'
+                        """).param("source", sourceId.value()).query(Integer.class).single());
+        assertEquals(SourceStatus.INDEXING, service.getSource(owner, sourceId).status());
+
+        assertEquals(new SourceReindexResult(0, 30, 0), service.reindexSource(owner, sourceId));
+        assertEquals(before + 30, countAttempts());
+    }
+
+    @Test
+    void aFileAlreadyQueuedIsNotQueuedTwice() {
+        SourceId sourceId = service.createFileSource(owner, "Half queued", List.of(), null).id();
+        var first = upload(owner, sourceId, "first.txt", "first".getBytes(StandardCharsets.UTF_8));
+        upload(owner, sourceId, "second.txt", "second".getBytes(StandardCharsets.UTF_8));
+        completeQueuedIndexing();
+        service.reindex(owner, sourceId, first.item().id());
+
+        assertEquals(new SourceReindexResult(1, 1, 0), service.reindexSource(owner, sourceId));
+    }
+
+    @Test
+    void reindexAllNeverTouchesARemovedFile() {
+        SourceId sourceId = service.createFileSource(owner, "One removed", List.of(), null).id();
+        var removed = upload(owner, sourceId, "removed.txt", "removed".getBytes(StandardCharsets.UTF_8));
+        upload(owner, sourceId, "kept.txt", "kept".getBytes(StandardCharsets.UTF_8));
+        completeQueuedIndexing();
+        service.removeItem(owner, sourceId, removed.item().id());
+        int before = countAttempts();
+
+        assertEquals(new SourceReindexResult(1, 0, 0), service.reindexSource(owner, sourceId));
+        assertEquals(before + 1, countAttempts());
+    }
+
+    @Test
+    void reindexAllRefusesAPausedSource() {
+        SourceId sourceId = service.createFileSource(owner, "Paused", List.of(), null).id();
+        upload(owner, sourceId, "file.txt", "file".getBytes(StandardCharsets.UTF_8));
+        completeQueuedIndexing();
+        service.pauseSource(owner, sourceId);
+        int before = countAttempts();
+
+        assertEquals("SOURCE_CONFLICT",
+                assertThrows(SourceException.class, () -> service.reindexSource(owner, sourceId)).code());
+        assertEquals(before, countAttempts());
+    }
+
+    @Test
+    void anActorWhoCannotReindexAFileCannotReindexTheSource() {
+        ActorId stranger = addScopedManager(new GroupId(UUID.randomUUID()));
+        SourceId sourceId = service.createFileSource(owner, "Foreign", List.of(), SourceAccess.PRIVATE).id();
+        var upload = upload(owner, sourceId, "file.txt", "file".getBytes(StandardCharsets.UTF_8));
+        completeQueuedIndexing();
+        int before = countAttempts();
+
+        var single = assertThrows(RuntimeException.class,
+                () -> service.reindex(stranger, sourceId, upload.item().id()));
+        var whole = assertThrows(RuntimeException.class, () -> service.reindexSource(stranger, sourceId));
+        assertEquals(single.getClass(), whole.getClass());
+        assertEquals(single.getMessage(), whole.getMessage());
+        assertEquals(before, countAttempts());
+    }
+
+    private int countAttempts() {
+        return jdbcClient.sql("SELECT COUNT(*) FROM index_attempts").query(Integer.class).single();
+    }
+
+    /** Claims and completes every queued indexing attempt, as a worker would. */
+    private void completeQueuedIndexing() {
+        for (var claim : operationDispatch.claim(OperationWorkload.INGESTION, 1000)) {
+            var delivery = claim.delivery();
+            var work = attempts.claim(delivery.tenantId(), delivery.operationId(), delivery.deliveryId()).orElseThrow();
+            DocumentId documentId = new DocumentId(UUID.randomUUID());
+            jdbcClient.sql("INSERT INTO documents (id, tenant_id, status) VALUES (:id, :tenantId, 'ELIGIBLE')")
+                    .param("id", documentId.value()).param("tenantId", tenantId).update();
+            assertTrue(attempts.complete(work, documentId));
+        }
     }
 
     @Test

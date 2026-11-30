@@ -358,6 +358,7 @@ class OpenApiContractTest {
             "/api/credentials/google-drive/authorization",
             "/api/credentials/google-drive/service-account",
             "/api/credentials/google-drive/{credentialId}",
+            "/api/credentials/google-drive/{credentialId}/browse",
             "/api/credentials/google-drive/{credentialId}/revoke",
             "/api/credentials/google-drive/{credentialId}/service-account",
             "/api/sources/{sourceId}/google-drive",
