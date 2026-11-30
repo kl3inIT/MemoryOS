@@ -29,8 +29,10 @@ authors show that an area measure such as IoU is inflated by blank space.
 3. **Reading what the reader shows.** For the selected citation the harness reads, from the page:
    - the rail's placement label: _Đã đánh dấu_ is `exact`, _Gần đúng_ `approximate`; _Không tìm thấy_, _Không có
      lớp văn bản_ and a label still _Đang tìm…_ after 20 seconds are `none` (the words are kept as `railLabel`);
-   - on a PDF, every element whose `data-slot` ends in `citation-box` on a page (the cited regions, the same
-     selector as the reader's legend), as fractions of its displayed page, after the cited pages are drawn;
+   - on a PDF, every element whose `data-slot` ends in `citation-box` on a page (the cited regions, the reader
+     legend's selector), as fractions of its displayed page, after the cited pages are drawn. The legend also
+     leaves out every `data-variant`, because it names the fill alone; here only `pending` is left out (the unseen
+     placeholder while a page's text is read), since a `bar` or an `outline` still keeps the region's box;
    - on a text original (Word, Markdown, text), the character ranges painted with the reader's three citation
      highlights (`memoryos-citation`, `-term`, `-word`) in the text the dialog shows beside its header and rail.
 4. **Where the passage really is.** The passage is the matched chunk's stored text without the `Title:` and
@@ -49,19 +51,21 @@ authors show that an area measure such as IoU is inflated by blank space.
      reader's own marking decides), the share that are the passage's; only when something with words was drawn;
    - _recall_: of the passage's words, the share inside the drawn regions; nothing drawn counts 0.
 
-A summary gives, per format and overall, the citations and distinct passages, the share `exact`, `approximate`,
-`none`, the share with something drawn, and, over citations with a found passage, the mean page accuracy, precision
-and recall with their counts.
+A summary gives, per format and overall, the citations and distinct passages (document id and ordinal), the share
+`exact`, `approximate`, `none`, the share with something drawn, and, over citations with a found passage, the mean
+page accuracy, precision and recall with their counts. Citations into a scanned page, a picture or a workbook are
+left out of those three even when the passage's words are found elsewhere in the original: the page they cite has
+no text to measure the drawing against.
 
 ## Formats
 
-| Format                     | Meaning                                                                                                                                       |
-| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pdf-text`                 | A PDF citation whose first recorded page has a text layer in pdf.js                                                                           |
-| `pdf-scan`                 | A PDF citation whose first recorded page has no text layer: no truth can be found, so only the rail's shares and the drawn share are measured |
-| `pdf-no-page`              | A PDF citation whose provenance records no page (a Tika fallback)                                                                             |
-| `docx`, `markdown`, `text` | Text originals, located by the reader in their rendered text                                                                                  |
-| `image`, `xlsx-csv`        | Pictures and workbooks: the rail's shares only                                                                                                |
+| Format                     | Meaning                                                                                                                                                            |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `pdf-text`                 | A PDF citation whose first recorded page has a text layer in pdf.js                                                                                                |
+| `pdf-scan`                 | A PDF citation whose first recorded page has no text layer: only the rail's shares and the drawn share are measured, even when its words are found on another page |
+| `pdf-no-page`              | A PDF citation whose provenance records no page (a Tika fallback), wherever its words are found                                                                    |
+| `docx`, `markdown`, `text` | Text originals, located by the reader in their rendered text                                                                                                       |
+| `image`, `xlsx-csv`        | Pictures and workbooks: the rail's shares only                                                                                                                     |
 
 The benchmark corpus holds PDFs and one Word file only. Pictures, Markdown, text and workbooks never reach `exec`'s
 Search, so their rows are absent; their locator is covered by the fixture test
@@ -82,8 +86,11 @@ Search, so their rows are absent; their locator is covered by the fixture test
   and chunk convention (the `.json` names the build), and read a difference of a few citations as ranking noise.
 - Staging is shared, and a probe image or a release can replace the API mid-run and rebuild every Document's chunks.
   Note the API, worker and web images (and their start times) and the Documents' `chunk_convention` before and after
-  a run; a run during which they changed is run again from the start. A result that fails (an error page, a page that
-  did not draw in time) is opened once more; one that fails twice is listed in the `.json`'s `errors`.
+  a run; a run during which they changed is run again from the start. One exception: a deploy mid-run whose changes
+  neither place nor rank a citation (read its commits) and during which no Document changed (none has a newer
+  `updated_at` than the run's start, the chunk convention is the same) keeps the run, and the `.json` records the
+  deploy, its commits and why it was kept. A result that fails (an error page, a page that did not draw in time) is
+  opened once more; one that fails twice is listed in the `.json`'s `errors`.
 
 ## The derived "before" estimate
 
@@ -92,19 +99,23 @@ also given as an estimate derived from the run after it (`citation-locating-2026
 citation into one of those documents counts as the reader showed such a citation before (rail `none`, nothing
 drawn, page wrong and recall 0 when its passage has a truth, no precision), and every other citation as measured.
 It rests on those passages having recorded a page without a box, and ignores that the reindex may have changed their
-chunks and the ranking. It is our own reconstruction, not a measurement; no reference does it.
+chunks and the ranking. It is our own reconstruction, not a measurement; no reference does it. The documents and
+the rule are in `derive-before.ts`, which writes the estimate:
+`node tests/citation-bench/derive-before.ts <after run without extension> <estimate .json>`. A scoring change that needs
+no new run recomputes a run's summary from its rows with `node tests/citation-bench/summarize.ts <run without
+extension>`.
 
 ## Running it
 
 From `web/`, against a running MemoryOS whose Keycloak session for the benchmark account is in a Playwright storage
 state. On staging, sign the account in without a browser: copy `tests/citation-bench/staging-session.py` to the
 staging host and run it there, where the realm's bootstrap administrator impersonates the account (no password
-changes and none leaves the host); `<subject>` is the account's Keycloak user id (the subject in
+changes, and it is sent only to the realm's Keycloak over HTTPS); `<subject>` is the account's Keycloak user id (the subject in
 `external_identity_bindings` of the `Benchmark - Điều hành` Group's member). Bring the printed state to the machine
 that runs the benchmark, readable by you only, and delete it after the run.
 
-Staging is shared with other benchmarks. Hold the shared lock on the staging host for the whole run (`flock -w 86400
-/home/dat/.memoryos-bench.lock …`, queued behind whoever holds it), and inside it check, before and after, that the
+Staging is shared with other benchmarks. Hold the shared bench lock on the staging host for the whole run (`flock`,
+queued behind whoever holds it), and inside it check, before and after, that the
 API, worker and web run the images `/apps/memoryos/deployments/current.env` names and that no Document is being
 indexed or re-extracted; record the image digests and start and end times in the run's `.json`. Deploy staging does
 not take the lock.

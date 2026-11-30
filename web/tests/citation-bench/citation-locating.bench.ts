@@ -14,14 +14,14 @@ import { expect, test, type APIRequestContext, type Locator, type Page } from "@
 import type { PDFDocumentProxy } from "pdfjs-dist/legacy/build/pdf.mjs";
 import type { Result, SearchDocument, SearchPage } from "../../src/lib/hey-api/types.gen.ts";
 import { openPdf, pdfPageWords } from "./pdf-words.ts";
+import { paintedTextIn, pdfRegionsIn } from "./reader-dom.ts";
 import {
-  coverage,
-  locateTruth,
   passageBody,
-  summarize,
-  words,
-  wordsInRanges,
-  wordsInRegions,
+  pdfRow,
+  railRow,
+  summaryOf,
+  textRow,
+  type Cited,
   type Confidence,
   type Region,
   type Row,
@@ -201,72 +201,22 @@ async function pdfRegions(
       .first()
       .waitFor({ state: "attached", timeout: index === 0 ? 60_000 : 10_000 })
       .catch(() => undefined);
-  const region = dialog.locator('figure[data-slot="pdf-page"] [data-slot$="citation-box"]');
+  const region = dialog.locator(
+    'figure[data-slot="pdf-page"] [data-slot$="citation-box"]:not([data-variant="pending"])',
+  );
   if (expectRegion)
     await region
       .first()
       .waitFor({ state: "attached", timeout: 8_000 })
       .catch(() => undefined);
   else await dialog.page().waitForTimeout(600);
-  return dialog.evaluate((root) =>
-    [...root.querySelectorAll('figure[data-slot="pdf-page"] [data-slot$="citation-box"]')].flatMap(
-      (element) => {
-        const figure = element.closest<HTMLElement>('figure[data-slot="pdf-page"]');
-        const area = figure?.firstElementChild?.getBoundingClientRect();
-        if (!figure || !area || !area.width || !area.height) return [];
-        const rect = element.getBoundingClientRect();
-        return [
-          {
-            page: Number(figure.dataset.page),
-            left: (rect.left - area.left) / area.width,
-            top: (rect.top - area.top) / area.height,
-            right: (rect.right - area.left) / area.width,
-            bottom: (rect.bottom - area.top) / area.height,
-          },
-        ];
-      },
-    ),
-  );
+  return dialog.evaluate(pdfRegionsIn);
 }
 
-/**
- * A text original's rendered text, joined as the reader's locator joins it (a space between blocks), and the
- * character ranges of it that the reader painted with any of its three citation highlights.
- */
+/** A text original's rendered text and the ranges painted in it, once its marks are drawn. */
 async function paintedText(dialog: Locator) {
   await dialog.page().waitForTimeout(400);
-  return dialog.evaluate((root) => {
-    // The original is what the dialog shows beside its header, its rail and its toolbars.
-    const outside = 'header, [data-slot="citation-rail"], [data-slot="preview-toolbar"]';
-    const BLOCK =
-      "p, li, td, th, h1, h2, h3, h4, h5, h6, pre, blockquote, dt, dd, caption, figcaption, tr, div";
-    const nodes: { node: Text; from: number }[] = [];
-    let raw = "";
-    let block: Element | null | undefined;
-    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-      const text = node as Text;
-      if (text.parentElement?.closest(outside)) continue;
-      const owner = text.parentElement?.closest(BLOCK);
-      if (block !== undefined && owner !== block) raw += " ";
-      block = owner;
-      nodes.push({ node: text, from: raw.length });
-      raw += text.data;
-    }
-    const painted: [number, number][] = [];
-    for (const name of ["memoryos-citation", "memoryos-citation-term", "memoryos-citation-word"]) {
-      for (const range of CSS.highlights?.get(name) ?? []) {
-        if (!(range instanceof Range)) continue;
-        for (const { node, from } of nodes) {
-          if (!range.intersectsNode(node)) continue;
-          const start = node === range.startContainer ? range.startOffset : 0;
-          const end = node === range.endContainer ? range.endOffset : node.data.length;
-          if (end > start) painted.push([from + start, from + end]);
-        }
-      }
-    }
-    return { raw, painted };
-  });
+  return dialog.evaluate(paintedTextIn);
 }
 
 type Question = { id: string; question: string };
@@ -379,7 +329,6 @@ test("citation locating on the opened original", async ({ page, context }) => {
     );
   }
 
-  const formats = [...new Set(rows.map((row) => row.format))].sort();
   writeFileSync(
     `${out}.json`,
     JSON.stringify(
@@ -392,10 +341,7 @@ test("citation locating on the opened original", async ({ page, context }) => {
         questions: questions.length,
         top,
         minutes: Math.round((Date.now() - started) / 60_000),
-        overall: summarize(rows),
-        byFormat: Object.fromEntries(
-          formats.map((name) => [name, summarize(rows.filter((row) => row.format === name))]),
-        ),
+        ...summaryOf(rows),
         errors,
       },
       null,
@@ -438,7 +384,7 @@ async function measureResult(
     const place = recorded(
       provenance.length ? provenance : section.provenance.map((c) => c.provenanceJson),
     );
-    const base = {
+    const base: Cited = {
       question,
       rank: rank + 1,
       citation: index + 1,
@@ -464,6 +410,7 @@ async function measureResult(
     await entry.click();
     const { confidence, label } = await railConfidence(entry);
     const passage = await originals.passage(result, section.matchingOrdinal);
+    const report = { confidence, label };
     if (kind === "pdf") {
       const regions = await pdfRegions(
         dialog,
@@ -471,50 +418,11 @@ async function measureResult(
         place.boxes > 0 || confidence !== "none",
       );
       const { words: all } = await originals.pdfWords(result);
-      const cited = place.pages[0];
-      const textLayer = cited !== undefined && all.some((word) => word.unit === cited);
-      const truth = locateTruth(all, passage);
-      const pages = truth.found ? truth.units : [];
-      const layer =
-        cited === undefined ? (pages.length ? "text" : "no-page") : textLayer ? "text" : "scan";
-      const drawnPages = [...new Set(regions.map((region) => region.page))].sort((a, b) => a - b);
-      rows.push({
-        ...base,
-        format: `pdf-${layer}`,
-        confidence,
-        railLabel: label,
-        drawnPages,
-        truth: truth.found ? "found" : truth.reason,
-        ...(truth.found
-          ? {
-              truthPages: truth.units,
-              pageCorrect: drawnPages.some((drawn) => truth.units.includes(drawn)),
-              ...coverage(wordsInRegions(all, regions), truth.words),
-            }
-          : {}),
-      });
+      rows.push(pdfRow(base, report, all, passage, regions));
     } else if (kind === "image" || kind === "xlsx-csv") {
-      rows.push({
-        ...base,
-        format: kind,
-        confidence,
-        railLabel: label,
-        drawnPages: [],
-        truth: "not-in-text",
-      });
+      rows.push(railRow(base, report, kind));
     } else {
-      const { raw, painted } = await paintedText(dialog);
-      const all: Word[] = words(raw).map((word) => ({ ...word, unit: 1 }));
-      const truth = locateTruth(all, passage);
-      rows.push({
-        ...base,
-        format: kind,
-        confidence,
-        railLabel: label,
-        drawnPages: painted.length ? [1] : [],
-        truth: truth.found ? "found" : truth.reason,
-        ...(truth.found ? coverage(wordsInRanges(all, painted), truth.words) : {}),
-      });
+      rows.push(textRow(base, report, kind, await paintedText(dialog), passage));
     }
   }
   await page.keyboard.press("Escape");

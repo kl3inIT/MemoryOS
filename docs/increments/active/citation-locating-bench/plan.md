@@ -3,11 +3,14 @@
 ## Steps
 
 1. **Harness** — `web/tests/citation-bench/citation-locating.bench.ts` drives the Search page and the reader,
-   `pdf-words.ts` reads an original's words with pdf.js in Node, `score.ts` finds the passage and scores the
-   drawing; `playwright.citation-bench.config.ts` and `pnpm bench:citations` run it. Done.
+   `reader-dom.ts` reads what the reader drew in the browser, `pdf-words.ts` reads an original's words with pdf.js
+   in Node, `score.ts` finds the passage and builds each row and the summary; `playwright.citation-bench.config.ts`
+   and `pnpm bench:citations` run it. `summarize.ts` recomputes a run's summary from its rows, `derive-before.ts`
+   writes the derived "before" estimate. Done.
 2. **Scoring tests** — `score.test.ts`: a passage on its page without the page's header, one that runs onto the
-   next page, a figure as one word, too short or absent passages, region and range coverage, the summary's
-   denominators. Done.
+   next page, a figure as one word, too short or absent passages, region and range coverage, a table row whose
+   region is its whole table, a scan citation whose words are on a text page, a PDF citation without a page, a
+   rail-only row, the Word reader's painted ranges read in Chromium, the summary's denominators. Done.
 3. **Sign-in** — `staging-session.py` prints a Keycloak storage state for the `exec` account by impersonation on
    the staging host. Done.
 4. **Method** — `web/tests/citation-bench/METHOD.md`, the document matrix row, the RAG benchmark README's pointer

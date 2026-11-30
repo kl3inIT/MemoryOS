@@ -2,9 +2,9 @@
 
 Prints a Playwright storage state holding that Keycloak session. Run it on the staging host,
 which holds the realm's bootstrap administrator in the Keycloak container's environment: the
-administrator impersonates the account through Keycloak's admin API, no password changes and
-the password never leaves the host. The printed cookies are a session of the test account
-only; keep them out of the repository.
+administrator impersonates the account through Keycloak's admin API, no password changes, and
+the password is sent only to the realm's Keycloak over HTTPS. The printed cookies are a session
+of the test account only; keep them out of the repository.
 
 Usage: `python3 staging-session.py <keycloak user id> > state.json`.
 """

@@ -218,12 +218,97 @@ export type Row = {
   /** The rail's own words when it said none: not found, no text layer, or still searching at the timeout. */
   railLabel: string;
   drawnPages: number[];
-  truth: "found" | "too-short" | "not-in-text" | "no-original";
+  /** `rail-only` for a picture or a workbook, whose placement is read from the rail alone. */
+  truth: "found" | "too-short" | "not-in-text" | "no-original" | "rail-only";
   truthPages?: number[];
   pageCorrect?: boolean;
   precision?: number;
   recall?: number;
 };
+
+/** What every row of a citation records before its placement is read. */
+export type Cited = Omit<
+  Row,
+  | "format"
+  | "confidence"
+  | "railLabel"
+  | "drawnPages"
+  | "truth"
+  | "truthPages"
+  | "pageCorrect"
+  | "precision"
+  | "recall"
+>;
+
+/** What the rail said for the citation. */
+export type Rail = { confidence: Confidence; label: string };
+
+/**
+ * A PDF citation's row. Its format is the recorded page's: `pdf-no-page` when provenance records no page, `pdf-text`
+ * when that page has words in pdf.js, `pdf-scan` otherwise. The passage's truth is looked for in the whole
+ * original's text; a scan citation keeps what was found, but `summarize` leaves it out of the text measures.
+ */
+export function pdfRow(
+  cited: Cited,
+  rail: Rail,
+  original: readonly Word[],
+  passage: string,
+  regions: readonly Region[],
+): Row {
+  const page = cited.recordedPages[0];
+  const layer =
+    page === undefined ? "no-page" : original.some((word) => word.unit === page) ? "text" : "scan";
+  const truth = locateTruth(original, passage);
+  const drawnPages = [...new Set(regions.map((region) => region.page))].sort((a, b) => a - b);
+  return {
+    ...cited,
+    format: `pdf-${layer}`,
+    confidence: rail.confidence,
+    railLabel: rail.label,
+    drawnPages,
+    truth: truth.found ? "found" : truth.reason,
+    ...(truth.found
+      ? {
+          truthPages: truth.units,
+          pageCorrect: drawnPages.some((drawn) => truth.units.includes(drawn)),
+          ...coverage(wordsInRegions(original, regions), truth.words),
+        }
+      : {}),
+  };
+}
+
+/** A text original's row (Word, Markdown, text): its rendered text and the character ranges painted in it. */
+export function textRow(
+  cited: Cited,
+  rail: Rail,
+  format: string,
+  rendered: { raw: string; painted: readonly (readonly [number, number])[] },
+  passage: string,
+): Row {
+  const original: Word[] = words(rendered.raw).map((word) => ({ ...word, unit: 1 }));
+  const truth = locateTruth(original, passage);
+  return {
+    ...cited,
+    format,
+    confidence: rail.confidence,
+    railLabel: rail.label,
+    drawnPages: rendered.painted.length ? [1] : [],
+    truth: truth.found ? "found" : truth.reason,
+    ...(truth.found ? coverage(wordsInRanges(original, rendered.painted), truth.words) : {}),
+  };
+}
+
+/** A picture's or a workbook's row: the rail's report alone, with no text to find the passage in. */
+export function railRow(cited: Cited, rail: Rail, format: string): Row {
+  return {
+    ...cited,
+    format,
+    confidence: rail.confidence,
+    railLabel: rail.label,
+    drawnPages: [],
+    truth: "rail-only",
+  };
+}
 
 type Stat = { mean?: number; n: number };
 
@@ -232,20 +317,24 @@ const mean = (values: readonly number[]): Stat => ({
   mean: values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : undefined,
 });
 
+/** Formats whose passages have no text to find them in: their rows count in the rail's shares only. */
+const RAIL_ONLY_FORMATS = new Set(["pdf-scan", "image", "xlsx-csv"]);
+
 /**
  * The headline numbers of one group of citations: the rail's shares, and, over the citations whose passage was
  * found in the original's text, page accuracy (a region drawn on the passage's page), precision over the ones with
- * something drawn, and recall over all of them (nothing drawn counts 0).
+ * something drawn, and recall over all of them (nothing drawn counts 0). A citation into a scanned page is left out
+ * of those three even when its words were found on another page: the page it cites has no text to measure against.
  */
 export function summarize(rows: readonly Row[]) {
   const share = (confidence: Confidence) =>
     rows.length
       ? rows.filter((row) => row.confidence === confidence).length / rows.length
       : undefined;
-  const truth = rows.filter((row) => row.truth === "found");
+  const truth = rows.filter((row) => row.truth === "found" && !RAIL_ONLY_FORMATS.has(row.format));
   return {
     citations: rows.length,
-    passages: new Set(rows.map((row) => `${row.document}#${row.ordinal}`)).size,
+    passages: new Set(rows.map((row) => `${row.documentId || row.document}#${row.ordinal}`)).size,
     exact: share("exact"),
     approximate: share("approximate"),
     none: share("none"),
@@ -258,5 +347,16 @@ export function summarize(rows: readonly Row[]) {
     ),
     precision: mean(truth.flatMap((row) => (row.precision === undefined ? [] : [row.precision]))),
     recall: mean(truth.map((row) => row.recall ?? 0)),
+  };
+}
+
+/** The summary a run's `.json` holds: all its citations, and each format on its own. */
+export function summaryOf(rows: readonly Row[]) {
+  const formats = [...new Set(rows.map((row) => row.format))].sort();
+  return {
+    overall: summarize(rows),
+    byFormat: Object.fromEntries(
+      formats.map((name) => [name, summarize(rows.filter((row) => row.format === name))]),
+    ),
   };
 }

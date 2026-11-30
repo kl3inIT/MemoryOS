@@ -47,8 +47,9 @@ would have to be changed to see it. The Playwright run measures whatever is depl
 fallback needs no change to the harness.
 
 The account signs in without a browser: on the staging host the realm's bootstrap administrator impersonates it
-through Keycloak's admin API (`tests/citation-bench/staging-session.py`), as the MEM-230 roles were signed in; the
-password never leaves the host and nothing is changed in the realm.
+through Keycloak's admin API (`tests/citation-bench/staging-session.py`), as the MEM-230 roles were signed in; no
+password changes, the administrator's is sent only to the realm's Keycloak over HTTPS, and nothing is changed in the
+realm.
 
 ## Scope
 

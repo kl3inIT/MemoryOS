@@ -4,7 +4,7 @@
 
 | Gate | Result |
 | --- | --- |
-| `pnpm bench:citations score` (the scoring's own tests, Playwright runner, no server) | 9 passed |
+| `pnpm bench:citations score` (the scoring's own tests, Playwright runner, no server: the truth finder, the PDF, Word and rail-only rows, the summary's denominators, and the Word reader read in Chromium) | 14 passed |
 | `pnpm typecheck` (`tsc -b`; `tsconfig.node.json` now includes `tests/citation-bench`) | no errors |
 | `oxlint --deny-warnings .`, `oxfmt --check .`, `knip` | clean |
 | `staging-session.py` on zm | prints a storage state holding `KEYCLOAK_IDENTITY` and `KEYCLOAK_SESSION`; the harness signs in with it as *Benchmark Exec* |
@@ -21,7 +21,7 @@ The plan was one full run before the reindex. It could not be kept:
   file was overwritten by the next attempt. It is lost.
 - Later attempts were cut by probe images replacing the API and rebuilding every Document's chunks (`rankprobe`,
   `probe976q`) and by the #976 probe re-extracting documents. The run below was made inside the shared staging
-  benchmark lock (`flock /home/dat/.memoryos-bench.lock` on zm), after checking the release images and a quiet index.
+  benchmark lock on the staging host, after checking the release images and a quiet index.
 
 So the "before" is recorded two ways, as agreed with the coordinator on 2026-11-30:
 
@@ -51,7 +51,9 @@ changed during the run (all 147 `structured-cl100k-768-v5`, none updated). The r
 ### Per format
 
 Rail shares and drawn share are over all citations; page accuracy, precision and recall over the citations whose
-passage was found in the original's text (*n*). A scanned page has no text, so its passages have no truth.
+passage was found in the original's text (*n*). A citation into a scanned page counts in the rail's shares only,
+even when its words are found on another page. The summaries in the `.json` files are recomputed from their rows by
+`summarize.ts` and `derive-before.ts` (review of #995: a first version counted 4 scan rows in "All").
 
 | Format | Run | Citations | Exact | Approx. | None | Drawn | Page accuracy (n) | Precision (n) | Recall (n) |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -64,8 +66,8 @@ passage was found in the original's text (*n*). A scanned page has no text, so i
 | Word | Before, probe | 1 | 0% | 100% | 0% | not measured | | | |
 | Word | After the reindex | 2 | 0% | 100% | 0% | 100% | | 94.5% (2) | 82.7% (2) |
 | All | Before, probe | 48 | 70.8% | 2.1% | 27.1% | 70.8% | | | |
-| All | Before, derived *(estimate)* | 1,753 | 66.2% | 0.1% | 33.7% | 66.3% | 83.4% (730) | 82.7% (626) | 73.1% (732) |
-| All | After the reindex | 1,753 | 99.9% | 0.1% | 0% | 100% | 97.3% (730) | 83.8% (728) | 85.1% (732) |
+| All | Before, derived *(estimate)* | 1,753 | 66.2% | 0.1% | 33.7% | 66.3% | 83.9% (726) | 82.7% (626) | 73.5% (728) |
+| All | After the reindex | 1,753 | 99.9% | 0.1% | 0% | 100% | 97.8% (726) | 83.8% (728) | 85.6% (728) |
 
 The corpus has no pictures, Markdown, text or workbooks, so those formats have no rows; the fixture test covers
 their locator. The derived precision counts only what stays drawn, so it barely moves; the derived rows keep the
@@ -82,8 +84,9 @@ after run's truth.
   box, so the after-fallback run can show the fallback only where a page has text and no box; on this corpus it is
   expected to change nothing unless a document loses its boxes.
 - Of the 803 text-page citations, 77 have no truth: 75 passages not found in the text (legacy font encodings,
-  OCR text differing from the text layer, column-ordered tables) and 2 too short. Four scan-page citations have a
-  truth on another, text page and count in "All" only, all four with their region on the recorded scan page.
+  OCR text differing from the text layer, column-ordered tables) and 2 too short. Four scan-page citations have
+  their words on another, text page (all four drawn on the recorded scan page); like every scan citation they count
+  in the rail's shares only.
 
 ## Open
 
