@@ -305,6 +305,7 @@ Current scope and limits: [catalog spec](../specs/chat-models.md). New local pro
 | Duplicate contributions sum, k=50, deterministic rank/query tie breaks, grouping before candidate bounds | `DocumentSearchServiceTest`, `SearchToolTest` |
 | First-call rewrite, later same-source query omission, expansion reuse on a new source type, per-turn state | `SearchToolTest` |
 | Three-chunk representatives, full section boundaries, adjacent chunks, overlap merge and bounded context | `SearchToolTest` |
+| The selection budget is Onyx's formula with the 768-token chunk (38,400) and shows at least the 15 full three-chunk candidates Onyx's budget shows; a turn holds it within the model's input limit | `ChatSearchPropertiesTest`; `SearchToolTest.defaultSelectionBudgetShowsAsManyFullCandidatesAsOnyxsBudgetShowsItsChunks` |
 | Minimum supported helper reasoning after native conversion; answer options unchanged | `OpenAiProviderAdapterTest`, including actual SDK HTTP request serialization |
 | Helper timeout covers native attempts; cooperative cancellation drains native work before terminal usage persistence | `SearchTasksTest`; `ChatSessionApiIntegrationTest.stopInterruptsNativeTypedHelperWorkAndDrainsItBeforePersistingTheOutcome` |
 | The provider read timeout ends a silent gap but not a long answer that keeps streaming | `OpenAiCancellationTest.streamOutlivesTheReadTimeoutWhileTokensArriveAndFailsOnASilentGap` |
