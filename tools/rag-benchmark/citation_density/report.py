@@ -41,6 +41,8 @@ def measure(row: Row, case: dict[str, Any]) -> Row:
     text = row["answer"]
     found = marks.marks(text)
     row["m_marks"] = len(found)
+    # Input as the model read it: uncached, written to and read from the provider's prompt cache.
+    row["m_input_tokens"] = sum(int(row.get(k) or 0) for k in ("input_tokens", "cache_read_tokens", "cache_creation_tokens"))
     row["m_repeats"] = marks.repeats_of_previous(text)
     row["m_unknown"] = sum(1 for n in found if not 1 <= n <= row["sources"])
     row["m_uncited_refusal"] = row["mode"] == "grounded" and marks.uncited(text, row["sources"])
@@ -96,7 +98,7 @@ METRICS: list[tuple[str, Callable[[list[Row]], float], int, bool]] = [
     ("Required facts left out (grader)", _total("m_left_out"), 0, True),
     ("Wrong answers (grader)", _total("m_wrong"), 0, True),
     ("Marks naming no evidence", _total("m_unknown"), 0, False),
-    ("Input tokens per answer", _mean("input_tokens"), 0, False),
+    ("Input tokens per answer", _mean("m_input_tokens"), 0, False),
     ("Output tokens per answer", _mean("output_tokens"), 0, False),
     ("Seconds per answer (median)", _median("seconds"), 1, False),
 ]

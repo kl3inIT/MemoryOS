@@ -53,7 +53,8 @@ def answer_row(entry: dict[str, Any], variant: str, repeat: int, reply: gateway.
         "answer": text if ok else None, "status": reply.status, "stop_reason": reply.body.get("stop_reason"),
         "tool_calls": tool_calls, "error": None if reply.status == 200 else reply.body.get("error"),
         "input_tokens": usage.get("input_tokens"), "output_tokens": usage.get("output_tokens"),
-        "cache_read_tokens": usage.get("cache_read_input_tokens"), "seconds": round(reply.seconds, 3),
+        "cache_read_tokens": usage.get("cache_read_input_tokens"),
+        "cache_creation_tokens": usage.get("cache_creation_input_tokens"), "seconds": round(reply.seconds, 3),
     }
 
 
