@@ -228,6 +228,8 @@ class OpenApiContractTest {
             "/api/chat/sessions/archive-all",
             "/api/chat/sessions/{sessionId}/messages/{messageId}/branch",
             "/api/chat/sessions/{sessionId}/messages/{messageId}/follow-ups",
+            "/api/chat/sessions/{sessionId}/messages/{messageId}/citation-evidence",
+            "/api/chat/shared/{sessionId}/messages/{messageId}/citation-evidence",
             "/api/chat/retention",
             "/api/chat/retention/preview",
             "/api/chat/memory",

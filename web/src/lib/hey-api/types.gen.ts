@@ -919,7 +919,7 @@ export type SystemOneTaskRequest = {
  * What one task runs on: a Tenant model, a System One connection for a classifying task, or with neither the conversation model
  */
 export type ModelFlow = {
-    flow: 'CHAT_NAMING' | 'CHAT_GUARDRAIL' | 'CHAT_COMPACTION' | 'AGENT_BUILDER' | 'MEETING_MINUTES' | 'MEETING_CORRECTION';
+    flow: 'CHAT_NAMING' | 'CHAT_GUARDRAIL' | 'CHAT_COMPACTION' | 'AGENT_BUILDER' | 'MEETING_MINUTES' | 'MEETING_CORRECTION' | 'CHAT_CITATION_CHECK';
     modelConfigurationId: string | null;
     /**
      * False when the model is set but no longer eligible; the task then uses the conversation model
@@ -3698,6 +3698,60 @@ export type WebLocation = {
     url?: string;
     excerpt?: string;
     retrievedAt?: string;
+};
+
+export type ChatCitationEvidence = {
+    /**
+     * NOT_CHECKED: no check was made (an answer from before checks, stopped, failed or without a Document citation); CHECKING: still running, read again; CHECKED: occurrences hold the result; FAILED: failed or timed out
+     */
+    status: 'NOT_CHECKED' | 'CHECKING' | 'CHECKED' | 'FAILED';
+    /**
+     * Every [n] mark of the answer in prose, in order; empty unless CHECKED
+     */
+    occurrences: Array<ChatCitationOccurrence>;
+};
+
+export type ChatCitationOccurrence = {
+    /**
+     * The mark's place among the answer's marks, from 0
+     */
+    index: number;
+    /**
+     * The number the answer wrote
+     */
+    citationId: number;
+    /**
+     * SUPPORTED: in the cited source; MOVED: only in one other source, which it opens instead; SEVERAL: needs several sources or could belong to more than one; NONE: nothing found; UNCHECKED: not a Document citation
+     */
+    outcome: 'SUPPORTED' | 'MOVED' | 'SEVERAL' | 'NONE' | 'UNCHECKED';
+    /**
+     * The source this mark opens on: the cited one, or the other one when MOVED; null when UNCHECKED
+     */
+    sourceCitationId: number | null;
+    /**
+     * The segments to highlight; empty unless SUPPORTED or MOVED
+     */
+    segments: Array<ChatCitationSegment>;
+};
+
+export type ChatCitationSegment = {
+    /**
+     * The passage's ordinal in the source document
+     */
+    ordinal: number;
+    /**
+     * SHA-256 of the passage body the segment was found in
+     */
+    fingerprint: string;
+    /**
+     * Start offset into the passage body, in UTF-16 code units
+     */
+    start: number;
+    /**
+     * End offset into the passage body, exclusive
+     */
+    end: number;
+    kind: 'SENTENCE' | 'ROW';
 };
 
 export type TextEvent = {
@@ -6813,7 +6867,7 @@ export type SaveChatVoiceConnectionResponse = SaveChatVoiceConnectionResponses[k
 export type SetSystemOneTaskData = {
     body: SystemOneTaskRequest;
     path: {
-        flow: 'CHAT_NAMING' | 'CHAT_GUARDRAIL' | 'CHAT_COMPACTION' | 'AGENT_BUILDER' | 'MEETING_MINUTES' | 'MEETING_CORRECTION';
+        flow: 'CHAT_NAMING' | 'CHAT_GUARDRAIL' | 'CHAT_COMPACTION' | 'AGENT_BUILDER' | 'MEETING_MINUTES' | 'MEETING_CORRECTION' | 'CHAT_CITATION_CHECK';
     };
     query?: never;
     url: '/api/chat/system-one/tasks/{flow}';
@@ -9064,7 +9118,7 @@ export type UpdateChatModelResponse = UpdateChatModelResponses[keyof UpdateChatM
 export type SetChatModelFlowData = {
     body?: never;
     path: {
-        flow: 'CHAT_NAMING' | 'CHAT_GUARDRAIL' | 'CHAT_COMPACTION' | 'AGENT_BUILDER' | 'MEETING_MINUTES' | 'MEETING_CORRECTION';
+        flow: 'CHAT_NAMING' | 'CHAT_GUARDRAIL' | 'CHAT_COMPACTION' | 'AGENT_BUILDER' | 'MEETING_MINUTES' | 'MEETING_CORRECTION' | 'CHAT_CITATION_CHECK';
     };
     query: {
         modelConfigurationId?: string | null;
@@ -17850,6 +17904,50 @@ export type GetSharedChatHistoryResponses = {
 
 export type GetSharedChatHistoryResponse = GetSharedChatHistoryResponses[keyof GetSharedChatHistoryResponses];
 
+export type ReadSharedChatCitationEvidenceData = {
+    body?: never;
+    path: {
+        sessionId: string;
+        messageId: string;
+    };
+    query?: never;
+    url: '/api/chat/shared/{sessionId}/messages/{messageId}/citation-evidence';
+};
+
+export type ReadSharedChatCitationEvidenceErrors = {
+    /**
+     * Invalid chat request
+     */
+    400: ApiProblem;
+    /**
+     * Authentication required
+     */
+    401: unknown;
+    /**
+     * Tenant membership or CSRF requirement not met
+     */
+    403: ApiProblem;
+    /**
+     * Chat resource not accessible
+     */
+    404: ApiProblem;
+    /**
+     * Conversation is running or revision has changed
+     */
+    409: ApiProblem;
+};
+
+export type ReadSharedChatCitationEvidenceError = ReadSharedChatCitationEvidenceErrors[keyof ReadSharedChatCitationEvidenceErrors];
+
+export type ReadSharedChatCitationEvidenceResponses = {
+    /**
+     * The answer's citation check; CHECKING is read again until it settles
+     */
+    200: ChatCitationEvidence;
+};
+
+export type ReadSharedChatCitationEvidenceResponse = ReadSharedChatCitationEvidenceResponses[keyof ReadSharedChatCitationEvidenceResponses];
+
 export type DeleteChatSessionData = {
     body?: never;
     path: {
@@ -17931,6 +18029,50 @@ export type GetChatSessionResponses = {
 };
 
 export type GetChatSessionResponse = GetChatSessionResponses[keyof GetChatSessionResponses];
+
+export type ReadChatCitationEvidenceData = {
+    body?: never;
+    path: {
+        sessionId: string;
+        messageId: string;
+    };
+    query?: never;
+    url: '/api/chat/sessions/{sessionId}/messages/{messageId}/citation-evidence';
+};
+
+export type ReadChatCitationEvidenceErrors = {
+    /**
+     * Invalid chat request
+     */
+    400: ApiProblem;
+    /**
+     * Authentication required
+     */
+    401: unknown;
+    /**
+     * Tenant membership or CSRF requirement not met
+     */
+    403: ApiProblem;
+    /**
+     * Chat resource not accessible
+     */
+    404: ApiProblem;
+    /**
+     * Conversation is running or revision has changed
+     */
+    409: ApiProblem;
+};
+
+export type ReadChatCitationEvidenceError = ReadChatCitationEvidenceErrors[keyof ReadChatCitationEvidenceErrors];
+
+export type ReadChatCitationEvidenceResponses = {
+    /**
+     * The answer's citation check; CHECKING is read again until it settles
+     */
+    200: ChatCitationEvidence;
+};
+
+export type ReadChatCitationEvidenceResponse = ReadChatCitationEvidenceResponses[keyof ReadChatCitationEvidenceResponses];
 
 export type StreamChatMessageData = {
     body?: never;
@@ -20542,7 +20684,7 @@ export type GetAiCostSummaryData = {
         from: string;
         to: string;
         model?: string | null;
-        flow?: 'CHAT' | 'CHAT_NAMING' | 'CHAT_GUARDRAIL' | 'CHAT_COMPACTION' | 'CHAT_FOLLOW_UPS' | 'AGENT_BUILDER' | 'DEEP_RESEARCH' | 'EMBEDDING_QUERY' | 'EMBEDDING_INDEXING' | 'IMAGE_GENERATION' | 'IMAGE_EDIT' | 'SPEECH_TO_TEXT' | 'TEXT_TO_SPEECH' | 'MEETING_MINUTES' | 'MEETING_CORRECTION' | 'OCR';
+        flow?: 'CHAT' | 'CHAT_NAMING' | 'CHAT_GUARDRAIL' | 'CHAT_COMPACTION' | 'CHAT_FOLLOW_UPS' | 'CHAT_CITATION_CHECK' | 'AGENT_BUILDER' | 'DEEP_RESEARCH' | 'EMBEDDING_QUERY' | 'EMBEDDING_INDEXING' | 'IMAGE_GENERATION' | 'IMAGE_EDIT' | 'SPEECH_TO_TEXT' | 'TEXT_TO_SPEECH' | 'MEETING_MINUTES' | 'MEETING_CORRECTION' | 'OCR';
     };
     url: '/api/ai-costs/summary';
 };
@@ -20727,7 +20869,7 @@ export type ListAiCostDaysData = {
         to: string;
         split?: 'BOUNDARY' | 'MODEL' | 'NONE';
         model?: string | null;
-        flow?: 'CHAT' | 'CHAT_NAMING' | 'CHAT_GUARDRAIL' | 'CHAT_COMPACTION' | 'CHAT_FOLLOW_UPS' | 'AGENT_BUILDER' | 'DEEP_RESEARCH' | 'EMBEDDING_QUERY' | 'EMBEDDING_INDEXING' | 'IMAGE_GENERATION' | 'IMAGE_EDIT' | 'SPEECH_TO_TEXT' | 'TEXT_TO_SPEECH' | 'MEETING_MINUTES' | 'MEETING_CORRECTION' | 'OCR';
+        flow?: 'CHAT' | 'CHAT_NAMING' | 'CHAT_GUARDRAIL' | 'CHAT_COMPACTION' | 'CHAT_FOLLOW_UPS' | 'CHAT_CITATION_CHECK' | 'AGENT_BUILDER' | 'DEEP_RESEARCH' | 'EMBEDDING_QUERY' | 'EMBEDDING_INDEXING' | 'IMAGE_GENERATION' | 'IMAGE_EDIT' | 'SPEECH_TO_TEXT' | 'TEXT_TO_SPEECH' | 'MEETING_MINUTES' | 'MEETING_CORRECTION' | 'OCR';
     };
     url: '/api/ai-costs/daily';
 };
@@ -20767,7 +20909,7 @@ export type ListAiCostBreakdownData = {
         by: 'ACTOR' | 'GROUP' | 'MODEL' | 'FLOW' | 'PROVIDER';
         limit?: number;
         model?: string | null;
-        flow?: 'CHAT' | 'CHAT_NAMING' | 'CHAT_GUARDRAIL' | 'CHAT_COMPACTION' | 'CHAT_FOLLOW_UPS' | 'AGENT_BUILDER' | 'DEEP_RESEARCH' | 'EMBEDDING_QUERY' | 'EMBEDDING_INDEXING' | 'IMAGE_GENERATION' | 'IMAGE_EDIT' | 'SPEECH_TO_TEXT' | 'TEXT_TO_SPEECH' | 'MEETING_MINUTES' | 'MEETING_CORRECTION' | 'OCR';
+        flow?: 'CHAT' | 'CHAT_NAMING' | 'CHAT_GUARDRAIL' | 'CHAT_COMPACTION' | 'CHAT_FOLLOW_UPS' | 'CHAT_CITATION_CHECK' | 'AGENT_BUILDER' | 'DEEP_RESEARCH' | 'EMBEDDING_QUERY' | 'EMBEDDING_INDEXING' | 'IMAGE_GENERATION' | 'IMAGE_EDIT' | 'SPEECH_TO_TEXT' | 'TEXT_TO_SPEECH' | 'MEETING_MINUTES' | 'MEETING_CORRECTION' | 'OCR';
     };
     url: '/api/ai-costs/breakdown';
 };

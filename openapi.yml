@@ -3326,6 +3326,7 @@ paths:
           - AGENT_BUILDER
           - MEETING_MINUTES
           - MEETING_CORRECTION
+          - CHAT_CITATION_CHECK
       requestBody:
         content:
           application/json:
@@ -6372,6 +6373,7 @@ paths:
           - AGENT_BUILDER
           - MEETING_MINUTES
           - MEETING_CORRECTION
+          - CHAT_CITATION_CHECK
       - name: modelConfigurationId
         in: query
         required: false
@@ -18737,6 +18739,63 @@ paths:
       security:
       - bearerAuth: []
       - browserSession: []
+  /api/chat/shared/{sessionId}/messages/{messageId}/citation-evidence:
+    get:
+      tags:
+      - Chat
+      summary: Read which passages support each citation of an answer in a shared
+        conversation
+      operationId: readSharedChatCitationEvidence
+      parameters:
+      - name: sessionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: messageId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "400":
+          description: Invalid chat request
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ApiProblem"
+        "403":
+          description: Tenant membership or CSRF requirement not met
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ApiProblem"
+        "404":
+          description: Chat resource not accessible
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ApiProblem"
+        "409":
+          description: Conversation is running or revision has changed
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ApiProblem"
+        "401":
+          description: Authentication required
+        "200":
+          description: The answer's citation check; CHECKING is read again until it
+            settles
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChatCitationEvidence"
+      security:
+      - bearerAuth: []
+      - browserSession: []
   /api/chat/sessions/{sessionId}:
     get:
       tags:
@@ -18829,6 +18888,63 @@ paths:
           description: Authentication required
         "204":
           description: No Content
+      security:
+      - bearerAuth: []
+      - browserSession: []
+  /api/chat/sessions/{sessionId}/messages/{messageId}/citation-evidence:
+    get:
+      tags:
+      - Chat
+      summary: Read which passages support each citation of an answer in an owned
+        conversation
+      operationId: readChatCitationEvidence
+      parameters:
+      - name: sessionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: messageId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "400":
+          description: Invalid chat request
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ApiProblem"
+        "403":
+          description: Tenant membership or CSRF requirement not met
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ApiProblem"
+        "404":
+          description: Chat resource not accessible
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ApiProblem"
+        "409":
+          description: Conversation is running or revision has changed
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ApiProblem"
+        "401":
+          description: Authentication required
+        "200":
+          description: The answer's citation check; CHECKING is read again until it
+            settles
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChatCitationEvidence"
       security:
       - bearerAuth: []
       - browserSession: []
@@ -22395,6 +22511,7 @@ paths:
           - CHAT_GUARDRAIL
           - CHAT_COMPACTION
           - CHAT_FOLLOW_UPS
+          - CHAT_CITATION_CHECK
           - AGENT_BUILDER
           - DEEP_RESEARCH
           - EMBEDDING_QUERY
@@ -22658,6 +22775,7 @@ paths:
           - CHAT_GUARDRAIL
           - CHAT_COMPACTION
           - CHAT_FOLLOW_UPS
+          - CHAT_CITATION_CHECK
           - AGENT_BUILDER
           - DEEP_RESEARCH
           - EMBEDDING_QUERY
@@ -22755,6 +22873,7 @@ paths:
           - CHAT_GUARDRAIL
           - CHAT_COMPACTION
           - CHAT_FOLLOW_UPS
+          - CHAT_CITATION_CHECK
           - AGENT_BUILDER
           - DEEP_RESEARCH
           - EMBEDDING_QUERY
@@ -25506,6 +25625,7 @@ components:
           - AGENT_BUILDER
           - MEETING_MINUTES
           - MEETING_CORRECTION
+          - CHAT_CITATION_CHECK
         modelConfigurationId:
           type:
           - string
@@ -32653,6 +32773,99 @@ components:
         retrievedAt:
           type: string
           format: date-time
+    ChatCitationEvidence:
+      type: object
+      properties:
+        status:
+          type: string
+          description: "NOT_CHECKED: no check was made (an answer from before checks,\
+            \ stopped, failed or without a Document citation); CHECKING: still running,\
+            \ read again; CHECKED: occurrences hold the result; FAILED: failed or\
+            \ timed out"
+          enum:
+          - NOT_CHECKED
+          - CHECKING
+          - CHECKED
+          - FAILED
+        occurrences:
+          type: array
+          description: "Every [n] mark of the answer in prose, in order; empty unless\
+            \ CHECKED"
+          items:
+            $ref: "#/components/schemas/ChatCitationOccurrence"
+      required:
+      - occurrences
+      - status
+    ChatCitationOccurrence:
+      type: object
+      properties:
+        index:
+          type: integer
+          format: int32
+          description: "The mark's place among the answer's marks, from 0"
+        citationId:
+          type: integer
+          format: int32
+          description: The number the answer wrote
+        outcome:
+          type: string
+          description: "SUPPORTED: in the cited source; MOVED: only in one other source,\
+            \ which it opens instead; SEVERAL: needs several sources or could belong\
+            \ to more than one; NONE: nothing found; UNCHECKED: not a Document citation"
+          enum:
+          - SUPPORTED
+          - MOVED
+          - SEVERAL
+          - NONE
+          - UNCHECKED
+        sourceCitationId:
+          type:
+          - integer
+          - "null"
+          format: int32
+          description: "The source this mark opens on: the cited one, or the other\
+            \ one when MOVED; null when UNCHECKED"
+        segments:
+          type: array
+          description: The segments to highlight; empty unless SUPPORTED or MOVED
+          items:
+            $ref: "#/components/schemas/ChatCitationSegment"
+      required:
+      - citationId
+      - index
+      - outcome
+      - segments
+      - sourceCitationId
+    ChatCitationSegment:
+      type: object
+      properties:
+        ordinal:
+          type: integer
+          format: int32
+          description: The passage's ordinal in the source document
+        fingerprint:
+          type: string
+          description: SHA-256 of the passage body the segment was found in
+          pattern: "^[0-9a-f]{64}$"
+        start:
+          type: integer
+          format: int32
+          description: "Start offset into the passage body, in UTF-16 code units"
+        end:
+          type: integer
+          format: int32
+          description: "End offset into the passage body, exclusive"
+        kind:
+          type: string
+          enum:
+          - SENTENCE
+          - ROW
+      required:
+      - end
+      - fingerprint
+      - kind
+      - ordinal
+      - start
     TextEvent:
       type: object
       properties:

@@ -874,7 +874,8 @@ export const zModelFlow = z.object({
         'CHAT_COMPACTION',
         'AGENT_BUILDER',
         'MEETING_MINUTES',
-        'MEETING_CORRECTION'
+        'MEETING_CORRECTION',
+        'CHAT_CITATION_CHECK'
     ]),
     modelConfigurationId: z.uuid().nullable(),
     available: z.boolean(),
@@ -3659,6 +3660,38 @@ export const zChatMessage = z.object({
     contextLimit: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }).nullable()
 });
 
+export const zChatCitationSegment = z.object({
+    ordinal: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+    fingerprint: z.string().regex(/^[0-9a-f]{64}$/),
+    start: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+    end: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+    kind: z.enum(['SENTENCE', 'ROW'])
+});
+
+export const zChatCitationOccurrence = z.object({
+    index: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+    citationId: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+    outcome: z.enum([
+        'SUPPORTED',
+        'MOVED',
+        'SEVERAL',
+        'NONE',
+        'UNCHECKED'
+    ]),
+    sourceCitationId: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }).nullable(),
+    segments: z.array(zChatCitationSegment)
+});
+
+export const zChatCitationEvidence = z.object({
+    status: z.enum([
+        'NOT_CHECKED',
+        'CHECKING',
+        'CHECKED',
+        'FAILED'
+    ]),
+    occurrences: z.array(zChatCitationOccurrence)
+});
+
 export const zTextEvent = z.object({
     assistantMessageId: z.uuid(),
     sequence: z.coerce.bigint().min(BigInt('-9223372036854775808'), { error: 'Invalid value: Expected int64 to be >= -9223372036854775808' }).max(BigInt('9223372036854775807'), { error: 'Invalid value: Expected int64 to be <= 9223372036854775807' }),
@@ -5097,7 +5130,8 @@ export const zSetSystemOneTaskPath = z.object({
         'CHAT_COMPACTION',
         'AGENT_BUILDER',
         'MEETING_MINUTES',
-        'MEETING_CORRECTION'
+        'MEETING_CORRECTION',
+        'CHAT_CITATION_CHECK'
     ])
 });
 
@@ -5619,7 +5653,8 @@ export const zSetChatModelFlowPath = z.object({
         'CHAT_COMPACTION',
         'AGENT_BUILDER',
         'MEETING_MINUTES',
-        'MEETING_CORRECTION'
+        'MEETING_CORRECTION',
+        'CHAT_CITATION_CHECK'
     ])
 });
 
@@ -7972,6 +8007,16 @@ export const zGetSharedChatHistoryQuery = z.object({
  */
 export const zGetSharedChatHistoryResponse = z.array(zChatMessage);
 
+export const zReadSharedChatCitationEvidencePath = z.object({
+    sessionId: z.uuid(),
+    messageId: z.uuid()
+});
+
+/**
+ * The answer's citation check; CHECKING is read again until it settles
+ */
+export const zReadSharedChatCitationEvidenceResponse = zChatCitationEvidence;
+
 export const zDeleteChatSessionPath = z.object({
     sessionId: z.uuid()
 });
@@ -7989,6 +8034,16 @@ export const zGetChatSessionPath = z.object({
  * Owned session
  */
 export const zGetChatSessionResponse = zChatSession;
+
+export const zReadChatCitationEvidencePath = z.object({
+    sessionId: z.uuid(),
+    messageId: z.uuid()
+});
+
+/**
+ * The answer's citation check; CHECKING is read again until it settles
+ */
+export const zReadChatCitationEvidenceResponse = zChatCitationEvidence;
 
 export const zStreamChatMessageHeaders = z.object({
     'Last-Event-ID': z.string().nullish()
@@ -8623,6 +8678,7 @@ export const zGetAiCostSummaryQuery = z.object({
         'CHAT_GUARDRAIL',
         'CHAT_COMPACTION',
         'CHAT_FOLLOW_UPS',
+        'CHAT_CITATION_CHECK',
         'AGENT_BUILDER',
         'DEEP_RESEARCH',
         'EMBEDDING_QUERY',
@@ -8693,6 +8749,7 @@ export const zListAiCostDaysQuery = z.object({
         'CHAT_GUARDRAIL',
         'CHAT_COMPACTION',
         'CHAT_FOLLOW_UPS',
+        'CHAT_CITATION_CHECK',
         'AGENT_BUILDER',
         'DEEP_RESEARCH',
         'EMBEDDING_QUERY',
@@ -8730,6 +8787,7 @@ export const zListAiCostBreakdownQuery = z.object({
         'CHAT_GUARDRAIL',
         'CHAT_COMPACTION',
         'CHAT_FOLLOW_UPS',
+        'CHAT_CITATION_CHECK',
         'AGENT_BUILDER',
         'DEEP_RESEARCH',
         'EMBEDDING_QUERY',
