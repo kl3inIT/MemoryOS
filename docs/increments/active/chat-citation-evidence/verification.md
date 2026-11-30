@@ -34,6 +34,15 @@ Which CI shard runs what on a pull request: `core-chat` (`io/memoryos/chat/**`: 
 | `playwright test tests/e2e/chat-saved-citations.spec.ts` | 124 pass (11.3 min, two workers): the 7 formats × 6 #1005 cases without evidence on desktop, × 4 on a phone; the 7 formats with verified evidence, confirmed, moved, changed and denied on desktop and confirmed and moved on a phone; the 8 result-table scenarios; shared, versions, a narrow mouse, fast switching; no page error |
 | `playwright test tests/e2e/chat.spec.ts tests/e2e/chat-composer-stacking.spec.ts tests/e2e/chat-sources-toolbar.spec.ts` | all pass but `keeps the new conversation mounted through server ID promotion…`, which fails the same way on #1005's head (`5b20ae84f`) on this worker, twice, so it is not this change's |
 
+After merging #1005's `013221704` (the shared no-highlight rule landed there too; the spec was rebuilt on #1005's
+version with the #1006 cases added back): `pnpm check` 226 files / 1531 tests pass; the saved-citation and grounded-chat
+browser tests 117 pass, then the 53 verified-evidence ones pass after restoring the drawing helpers #1005 had dropped.
+
+CI caught one bug the local runs had not, on head `c578ef60f`: an Excel citation with verified evidence re-rendered the
+panel without end ("Maximum update depth exceeded"); fixed in `d42e7b637`, whose CI run 46485336627 was green with
+every named backend test run and none skipped (`ChatPersistenceIntegrationTest` 59, `ChatCitationApiIntegrationTest`
+2, `ChatCitationChecksTest` 15, the grounding tests 24, `OpenApiContractTest`).
+
 ## Real model
 
 [measurement/README.md](measurement/README.md): `claude-subscription/claude-opus-5-5`, 39 synthetic answers, 85
