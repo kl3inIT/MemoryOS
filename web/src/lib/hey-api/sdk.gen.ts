@@ -4329,21 +4329,6 @@ export const listUsers = <ThrowOnError extends boolean = true>(options?: Options
 });
 
 /**
- * List a page of Tenant sources
- *
- * Failed sources first, then indexing and pausing, then the rest by name. The counts cover every source the actor may read, whatever the search and filters.
- */
-export const listSourcePage = <ThrowOnError extends boolean = true>(options?: Options<ListSourcePageData, ThrowOnError>): RequestResult<ListSourcePageResponses, unknown, ThrowOnError> => (options?.client ?? client).get<ListSourcePageResponses, unknown, ThrowOnError>({
-    security: [{ scheme: 'bearer', type: 'http' }, {
-            in: 'cookie',
-            name: 'SESSION',
-            type: 'apiKey'
-        }],
-    url: '/api/sources/page',
-    ...options
-});
-
-/**
  * List Tenant sources
  */
 export const listSources = <ThrowOnError extends boolean = true>(options?: Options<ListSourcesData, ThrowOnError>): RequestResult<ListSourcesResponses, unknown, ThrowOnError> => (options?.client ?? client).get<ListSourcesResponses, unknown, ThrowOnError>({
@@ -4561,6 +4546,21 @@ export const getSharePointSelectionPolicy = <ThrowOnError extends boolean = true
             type: 'apiKey'
         }],
     url: '/api/sources/sharepoint/selection-policy',
+    ...options
+});
+
+/**
+ * List a page of Tenant sources
+ *
+ * Failed sources first, then indexing and pausing, then the rest by name. The counts cover every source the actor may read, whatever the search and filters.
+ */
+export const listSourcePage = <ThrowOnError extends boolean = true>(options?: Options<ListSourcePageData, ThrowOnError>): RequestResult<ListSourcePageResponses, unknown, ThrowOnError> => (options?.client ?? client).get<ListSourcePageResponses, unknown, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }, {
+            in: 'cookie',
+            name: 'SESSION',
+            type: 'apiKey'
+        }],
+    url: '/api/sources/page',
     ...options
 });
 

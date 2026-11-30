@@ -8507,33 +8507,6 @@ export function handleListUsers(response?: HandleListUsersResponse | HttpRespons
     }, options);
 }
 
-export type HandleListSourcePageResponse = {
-    body: ListSourcePageResponses[200];
-    status?: 200;
-};
-
-/**
- * Handler for the `GET /api/sources/page` operation.
- */
-export function handleListSourcePage(response?: HandleListSourcePageResponse | HttpResponseResolver<never, never>, options?: RequestHandlerOptions): HttpHandler {
-    return http.get<never, never>(`${options?.baseUrl ?? '*'}/api/sources/page`, info => {
-        if (typeof response === 'function') {
-            return response(info);
-        }
-        const body = response?.body;
-        if (body !== undefined) {
-            return HttpResponse.json(body, { status: response?.status ?? 200 });
-        }
-        if (options?.responseFallback === 'passthrough') {
-            return;
-        }
-        return new Response('Not Implemented', {
-            status: 501,
-            statusText: 'Not Implemented'
-        });
-    }, options);
-}
-
 export type HandleListSourcesResponse = {
     body: ListSourcesResponses[200];
     status?: 200;
@@ -9040,6 +9013,33 @@ export type HandleGetSharePointSelectionPolicyResponse = {
  */
 export function handleGetSharePointSelectionPolicy(response?: HandleGetSharePointSelectionPolicyResponse | HttpResponseResolver<never, never>, options?: RequestHandlerOptions): HttpHandler {
     return http.get<never, never>(`${options?.baseUrl ?? '*'}/api/sources/sharepoint/selection-policy`, info => {
+        if (typeof response === 'function') {
+            return response(info);
+        }
+        const body = response?.body;
+        if (body !== undefined) {
+            return HttpResponse.json(body, { status: response?.status ?? 200 });
+        }
+        if (options?.responseFallback === 'passthrough') {
+            return;
+        }
+        return new Response('Not Implemented', {
+            status: 501,
+            statusText: 'Not Implemented'
+        });
+    }, options);
+}
+
+export type HandleListSourcePageResponse = {
+    body: ListSourcePageResponses[200];
+    status?: 200;
+};
+
+/**
+ * Handler for the `GET /api/sources/page` operation.
+ */
+export function handleListSourcePage(response?: HandleListSourcePageResponse | HttpResponseResolver<never, never>, options?: RequestHandlerOptions): HttpHandler {
+    return http.get<never, never>(`${options?.baseUrl ?? '*'}/api/sources/page`, info => {
         if (typeof response === 'function') {
             return response(info);
         }
@@ -13525,10 +13525,6 @@ export type MswHandlerFactories = {
      */
     listUsers: typeof handleListUsers;
     /**
-     * Handler for the `GET /api/sources/page` operation.
-     */
-    listSourcePage: typeof handleListSourcePage;
-    /**
      * Handler for the `GET /api/sources` operation.
      */
     listSources: typeof handleListSources;
@@ -13596,6 +13592,10 @@ export type MswHandlerFactories = {
      * Handler for the `GET /api/sources/sharepoint/selection-policy` operation.
      */
     getSharePointSelectionPolicy: typeof handleGetSharePointSelectionPolicy;
+    /**
+     * Handler for the `GET /api/sources/page` operation.
+     */
+    listSourcePage: typeof handleListSourcePage;
     /**
      * Handler for the `GET /api/sources/lark/selection-requests/{requestId}` operation.
      */
@@ -14357,7 +14357,6 @@ export function createMswHandlers(config: RequestHandlerOptions = {}): CreateMsw
         updateChatVoiceSettings: wrap(handleUpdateChatVoiceSettings),
         changeChatLibraryFile: wrap(handleChangeChatLibraryFile),
         listUsers: wrap(handleListUsers),
-        listSourcePage: wrap(handleListSourcePage),
         listSources: wrap(handleListSources),
         getSource: wrap(handleGetSource),
         getSharePointConfiguration: wrap(handleGetSharePointConfiguration),
@@ -14375,6 +14374,7 @@ export function createMswHandlers(config: RequestHandlerOptions = {}): CreateMsw
         getGoogleDriveSelectionDraft: wrap(handleGetGoogleDriveSelectionDraft),
         getSharePointSelectionRequest: wrap(handleGetSharePointSelectionRequest),
         getSharePointSelectionPolicy: wrap(handleGetSharePointSelectionPolicy),
+        listSourcePage: wrap(handleListSourcePage),
         getLarkSelectionRequest: wrap(handleGetLarkSelectionRequest),
         listLarkSpaces: wrap(handleListLarkSpaces),
         listSourceGroupOptions: wrap(handleListSourceGroupOptions),

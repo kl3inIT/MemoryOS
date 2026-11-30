@@ -5298,58 +5298,6 @@ export const listUsersInfiniteOptions = (options?: Options<ListUsersData>) => {
     return opts as Omit<typeof opts, 'initialData'>;
 };
 
-export const listSourcePageQueryKey = (options?: Options<ListSourcePageData>) => createQueryKey('listSourcePage', options);
-
-/**
- * List a page of Tenant sources
- *
- * Failed sources first, then indexing and pausing, then the rest by name. The counts cover every source the actor may read, whatever the search and filters.
- */
-export const listSourcePageOptions = (options?: Options<ListSourcePageData>) => queryOptions<ListSourcePageResponse, DefaultError, ListSourcePageResponse, ReturnType<typeof listSourcePageQueryKey>>({
-    queryFn: async ({ queryKey, signal }) => {
-        const { data } = await listSourcePage({
-            ...options,
-            ...queryKey[0],
-            signal,
-            throwOnError: true
-        });
-        return data;
-    },
-    queryKey: listSourcePageQueryKey(options)
-});
-
-export const listSourcePageInfiniteQueryKey = (options?: Options<ListSourcePageData>): QueryKey<Options<ListSourcePageData>> => createQueryKey('listSourcePage', options, true);
-
-/**
- * List a page of Tenant sources
- *
- * Failed sources first, then indexing and pausing, then the rest by name. The counts cover every source the actor may read, whatever the search and filters.
- */
-export const listSourcePageInfiniteOptions = (options?: Options<ListSourcePageData>) => {
-    const opts = infiniteQueryOptions<ListSourcePageResponse, DefaultError, InfiniteData<ListSourcePageResponse>, QueryKey<Options<ListSourcePageData>>, number | Pick<QueryKey<Options<ListSourcePageData>>[0], 'body' | 'headers' | 'path' | 'query'>>(
-    // @ts-ignore
-    {
-        queryFn: async ({ pageParam, queryKey, signal }) => {
-            // @ts-ignore
-            const page: Pick<QueryKey<Options<ListSourcePageData>>[0], 'body' | 'headers' | 'path' | 'query'> = typeof pageParam === 'object' ? pageParam : {
-                query: {
-                    page: pageParam
-                }
-            };
-            const params = createInfiniteParams(queryKey, page);
-            const { data } = await listSourcePage({
-                ...options,
-                ...params,
-                signal,
-                throwOnError: true
-            });
-            return data;
-        },
-        queryKey: listSourcePageInfiniteQueryKey(options)
-    });
-    return opts as Omit<typeof opts, 'initialData'>;
-};
-
 export const listSourcesQueryKey = (options?: Options<ListSourcesData>) => createQueryKey('listSources', options);
 
 /**
@@ -5865,6 +5813,58 @@ export const getSharePointSelectionPolicyOptions = (options?: Options<GetSharePo
     },
     queryKey: getSharePointSelectionPolicyQueryKey(options)
 });
+
+export const listSourcePageQueryKey = (options?: Options<ListSourcePageData>) => createQueryKey('listSourcePage', options);
+
+/**
+ * List a page of Tenant sources
+ *
+ * Failed sources first, then indexing and pausing, then the rest by name. The counts cover every source the actor may read, whatever the search and filters.
+ */
+export const listSourcePageOptions = (options?: Options<ListSourcePageData>) => queryOptions<ListSourcePageResponse, DefaultError, ListSourcePageResponse, ReturnType<typeof listSourcePageQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await listSourcePage({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: listSourcePageQueryKey(options)
+});
+
+export const listSourcePageInfiniteQueryKey = (options?: Options<ListSourcePageData>): QueryKey<Options<ListSourcePageData>> => createQueryKey('listSourcePage', options, true);
+
+/**
+ * List a page of Tenant sources
+ *
+ * Failed sources first, then indexing and pausing, then the rest by name. The counts cover every source the actor may read, whatever the search and filters.
+ */
+export const listSourcePageInfiniteOptions = (options?: Options<ListSourcePageData>) => {
+    const opts = infiniteQueryOptions<ListSourcePageResponse, DefaultError, InfiniteData<ListSourcePageResponse>, QueryKey<Options<ListSourcePageData>>, number | Pick<QueryKey<Options<ListSourcePageData>>[0], 'body' | 'headers' | 'path' | 'query'>>(
+    // @ts-ignore
+    {
+        queryFn: async ({ pageParam, queryKey, signal }) => {
+            // @ts-ignore
+            const page: Pick<QueryKey<Options<ListSourcePageData>>[0], 'body' | 'headers' | 'path' | 'query'> = typeof pageParam === 'object' ? pageParam : {
+                query: {
+                    page: pageParam
+                }
+            };
+            const params = createInfiniteParams(queryKey, page);
+            const { data } = await listSourcePage({
+                ...options,
+                ...params,
+                signal,
+                throwOnError: true
+            });
+            return data;
+        },
+        queryKey: listSourcePageInfiniteQueryKey(options)
+    });
+    return opts as Omit<typeof opts, 'initialData'>;
+};
 
 export const getLarkSelectionRequestQueryKey = (options: Options<GetLarkSelectionRequestData>) => createQueryKey('getLarkSelectionRequest', options);
 
