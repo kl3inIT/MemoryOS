@@ -242,7 +242,10 @@ describe("the marks of an answer", () => {
       return (
         <AssistantRuntimeProvider runtime={runtime}>
           <ThreadPrimitive.Messages
-            components={{ AssistantMessage: () => <AssistantMessage readOnly /> }}
+            components={{
+              AssistantMessage: () => <AssistantMessage readOnly />,
+              UserMessage: () => null,
+            }}
           />
         </AssistantRuntimeProvider>
       );

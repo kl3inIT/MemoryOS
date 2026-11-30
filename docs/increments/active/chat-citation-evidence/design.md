@@ -165,9 +165,9 @@ V206 (the next free number) adds `chat_citation_check`:
 (`SENTENCE`, `ROW`). **No document text is stored**, as for `ChatSource`: historical evidence does not grant access to
 current content.
 
-- **Concurrency.** The result is written by `UPDATE … SET status = 'CHECKED' … WHERE message_id = ? AND status =
-  'CHECKING'`, so a late writer (a second replica, a check that outlived its deadline and was already read as failed)
-  never overwrites a settled row, and a row is never set back to `CHECKING`. A deleted message deletes its row.
+- **Concurrency.** The result is written only while the row is `CHECKING` and `deadline_at > clock_timestamp()`.
+  A second writer cannot overwrite a settled row. An expired check cannot publish evidence even if its row still
+  says `CHECKING`. A deleted message deletes its row.
 - **Restart.** A check lost with its process leaves `CHECKING` past `deadline_at`; readers treat it as `FAILED`
   (reason `INTERRUPTED`), so no citation stays "checking" forever without a reconciler. `ChatCompactions.close`'s
   equivalent marks in-flight rows `FAILED` on an orderly shutdown.
@@ -264,3 +264,15 @@ the gold outcome `expect` (`SUPPORTED`, `MOVED`, `SEVERAL`, `NONE`), the `source
 more alternative sets of segment texts, each a whole support) and `acceptable` (segments that may be marked beside a
 support without being wrong, such as the sentence naming the entity of a row). Today's highlight of an occurrence is
 the whole passage at its source's `matchingOrdinal`.
+
+### Independent review follow-up
+
+The web reader scans the joined answer once and maps occurrences back to their text parts by character offsets.
+An intervening tool or reasoning part does not reset the occurrence index. A mark split in the middle cannot be
+rewritten in either part, and still consumes its index. The database rejects a successful settlement at or after its
+deadline, including a settlement from another replica.
+
+The citation check uses the selected model's sampling defaults and admits one inference. The measurement uses the
+same request method, Embabel model runner and Anthropic adapter with reasoning effort off, as in the original
+measurement. Tenant task configuration can choose a different reasoning effort. V206 seeds each tenant's Chat
+default for this task. The conversation model is used when the task has no configured model.

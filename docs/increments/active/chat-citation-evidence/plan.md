@@ -37,3 +37,11 @@ its staging check; then rebased onto `main` by a merge commit.
 
 Fewer wrong highlights than today on the labelled cases, none unexplained, missed evidence reported; an independent
 review; CI green; merged only after the coordinator's go-ahead on the exact head.
+
+## Independent review follow-up
+
+- [x] Freeze the new held-out labels before sending any model request.
+- [x] Commit regressions for split saved text, an expired settlement, and a brace in reply prose.
+- [x] Merge #1005 at `42ec3145e`, including #1011's unmarked reader and #1003's table placement.
+- Retest desktop and phone, run backend checks, and measure tuned and held-out cases with the shipped request.
+- Record exact-head pull-request CI evidence. Keep PR #1015 a draft while #1005 and review are pending.

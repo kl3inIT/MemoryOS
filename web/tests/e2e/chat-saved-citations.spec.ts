@@ -1507,69 +1507,79 @@ test.describe("#1006: each row of the result table", () => {
   });
 
   for (const view of ["desktop", "phone"] as const) {
-    test(`a search step between two citations preserves each occurrence on ${view}`, async ({
-      page,
-    }) => {
-      if (view === "phone") await page.setViewportSize({ width: 390, height: 844 });
-      const errors = watchErrors(page);
-      const south = "Doanh thu thuần khu vực Nam là 120 tỷ đồng [1]. ";
-      await serveReaders(
+    test.describe(view, () => {
+      if (view === "phone")
+        test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+      test(`a search step between two citations preserves each occurrence on ${view}`, async ({
         page,
-        new Map([[DOCUMENT, { format: word, served: served(word, "cited") }]]),
-      );
-      await serveEvidence(page, () =>
-        checked([
-          { citationId: 1, outcome: "SUPPORTED", segments: [segmentOf(word, word.cited)] },
-          { citationId: 1, outcome: "NONE" },
-        ]),
-      );
-      const session = await savedConversation(page, [
-        {
-          content: south + "Khu vực Tây chưa có số liệu [1].",
-          sources: [savedSource(word, DOCUMENT, false)],
-          activity: {
-            reasoning: [],
-            steps: [
-              {
-                position: 0,
-                toolCallId: "search",
-                toolName: "search_knowledge",
-                status: "COMPLETED",
-                startedAt: "2026-11-30T12:00:00Z",
-                durationMs: 120,
-                textOffset: south.length,
-                queries: ["doanh thu theo khu vực"],
-                documents: [],
-                citations: [1],
-              },
-            ],
+      }) => {
+        const press = (target: Locator) => (view === "phone" ? target.tap() : target.click());
+        const errors = watchErrors(page);
+        const south = "Doanh thu thuần khu vực Nam là 120 tỷ đồng [1]. ";
+        await serveReaders(
+          page,
+          new Map([[DOCUMENT, { format: word, served: served(word, "cited") }]]),
+        );
+        await serveEvidence(page, () =>
+          checked([
+            { citationId: 1, outcome: "SUPPORTED", segments: [segmentOf(word, word.cited)] },
+            { citationId: 1, outcome: "NONE" },
+          ]),
+        );
+        const session = await savedConversation(page, [
+          {
+            content: south + "Khu vực Tây chưa có số liệu [1].",
+            sources: [savedSource(word, DOCUMENT, false)],
+            activity: {
+              reasoning: [],
+              steps: [
+                {
+                  position: 0,
+                  toolCallId: "search",
+                  toolName: "search_knowledge",
+                  status: "COMPLETED",
+                  startedAt: "2026-11-30T12:00:00Z",
+                  durationMs: 120,
+                  textOffset: south.length,
+                  queries: ["doanh thu theo khu vực"],
+                  documents: [],
+                  citations: [1],
+                },
+              ],
+            },
           },
-        },
-      ]);
-      await page.goto(`/chat/${session.id}`);
-      const marks = page.getByRole("button", { name: `Mở nguồn 1: ${word.title}` });
-      await expect(marks).toHaveCount(2, { timeout: 30_000 });
-      const panel = view === "desktop" ? panelOf(page) : page.getByRole("dialog");
-      await marks.first().click();
-      await panel.getByRole("tab", { name: "Tệp gốc" }).click();
-      await evidenceDrawn(word, panel, page, "panel");
-      await page.screenshot({ path: `${SHOTS}/split-marks-${view}-supported.png` });
-      if (view === "phone") await page.keyboard.press("Escape");
-      if (view === "desktop") {
-        await marks.nth(1).hover();
-        const card = page.locator("[data-radix-popper-content-wrapper]");
-        await expect(card).toBeVisible();
-        await expect(card).not.toContainText(word.quote);
-        await page.screenshot({ path: `${SHOTS}/split-marks-desktop-hover.png` });
-      }
-      await marks.nth(1).click();
-      await panel.getByRole("tab", { name: "Tệp gốc" }).click();
-      await word.undrawn(panel, page);
-      await expect(panel.locator('[data-slot="evidence-quote"]')).toHaveCount(0);
-      await page.screenshot({ path: `${SHOTS}/split-marks-${view}-none.png` });
-      await panel.getByRole("tab", { name: "Đoạn trích" }).click();
-      await expect(panel.getByRole("article", { name: "Đoạn được chọn" })).toHaveCount(0);
-      expect(errors).toEqual([]);
+        ]);
+        await page.goto(`/chat/${session.id}`);
+        const marks = page.getByRole("button", { name: `Mở nguồn 1: ${word.title}` });
+        await expect(marks).toHaveCount(2, { timeout: 30_000 });
+        const panel = view === "desktop" ? panelOf(page) : page.getByRole("dialog");
+        await press(marks.first());
+        await press(panel.getByRole("tab", { name: "Tệp gốc" }));
+        await evidenceDrawn(word, panel, page, "panel");
+        await page.screenshot({ path: `${SHOTS}/split-marks-${view}-supported.png` });
+        await press(panel.getByRole("tab", { name: "Đoạn trích" }));
+        await expect(panel.getByRole("article", { name: "Đoạn được chọn" })).toContainText(
+          word.quote,
+        );
+        await page.screenshot({ path: `${SHOTS}/split-marks-${view}-supported-passages.png` });
+        if (view === "phone") await page.keyboard.press("Escape");
+        if (view === "desktop") {
+          await marks.nth(1).hover();
+          const card = page.locator("[data-radix-popper-content-wrapper]");
+          await expect(card).toBeVisible();
+          await expect(card).not.toContainText(word.quote);
+          await page.screenshot({ path: `${SHOTS}/split-marks-desktop-hover.png` });
+        }
+        await press(marks.nth(1));
+        await press(panel.getByRole("tab", { name: "Tệp gốc" }));
+        await word.undrawn(panel, page);
+        await expect(panel.locator('[data-slot="evidence-quote"]')).toHaveCount(0);
+        await page.screenshot({ path: `${SHOTS}/split-marks-${view}-none.png` });
+        await press(panel.getByRole("tab", { name: "Đoạn trích" }));
+        await expect(panel.getByRole("article", { name: "Đoạn được chọn" })).toHaveCount(0);
+        await page.screenshot({ path: `${SHOTS}/split-marks-${view}-none-passages.png` });
+        expect(errors).toEqual([]);
+      });
     });
   }
 

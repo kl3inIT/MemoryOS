@@ -366,7 +366,8 @@ class ChatCitationApiIntegrationTest {
         });
         when(chunks.currentGenerations(any(), any(), any())).thenReturn(Map.of(document, generation));
         when(chunks.isCurrent(any(), any(), any(), any())).thenReturn(true);
-        when(sourceAccess.canRead(any(), any())).thenReturn(true);
+        var canRead = new AtomicBoolean(true);
+        when(sourceAccess.canRead(any(), any())).thenAnswer(_ -> canRead.get());
         when(sourceSearch.readableMetadata(any(), any())).thenReturn(Map.of(document, List.of(new DocumentSourceMetadata(
                 searchSource, UUID.randomUUID(), SourceType.FILE, Instant.EPOCH, Instant.EPOCH, List.of()))));
         var checked = new CopyOnWriteArrayList<String>();
@@ -471,6 +472,22 @@ class ChatCitationApiIntegrationTest {
         jdbc.sql("UPDATE chat_citation_check SET deadline_at = CURRENT_TIMESTAMP - interval '1 second' WHERE message_id = :id")
                 .param("id", UUID.fromString(failed)).update();
         assertEquals("FAILED", evidence(actor, second.path("id").asText(), failed).path("status").asText());
+
+        // Search uses bulk authorization. The post-answer check must recheck the asker's individual access before
+        // sending passages to its model. A document that cannot be read leaves the completed answer untouched.
+        failCheck.set(false);
+        canRead.set(false);
+        int modelCalls = checked.size();
+        var unreadable = create();
+        String unreadableSession = unreadable.path("id").asText();
+        String unreadableId = send(unreadable, UUID.randomUUID().toString()).path("assistantMessageId").asText();
+        awaitOutcome(unreadableId, "COMPLETED");
+        await().atMost(Duration.ofSeconds(30)).until(() ->
+                "FAILED".equals(evidence(actor, unreadableSession, unreadableId).path("status").asText()));
+        assertEquals("UNREADABLE", jdbc.sql("SELECT reason FROM chat_citation_check WHERE message_id = :id")
+                .param("id", UUID.fromString(unreadableId)).query(String.class).single());
+        assertEquals(modelCalls, checked.size());
+        assertEquals(answer, history(unreadable).get(1).path("content").asText());
 
         // An answer with no check, such as one saved before this change, is not checked; a question is not an answer.
         jdbc.sql("DELETE FROM chat_citation_check WHERE message_id = :id").param("id", UUID.fromString(failed)).update();

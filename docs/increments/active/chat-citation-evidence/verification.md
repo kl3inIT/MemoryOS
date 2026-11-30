@@ -86,3 +86,28 @@ Not tested in the browser, and why: the server's check, storage and access (prov
 a real Docling extraction of each format (the fixtures are synthetic originals); a scan with OCR line positions drawn
 at line level (the check does not draw on scans: it quotes, as the issue allows); CSV originals (not in the issue's
 format list; their row placement is unchanged).
+
+## Independent review follow-up
+
+The #1005 merge brought in `42ec3145e` (including #1011 and #1003). The split-answer regression tests were
+committed in `271a56464` before their fix. Before the fix, Vitest received index 0 for the second mark.
+Chromium on desktop showed the South row in the West occurrence's hover card. On the phone, the original jumped
+to that row instead of opening at the start. After the fix, the South occurrence selects and draws its own row.
+The West occurrence opens both views with no marked text, selected passage or jump. The desktop hover card shows
+no excerpt for it.
+
+| Scenario | Desktop | Touch phone (390 × 844) |
+|---|---|---|
+| South occurrence, original and passages | [Original](shots/split-marks-desktop-supported.png), [passages](shots/split-marks-desktop-supported-passages.png) | [Original](shots/split-marks-phone-supported.png), [passages](shots/split-marks-phone-supported-passages.png) |
+| West occurrence, original and passages | [Original](shots/split-marks-desktop-none.png), [passages](shots/split-marks-desktop-none-passages.png) | [Original](shots/split-marks-phone-none.png), [passages](shots/split-marks-phone-none-passages.png) |
+| West occurrence, hover | [Hover](shots/split-marks-desktop-hover.png) | Touch opens the panel |
+
+The PostgreSQL regression failed at `assertFalse(otherReplica.settle(...))` before the guard and passed with it.
+The reply-parser regression failed with a brace in prose before its JSON fence and passed with the revised reader.
+The offline Anthropic Messages fixture checks the exact call path and observes one HTTP request per check, no
+temperature or thinking field in the fixture configuration, and preservation of a 429 response for the runner.
+IDE semantic inspection was unavailable on this worker. The nearest backend checks use local PostgreSQL 18 and
+Redis 6 in place of Testcontainers. The temporary fixture changes are excluded from the branch.
+
+See [measurement](measurement/README.md#independent-review-rerun) for the failed Opus rerun and both baseline
+tables. All 153 attempt rows are recorded. The prompt and held-out labels are frozen.

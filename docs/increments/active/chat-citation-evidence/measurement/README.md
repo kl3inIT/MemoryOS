@@ -1,6 +1,44 @@
 # Measurement of the citation evidence check (#1006)
 
-## How it was run
+## Independent review rerun
+
+The rerun is incomplete. The worker's own gateway key authenticated to `GET /v1/models`, but the only model
+listed was `codex-subscription/gpt-6.2-sol`. This review round authorizes only
+`claude-subscription/claude-opus-5-5`. All 153 attempts in the rerun failed before returning a gradeable reply.
+The runner initially retained only the exception type (`TurnFailureException`), so the raw rows do not identify
+the upstream status or preserve any provider error body. Later, a local HTTP fixture proved that the runner now
+retains a provider rejection and admits just one HTTP request. No other key or model was used.
+
+Counting all 153 attempts against the cap alongside the earlier 158 calls gives 311 spent and 89 left. Completing both three-run sets would require 153 more, an Opus-enabled worker key and approval
+of the additional budget. The [tuned attempt rows](review-tuned/raw.jsonl) and
+[held-out attempt rows](review-held-out/raw.jsonl) are kept separately. The successful historical pilot and final
+rows below measure the earlier request. No evidence prompt or label was changed after sending the new requests.
+
+| Set (per run) | Cases / occurrences | Baseline exact / too wide / partial / wrong / not drawn | Completed checks / attempted | New exact / too wide / partial / wrong / not drawn |
+|---|---:|---:|---:|---|
+| Tuned | 39 / 85 | 2 / 28 / 0 / 55 / 0 | 0 / 39 | unavailable |
+| Held-out | 12 / 15 | 1 / 0 / 2 / 12 / 0 | 0 / 12 | unavailable |
+
+With every check failed, the product opens all 85 tuned and 15 held-out occurrences per run without highlights,
+losing the baseline's 2 and 1 exact highlights respectively. This is failure handling. There are no measured
+kept highlights, corrected source numbers, missed support rates, or completion token/time results for the new
+request. Per-attempt wall times are in the raw rows. No hard case yielded a model decision. The held-out set was
+committed before requests to cover similar rows, calculation, partial evidence, multiple sources, a wrong number,
+repeated text, list items, and a scan. Scan grades concern the evidence decision and do not prove original placement.
+
+The current harness runs the same citation request, Embabel runner and Anthropic Messages adapter as production.
+It uses a task binding with reasoning effort off and default sampling, with no temperature or thinking field on
+the measured binding. Embabel prepends the date to the system message in both paths. Confirm the granted key lists
+Opus before invoking the command below. Even a successful Opus rerun would not establish quality for staging's model.
+
+```sh
+MEMORYOS_CITATION_MEASURE=1 MEMORYOS_CITATION_MEASURE_RUNS=3 \
+  MEMORYOS_CITATION_MEASURE_SETS=cases,held-out MEMORYOS_CITATION_MEASURE_MAX_CALLS=153 \
+  MEMORYOS_CITATION_MEASURE_OUT=<dir> ANTHROPIC_BASE_URL=<gateway> ANTHROPIC_AUTH_TOKEN=<key> \
+  ./gradlew :memoryos-core:test --tests '*CitationEvidenceMeasurement.measure' --rerun
+```
+
+## Original measurement
 
 - **Set**: [`cases.json`](../../../../../memoryos-core/src/test/resources/citation-evidence/cases.json), 39 synthetic
   answers with 85 `[n]` occurrences over invented documents (an annual report and its cover, financial statements
@@ -10,14 +48,9 @@
   occurrence: `SUPPORTED`, `MOVED` (with the source), `SEVERAL` or `NONE`, and the segment texts that support it.
 - **Model**: `claude-subscription/claude-opus-5-5` through the worker's own gateway key (owner, 2026-11-30), the
   Anthropic Messages API, no temperature (this model refuses one), 2,048 output tokens, at most two calls at a time.
-- **Code**: `CitationEvidenceMeasurement` (opt-in test) sends the prompt `CitationEvidence.prompt` builds — exactly the
-  instructions and input the shipped check sends — then decides with `CitationEvidence.decide` and grades each
-  occurrence with `CitationEvidenceCases.grade`. Grading is by code against the labels; no model grades anything.
-  ```
-  MEMORYOS_CITATION_MEASURE=1 MEMORYOS_CITATION_MEASURE_RUNS=3 MEMORYOS_CITATION_MEASURE_MAX_CALLS=117 \
-  MEMORYOS_CITATION_MEASURE_OUT=<dir> ANTHROPIC_BASE_URL=<gateway> ANTHROPIC_AUTH_TOKEN=<key> \
-  ./gradlew :memoryos-core:test --tests '*CitationEvidenceMeasurement' --rerun
-  ```
+- **Code at the time**: the original `CitationEvidenceMeasurement` sent the instructions and input from
+  `CitationEvidence.prompt` in a hand-built Messages request. It decided with `CitationEvidence.decide` and graded each
+  occurrence with `CitationEvidenceCases.grade`. Code grades the replies against the labels.
 - **Calls**: 158 of the 400 allowed: 2 smoke calls (the first refused for a temperature), a pilot of 39
   ([pilot/](pilot/)) and the final 3 runs of 39 ([final/](final/)). No rate limit was hit; no call was retried.
 - **Today's behaviour** is graded on the same occurrences: the whole passage search matched

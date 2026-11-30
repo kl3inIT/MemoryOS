@@ -23,20 +23,20 @@ import tools.jackson.databind.json.JsonMapper;
  * check's the segments it decided. Grades are the categories of the issue's browser baseline: only the support, the
  * support with too much around it, only part of it, text that does not support the statement, or no highlight.
  */
-final class CitationEvidenceCases {
-    enum Grade { ONLY_SUPPORT, TOO_MUCH, PART, UNSUPPORTED, NO_HIGHLIGHT }
+public final class CitationEvidenceCases {
+    public enum Grade { ONLY_SUPPORT, TOO_MUCH, PART, UNSUPPORTED, NO_HIGHLIGHT }
 
-    record Gold(int citationId, String expect, Integer source, List<Set<String>> support, Set<String> acceptable, String note) {}
+    public record Gold(int citationId, String expect, Integer source, List<Set<String>> support, Set<String> acceptable, String note) {}
 
-    record Case(String id, List<String> categories, String answer, List<CitationEvidence.Source> sources,
+    public record Case(String id, List<String> categories, String answer, List<CitationEvidence.Source> sources,
                 Map<Integer, Integer> matching, Map<Integer, String> formats, List<Gold> gold) {
         /** The prompt the check would send for this answer. */
-        CitationEvidence.Prompt prompt() {
+        public CitationEvidence.Prompt prompt() {
             return CitationEvidence.prompt(answer, sources).orElseThrow();
         }
 
         /** Every segment text of the passage search matched in {@code citationId}: what is highlighted today. */
-        Set<String> today(int citationId) {
+        public Set<String> today(int citationId) {
             var source = sources.stream().filter(candidate -> candidate.citationId() == citationId).findFirst().orElseThrow();
             int ordinal = matching.get(citationId);
             return source.passages().stream().filter(passage -> passage.ordinal() == ordinal)
@@ -45,7 +45,7 @@ final class CitationEvidenceCases {
         }
 
         /** The segment texts a decision highlights, taken from the passage by its offsets. */
-        Set<String> highlighted(Decision decision) {
+        public Set<String> highlighted(Decision decision) {
             if (decision.outcome() != Outcome.SUPPORTED && decision.outcome() != Outcome.MOVED) return Set.of();
             var source = sources.stream().filter(candidate -> candidate.citationId() == decision.sourceCitationId())
                     .findFirst().orElseThrow();
@@ -58,8 +58,12 @@ final class CitationEvidenceCases {
     private CitationEvidenceCases() {}
 
     static List<Case> load() {
-        try (InputStream in = CitationEvidenceCases.class.getResourceAsStream("/citation-evidence/cases.json")) {
-            if (in == null) throw new IllegalStateException("cases.json missing");
+        return load("cases");
+    }
+
+    public static List<Case> load(String set) {
+        try (InputStream in = CitationEvidenceCases.class.getResourceAsStream("/citation-evidence/" + set + ".json")) {
+            if (in == null) throw new IllegalArgumentException("Unknown citation case set: " + set);
             var root = JsonMapper.shared().readTree(in);
             var cases = new ArrayList<Case>();
             for (var node : root.get("cases")) cases.add(read(node));
@@ -106,7 +110,7 @@ final class CitationEvidenceCases {
     }
 
     /** What {@code highlighted} is, for an occurrence labelled {@code gold}. */
-    static Grade grade(Gold gold, Set<String> highlighted) {
+    public static Grade grade(Gold gold, Set<String> highlighted) {
         if (highlighted.isEmpty()) return Grade.NO_HIGHLIGHT;
         var support = gold.support().stream().flatMap(Set::stream).collect(Collectors.toSet());
         boolean overlaps = highlighted.stream().anyMatch(support::contains);

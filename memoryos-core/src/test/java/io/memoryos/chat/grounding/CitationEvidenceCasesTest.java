@@ -7,6 +7,7 @@ import io.memoryos.chat.grounding.CitationEvidenceCases.Grade;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -15,7 +16,9 @@ import org.junit.jupiter.api.Test;
  * labelled outcome. This checks the labels and the decision rules, not the quality of any model.
  */
 class CitationEvidenceCasesTest {
-    private final List<CitationEvidenceCases.Case> cases = CitationEvidenceCases.load();
+    private final List<CitationEvidenceCases.Case> tuned = CitationEvidenceCases.load();
+    private final List<CitationEvidenceCases.Case> cases = Stream.concat(tuned.stream(),
+            CitationEvidenceCases.load("held-out").stream()).toList();
 
     @Test
     void everyLabelledMarkIsAnOccurrenceInOrder() {
@@ -68,12 +71,12 @@ class CitationEvidenceCasesTest {
 
     @Test
     void theSetCoversEveryCategoryTheIssueAsksFor() {
-        var categories = cases.stream().flatMap(labelled -> labelled.categories().stream()).collect(Collectors.toSet());
+        var categories = tuned.stream().flatMap(labelled -> labelled.categories().stream()).collect(Collectors.toSet());
         for (String wanted : List.of("cover-page", "near-identical-rows", "wrong-year-or-amount", "negation",
                 "several-sources", "mark-position", "scan", "no-evidence", "injection", "comment-1", "comment-2",
                 "comment-3", "comment-4", "comment-5", "comment-6", "comment-7", "comment-8"))
             assertTrue(categories.contains(wanted), wanted);
-        var formats = cases.stream().flatMap(labelled -> labelled.formats().values().stream()).collect(Collectors.toSet());
+        var formats = tuned.stream().flatMap(labelled -> labelled.formats().values().stream()).collect(Collectors.toSet());
         assertTrue(formats.containsAll(Set.of("pdf", "scan", "docx", "xlsx", "markdown", "text")), formats.toString());
     }
 }

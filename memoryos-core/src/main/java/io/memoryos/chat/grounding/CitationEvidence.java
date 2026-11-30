@@ -15,7 +15,9 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 import tools.jackson.core.JacksonException;
+import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectReader;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -40,6 +42,8 @@ public final class CitationEvidence {
     private static final Pattern MARKUP = Pattern.compile(
             "</?\\s*(answer|sources?|passage)\\b[^>]*>|\\{c\\d+}", Pattern.CASE_INSENSITIVE);
     private static final Pattern SPACE = Pattern.compile("\\s+");
+    private static final ObjectReader REPLY = JsonMapper.shared().reader()
+            .without(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
 
     public enum Outcome {
         /** The evidence is in the cited source. */
@@ -253,7 +257,7 @@ public final class CitationEvidence {
             var mapper = JsonMapper.shared();
             for (int open = reply.indexOf('{'); open >= 0; open = reply.indexOf('{', open + 1)) {
                 try (var parser = mapper.createParser(reply.substring(open))) {
-                    var candidate = mapper.readTree(parser);
+                    var candidate = REPLY.readTree(parser);
                     if (candidate.isObject()) {
                         result = candidate;
                         open += (int) parser.currentLocation().getCharOffset() - 1;

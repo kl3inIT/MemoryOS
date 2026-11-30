@@ -109,9 +109,9 @@ class ChatCitationChecksTest {
 
     @SuppressWarnings("unchecked")
     private void replies(String reply) {
-        when(calls.generateObject(any(), anyString(), anyString(), eq(String.class), any(), anyInt(), any()))
+        when(calls.generateTextOnce(any(), anyString(), anyString(), any(), anyInt(), any()))
                 .thenAnswer(invocation -> {
-                    ((Consumer<ModelAccounting>) invocation.getArgument(6)).accept(ModelAccounting.NONE);
+                    ((Consumer<ModelAccounting>) invocation.getArgument(5)).accept(ModelAccounting.NONE);
                     return reply;
                 });
     }
@@ -146,8 +146,8 @@ class ChatCitationChecksTest {
         checkModel();
         replies("{\"c1\": []}");
         check(citationChecks, ANSWER, sources);
-        verify(calls).generateObject(any(), anyString(), argThat(input -> input.contains("<passage section=\"Kết quả kinh doanh\">")
-                && input.contains("[1]{c1}") && !input.contains("Title: ")), eq(String.class), any(), anyInt(), any());
+        verify(calls).generateTextOnce(any(), anyString(), argThat(input -> input.contains("<passage section=\"Kết quả kinh doanh\">")
+                && input.contains("[1]{c1}") && !input.contains("Title: ")), any(), anyInt(), any());
     }
 
     @Test
@@ -162,7 +162,7 @@ class ChatCitationChecksTest {
     void aFailedOrTimedOutCallSettlesTheCheckFailed() {
         readable();
         checkModel();
-        when(calls.generateObject(any(), anyString(), anyString(), eq(String.class), any(), anyInt(), any()))
+        when(calls.generateTextOnce(any(), anyString(), anyString(), any(), anyInt(), any()))
                 .thenThrow(TurnFailure.DEADLINE.exception());
         check(citationChecks, ANSWER, sources);
         verify(checks).fail(assistant, "MODEL");

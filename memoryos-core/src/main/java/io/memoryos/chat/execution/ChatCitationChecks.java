@@ -180,7 +180,7 @@ public final class ChatCitationChecks implements AutoCloseable {
 
     static String request(ModelCalls calls, ModelBinding binding, CitationEvidence.Prompt prompt,
                           Consumer<ModelAccounting> accounting) {
-        return calls.generateObject(binding, prompt.instructions(), prompt.input(), String.class,
+        return calls.generateTextOnce(binding, prompt.instructions(), prompt.input(),
                 binding.reasons() ? REASONING_TIMEOUT : TIMEOUT, output(binding), accounting);
     }
 
