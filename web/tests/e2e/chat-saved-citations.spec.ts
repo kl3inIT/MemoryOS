@@ -10,15 +10,17 @@ import type {
 import { fulfillPdfRange, rangedHandbookPdf, scannedReportPdf } from "../fixtures/ranged-pdf";
 import { wordDocument } from "../fixtures/word-document";
 
-// #1005: a saved Chat citation is drawn only where the server says its passage still holds the cited text. The
+// #1005: the server says whether a saved Chat citation's passage still holds the cited text. Without an occurrence's
+// verified evidence (#1006), a Document citation draws nothing, jumps nowhere and quotes nothing, even when it is
+// confirmed (#1011's rule); a newer file opens on its current version with a note, and an unreadable one is unavailable. The
 // fixture below answers the Chat readers as the API does (`CitedDocument.of`: the served generation, and the SHA-256
 // of the cited passage's body against the saved fingerprint), so these tests prove what the browser draws for each
 // answer; the server's own comparison and access checks are proven by its integration tests. Every document, figure
 // and name here is synthetic.
 //
-// #1006 (with #1011): a Document citation draws only its occurrence's verified evidence. The evidence route below
-// answers `GET …/citation-evidence` as the API does (`ChatCitationEvidenceResponse`); without evidence every case
-// opens unmarked. The check itself, its storage and its access rules are proven by the server's integration tests.
+// #1006: an occurrence draws only its verified evidence. The evidence route below answers `GET …/citation-evidence`
+// as the API does (`ChatCitationEvidenceResponse`); without evidence every case opens unmarked, as above. The check
+// itself, its storage and its access rules are proven by the server's integration tests.
 
 const identity = {
   actorId: "e62a621f-41d2-4853-aa76-b600dafd8e34",
@@ -31,7 +33,6 @@ const identity = {
 const SAVED = "40000000-0000-4000-8000-0000000010a1";
 const EDITED = "40000000-0000-4000-8000-0000000010a2";
 const NOTE = "Tài liệu đã thay đổi sau câu trả lời này.";
-const UNAVAILABLE = "Nguồn không còn khả dụng hoặc đã thay đổi.";
 const SHOTS = "../output/playwright/saved-citations";
 mkdirSync(SHOTS, { recursive: true });
 
@@ -74,7 +75,7 @@ type Format = {
   start: string;
   /** A text of the passage before the cited one, which the model read too but which is not the cited passage. */
   neighbour: string;
-  /** Waits until the original shows, then checks what it drew, in the side panel or the expanded dialog. */
+  /** Waits until the original shows, then checks what verified evidence drew, in the panel or the expanded dialog. */
   drawn: (view: Locator, page: Page, where: "panel" | "dialog") => Promise<void>;
   /** Waits until the original shows, then checks that it shows its start with nothing drawn. */
   undrawn: (view: Locator, page: Page) => Promise<void>;
@@ -587,23 +588,18 @@ async function evidenceDrawn(format: Format, view: Locator, page: Page, where: "
 }
 
 /**
- * Errors the page itself raised. A failed request the test answered with 404 is the reader's own state. Two are
- * raised on main too and are not this change's: Chromium's note on a touch handler it made passive, for any tap on
- * the conversation, and pdf.js rejecting a load when the shared reader worker stops as a PDF reader unmounts
- * (`pdf-reader-worker.ts`; main's "source panel switches documents" test raises it as well).
+ * Errors the page itself raised. A failed request the test answered with 404 is the reader's own state, and
+ * Chromium's note on a touch handler it made passive is logged on main too for any tap on the conversation.
  */
 function watchErrors(page: Page) {
   const errors: string[] = [];
-  page.on("pageerror", (error) => {
-    if (error.message !== "Worker was destroyed") errors.push(`pageerror: ${error.message}`);
-  });
+  page.on("pageerror", (error) => errors.push(`pageerror: ${error.message}`));
   page.on("console", (message) => {
     const text = message.text();
     if (
       message.type() === "error" &&
       !text.startsWith("Failed to load resource") &&
-      text !== "Unable to preventDefault inside passive event listener invocation." &&
-      text !== "Worker was destroyed"
+      text !== "Unable to preventDefault inside passive event listener invocation."
     )
       errors.push(`console: ${text}`);
   });
@@ -621,9 +617,7 @@ const OTHER = "30000000-0000-4000-8000-0000000010d2";
 
 for (const format of FORMATS) {
   for (const kind of CASES) {
-    test(`${format.key}: a ${kind} saved citation without verified evidence, on desktop`, async ({
-      page,
-    }) => {
+    test(`${format.key}: a ${kind} saved citation, on desktop`, async ({ page }) => {
       const errors = watchErrors(page);
       await page.setViewportSize({ width: 1440, height: 900 });
       const index = new Map([[DOCUMENT, { format, served: served(format, kind) }]]);
@@ -637,7 +631,7 @@ for (const format of FORMATS) {
       await page.goto(`/chat/${session.id}`);
       const mark = page.getByRole("button", { name: `Mở nguồn 1: ${format.title}` });
       await expect(mark).toBeVisible({ timeout: 30_000 });
-      await openAndCheck(page, format, kind, mark, "desktop");
+      await openAndCheck(page, format, kind, mark, "desktop", reads);
       // The original is asked for the generation the passage reader answered, never the saved one once it changed.
       const originals = reads.filter((url) => /\/(original|spreadsheet)$/.test(url.pathname));
       if (kind === "changed")
@@ -654,7 +648,10 @@ for (const format of FORMATS) {
     }) => {
       const errors = watchErrors(page);
       await page.setViewportSize({ width: 1440, height: 900 });
-      await serveReaders(page, new Map([[DOCUMENT, { format, served: served(format, kind) }]]));
+      const reads = await serveReaders(
+        page,
+        new Map([[DOCUMENT, { format, served: served(format, kind) }]]),
+      );
       // The check found the cited passage's text; after a rebuild or an edit it is no longer at its place.
       await serveEvidence(page, () =>
         checked([
@@ -670,42 +667,48 @@ for (const format of FORMATS) {
       await page.goto(`/chat/${session.id}`);
       const mark = page.getByRole("button", { name: `Mở nguồn 1: ${format.title}` });
       await expect(mark).toBeVisible({ timeout: 30_000 });
-      await openAndCheck(page, format, kind, mark, "desktop", true);
+      await openAndCheck(page, format, kind, mark, "desktop", reads, true);
       expect(errors).toEqual([]);
     });
   }
 }
 
-/** Hovers the mark, then opens it and checks both tabs and, on a wide screen, the expanded dialog. */
+/**
+ * Hovers the mark, then opens it and checks both tabs and, on a wide screen, the expanded dialog. Whatever the server
+ * answered, nothing is drawn, nothing is jumped to and nothing is quoted; a newer file adds its note, an unreadable one
+ * is unavailable.
+ */
 async function openAndCheck(
   page: Page,
   format: Format,
   kind: Case,
   mark: Locator,
   view: string,
+  reads: URL[],
   verified = false,
 ) {
-  const confirmed = verified && kind === "cited";
   const unavailable = kind === "denied" || kind === "removed";
-  // The hover card quotes verified evidence only, and nothing else: no note, no passage at the ordinal (#1011).
+  // #1006: verified evidence whose passage the server confirms is drawn, quoted in the hover card and selected.
+  const confirmed = verified && kind === "cited";
+  const shot = (part: string) =>
+    `${SHOTS}/${format.key}-${kind}-${view}${verified ? "-evidence" : ""}-${part}.png`;
+  // The hover card keeps the title and details, quotes nothing and reads nothing to quote, unless it has verified
+  // evidence, which it quotes alone.
   if (view === "desktop") {
+    const before = reads.length;
     await mark.hover();
     const card = page.locator("[data-radix-popper-content-wrapper]");
     await expect(card.getByText(format.title).first()).toBeVisible();
     if (confirmed) {
-      // The evidence, not the window around it.
       await expect(card).toContainText(format.quote);
       await expect(card).not.toContainText(format.neighbour);
     } else {
       await page.waitForTimeout(600);
       await expect(card).not.toContainText(format.quote);
-      await expect(card).not.toContainText(NOTE);
-      await expect(card).not.toContainText(UNAVAILABLE);
       await expect(card.locator('[class*="border-evidence-highlight-border"]')).toHaveCount(0);
+      if (!verified) expect(reads.slice(before)).toEqual([]);
     }
-    await page.screenshot({
-      path: `${SHOTS}/${format.key}-${kind}-${view}${verified ? "-evidence" : ""}-hover.png`,
-    });
+    await page.screenshot({ path: shot("hover") });
     await page.mouse.move(0, 0);
     await expect(card).toHaveCount(0);
   }
@@ -719,6 +722,12 @@ async function openAndCheck(
       ? page.getByRole("complementary", { name: "Nguồn" })
       : page.getByRole("dialog");
   await expect(panel).toBeVisible();
+  // The server is asked about the cited passage, with its fingerprint unless the answer predates them.
+  await expect
+    .poll(() => reads.some((url) => url.searchParams.get("ordinal") === String(format.cited)))
+    .toBe(true);
+  const asked = reads.find((url) => url.searchParams.get("ordinal") === String(format.cited))!;
+  expect(asked.searchParams.has("fingerprint")).toBe(kind !== "legacy");
   // The original.
   const original = panel.getByRole("tab", { name: "Tệp gốc" });
   if (!unavailable) {
@@ -727,41 +736,38 @@ async function openAndCheck(
     else await format.undrawn(panel, page);
     await expect(panel.getByText(NOTE)).toHaveCount(kind === "changed" ? 1 : 0);
   }
-  await page.screenshot({
-    path: `${SHOTS}/${format.key}-${kind}-${view}${verified ? "-evidence" : ""}-original.png`,
-  });
+  await page.screenshot({ path: shot("original") });
   // The passages.
   await press(panel.getByRole("tab", { name: "Đoạn trích" }));
   const selected = panel.getByRole("article", { name: "Đoạn được chọn" });
-  if (unavailable) {
-    await expect(panel.getByText(/không còn khả dụng hoặc đã thay đổi/)).toBeVisible();
-    await expectNothingDrawn(page);
-  } else if (confirmed) {
+  if (confirmed) {
     await expect(selected).toHaveCount(1);
     await expect(selected).toContainText(format.quote);
     await expect.poll(() => onScreen(selected, format.quote)).toBe(true);
   } else {
-    await expect.poll(() => onScreen(panel, format.start)).toBe(true);
+    if (unavailable) {
+      await expect(panel.getByText(/không còn khả dụng hoặc đã thay đổi/)).toBeVisible();
+    } else {
+      await expect.poll(() => onScreen(panel, format.start)).toBe(true);
+      await expect(panel.getByRole("button", { name: "Về đoạn trích dẫn" })).toHaveCount(0);
+    }
     await expect(selected).toHaveCount(0);
-    await expect(panel.getByRole("button", { name: "Về đoạn trích dẫn" })).toHaveCount(0);
     await expectNothingDrawn(page);
   }
-  await page.screenshot({
-    path: `${SHOTS}/${format.key}-${kind}-${view}${verified ? "-evidence" : ""}-passages.png`,
-  });
+  await page.screenshot({ path: shot("passages") });
   if (view !== "desktop" || unavailable) return;
   // The expanded dialog reads the same answer.
   await panel.getByRole("button", { name: "Mở rộng" }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog).toBeVisible();
   await expect(dialog.getByText(NOTE)).toHaveCount(kind === "changed" ? 1 : 0);
+  // Verified evidence is listed in the dialog's rail; anything else has none.
+  await expect(dialog.getByRole("complementary")).toHaveCount(confirmed ? 1 : 0);
   const switchTo = dialog.getByRole("button", { name: "Tệp gốc" });
   if (await switchTo.count()) await switchTo.click();
   if (confirmed) await evidenceDrawn(format, dialog, page, "dialog");
   else await format.undrawn(dialog, page);
-  await page.screenshot({
-    path: `${SHOTS}/${format.key}-${kind}-${view}${verified ? "-evidence" : ""}-dialog.png`,
-  });
+  await page.screenshot({ path: shot("dialog") });
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
 }
@@ -772,7 +778,10 @@ test.describe("on a phone with touch", () => {
     for (const kind of ["cited", "moved", "changed", "denied"] as const) {
       test(`${format.key}: a ${kind} saved citation, on a phone`, async ({ page }) => {
         const errors = watchErrors(page);
-        await serveReaders(page, new Map([[DOCUMENT, { format, served: served(format, kind) }]]));
+        const reads = await serveReaders(
+          page,
+          new Map([[DOCUMENT, { format, served: served(format, kind) }]]),
+        );
         const session = await savedConversation(page, [
           {
             content: "Theo báo cáo, chỉ tiêu được hỏi nằm ở nguồn này [1].",
@@ -782,7 +791,7 @@ test.describe("on a phone with touch", () => {
         await page.goto(`/chat/${session.id}`);
         const mark = page.getByRole("button", { name: `Mở nguồn 1: ${format.title}` });
         await expect(mark).toBeVisible({ timeout: 30_000 });
-        await openAndCheck(page, format, kind, mark, "phone");
+        await openAndCheck(page, format, kind, mark, "phone", reads);
         expect(errors).toEqual([]);
       });
     }
@@ -791,7 +800,10 @@ test.describe("on a phone with touch", () => {
         page,
       }) => {
         const errors = watchErrors(page);
-        await serveReaders(page, new Map([[DOCUMENT, { format, served: served(format, kind) }]]));
+        const reads = await serveReaders(
+          page,
+          new Map([[DOCUMENT, { format, served: served(format, kind) }]]),
+        );
         await serveEvidence(page, () =>
           checked([
             { citationId: 1, outcome: "SUPPORTED", segments: [segmentOf(format, format.cited)] },
@@ -806,7 +818,7 @@ test.describe("on a phone with touch", () => {
         await page.goto(`/chat/${session.id}`);
         const mark = page.getByRole("button", { name: `Mở nguồn 1: ${format.title}` });
         await expect(mark).toBeVisible({ timeout: 30_000 });
-        await openAndCheck(page, format, kind, mark, "phone", true);
+        await openAndCheck(page, format, kind, mark, "phone", reads, true);
         expect(errors).toEqual([]);
       });
     }
@@ -820,9 +832,6 @@ test("a mouse on a narrow screen leaves no hover card over the opened source's t
   await page.setViewportSize({ width: 390, height: 844 });
   const format = FORMATS.find((candidate) => candidate.key === "word")!;
   await serveReaders(page, new Map([[DOCUMENT, { format, served: served(format, "cited") }]]));
-  await serveEvidence(page, () =>
-    checked([{ citationId: 1, outcome: "SUPPORTED", segments: [segmentOf(format, format.cited)] }]),
-  );
   const session = await savedConversation(page, [
     { content: "Nguồn [1].", sources: [savedSource(format, DOCUMENT, false)] },
   ]);
@@ -831,7 +840,7 @@ test("a mouse on a narrow screen leaves no hover card over the opened source's t
   await expect(mark).toBeVisible({ timeout: 30_000 });
   await mark.hover();
   const card = page.locator("[data-radix-popper-content-wrapper]");
-  await expect(card).toContainText(format.quote);
+  await expect(card.getByText(format.title).first()).toBeVisible();
   await mark.click();
   await expect(card).toHaveCount(0);
   const panel = page.getByRole("dialog");
@@ -846,6 +855,209 @@ test("a mouse on a narrow screen leaves no hover card over the opened source's t
     "true",
   );
   await page.screenshot({ path: `${SHOTS}/phone-mouse-tabs.png` });
+  expect(errors).toEqual([]);
+});
+
+test("a mark's hover card stays closed once the mark was clicked and left, even when its opening runs late", async ({
+  page,
+}) => {
+  // Radix starts an opening on the pointer entering the mark and another on its focus, and loses the first; on a busy
+  // page that one runs after the click and after the pointer and focus left, and the card stayed open over the answer's
+  // actions and the panel. The busy page is made here by blocking the main thread while the mark is pressed.
+  const errors = watchErrors(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const markdown = FORMATS.find((candidate) => candidate.key === "markdown")!;
+  await serveReaders(
+    page,
+    new Map([[DOCUMENT, { format: markdown, served: served(markdown, "moved") }]]),
+  );
+  const session = await savedConversation(page, [
+    { content: "Doanh thu thuần [1].", sources: [savedSource(markdown, DOCUMENT, false)] },
+  ]);
+  await page.goto(`/chat/${session.id}`);
+  const mark = page.getByRole("button", { name: `Mở nguồn 1: ${markdown.title}` });
+  await expect(mark).toBeVisible({ timeout: 30_000 });
+  const box = (await mark.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  const busy = page.evaluate(() => {
+    const end = performance.now() + 400;
+    while (performance.now() < end) {
+      // The main thread is busy, as a slow device's is while the panel opens.
+    }
+  });
+  await Promise.all([
+    busy,
+    (async () => {
+      await page.mouse.down();
+      await page.mouse.up();
+      await page.mouse.move(box.x + box.width / 2, box.y + 400);
+    })(),
+  ]);
+  await page.locator("textarea").first().focus();
+  await expect(page.getByRole("complementary", { name: "Nguồn" })).toBeVisible();
+  await page.waitForTimeout(1000);
+  await expect(page.locator("[data-radix-popper-content-wrapper]")).toHaveCount(0);
+  // Hovering the mark again still shows its card, and leaving it closes it.
+  await mark.hover();
+  await expect(page.locator("[data-radix-popper-content-wrapper]")).toHaveCount(1);
+  await page.mouse.move(box.x + box.width / 2, box.y + 400);
+  await expect(page.locator("[data-radix-popper-content-wrapper]")).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test("a shared conversation opens a confirmed and a moved citation unmarked", async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const pdf = FORMATS.find((candidate) => candidate.key === "pdf-text")!;
+  const word = FORMATS.find((candidate) => candidate.key === "word")!;
+  await serveReaders(
+    page,
+    new Map([
+      [DOCUMENT, { format: pdf, served: served(pdf, "cited") }],
+      [OTHER, { format: word, served: served(word, "moved") }],
+    ]),
+  );
+  const session = await savedConversation(
+    page,
+    [
+      {
+        content: "Đơn cần quản lý duyệt [1]; doanh thu khu vực Nam là 120 tỷ đồng [2].",
+        sources: [savedSource(pdf, DOCUMENT, false), savedSource(word, OTHER, false, 2)],
+      },
+    ],
+    true,
+  );
+  await page.goto(`/shared/${session.id}`);
+  const first = page.getByRole("button", { name: `Mở nguồn 1: ${pdf.title}` });
+  await expect(first).toBeVisible({ timeout: 30_000 });
+  await first.click();
+  const panel = page.getByRole("complementary", { name: "Nguồn" });
+  await panel.getByRole("tab", { name: "Tệp gốc" }).click();
+  await pdf.undrawn(panel, page);
+  await page.screenshot({ path: `${SHOTS}/shared-cited-desktop.png` });
+  await page.getByRole("button", { name: `Mở nguồn 2: ${word.title}` }).click();
+  await panel.getByRole("tab", { name: "Tệp gốc" }).click();
+  await word.undrawn(panel, page);
+  await page.screenshot({ path: `${SHOTS}/shared-moved-desktop.png` });
+  await panel.getByRole("tab", { name: "Đoạn trích" }).click();
+  await expect(panel.getByRole("article", { name: "Đoạn được chọn" })).toHaveCount(0);
+  await expectNothingDrawn(page);
+  expect(errors).toEqual([]);
+});
+
+test("each version of a regenerated answer reads its own citation", async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const markdown = FORMATS.find((candidate) => candidate.key === "markdown")!;
+  // The first version cites a file changed since; the second one a confirmed passage of another document.
+  await serveReaders(
+    page,
+    new Map([
+      [DOCUMENT, { format: markdown, served: served(markdown, "cited") }],
+      [OTHER, { format: markdown, served: served(markdown, "changed") }],
+    ]),
+  );
+  const session = await savedConversation(page, [
+    { content: "Bản đầu: doanh thu thuần [1].", sources: [savedSource(markdown, OTHER, false)] },
+    { content: "Bản sau: doanh thu thuần [1].", sources: [savedSource(markdown, DOCUMENT, false)] },
+  ]);
+  await page.goto(`/chat/${session.id}`);
+  const mark = page.getByRole("button", { name: `Mở nguồn 1: ${markdown.title}` });
+  await expect(page.getByText("Bản sau: doanh thu thuần")).toBeVisible({ timeout: 30_000 });
+  await mark.click();
+  const panel = page.getByRole("complementary", { name: "Nguồn" });
+  await panel.getByRole("tab", { name: "Tệp gốc" }).click();
+  await markdown.undrawn(panel, page);
+  await expect(panel.getByText(NOTE)).toHaveCount(0);
+  await page.getByRole("button", { name: "Phiên bản trước" }).click();
+  await expect(page.getByText("Bản đầu: doanh thu thuần")).toBeVisible();
+  await page.getByRole("button", { name: `Mở nguồn 1: ${markdown.title}` }).click();
+  await expect(panel.getByText(NOTE)).toBeVisible();
+  await panel.getByRole("tab", { name: "Tệp gốc" }).click();
+  await markdown.undrawn(panel, page);
+  await page.screenshot({ path: `${SHOTS}/version-changed-desktop.png` });
+  await page.getByRole("button", { name: "Phiên bản sau" }).click();
+  await expect(page.getByText("Bản sau: doanh thu thuần")).toBeVisible();
+  await page.getByRole("button", { name: `Mở nguồn 1: ${markdown.title}` }).click();
+  await panel.getByRole("tab", { name: "Tệp gốc" }).click();
+  await markdown.undrawn(panel, page);
+  await expect(panel.getByText(NOTE)).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test("switching quickly between citations, tabs, closing, reopening and reloading leaves nothing of another", async ({
+  page,
+}) => {
+  const errors = watchErrors(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const markdown = FORMATS.find((candidate) => candidate.key === "markdown")!;
+  const word = FORMATS.find((candidate) => candidate.key === "word")!;
+  // The first source's file changed since the answer, so it carries the note; the second one moved.
+  await serveReaders(
+    page,
+    new Map([
+      [DOCUMENT, { format: markdown, served: served(markdown, "changed") }],
+      [OTHER, { format: word, served: served(word, "moved") }],
+    ]),
+  );
+  const session = await savedConversation(page, [
+    {
+      content: "Doanh thu thuần là 120 tỷ đồng [1], khu vực Nam cũng vậy [2].",
+      sources: [savedSource(markdown, DOCUMENT, false), savedSource(word, OTHER, false, 2)],
+    },
+  ]);
+  await page.goto(`/chat/${session.id}`);
+  const changed = page.getByRole("button", { name: `Mở nguồn 1: ${markdown.title}` });
+  const moved = page.getByRole("button", { name: `Mở nguồn 2: ${word.title}` });
+  await expect(changed).toBeVisible({ timeout: 30_000 });
+  const panel = page.getByRole("complementary", { name: "Nguồn" });
+  const selected = panel.getByRole("article", { name: "Đoạn được chọn" });
+  const note = panel.getByText(NOTE);
+
+  // Quickly between the two, ending on the moved one: nothing of the other stays, not even its note.
+  for (const mark of [changed, moved, changed, moved]) await mark.click();
+  await expect(panel.getByText(word.title).first()).toBeVisible();
+  await panel.getByRole("tab", { name: "Tệp gốc" }).click();
+  await word.undrawn(panel, page);
+  await expect(note).toHaveCount(0);
+  await panel.getByRole("tab", { name: "Đoạn trích" }).click();
+  await expect(selected).toHaveCount(0);
+  await expectNothingDrawn(page);
+
+  // The changed one, through tab switches and back: its note, nothing drawn.
+  await changed.click();
+  await expect(note).toBeVisible();
+  await panel.getByRole("tab", { name: "Tệp gốc" }).click();
+  await markdown.undrawn(panel, page);
+  await panel.getByRole("tab", { name: "Đoạn trích" }).click();
+  await panel.getByRole("tab", { name: "Tệp gốc" }).click();
+  await markdown.undrawn(panel, page);
+  await expect(note).toBeVisible();
+
+  // Back to the moved one, then closed and reopened: nothing drawn, no note.
+  await moved.click();
+  await expect(note).toHaveCount(0);
+  await expectNothingDrawn(page);
+  await panel.getByRole("button", { name: "Đóng nguồn" }).click();
+  await expect(panel).toHaveCount(0);
+  await expectNothingDrawn(page);
+  await moved.click();
+  await expect(panel.getByText(word.title).first()).toBeVisible();
+  await expect(selected).toHaveCount(0);
+  await expect(note).toHaveCount(0);
+  await expectNothingDrawn(page);
+
+  // After a reload, each still opens as before.
+  await page.reload();
+  await expect(moved).toBeVisible({ timeout: 30_000 });
+  await moved.click();
+  await panel.getByRole("tab", { name: "Tệp gốc" }).click();
+  await word.undrawn(panel, page);
+  await changed.click();
+  await expect(note).toBeVisible();
+  await panel.getByRole("tab", { name: "Tệp gốc" }).click();
+  await markdown.undrawn(panel, page);
+  await page.screenshot({ path: `${SHOTS}/switching-desktop.png` });
   expect(errors).toEqual([]);
 });
 
@@ -899,7 +1111,7 @@ test("a shared conversation draws verified evidence and opens a moved one unmark
   expect(errors).toEqual([]);
 });
 
-test("each version of a regenerated answer reads its own citation", async ({ page }) => {
+test("each version of a regenerated answer draws its own verified evidence", async ({ page }) => {
   const errors = watchErrors(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   const markdown = FORMATS.find((candidate) => candidate.key === "markdown")!;

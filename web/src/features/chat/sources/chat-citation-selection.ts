@@ -51,9 +51,10 @@ export function citedPassage(source: ChatSource): CitedPassage {
 export type CitationState = "CITED" | "UNCONFIRMED" | "DOCUMENT_CHANGED";
 
 /**
- * What a reader opens for a saved citation, from the server's answer (owner decision 2026-11-30): the cited passage
- * only when the server found its text at its place; otherwise the document, of the generation the server serves,
- * with nothing marked, drawn or jumped to.
+ * What a reader opens for a saved citation, from the server's answer (owner decision 2026-11-30). A Document citation
+ * draws only an occurrence's verified evidence (#1006, `citationOpening`); here, without it, it draws nothing, jumps
+ * nowhere and quotes nothing even when the server confirmed its text (the rule #1005, #1006 and #1011 share): it opens
+ * the generation the server serves, from its start. A conversation file's passage is still drawn when confirmed.
  */
 export function citationReading(
   source: ChatSource,
@@ -61,5 +62,10 @@ export function citationReading(
   generation: string,
 ): DocumentSelection {
   const selection = citationSelection(source);
-  return state === "CITED" ? selection : { ...selection, generation, matches: [] };
+  return drawsPassage(source, state) ? selection : { ...selection, generation, matches: [] };
+}
+
+/** Whether a saved citation's passage is marked: a conversation file's, once the server confirmed its text. */
+export function drawsPassage(source: ChatSource, state: CitationState | "unavailable") {
+  return state === "CITED" && source.fileId != null;
 }

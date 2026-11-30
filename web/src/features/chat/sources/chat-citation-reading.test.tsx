@@ -9,9 +9,7 @@ import { SourceExcerpt } from "./chat-source-excerpt";
 import { ChatSourcePanel } from "./chat-source-panel";
 
 // #1005: a saved citation is drawn only where the server establishes that the passage still holds the cited
-// text. With #1006 (and #1011), a Document citation draws only verified evidence of an occurrence, which
-// chat-citation-evidence.test.tsx covers: opened without it, it draws nothing even when the passage is confirmed.
-// Every document, figure and name below is synthetic.
+// text. Every document, figure and name below is synthetic.
 const DOCUMENT = "4f7f8a4e-8f43-4a8e-9b1f-0d6a1c2b3e4f";
 const FILE = "7c3d4e5f-6a7b-4c8d-9e0f-1a2b3c4d5e6f";
 const CITED = "5a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
@@ -176,16 +174,15 @@ afterEach(() => {
 });
 
 describe("a saved Document citation", () => {
-  it("opens unmarked from its start without verified evidence, even when the server confirms the passage", async () => {
+  it("opens a confirmed citation from its start with nothing marked without verified evidence (#1006)", async () => {
     serve(unchanged);
     openPanel(documentSource());
 
     expect(await screen.findByText("Đoạn số 0 của báo cáo.")).toBeVisible();
-    expect(screen.getByText(REVENUE)).toBeVisible();
     expect(marked()).toHaveLength(0);
     expect(screen.queryByRole("button", { name: "Về đoạn trích dẫn" })).toBeNull();
     expect(screen.queryByText(NOTE)).toBeNull();
-    // The window is still read with the passage named, so the server says which generation it serves.
+    // The server is still asked whether the passage holds the cited text.
     expect(asked[0]?.get("ordinal")).toBe("4");
     expect(asked[0]?.get("fingerprint")).toBe(REVENUE_PRINT);
   });
@@ -255,7 +252,7 @@ describe("a saved Document citation", () => {
     expect(within(dialog).queryByRole("complementary")).toBeNull();
   });
 
-  it("marks nothing in the expanded dialog without verified evidence, even when the text is still there", async () => {
+  it("marks nothing and shows no citation rail in the expanded dialog when the text is still there", async () => {
     serve(unchanged);
     const panel = openPanel(documentSource());
     await screen.findByText("Đoạn số 0 của báo cáo.");
@@ -289,8 +286,8 @@ describe("a saved conversation file citation", () => {
 });
 
 describe("the excerpt of a saved citation", () => {
-  // The hover card and the source list show a Document citation's title and details only: no passage is read to
-  // build an excerpt, and none is quoted, unless an occurrence has verified evidence (#1006, #1011).
+  // Without an occurrence's verified evidence (#1006), a Document citation's hover card and source row keep its title
+  // and details and quote nothing, so nothing is read to build an excerpt (#1011's rule, kept by #1005).
   function excerpt(source: ChatSource) {
     return render(
       <QueryClientProvider client={client()}>
@@ -299,22 +296,16 @@ describe("the excerpt of a saved citation", () => {
     ).container;
   }
 
-  for (const [name, served, source] of [
-    ["the passage is confirmed", unchanged, documentSource()],
-    ["another passage is now at the ordinal", renumbered, documentSource()],
-    ["the answer was saved before fingerprints", unchanged, legacySource],
-    ["the file has a newer version", replaced, documentSource()],
-  ] as const)
-    it(`quotes nothing and reads no passage when ${name}`, async () => {
-      serve(served);
-      const container = excerpt(source);
-      await new Promise((resolve) => setTimeout(resolve, 50));
-      expect(container).toBeEmptyDOMElement();
-      expect(asked).toHaveLength(0);
-    });
-
-  it("keeps describing a conversation file citation", () => {
-    const container = excerpt(fileSource);
-    expect(container).not.toBeEmptyDOMElement();
+  it.each([
+    ["a confirmed citation", unchanged, documentSource()],
+    ["a moved passage", renumbered, documentSource()],
+    ["a legacy citation", unchanged, legacySource],
+    ["a newer version", replaced, documentSource()],
+  ] as const)("quotes nothing and reads nothing for %s", async (_case, served, source) => {
+    serve(served);
+    const container = excerpt(source);
+    await new Promise((settle) => setTimeout(settle, 50));
+    expect(container).toBeEmptyDOMElement();
+    expect(asked).toHaveLength(0);
   });
 });

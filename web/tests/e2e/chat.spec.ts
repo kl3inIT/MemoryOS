@@ -404,14 +404,17 @@ test("grounds prose citations in message sources, opens the cited range, and pre
   await expect(citation).toHaveCount(1);
   await expect(page.locator("code").filter({ hasText: "[1]" })).toHaveCount(2);
   await citation.focus();
-  // The excerpt quotes the cited passage the server confirmed, not the window around it.
-  await expect(page.getByText("Annual leave is 17 days.", { exact: true })).toBeVisible();
+  // The card quotes the occurrence's verified evidence (#1006), read once with its passage named.
+  const card = page.locator("[data-radix-popper-content-wrapper]");
+  await expect(card.getByText("Employee handbook")).toBeVisible();
+  await expect(card.getByText("Annual leave is 17 days.", { exact: true })).toBeVisible();
   await citation.press("Escape");
-  await expect(page.getByText("Annual leave is 17 days.", { exact: true })).toBeHidden();
+  await expect(card).toHaveCount(0);
   await page.getByRole("textbox", { name: "Câu hỏi", exact: true }).focus();
   await citation.focus();
-  await expect(page.getByText("Annual leave is 17 days.", { exact: true })).toBeVisible();
+  await expect(card.getByText("Annual leave is 17 days.", { exact: true })).toBeVisible();
   expect(documentReads).toHaveLength(1);
+  expect(documentReads[0]?.searchParams.get("ordinal")).toBe("3");
   const originalPdf = rangedHandbookPdf();
   const originalReads: { url: URL; range?: string }[] = [];
   await page.route(`**/api/chat/documents/${fixtureSource.documentId}/original?*`, (route) => {
@@ -1009,10 +1012,10 @@ for (const mobile of [false, true]) {
       : page.getByRole("complementary", { name: "Nguồn" });
     await expect(panel).toBeVisible();
     await expect(panel.getByRole("button", { name: /^Đọc nguồn/ })).toHaveCount(2);
-    // The source list shows each source's title and details, with no excerpt (#1011).
+    // Without an occurrence's verified evidence a Document citation's row shows its title and details, no excerpt.
     await expect(
       panel.getByRole("button", { name: "Đọc nguồn 2: Employee handbook" }),
-    ).toBeVisible();
+    ).toContainText("PDF · Google Drive");
     await expect(panel).not.toContainText("Submit requests to your manager.");
     await panel.getByRole("button", { name: "Đọc nguồn 2: Employee handbook" }).click();
     await expect(

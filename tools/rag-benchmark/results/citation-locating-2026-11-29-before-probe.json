@@ -1,0 +1,57 @@
+{
+  "label": "Before the reindex: a 4-question probe (the only measurement taken before the 21 PaddleOCR PDFs were reindexed)",
+  "date": "2026-11-29",
+  "time": "about 19:20 UTC",
+  "origin": "https://staging.vadan.app",
+  "build": "web of release 2384b420; api memoryos-api:pr969-ab9f439c (the PR #969 probe image, chunk convention structured-cl100k-768-v5)",
+  "account": "Benchmark Exec",
+  "questions": [
+    "cross-001",
+    "finance-001",
+    "hr-001",
+    "legal-001"
+  ],
+  "top": 5,
+  "note": "Scored by an earlier version of the truth finder, so only what the reader showed is kept: the rail shares and the drawn share. Page accuracy, precision and recall are not comparable and are left out. The one Word citation was read before the harness found the Word text, so its drawn share is not measured. Rank 1 of finance-001 failed (the rail had not listed its citations within 30 s).",
+  "overall": {
+    "citations": 48,
+    "passages": 48,
+    "exact": 0.7083333333333334,
+    "approximate": 0.020833333333333332,
+    "none": 0.2708333333333333,
+    "drawn": 0.7083333333333334
+  },
+  "byFormat": {
+    "docx": {
+      "citations": 1,
+      "passages": 1,
+      "exact": 0.0,
+      "approximate": 1.0,
+      "none": 0.0,
+      "drawn": 0.0
+    },
+    "pdf-scan": {
+      "citations": 30,
+      "passages": 30,
+      "exact": 0.5666666666666667,
+      "approximate": 0.0,
+      "none": 0.43333333333333335,
+      "drawn": 0.5666666666666667
+    },
+    "pdf-text": {
+      "citations": 17,
+      "passages": 17,
+      "exact": 1.0,
+      "approximate": 0.0,
+      "none": 0.0,
+      "drawn": 1.0
+    }
+  },
+  "errors": [
+    {
+      "question": "finance-001",
+      "rank": 1,
+      "error": "the citation rail did not list the result's second citation within 30 s"
+    }
+  ]
+}

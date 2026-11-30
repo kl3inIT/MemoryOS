@@ -72,10 +72,37 @@ describe("a Chat citation's original", () => {
 describe("what a saved citation opens once the server has answered (#1005)", () => {
   const current = "6b2c3d4e-5f60-4b7c-9d8e-0f1a2b3c4d5e";
 
-  it("draws its passage only when the server confirmed the text", () => {
-    const opened = citationReading(source(5), "CITED", current);
-    expect(opened.generation).toBe("5a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d");
-    expect(opened.matches).toHaveLength(1);
+  it("draws nothing of a Document citation even when the server confirmed its text, without verified evidence (#1006)", () => {
+    // A confirmed citation is served at the generation it was saved with.
+    const saved = "5a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
+    const opened = citationReading(source(5), "CITED", saved);
+    expect(opened.generation).toBe(saved);
+    expect(opened.matches).toEqual([]);
+  });
+
+  it("draws a conversation file's passage only when the server confirmed its text", () => {
+    const file = sourceSchema.parse({
+      citationId: 1,
+      fileId: "7c3d4e5f-6a7b-4c8d-9e0f-1a2b3c4d5e6f",
+      fileLocation: {
+        offset: null,
+        count: null,
+        generation: "5a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
+        ordinal: 4,
+        fingerprint: "a".repeat(64),
+      },
+      title: "bao-cao.txt",
+      documentId: null,
+      generation: null,
+      startOrdinal: 0,
+      endOrdinal: 0,
+      provenance: [],
+      mediaType: "text/plain",
+    });
+    expect(citationReading(file, "CITED", file.fileLocation!.generation!).matches).toHaveLength(1);
+    expect(citationReading(file, "UNCONFIRMED", file.fileLocation!.generation!).matches).toEqual(
+      [],
+    );
   });
 
   it("gives the original no page, box, row or text when the text is not confirmed", () => {

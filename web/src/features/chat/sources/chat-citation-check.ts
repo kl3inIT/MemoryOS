@@ -7,6 +7,7 @@ import {
   citationReading,
   citationSelection,
   citedPassage,
+  drawsPassage,
   type CitationState,
 } from "./chat-citation-selection";
 
@@ -68,7 +69,7 @@ export function citationOpening(
     const selection: DocumentSelection = citationReading(source, check.state, check.generation);
     return {
       selection,
-      cited: check.state === "CITED" ? citedPassage(source) : undefined,
+      cited: drawsPassage(source, check.state) ? citedPassage(source) : undefined,
       changed,
       verified: false,
     };

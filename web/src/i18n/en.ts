@@ -48,8 +48,6 @@ export const en = {
     download: "Download original",
     fileExcerpt: "Attachment · Open the cited passage.",
     wholeFile: "Attachment · Whole-file citation.",
-    loadingExcerpt: "Loading excerpt…",
-    unavailable: "This source is unavailable or has changed.",
     documentChanged: "The document has changed since this answer.",
   },
   feedback: {

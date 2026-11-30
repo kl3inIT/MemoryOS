@@ -652,7 +652,7 @@ describe("verified evidence (#1006)", () => {
     vi.stubGlobal("CSS", { highlights: registry });
     // The same row twice, under two headings: the locator would take the one under the heading the passage was read
     // under, approximately, which verified evidence never draws.
-    const text = "Kế hoạch\nDoanh thu 1.450\nThực hiện\nDoanh thu 1.450\nLợi nhuận 182 tỷ đồng.";
+    const text = "Kế hoạch: Doanh thu 1.450\nThực hiện: Doanh thu 1.450\nLợi nhuận 182 tỷ đồng.";
     const placed = vi.fn();
     const preview = (texts: string[], sections: (string | undefined)[]) => (
       <FilePreview
@@ -667,10 +667,13 @@ describe("verified evidence (#1006)", () => {
     expect(registry.get("memoryos-citation-passage")?.ranges ?? []).toHaveLength(0);
 
     view.rerender(preview(["Lợi nhuận 182 tỷ đồng."], [undefined]));
-    await waitFor(() => expect(placed).toHaveBeenLastCalledWith(["exact"]));
-    expect(
-      registry.get("memoryos-citation-passage")?.ranges.map((range) => range.toString()),
-    ).toEqual(["Lợi nhuận 182 tỷ đồng."]);
+    // The view swaps its plain text for the highlighted one, so the range is read once it settled on the new text.
+    await waitFor(() => {
+      expect(placed).toHaveBeenLastCalledWith(["exact"]);
+      expect(
+        registry.get("memoryos-citation-passage")?.ranges.map((range) => range.toString()),
+      ).toEqual(["Lợi nhuận 182 tỷ đồng."]);
+    });
     vi.unstubAllGlobals();
   });
 });
