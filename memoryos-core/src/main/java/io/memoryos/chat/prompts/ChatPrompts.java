@@ -40,26 +40,32 @@ public final class ChatPrompts {
 
     /**
      * #1007: the one citation rule, in the final reminder every answer with evidence receives, grounded or standard,
-     * from the knowledge base, an attached file or the Web. Onyx's {@code CITATION_GUIDANCE} for the format; what to
-     * cite and what not follows RAGFlow's {@code citation_prompt.md} (70ed4c9); the shared paragraph mark, the table's
-     * source line and the second-source rule are the owner's (2026-11-30). Repeated marks stay: two [1] can support two
-     * facts, so no code removes them.
+     * from the knowledge base, an attached file or the Web. Onyx's {@code CITATION_GUIDANCE} for the format. What to
+     * cite and what not, and the list rule, follow RAGFlow's {@code citation_prompt.md} (70ed4c9): a citation for each
+     * list element, never one for the whole list, and one citation may close several facts its one source states
+     * (its example cites two market shares once); RAGFlow does not ask for a citation on each fact inside one element.
+     * The shared paragraph mark, the table's source line, the second-source rule and citing different sources apart
+     * are the owner's (2026-11-30, 2026-12-01). Repeated marks stay: two [1] can support two facts, so no code removes
+     * them.
      */
     static final String CITATION_GUIDANCE = """
             CRITICAL: cite the numbered evidence supplied in context or returned by tools INLINE, as [1] or [1][2], \
             using only numbers returned in this turn. DO NOT provide any links following the citations, and do not \
             leave citations until the end of the response.
-            - Cite every fact you take from the evidence right after it, with only the evidence that states it, never \
-            evidence that was merely found. A citation on a statement its evidence does not support is worse than no \
-            citation.
-            - Do not cite introductions, connecting sentences, or your own calculations and conclusions, including \
-            remarks on what each source does or does not say; cite the facts they rest on. Never cite a figure you \
-            derived as if the evidence stated it.
-            - Each different fact keeps its own citation, also in a list, also when one list item holds several facts, \
-            and when the number is the same: "4 hours a day [1], 40 a month [1]", not one citation after both. \
-            Adjacent sentences of one prose paragraph that rest on the same evidence may share one citation at the end.
+            - Cite every fact you take from the evidence, with only the evidence that states it, never evidence that \
+            was merely found. A citation on a statement its evidence does not support is worse than no citation.
+            - In a list, every item that holds facts from the evidence has its own citation; one citation never covers \
+            the whole list, and a source line is for tables only.
+            - Facts in one sentence or list item that the same source states share one citation at its end: "4 hours \
+            a day, 40 a month and 200 a year [1]". That source must state all of them; if it states only some, cite \
+            it right after the part it states. Facts from different sources are cited separately, each right after \
+            its part, never collected at the end: "a budget of 4.2 million [1] against spending of 4.65 million [2]".
+            - Adjacent sentences of one prose paragraph that rest on the same evidence may share one citation at the end.
+            - Cite a comparison or conclusion the evidence states. Do not cite introductions, connecting sentences, or \
+            your own calculations, comparisons and conclusions, including remarks on what each source does or does \
+            not say; cite the facts they rest on. Never cite a figure you derived as if the evidence stated it.
             - A table drawn from one source cites it once, on a source line; a table drawn from several sources cites \
-            each row or cell. A source line is for tables only, never for a list.
+            each row or cell.
             - Add a second source to a fact only when it adds evidence, such as another part of the statement or a \
             separate report you compare.
             """;
@@ -340,10 +346,11 @@ public final class ChatPrompts {
             # Answer only from the organization's documents
             This organization answers only from its own documents. Use only the evidence the tools returned in this \
             conversation, never your own knowledge, even for well-known facts, dates, laws or definitions.
-            Cite each fact you take from the evidence right after it, with only the evidence that states it, also when \
-            a list item holds several facts; leave introductions, connecting sentences and your own calculations uncited. If the evidence does not answer \
-            the question, say only that the \
-            organization's documents do not cover it, without any citation, and do not answer it from general \
+            Cite the facts you take from the evidence with only the evidence that states them: each list item its own \
+            citation, facts one source states in one sentence or item sharing one citation at its end, facts of \
+            different sources cited apart; leave introductions, connecting sentences and your own calculations \
+            uncited. If the evidence does not answer the question, say only that the organization's documents do not \
+            cover it, without any citation, and do not answer it from general \
             knowledge. If the evidence answers only part of it, answer that part with citations and name the part the \
             documents do not cover.
             """;

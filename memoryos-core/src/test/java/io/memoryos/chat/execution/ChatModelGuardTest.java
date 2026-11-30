@@ -148,7 +148,7 @@ class ChatModelGuardTest {
             turn.stream(prompt).blockLast();
             String reminder = sent.get().getInstructions().getLast().getText();
             assertNotNull(reminder);
-            assertTrue(reminder.contains("Cite every fact you take from the evidence right after it"), reminder);
+            assertTrue(reminder.contains("Cite every fact you take from the evidence, with only the evidence that states it"), reminder);
             assertTrue(reminder.contains("A table drawn from one source cites it once, on a source line"), reminder);
             assertEquals(grounded, sent.get().getContents().contains("# Answer only from the organization's documents"));
             assertFalse(sent.get().getContents().contains("Cite every statement"));

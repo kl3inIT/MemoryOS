@@ -60,19 +60,24 @@ class ChatCitationPromptTest {
     @Test
     void theRuleCitesFactsFromTheEvidenceAndNotTheAnswersOwnReasoning() {
         String rule = ChatPrompts.CITATION_GUIDANCE;
-        // 1. every fact from the evidence, right after it, only with evidence that states it
-        assertTrue(rule.contains("Cite every fact you take from the evidence right after it, with only the evidence that states it"));
-        // 2. introductions, connecting sentences, own calculations and conclusions go uncited; derived figures too
-        assertTrue(rule.contains("Do not cite introductions, connecting sentences, or your own calculations and conclusions"));
+        // 1. every fact from the evidence, only with evidence that states it
+        assertTrue(rule.contains("Cite every fact you take from the evidence, with only the evidence that states it"));
+        // 2. a stated comparison is cited; introductions, connecting sentences, own calculations and conclusions not
+        assertTrue(rule.contains("Cite a comparison or conclusion the evidence states"));
+        assertTrue(rule.contains("Do not cite introductions, connecting sentences, or your own calculations, comparisons and conclusions"));
         assertTrue(rule.contains("Never cite a figure you derived as if the evidence stated it"));
-        // 3. different facts keep their marks, in a list too; a paragraph on the same evidence may share one
-        assertTrue(rule.contains("Each different fact keeps its own citation, also in a list, also when one list item holds several facts"));
-        assertTrue(rule.contains("may share one citation at the end"));
-        // 4. a table from one source once, on a source line; several sources by row or cell
+        // 3, round 3 (RAGFlow's list rule): an item its own citation, never one for the whole list; facts of one
+        // source in one sentence or item share one citation if it states them all; different sources apart
+        assertTrue(rule.contains("every item that holds facts from the evidence has its own citation; one citation never covers the whole list"));
+        assertTrue(rule.contains("Facts in one sentence or list item that the same source states share one citation at its end"));
+        assertTrue(rule.contains("That source must state all of them; if it states only some, cite it right after the part it states"));
+        assertTrue(rule.contains("Facts from different sources are cited separately, each right after its part, never collected at the end"));
+        assertFalse(rule.contains("also when one list item holds several facts"));
+        assertTrue(rule.contains("Adjacent sentences of one prose paragraph that rest on the same evidence may share one citation at the end"));
+        // 4. a table from one source once, on a source line; several sources by row or cell; a source line is for tables
         assertTrue(rule.contains("A table drawn from one source cites it once, on a source line"));
         assertTrue(rule.contains("cites each row or cell"));
-        // round 2: the single source line belongs to tables; a list keeps a citation per fact
-        assertTrue(rule.contains("A source line is for tables only, never for a list"));
+        assertTrue(rule.contains("a source line is for tables only"));
         // 5. a second source only when it adds evidence
         assertTrue(rule.contains("Add a second source to a fact only when it adds evidence"));
         // the format and the numbers of this turn stay as Onyx wrote them
@@ -83,7 +88,7 @@ class ChatCitationPromptTest {
     void aGroundedInferenceWithoutEvidenceStillCarriesItsShortCitationRuleAndAStandardOneNone() {
         // The first inference of a grounded turn and a last cycle that found nothing get no reminder; the grounded
         // block must hold the rule on its own (review of #1007), and must not contradict the shared rule.
-        String own = "Cite each fact you take from the evidence right after it, with only the evidence that states it";
+        String own = "Cite the facts you take from the evidence with only the evidence that states them: each list item its own citation";
         for (boolean lastCycle : new boolean[]{false, true}) {
             var grounded = ChatPrompts.forInference(prompt(Set.of("search_knowledge")), false, lastCycle, true, true, "", "");
             assertTrue(grounded.getInstructions().getFirst().getText().contains(own), "lastCycle=" + lastCycle);
@@ -94,6 +99,8 @@ class ChatCitationPromptTest {
         }
         assertTrue(ChatPrompts.CITATION_GUIDANCE.contains("with only the evidence that states it"));
         assertTrue(ChatPrompts.CITATION_GUIDANCE.contains("Do not cite introductions, connecting sentences, or your own calculations"));
+        // the short rule says what the shared one says about items, one source and different sources
+        assertTrue(ChatPrompts.GROUNDED_GUIDANCE.contains("facts one source states in one sentence or item sharing one citation at its end, facts of different sources cited apart"));
     }
 
     @Test
