@@ -524,6 +524,29 @@ test("scoped File creation stays private and may start without a group", async (
       await route.fulfill({ json: { items: [group] } });
     } else if (path.endsWith("/items") || path.endsWith("/index-attempts")) {
       await route.fulfill({ json: { items: [], nextCursor: null, totalItems: 0 } });
+    } else if (path === "/api/sources/page") {
+      const items = created ? [source] : [];
+      await route.fulfill({
+        json: {
+          items,
+          page: 0,
+          size: 20,
+          totalItems: items.length,
+          totalPages: items.length ? 1 : 0,
+          counts: {
+            total: items.length,
+            notStarted: 0,
+            indexing: 0,
+            active: items.length,
+            failed: 0,
+            paused: 0,
+            pausing: 0,
+            deleting: 0,
+            documents: 0,
+            pendingWork: false,
+          },
+        },
+      });
     } else {
       await route.fulfill({ json: path === "/api/sources" ? (created ? [source] : []) : source });
     }

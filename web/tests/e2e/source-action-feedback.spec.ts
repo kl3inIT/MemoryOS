@@ -136,6 +136,32 @@ async function sourcePage(
         (operation) => operation.type === "DELETE_SOURCE" && operation.status === "SUCCEEDED",
       );
       await route.fulfill({ json: deleted ? [otherSource] : [source, otherSource] });
+    } else if (pathname === "/api/sources/page") {
+      const deleted = operations.some(
+        (operation) => operation.type === "DELETE_SOURCE" && operation.status === "SUCCEEDED",
+      );
+      const listed = deleted ? [otherSource] : [source, otherSource];
+      await route.fulfill({
+        json: {
+          items: listed,
+          page: 0,
+          size: 20,
+          totalItems: listed.length,
+          totalPages: 1,
+          counts: {
+            total: listed.length,
+            notStarted: 0,
+            indexing: 0,
+            active: listed.length,
+            failed: 0,
+            paused: 0,
+            pausing: 0,
+            deleting: 0,
+            documents: 0,
+            pendingWork: false,
+          },
+        },
+      });
     } else if (pathname.endsWith("/selection-policy")) {
       await route.fulfill({
         json: {
