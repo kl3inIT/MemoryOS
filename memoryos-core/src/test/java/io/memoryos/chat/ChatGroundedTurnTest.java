@@ -378,6 +378,33 @@ class ChatGroundedTurnTest {
         }
     }
 
+    @Test
+    void aRepeatedMarkIsStoredAsWritten() {
+        // #1007: fewer marks is the prompt's job; the gate neither removes a repeated [1] nor lets an uncited answer by.
+        prepare(true, GROUNDED, ChatGuardrailCheck.Kind.QUESTION);
+        var source = ChatSource.file(1, UUID.randomUUID(), "Quy chế nhân sự.pdf", "application/pdf", null);
+        String repeated = "Nhân viên được nghỉ 14 ngày [1]. Phép chưa dùng hết hết hạn sau ngày 31/3 [1].";
+        answers(repeated, source);
+        var queued = new AtomicReference<Runnable>();
+        try (var service = service(queued)) {
+            service.send(actor, session, parent, UUID.randomUUID(), "Nghỉ phép năm?", null);
+            queued.get().run();
+            verifyStored(repeated, null);
+        }
+    }
+
+    @Test
+    void anAnswerWithEvidenceButNoMarkIsTheUncitedRefusal() {
+        prepare(true, GROUNDED, ChatGuardrailCheck.Kind.QUESTION);
+        answers("Nhân viên được nghỉ 14 ngày làm việc.", ChatSource.file(1, UUID.randomUUID(), "Quy chế nhân sự.pdf", "application/pdf", null));
+        var queued = new AtomicReference<Runnable>();
+        try (var service = service(queued)) {
+            service.send(actor, session, parent, UUID.randomUUID(), "Nghỉ phép năm?", null);
+            queued.get().run();
+            verifyStored("Tài liệu của tổ chức chưa có thông tin để trả lời câu hỏi này.", ChatMessage.UNCITED);
+        }
+    }
+
     /** MEM-280: an Agent Builder turn drops the grounded-answer policy but keeps the Tenant's guardrails. */
     @Test
     void anAgentBuilderMessageThatTripsAGuardrailIsBlockedLikeAnyTurn() {

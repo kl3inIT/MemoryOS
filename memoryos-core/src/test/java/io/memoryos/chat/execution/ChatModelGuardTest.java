@@ -29,6 +29,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.BeforeEach;
 import org.mockito.Mockito;
@@ -130,6 +131,29 @@ class ChatModelGuardTest {
         twoCycles.stream(prompt).blockLast();
         assertEquals(1, prompt.getInstructions().size());
         assertEquals("Question", prompt.getContents());
+    }
+
+    @Test
+    void theProviderReceivesTheSharedCitationRuleInBothModesAndTheGroundedBlockOnlyInGroundedMode() {
+        // #1007: what the provider is sent, through the guard a Chat turn uses, not ChatPrompts called directly.
+        for (boolean grounded : new boolean[]{true, false}) {
+            var turn = new ChatModelGuard(provider, process, mock(LlmMetadata.class), budget, 3, () -> {}, policy, 32000, request -> request);
+            turn.evidenceAvailable(() -> true);
+            turn.grounded(grounded);
+            var sent = new AtomicReference<Prompt>();
+            when(provider.stream(any(Prompt.class))).thenAnswer(call -> {
+                sent.set(call.getArgument(0));
+                return Flux.just(response("Annual leave is twelve days [1]. Unused days expire on 31 March [1].", "stop", 12));
+            });
+            turn.stream(prompt).blockLast();
+            String reminder = sent.get().getInstructions().getLast().getText();
+            assertNotNull(reminder);
+            assertTrue(reminder.contains("Cite every fact you take from the evidence right after it"), reminder);
+            assertTrue(reminder.contains("A table drawn from one source cites it once, on a source line"), reminder);
+            assertEquals(grounded, sent.get().getContents().contains("# Answer only from the organization's documents"));
+            assertFalse(sent.get().getContents().contains("Cite every statement"));
+            assertFalse(sent.get().getContents().contains("Remember to provide inline citations"));
+        }
     }
 
     @Test

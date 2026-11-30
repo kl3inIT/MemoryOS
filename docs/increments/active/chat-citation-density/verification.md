@@ -149,19 +149,32 @@ follow-up after the staging test.
 | `MEMORYOS_CITATION_BENCH_OUT=… ./gradlew :memoryos-core:test --tests '*CitationBenchRequestsTest'` on `main`'s prompt and on this branch | wrote the two request files above |
 | `python -m pytest tests/` in `tools/rag-benchmark` (pytest 9.2 from wheels) | 32 passed, 8 of them the citation-density runner, ledger cap, rate-limit stop, next search cycle, blind grading and report against a local fake gateway |
 | `./gradlew :memoryos-api:test --tests '*ChatSessionApiIntegrationTest.theCitationRuleReachesTheModelInBothModesAndTheGateStillRefusesAnUncitedGroundedAnswer' --tests '*…nativeSearchToolSelectsExpandsStreamsSourcesAndPersistsTypedAndStreamingUsageOnce'` against a local PostgreSQL 18 and Redis 7 (the Testcontainers helpers pointed at them for this run only, not committed) | 2 passed |
+| `./gradlew :memoryos-core:test --tests '*ChatGroundedTurnTest' --tests '*ChatModelGuardTest' --tests 'io.memoryos.chat.prompts.*' --tests '*CitationGateTest'` with `TestRedis` pointed at a local Redis 7 for this run only | 79 tests, 0 failures |
 
-Left to CI: the rest of `clean check`; there `ChatSessionApiIntegrationTest` runs on its PostgreSQL and Redis
-containers. This node has no Docker access.
+Left to CI: the rest of `clean check`. This node has no Docker access.
 
 ## Server behaviour in CI (#1007 part of the pre-merge evidence)
 
+Correction: `ChatSessionApiIntegrationTest` does **not** run on a pull request. `.github/gradle/test-shards.gradle`
+puts it in the `api-main` leg, which CI runs only on `main` (and on `workflow_dispatch`, which this Task's token may
+not trigger: `gh workflow run ci.yml` answered 403). The earlier statement that PR CI ran it was wrong.
+
+What runs in the pull request's CI, on the `core-chat` leg:
+
+| Test | What it shows | Infrastructure |
+| --- | --- | --- |
+| `ChatModelGuardTest.theProviderReceivesTheSharedCitationRuleInBothModesAndTheGroundedBlockOnlyInGroundedMode` | The prompt the provider receives through `ChatModelGuard`, the guard every Chat turn uses, carries the shared rule in its final reminder in both modes, the grounded block only in grounded mode, none of the replaced wordings | none needed (prompt building touches no store) |
+| `ChatGroundedTurnTest.aRepeatedMarkIsStoredAsWritten` | A grounded turn through `ChatTurnService`, `CitationGate` and the Redis stream buffer stores `… [1]. … [1].` unchanged | Redis container (`TestRedis`) |
+| `ChatGroundedTurnTest.anAnswerWithEvidenceButNoMarkIsTheUncitedRefusal` | Registered evidence and an answer without a mark: the stored answer is the refusal with `uncited` | Redis container |
+| `ChatGroundedTurnTest.anAnswerWithoutACitationIsReplacedByTheRefusal`, `…anAnswerCitingRegisteredEvidenceIsReleasedAndTheTurnIsGrounded` (existing) | The gate's refusal and release paths are unchanged | Redis container |
+| `ChatCitationPromptTest` (4), `CitationGateTest` (13), `ChatGroundedPromptTest`, `ChatGroundingPromptTest` (4), `CitationBenchRequestsTest` | Text and gate units | none |
+
 `ChatSessionApiIntegrationTest.theCitationRuleReachesTheModelInBothModesAndTheGateStillRefusesAnUncitedGroundedAnswer`
-runs a turn through the HTTP API, the real Chat execution, Redis stream buffer and PostgreSQL (the model and the
-search index are mocks, as in the rest of the class; neither is under test). It checks the answer inference the model
-receives after the search: the shared rule in the final reminder in standard and in grounded mode, the grounded block
-only in grounded mode, none of the replaced wordings; a repeated `[1]` stored as written in both modes; and a grounded
-answer without a mark stored as the refusal with `refusalReason` `uncited`. `nativeSearchToolSelectsExpands…`
-(standard mode) asserts the new reminder too. The CI run of the head and its JUnit report name both.
+runs the same through the HTTP API, Chat execution, Redis and PostgreSQL (model and search index mocked, neither under
+test): the answer inference after a search carries the shared rule in both modes, a repeated `[1]` is stored as written
+in both, an uncited grounded answer is stored with `refusalReason` `uncited`. It passed on this node against a local
+PostgreSQL 18 and Redis 7 and will run in CI's `api-main` leg on the merge to `main`; before the merge it can run in CI
+only if someone allowed to dispatch the CI workflow runs it on this branch.
 
 Browser: this change has no screen of its own. The existing fixture-backend specs that ran in CI exercise the flows
 the change touches: `web/tests/e2e/chat.spec.ts` "grounds prose citations in message sources, opens the cited range,
