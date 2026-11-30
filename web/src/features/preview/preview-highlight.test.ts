@@ -264,6 +264,23 @@ function marked(
   );
 }
 
+describe("markQuery on numbers", () => {
+  const found = (text: string, phrase: string) =>
+    markQuery(normalizeForMatch(text), { phrase, words: [phrase] }).map(({ start, end }) =>
+      text.slice(start, end),
+    );
+
+  it("finds a number only where it is not part of a longer one", () => {
+    expect(found("Mức trần 1.234.567 đồng", "1.234.567")).toEqual(["1.234.567"]);
+    expect(found("Mức trần 1.234.567 đồng", "1.234")).toEqual([]);
+    expect(found("Mức trần 1.234.567 đồng", "234.567")).toEqual([]);
+    expect(found("Mức trần 11.234.567 đồng", "1.234.567")).toEqual([]);
+    // A year in a date, a decimal and the end of a sentence are not groups of a longer number.
+    expect(found("Ngày 31.12.2026, tăng 12,5 và 2026.", "2026")).toEqual(["2026", "2026"]);
+    expect(found("Theo mục VI.6.1 của phụ lục", "VI.6")).toEqual(["VI.6"]);
+  });
+});
+
 describe("markQuery", () => {
   it("marks only the whole question where it occurs, whatever its capitals", () => {
     expect(marked("Nghỉ phép năm: mỗi năm 12 ngày NGHỈ PHÉP, ngày nghỉ lễ.", "nghỉ phép")).toEqual([

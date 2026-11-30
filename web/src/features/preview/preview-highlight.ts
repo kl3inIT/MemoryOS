@@ -205,6 +205,12 @@ export type MatchKind = "exact" | "partial" | "title" | "none";
 type Span = { start: number; end: number };
 
 const WORD_CHARACTER = /[\p{L}\p{M}\p{N}]/u;
+
+/** A number as it is typed, and the thousands groups that make what stands beside it a longer number. */
+const NUMBER = /^\d[\d.,]*$/;
+const GROUP_BEFORE = /\d[.,]$/;
+const GROUP_AFTER = /^[.,]\d{3}(?!\d)/;
+const LEADING_GROUP = /^\d{3}(?!\d)/;
 const folded = new WeakMap<NormalizedText, string>();
 
 /**
@@ -225,7 +231,8 @@ function fold(text: string): string {
  * Where the reader's question occurs in `document`, in reading order and without overlap, as offsets into the
  * source it was normalized from. The whole question is marked wherever it occurs; only when it occurs nowhere
  * in the span are its words marked, each on its own, the longer first where two start together. An occurrence
- * starts and ends at a word boundary. The comparison is the passage locator's (capitals, combining marks, soft
+ * starts and ends at a word boundary, and a number is not found inside a longer one ("1.234" in "1.234.567").
+ * The comparison is the passage locator's (capitals, combining marks, soft
  * hyphens and line breaks do not hide a word), and a question typed without any diacritic is compared with the
  * text's diacritics removed, as the index's folded analyzer matched it. `within` limits the search to a span of
  * the source, such as a located passage. A text whose own diacritics cannot be trusted, such as the OCR's reading
@@ -277,13 +284,18 @@ function occurrences(
   let at = within ? firstFrom(document.sources, within.start) : 0;
   const bounded = (from: number, to: number) =>
     !WORD_CHARACTER.test(text.charAt(from - 1)) && !WORD_CHARACTER.test(text.charAt(to));
+  const inLongerNumber = (number: string, from: number, to: number) =>
+    NUMBER.test(number) &&
+    (GROUP_AFTER.test(text.slice(to, to + 5)) ||
+      (LEADING_GROUP.test(number) && GROUP_BEFORE.test(text.slice(Math.max(0, from - 2), from))));
   while (at < stop) {
     const from = at;
     const needle = needles.find(
       (candidate) =>
         from + candidate.length <= stop &&
         text.startsWith(candidate, from) &&
-        bounded(from, from + candidate.length),
+        bounded(from, from + candidate.length) &&
+        !inLongerNumber(candidate, from, from + candidate.length),
     );
     const start = document.sources[from];
     const end = needle ? document.ends[from + needle.length - 1] : undefined;
