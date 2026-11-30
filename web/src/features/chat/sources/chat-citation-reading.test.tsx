@@ -304,6 +304,8 @@ describe("the excerpt of a saved citation", () => {
     const container = excerpt(documentSource());
     expect(await screen.findByText(REVENUE, { exact: false })).toBeVisible();
     expect(container).not.toHaveTextContent("Đoạn số 3");
+    // The body the fingerprint was taken of, without the chunker's header.
+    expect(container).not.toHaveTextContent("Section:");
   });
 
   it("shows no excerpt when another passage is now at the ordinal", async () => {
