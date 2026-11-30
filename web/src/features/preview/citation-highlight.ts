@@ -229,9 +229,12 @@ type ReadText = { runs: TextRun[]; breaks: number[]; raw: string; headings: Head
 /** A Word heading, as docx-preview renders it: a paragraph of its style's class (`Heading2` becomes `docx_heading2`). */
 const WORD_HEADING = /^docx_heading(\d)$/;
 
-/** The level of a block that is a heading: an `h1`–`h6`, or a Word paragraph of a heading style. */
+/**
+ * The level of a block that is a heading: an `h1`–`h6`, or a Word paragraph of a heading style. A heading inside a table
+ * is the table's content, as Docling reads it, and ends no section.
+ */
 function headingLevel(block: Element | null): number | undefined {
-  if (!block) return undefined;
+  if (!block || block.closest("table")) return undefined;
   const tag = /^H([1-6])$/.exec(block.tagName);
   if (tag) return Number(tag[1]);
   for (const name of block.classList) {

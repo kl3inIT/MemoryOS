@@ -114,12 +114,7 @@ export function locatePassage(
   const found = locateText(document, passage, section);
   if (found.confidence !== "none") return found;
   const table = tableReadings(document, passage);
-  if (!table) return NOT_FOUND;
-  const values = locateTableReading(document, table.values, undefined, section, headings);
-  if (values.confidence !== "none") return values;
-  // Labels alone before the values say only that the values follow the table's first row; prose says more.
-  const key = table.prose ? undefined : table.values;
-  return locateTableReading(document, table.labelled, key, section, headings);
+  return table ? locateTable(document, table, section, headings) : NOT_FOUND;
 }
 
 /**
@@ -143,11 +138,8 @@ export function locateHeading(
   return found.confidence === "none" ? undefined : found;
 }
 
-/**
- * How a passage holding table rows may read in its original. `prose` says whether it also holds a line that is not a
- * cell's: a line of the document's own text that stands next to its rows where the chunk was merged.
- */
-type TableReadings = { values: string; labelled: string; prose: boolean };
+/** How a passage holding table rows may read in its original: its cells' values alone, or after their labels. */
+type TableReadings = { values: string; labelled: string };
 
 /**
  * A passage holding table rows, read as its original may render it: the values of their cells in order, without the
@@ -155,17 +147,14 @@ type TableReadings = { values: string; labelled: string; prose: boolean };
  * original shows a header once above its rows (and nothing for a `Column N`); and the labels of each run of rows once,
  * then the values, since a table without a header row has its first row for labels, which the original shows where it
  * stands. The other lines of a passage merged from rows and the prose around them are kept, and so is a labelled line
- * the document holds as it is written, which is prose. A line without a label right after a cell may be the cell's own
- * next paragraph (the chunker joins a cell's paragraphs with a line break), so it does not count as prose. Undefined
- * when nothing is left out, or the values are too short to identify one place in a document.
+ * the document holds as it is written, which is prose. Undefined when nothing is left out, or the values are too short
+ * to identify one place in a document.
  */
 function tableReadings(document: NormalizedText, passage: string): TableReadings | undefined {
   const values: string[] = [];
   const rows: string[] = [];
   let run: { labels: string[]; values: string[] } | undefined;
   let table = false;
-  let prose = false;
-  let afterCell = false;
   const endRun = () => {
     if (run) rows.push(...run.labels, ...run.values);
     run = undefined;
@@ -175,15 +164,12 @@ function tableReadings(document: NormalizedText, passage: string): TableReadings
     if (!line) continue;
     const [, label, value] = LABELLED_CELL.exec(line) ?? [];
     if (!label || !value || document.text.includes(normalizeForMatch(line).text)) {
-      if (label || !afterCell) prose = true;
-      afterCell &&= !label;
       endRun();
       values.push(line);
       rows.push(line);
       continue;
     }
     table = true;
-    afterCell = true;
     if (ROW_HEADER_LINE.test(line)) continue;
     values.push(value);
     run ??= { labels: [], values: [] };
@@ -194,59 +180,76 @@ function tableReadings(document: NormalizedText, passage: string): TableReadings
   const joined = values.join("\n");
   const words = normalizeForMatch(joined).text.split(" ").filter(Boolean);
   if (!table || words.length < MIN_ANCHOR_WORDS) return undefined;
-  return { values: joined, labelled: rows.join("\n"), prose };
+  return { values: joined, labelled: rows.join("\n") };
 }
 
+/** Where one reading of a table passage was found; `order` is the reading's rank, the values' first. */
+type Candidate = { from: number; to: number; order: number; anchored: boolean };
+
 /**
- * A table reading, placed only where it identifies the cited row. A table can hold two rows that read the same, and
- * then their values cannot say which one was cited, so the reading is matched on word and number boundaries (`1 2 3`
- * is not in `11 2 33`) and must occur once: in the document (`exact`), or in the part of the document under the one
- * heading of the passage's trail that holds a single occurrence (`approximate`, as [underSection]). That part ends at
- * the next heading of the original of the same or a higher level (`headings`), or with the document when the original
- * does not show the passage's heading as one. When the reading is found only with the column labels the chunker writes
- * before every row (`key`, the values, given when the passage holds nothing else), the values must also occur once
- * from where it starts to the end of that part: the labels being next to the first row in the original says nothing
- * of which row reads the same. A reading not found verbatim is anchored on its ends, each of which must occur once.
+ * A table passage, placed only where every reading of it agrees on one place. The original can show a row under its
+ * header row or, when the chunker read the table's first row as its header, after it; so each reading is looked for,
+ * matched on word and number boundaries (`1 2 3` is not in `11 2 33`), at every place it occurs, and the values alone,
+ * when not found verbatim, on their ends (each occurring once, the span within 40% of their length). Two readings
+ * found at overlapping places are one place; two occurrences of one reading are two. The passage is placed when there is one place in the document (`exact`), or one in the part
+ * of the document under a heading of its trail that occurs once (`approximate`, as [underSection]); that part ends at
+ * the next heading the original shows of the same or a higher level (`headings`), or with the document. Anything
+ * else is `none`: a row the table repeats, or two readings that point at two places, as when the values follow a
+ * paragraph in one table and the labels a heading of the same words in another, since a looser reading never wins
+ * over a stricter one that disagrees. In one place the values' own span is drawn when they were found there.
  */
-function locateTableReading(
+function locateTable(
   document: NormalizedText,
-  reading: string,
-  key: string | undefined,
+  table: TableReadings,
   section: string | undefined,
   headings: readonly HeadingMark[],
 ): CitationLocation {
-  const needle = normalizeForMatch(reading).text;
-  const values = key === undefined ? "" : normalizeForMatch(key).text;
   const text = document.text;
-  if (!needle || !text) return NOT_FOUND;
-  const identifies = (
-    from: number,
-    to: number,
-    limit: number,
-    confidence: "exact" | "approximate",
-  ): CitationLocation => {
-    if (values && values !== needle) {
-      const rows = boundedOccurrences(text, values, from, limit);
-      if (rows.length !== 1 || (rows[0] ?? 0) + values.length > to) return NOT_FOUND;
-    }
-    return span(document, from, to, confidence);
-  };
-  const all = boundedOccurrences(text, needle, 0, text.length);
-  const [only] = all;
-  if (only === undefined) return anchoredOnce(document, needle, identifies);
-  if (all.length === 1) return identifies(only, only + needle.length, text.length, "exact");
+  if (!text) return NOT_FOUND;
+  const candidates: Candidate[] = [];
+  [table.values, table.labelled].forEach((reading, order) => {
+    const needle = normalizeForMatch(reading).text;
+    if (!needle) return;
+    const found = boundedOccurrences(text, needle, 0, text.length);
+    for (const from of found)
+      candidates.push({ from, to: from + needle.length, order, anchored: false });
+    // The labels before the values stand next to the first row only; anchoring them would span the rows between.
+    if (found.length || order > 0) return;
+    const ends = anchoredOnce(text, needle);
+    if (ends) candidates.push({ ...ends, order, anchored: true });
+  });
+  const only = onePlace(candidates);
+  if (only) return span(document, only.from, only.to, only.anchored ? "approximate" : "exact");
+  if (!candidates.length) return NOT_FOUND;
   for (const level of (section ?? "").split(HEADING_SEPARATOR).reverse()) {
     const heading = normalizeForMatch(level).text;
     if (!heading) continue;
     const at = text.indexOf(heading);
     if (at < 0 || text.indexOf(heading, at + 1) >= 0) continue;
     const limit = sectionEnd(document, at, headings);
-    const after = boundedOccurrences(text, needle, at + heading.length, limit);
-    const [found] = after;
-    if (found !== undefined && after.length === 1)
-      return identifies(found, found + needle.length, limit, "approximate");
+    const under = onePlace(
+      candidates.filter(({ from, to }) => from >= at + heading.length && to <= limit),
+    );
+    if (under) return span(document, under.from, under.to, "approximate");
   }
   return NOT_FOUND;
+}
+
+/**
+ * The candidate to draw when the candidates are one place: each reading found once, and every two of them overlapping.
+ * Two occurrences of one reading are two places even when they overlap, as the rows `a a a` hold `a a` twice.
+ */
+function onePlace(candidates: readonly Candidate[]): Candidate | undefined {
+  const orders = new Set(candidates.map(({ order }) => order));
+  if (orders.size !== candidates.length) return undefined;
+  const together = candidates.every((left) =>
+    candidates.every((right) => left.from < right.to && right.from < left.to),
+  );
+  if (!together) return undefined;
+  return candidates.reduce<Candidate | undefined>(
+    (best, candidate) => (!best || candidate.order < best.order ? candidate : best),
+    undefined,
+  );
 }
 
 /**
@@ -272,33 +275,23 @@ function sectionEnd(
 }
 
 /** [anchored] for a table reading: each end has to occur once, the last after the first. */
-function anchoredOnce(
-  document: NormalizedText,
-  needle: string,
-  identifies: (
-    from: number,
-    to: number,
-    limit: number,
-    confidence: "approximate",
-  ) => CitationLocation,
-): CitationLocation {
+function anchoredOnce(text: string, needle: string): { from: number; to: number } | undefined {
   const words = needle.split(" ").filter(Boolean);
   const take = Math.min(ANCHOR_WORDS, Math.floor(words.length / 2));
-  if (take < MIN_ANCHOR_WORDS) return NOT_FOUND;
+  if (take < MIN_ANCHOR_WORDS) return undefined;
   const head = words.slice(0, take).join(" ");
   const tail = words.slice(-take).join(" ");
-  const end = document.text.length;
-  const heads = boundedOccurrences(document.text, head, 0, end);
+  const heads = boundedOccurrences(text, head, 0, text.length);
   const [from] = heads;
-  if (from === undefined || heads.length !== 1) return NOT_FOUND;
-  const tails = boundedOccurrences(document.text, tail, from + head.length, end);
+  if (from === undefined || heads.length !== 1) return undefined;
+  const tails = boundedOccurrences(text, tail, from + head.length, text.length);
   const [last] = tails;
-  if (last === undefined || tails.length !== 1) return NOT_FOUND;
+  if (last === undefined || tails.length !== 1) return undefined;
   const to = last + tail.length;
   const length = to - from;
-  if (length < needle.length * (1 - LENGTH_TOLERANCE)) return NOT_FOUND;
-  if (length > needle.length * (1 + LENGTH_TOLERANCE)) return NOT_FOUND;
-  return identifies(from, to, end, "approximate");
+  if (length < needle.length * (1 - LENGTH_TOLERANCE)) return undefined;
+  if (length > needle.length * (1 + LENGTH_TOLERANCE)) return undefined;
+  return { from, to };
 }
 
 /**

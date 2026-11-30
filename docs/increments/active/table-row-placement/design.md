@@ -20,40 +20,54 @@ was written for prose:
 
 ## Decision
 
-A table reading is placed by `locateTableReading`, not `locateText`; non-table passages keep `locateText`,
-`underSection` and `anchored` unchanged.
+A table passage is placed by `locateTable`, not `locateText`; non-table passages keep `locateText`, `underSection` and
+`anchored` unchanged, and are tried first as before.
 
-1. **Boundaries.** A reading matches only where it does not run into a word on either side and a number at its edge
-   is not followed or preceded by a separator and a digit (`1` in `11`, `1.234` in `1.234.567`). This is stricter
-   than `markQuery` for numbers: `markQuery` refuses only a following thousands group, so it finds `1.234` inside
-   `1.234,5`, which `boundedOccurrences` refuses.
-2. **Once, in the document or in its heading's part.** The reading must occur once in the document (`exact`), or once
-   in the part of the document under one heading of the passage's trail that itself occurs once (`approximate`).
-   That part ends at the next heading the original shows of the same or a higher level: `readText` records each
-   `h1`–`h6` (Markdown) and each paragraph docx-preview renders with a Word heading style's class
-   (`docx_heading<N>`), and `locatePassage` takes them as `headings`. Two occurrences in the part are `none`, where
-   `underSection` took the first. So #1001's two tables that read the same are each found under their own heading,
-   and a row repeated inside one heading's part stays `none`. Where the original shows no headings (a PDF page's text,
-   plain text) or does not show the passage's heading as one (a Word heading in a custom style), the part runs to the
-   end of the document: stricter, never wrong. The chunker's headings are Docling's, which reads Word headings by
-   their heading style and Markdown headings by their `#`, the same blocks the reader takes.
-3. **Labels do not identify a row.** The chunker writes the column labels before every row's values, so their being
-   next to the first row in the original says nothing about which row a passage cites. When only the labels reading
-   is found and the passage holds no other line, the cells' values must also occur once from where the reading
-   starts to the end of the heading's part, and inside it. A passage merged from rows and prose is a run of adjacent
-   blocks, so the prose fixes where its rows stand, and the values reading, the passage's own text without its
-   labels, identifies its place by occurring once. This keeps #1001's table without a header row (a single match) and
-   rows merged with the prose between them, and refuses the second `Alice` row.
-4. **A cell over two lines.** The chunker writes `label: ` + the cell's text (`StructuredDocumentChunker.java:360`),
-   which holds a line break where the cell has several paragraphs, so a line without a label right after a cell is read as the
-   cell's next paragraph, not as prose.
-5. **Anchored ends occur once.** A reading not found verbatim is anchored on its first and last words as before, but
-   each end must occur once (the tail once after the head), so a repeated row is not taken as an end.
+1. **Every reading, every place, one answer.** The original can show a row under its header row or, when the chunker
+   read the table's first row as its header, right after it; so the passage has two readings, the cells' values and
+   the labels once then the values. Each reading is looked for at every place it occurs, never only the first. Two
+   readings found at overlapping places are one place; two occurrences of one reading are two places, even when they
+   overlap (the rows `a a a` hold `a a` twice). The passage is placed only when there is one place: in the document
+   (`exact`), or in the part of the document under a heading of its trail (`approximate`). Anything else is `none`.
+   A looser reading never wins over a stricter one that disagrees: in the review's document, a paragraph
+   "Quarterly sales were published." before a table without a header and a heading of the same words before a table
+   with one (`Name Qty Price`), both holding `Alice 10 20`, the values reading finds table 1 and the labelled
+   reading table 2, so the passage is `none`. This subsumes the earlier rule that the labels before the first row do
+   not identify a repeated row: the values found at the later row are a second place.
+2. **Boundaries.** A reading matches only where it does not run into a word on either side and a number at its edge
+   is not preceded or followed by a separator and a digit (`1` in `11`, `1.234` in `1.234.567`, `1.234` in
+   `1.234,5`, `12` in `1.12`). `markQuery` refuses a number only before a following thousands group (`.` or `,` and
+   exactly three digits) or, for a number that starts with a group of three digits, after a digit and a separator; so
+   it finds `1.234` in `1.234,5` and `12` in `1.12`, which `boundedOccurrences` refuses.
+3. **The heading's part.** The heading must occur once in the document's text. If its words also occur in a body
+   paragraph, the passage is `none` even where the original shows the heading: accepted for now, as `underSection`
+   does the same for repeated passages. The part ends at the next heading the original shows of the same or a higher
+   level: `readText` records each `h1`–`h6` and each paragraph docx-preview renders with a Word heading style's class
+   (`docx_heading<N>`) outside a table, and `locatePassage` takes them as `headings`. A heading styled inside a table
+   cell is the table's content (Docling reads text in a cell as table content), so it ends no section. So #1001's two
+   tables that read the same are each found under their own heading, and a row repeated inside one heading's part
+   stays `none`. Where the original shows no headings (a PDF page's text, plain text), or does not show the passage's
+   heading as one (a Word heading in a custom style), the part runs to the end of the document: stricter, never
+   wrong. Word sections come from Docling, which reads headings by their Word heading style; a Markdown upload is read
+   by the native (Tika) reader, not Docling (`DoclingSourceContentExtractor.java:130-135`), and its sections are not
+   claimed to match the rendered `h1`–`h6`; where they differ, the heading's part can only be longer or the heading
+   not found, both of which give `none`, never another row.
+4. **Anchored ends.** Only the values reading, when not found verbatim, is anchored on its first and last words, each
+   of which must occur once (the tail once after the head), the span within 40% of its length. The labelled reading
+   is not anchored: its labels stand next to the table's first row only, so its ends would span the rows between.
+5. **Measured.** `citation-table-fuzz.test.ts` builds, from seed `20261130`, 1500 Word documents of two or three
+   tables with different headers (one without), repeated paragraphs and headings, and headings in and out of cells,
+   writes the cited rows' passage as `StructuredDocumentChunker` does, and places it with `placeCitations`. No
+   placement covers text outside the cited rows, their header row and the heading the passage opens with. Unplaced:
+   235, of which 0 are rows no other run of rows repeats, 79 repeat in their own table and 156 only in another. The
+   same generator gives 94 wrong placements on main `0dc6e1780`, 14 on `955999d7d` and 22 on `037885453`; seeds 1, 7,
+   42, 99 and 12345 with 3000 trials, and seed 5 with 20000, give 0.
 
-A sure way to tell which of two identical rows in one heading's part was cited, such as a row index in the passage's
-provenance, is not available to the text originals: their provenance records no row, and the passage's text and its
-heading trail are all the reader has. So such a row is `none`, as the module's rule asks ("a passage that cannot be
-located is not drawn").
+The passage's provenance records the cited row within its table (`tableRow`, `StructuredDocumentChunker.java:449`),
+but not which of the rendered tables that is in a way the reader can map surely: Docling's table order and
+docx-preview's tables need not agree (nested tables, text boxes, headers and footers). So it is not used, and two
+identical rows in one heading's part are `none`, as the module's rule asks ("a passage that cannot be located is not
+drawn").
 
 ## Not in scope
 
