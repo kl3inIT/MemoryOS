@@ -56,7 +56,9 @@ See the [design](design.md) and the [plan](plan.md).
 
 Bold: the interval excludes zero. Tempting first is 4.0% (1 of 25) in every probe run with no paired difference.
 
-**Where #969 loses on scanned documents** (`p1-release2` − `release2`, nDCG@10 per question): `governance-001` −0.50, `legal-003` −0.37, `legal-001` −0.29, `finance-011` −0.19 and three smaller ones, against `finance-003` +0.13 and `legal-009` +0.07. One of `legal-003`'s evidence quotes is a heading (`2.2. Phiếu Lấy Ý Kiến không hợp lệ:`); without its own chunk a heading lives only in the `Section:` line, which the `body` clause does not match. That is a likely cause for such questions; it was not checked chunk by chunk.
+**Where #969 loses on scanned documents** (`p1-release2` − `release2`, nDCG@10 per question): `governance-001` −0.50, `legal-003` −0.37, `legal-001` −0.29, `finance-011` −0.19 and three smaller ones, against `finance-003` +0.13 and `legal-009` +0.07. Corrected on 2026-11-30: `legal-003` is not lost for its heading. The heading its evidence quotes, `2.2. Phiếu Lấy Ý Kiến không hợp lệ:`, is in the returned body text of `p1-release2`; the gold document goes from rank 1 to rank 2, the release's separate heading chunks are gone, and the returned passage is longer. `legal-001` is a depth-boundary case: rank 10 (nDCG@10 0.289) in `release2` and rank 11 (0.000) in `release-after`, the same release configuration. What #969 did lose is functional, not proven to be the ranking loss: a heading lived only in the `Section:` line, which `DocumentChunk.body()` drops and a merged section keeps only for its first passage, so `governance-001`'s `6. Giới thiệu và thông qua Chương trình của Đại Hội` was in no returned section of `p1-release2`. The clauses on `content`, where `Section:` is searchable, do not recover these questions either (`governance-001` 0.43-0.50 against 1.00, `legal-003` 0.63 against 1.00 in `p1-pr980`, `p1-onyx-content`, `p1-old`).
+
+**"Scanned is worse" depends on the baseline.** Against the same release configuration measured twice, `p1-release2`'s scanned nDCG@10 is −5.5 [−11.8, −0.3] against `release2` and −4.2 [−10.3, 0.6] against `release-after`; the two release runs differ by −1.3 [−4.0, 0.2] on scanned documents. Scanned (23 questions) is one of several strata, with no correction for comparing many, so one of the two intervals just missing zero is weak evidence.
 
 **Chunk counts** (corpus, ELIGIBLE, current generation): v5 release 9,932 (2,609 table chunks); `p1` 6,295 (2,615); `p2` 20,806 (17,126).
 
@@ -71,6 +73,62 @@ sudo bash /home/dat/.benchrank/phase2c.sh      # p2 after the prune, restore, re
 /home/dat/.benchrank/cmp.sh <run> <baseline>   # summary.py --against, All and per layer
 ```
 
+## Heading in the passage text, 2026-11-30 (retrieval only)
+
+The fix for the defect above ([design §6](design.md#6-a-heading-in-the-passage-text)) measured against the release under the decision rule fixed before measuring: recommend merging if the functional tests pass, no overall metric's interval is entirely below zero against either release run, and the scanned nDCG@10 interval includes zero against both; otherwise it is mixed and no further variant is tried.
+
+**Setup.** As above (61 documents, fingerprint `6f95c22c…`, 120 questions, `text-embedding-3-large` at 0.65, `build_config.py --mode retrieval` from this branch, promptfoo 2 at a time), no Chat run. `main` had moved to `bd2b7b74` (#991 web, #992 test only), which staging served (Deploy staging deployed it 04:04–04:12 UTC); the old runs above are not the baseline. One lock session, `flock /home/dat/.memoryos-bench.lock` held 04:58–05:40 UTC with Deploy staging disabled: the release twice, the candidate (this branch at `0fe827f6`, built on zm, convention `structured-cl100k-768-v6`, one re-index) twice, the release restored (PRESENT v5, 9,927 chunks, both containers healthy on `bd2b7b74`) and measured once, Deploy staging enabled, the candidate images removed, then the lock released. The corpus was stable: the release measured twice gave identical rows, as did the candidate. Scripts, logs and `analyze.out` in `/home/dat/.benchhead/` on zm; exports, gzipped, in `/home/promptfoo/.promptfoo/bhead/`.
+
+| Run | Build | Eval | Recall@10 | nDCG@10 | MRR@10 | Passage recall@10 | Chunks (tables), mean tokens |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `release1` | release `bd2b7b74`, v5 (heading chunks) | `eval-RNs-2026-11-30T05:05:56` | 84.2% [78.0, 90.0] | 61.0% [54.8, 67.1] | 58.3% [50.7, 65.9] | 57.1% [48.9, 65.3] | 9,927 (2,605), 302 |
+| `release2` | the same | `eval-sP6-2026-11-30T05:09:16` | identical to `release1` on every row | | | | |
+| `candidate1` | this branch, v6 (heading in the passage text) | `eval-oG0-2026-11-30T05:20:47` | 83.4% [77.1, 89.3] | 59.0% [52.9, 65.1] | 55.2% [47.7, 63.0] | 63.3% [54.9, 71.6] | 6,332 (2,619), 435 |
+| `candidate2` | the same | `eval-OcK-2026-11-30T05:24:30` | identical to `candidate1` on every row | | | | |
+| `release3` | release restored, v5 rebuilt | `eval-4Tt-2026-11-30T05:36:56` | 83.7% [77.5, 89.5] | 61.2% [55.0, 67.5] | 58.9% [51.1, 66.7] | 56.0% [47.9, 64.4] | 9,927 (2,605), 302 |
+
+Tempting first is 4.0% (1 of 25) and `no_result` 0% in every run; `documents_returned` is 87.1% for the candidate against 86.1% (+1.1 [0.5, 1.6]).
+
+**Paired differences** (`candidate1` and `candidate2` are identical, so one row each; release-to-release rows are the noise):
+
+| Comparison | Stratum (n) | Recall@10 | nDCG@10 | MRR@10 | Passage recall@10 |
+| --- | --- | --- | --- | --- | --- |
+| `release2` − `release1` (noise) | every stratum | 0.0 | 0.0 | 0.0 | 0.0 |
+| `release3` − `release1` (noise, across a v5 rebuild) | All (97) | −0.5 [−3.1, 1.5] | +0.3 [−0.9, 1.6] | +0.7 [−0.9, 2.6] | −1.0 [−3.1, 0.0] |
+| | scanned (23) | −2.2 [−13.0, 6.5] | −0.4 [−3.7, 2.3] | 0.0 [−1.3, 1.3] | −4.3 [−13.0, 0.0] |
+| candidate − `release1` (= − `release2`) | All (97) | −0.8 [−4.9, 3.1] | −1.9 [−5.3, 1.5] | −3.1 [−7.5, 1.3] | **+6.2 [1.8, 10.6]** |
+| | text (43) | 0.0 [−7.0, 7.0] | +1.4 [−4.5, 7.3] | +1.7 [−5.2, 8.7] | **+6.7 [0.8, 13.7]** |
+| | mixed (31) | +0.8 [−4.0, 5.6] | −2.9 [−8.0, 1.6] | −5.9 [−13.6, 1.5] | **+8.7 [2.9, 15.6]** |
+| | scanned (23) | −4.3 [−13.0, 0.0] | **−6.8 [−12.6, −2.1]** | **−8.3 [−15.7, −2.2]** | +1.8 [−9.8, 11.2] |
+| candidate − `release3` | All (97) | −0.3 [−3.9, 3.4] | −2.2 [−5.5, 1.1] | −3.7 [−8.1, 0.5] | **+7.2 [3.7, 11.3]** |
+| | text (43) | 0.0 [−7.0, 7.0] | +1.3 [−4.3, 7.0] | +1.8 [−4.4, 8.6] | **+6.7 [0.8, 13.7]** |
+| | mixed (31) | +0.8 [−4.0, 5.6] | −4.0 [−9.1, 0.7] | **−8.1 [−16.2, −0.3]** | **+8.7 [2.9, 15.6]** |
+| | scanned (23) | −2.2 [−6.5, 0.0] | **−6.4 [−11.8, −2.0]** | **−8.3 [−15.6, −2.4]** | **+6.2 [1.1, 12.3]** |
+
+Bold: the interval excludes zero. Scanned is one of several strata, with no correction for comparing many.
+
+**Scanned questions that moved** (nDCG@10, candidate − `release1`; no scanned question gained): `governance-001`, `hr-003` and `legal-003` −0.369 each, the gold document from rank 1 to rank 2 behind a sibling of its kind (`svc-nq-dhdcd-2023` before `svc-bb-dhdcd-2024`, `svc-tb-nhansu-2026-07` before `svc-tb-nhansu-2024-09`, `svc-nq-dhdcd-lyk-2024-10` before `svc-quyche-baucu-duthao-2024`); `legal-001` −0.289, rank 10 to 11, the depth boundary on which `release3` also lands (rank 11, so it does not count against `release3`); `finance-003` −0.069, `legal-016` −0.046, `legal-009` −0.044, `legal-007` −0.010. Against `release3`, `finance-011` −0.177 comes in instead of `legal-001`.
+
+**A heading of the gold document absent from the merged text** (`headabs.py` over the exports: every returned section of a gold document in the top 10 whose `Section:` line names a heading, absent when that last heading's text is not in the section's text below its header):
+
+| Build | All | text | mixed | scanned |
+| --- | --- | --- | --- | --- |
+| release (`release1`, `release2`) | 246/344 (71.5%) | 125/148 (84.5%) | 82/120 (68.3%) | 39/76 (51.3%) |
+| release (`release3`) | 247/344 (71.8%) | 125/148 (84.5%) | 81/120 (67.5%) | 41/76 (53.9%) |
+| candidate (`candidate1`, `candidate2`) | 153/319 (48.0%) | 77/144 (53.5%) | 47/108 (43.5%) | 29/67 (43.3%) |
+| `p1-release2` of 2026-11-29, heading in `Section:` only (other `main`, for reference) | 260/310 (83.9%) | 126/145 (86.9%) | 80/101 (79.2%) | 54/64 (84.4%) |
+
+A section that starts at a continuation passage holds no heading by design, which is most of what remains for the candidate.
+
+**Decision rule: mixed.** The functional tests pass and no overall interval is entirely below zero against any release run (nDCG@10 −1.9 [−5.3, 1.5] and −2.2 [−5.5, 1.1]; passage recall@10 rises, +6.2 [1.8, 10.6] and +7.2 [3.7, 11.3]), but the scanned nDCG@10 interval excludes zero against both (−6.8 [−12.6, −2.1], −6.4 [−11.8, −2.0]). So no merge is recommended on these numbers and no further variant was tried. The fix does not recover the scanned loss of `p1`: it is three questions whose gold document drops from rank 1 to 2 behind a sibling document of its kind, and these numbers do not say why.
+
+```
+sudo flock -w 86400 /home/dat/.memoryos-bench.lock bash /home/dat/.benchhead/run.sh   # the whole session
+bash /home/dat/.benchhead/analyze.sh                                                 # read-only: cmp.sh, perq.py, headabs.py
+```
+
 ## Local checks
 
 See the pull request for the final list: `:memoryos-core:test` for the chunker, extraction-artifact, citation-fixture and keyword-query classes, the module boundary tests, `pnpm --dir web check` (citation-locating floors), and `uv run --extra dev pytest` in `tools/rag-benchmark`.
+
+2026-11-30, the heading fix: the new tests were committed first (`51445656`) and fail on the code before the fix, 13 in `StructuredDocumentChunkerTest`, `DocumentSearchServiceTest.aSectionMergedAcrossAHeadingKeepsTheHeading` and 6 in `ExtractionArtifactReaderTest`; with the fix `:memoryos-core:test` for `StructuredDocumentChunkerTest` (31), `ExtractionArtifactReaderTest` (16), `CitationFixtureChunksTest`, `DocumentChunkServiceTest`, `DocumentSearchServiceTest` (36), `PassageSentencesTest`, `KeywordQueryTest`, `ModulithArchitectureTest` and `CoreDependencyRulesTest` pass, as do `:memoryos-core:check -x test`, `:memoryos-sources:test` (320) and `pnpm check` in `web/` (1,232 tests). The citation-locating test places every passage it placed before; a section of three passages across a heading is now exact once in the Word original (0 → 1/6) and once in the PDF (0 → 1/4), so those floors rise.

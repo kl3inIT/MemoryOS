@@ -12,8 +12,12 @@ See the [design](design.md) and the [verification](verification.md). Issues #971
 - [x] Staging, retrieval only, under the bench lock: the release twice; `p1` (packed) with seven clauses and the release clause again; floors 0.55, 0.60, 0.70, 0.72, 0.75; `p2` (a row a chunk) with two clauses; the release restored and measured; Deploy staging enabled.
 - [x] Decision: no change to the query or the floors; ship #969 as v6 (see the design).
 - [x] Documents: Search and Document specs (Tuning values), test matrices, roadmap, #969's increment.
-- [ ] Owner review and merge; then move this increment and [heading-path-only](../heading-path-only/design.md) to `completed/`.
+- [x] 2026-11-30, the coordinator's review of the saved runs: #969 as built left a heading only in the `Section:` line, out of `body` and of merged sections (a functional defect); the `legal-003` explanation in the verification was wrong and is corrected; the scanned loss is reported against both release runs.
+- [x] The heading opens the text of the passage it heads, a table's first passage too, trailing headings one last passage (design §6, from LightRAG and Haystack, read at their commits); still convention v6, which no shared environment ever served as a release. Tests at the chunker, the reader of recorded v2 chunks and the merged Search section; citation fixtures regenerated.
+- [x] Merge `main` (`f0cc6366`, then `bd2b7b74` for #992's test fix).
+- [x] Staging, one lock session (04:58–05:40 UTC): the release twice, the candidate twice after one re-index, the release restored and measured; Deploy staging enabled before the lock was released. Result under the rule fixed beforehand: mixed (scanned nDCG@10 −6.8 [−12.6, −2.1] and −6.4 [−11.8, −2.0]); no further variant tried.
+- [ ] Owner decision on the mixed result, review and merge; then move this increment and [heading-path-only](../heading-path-only/design.md) to `completed/`.
 
 ## Staging rules
 
-Every staging step held `flock /home/dat/.memoryos-bench.lock` (a `benchrank.hold` holder), ran with Deploy staging disabled, and ended with the release restored from `deployments/current.*` before the lock was released. Scripts: `/home/dat/.benchrank/{lib,phase0,phase1b,phase2b,phase2c}.sh` on zm.
+Every staging step held `flock /home/dat/.memoryos-bench.lock` (a `benchrank.hold` holder), ran with Deploy staging disabled, and ended with the release restored from `deployments/current.*` before the lock was released. Scripts: `/home/dat/.benchrank/{lib,phase0,phase1b,phase2b,phase2c}.sh` on zm. The 2026-11-30 session: `/home/dat/.benchhead/{lib,run,cmp,analyze}.sh`, with `headabs.py` and `perq.py` in `/apps/memoryos/promptfoo/bench-head-tools/`.
