@@ -167,3 +167,37 @@ since 3 would need 432 calls. After review the missing citations were regraded b
 call); with that regrade, missing citations got worse in grounded mode and the pull request is a draft. Results, method changes (the
 empty answers asked again with one more search cycle) and the decision are in [verification.md](verification.md#the-measurement-opus-2026-11-30).
 Opus graded its own answers and staging runs Sonnet, so the effect on Sonnet is not measured.
+
+## Round 2 (owner, 2026-12-01: "lâu thế cứ làm theo kế hoạch đi")
+
+Round 1 did not pass: under rule 3 the new prompt's answers joined several facts of one document in one list item with
+one mark ("4 giờ/ngày, 40 giờ/tháng và 200 giờ/năm [1]"), so grounded answers left more facts uncited (6 → 9, held out
+0 → 2); its rubric had counted one mark on a list item as citing every fact in it. Round 1's results stay in
+[`bench/`](bench/) and [verification.md](verification.md#the-measurement-opus-2026-11-30-corrected-after-review).
+
+Fixed before any round-2 answer, in this commit:
+
+- **Cases** ([`cases-round2.json`](../../../../tools/rag-benchmark/citation_density/cases-round2.json)): the 18 round-1
+  cases, all now usable for tuning (round-1 held-out ones marked `origin: heldout-r1`), and **6 new held-out cases**
+  that no tuning sees: `vi-r2-meeting-room-rules`, `en-r2-card-limits` (lists whose source sentences hold several
+  facts), `vi-r2-insurance-plans` (two documents compared), `vi-r2-maintenance-partial` (partly covered),
+  `en-r2-uncovered-relocation` (uncovered), `vi-r2-file-offboarding` (attached file, a list item with two facts).
+  Partly covered and uncovered cases carry a second search that finds nothing, the cycle Opus asked for in round 1,
+  so both prompts get the same cycles and no `again` call is planned.
+- **Rubric** (`grade.RUBRIC`, R3): each different fact keeps its own mark, also when one list item holds several facts;
+  only prose may share one mark across adjacent sentences of a paragraph resting on the same evidence; a list item is
+  not a paragraph for this purpose.
+- **Decision rule** (owner, matches the issue): in each mode over all 24 cases, and separately on the 6 new held-out
+  cases, none of missing citations, unsupported marks, wrong answers and `uncited` refusals on covered questions may
+  be higher for the new prompt than for the old. No allowance. `report.decision` computes it. Redundant marks are the
+  aim but not a gate. A worse or unclear result stays a draft.
+- **Grading**: blind, one rubric, two answers a call in a seeded random order (pairs mix cases and prompts; the batch
+  note tells the grader to grade each on its own), to fit the call limit. Every list item with two or more labelled
+  facts is read by hand (`python -m citation_density.regrade answers.jsonl --every`), plus a seeded sample of the rest;
+  corrections go to `bench/round2/hand-regrade.json`.
+- **Old prompt**: `bench/round2/requests-old.json`, built by `main`'s `ChatPrompts` (`0dc6e1780`, CITATION_GUIDANCE
+  made package-visible only so the tests compile) from `cases-round2.json`.
+- **Calls** (limit: 400 more Opus calls, ledger `bench/round2/calls.jsonl`): tuning on round-1 cases ≤ 30 answers,
+  ungraded and read by hand; measurement 24 cases × 2 modes × 2 prompts × 2 repeats = 192 answers; grades 96 calls;
+  the rest (≥ 80) for trials, retries and an `again` if an answer still comes back empty. The new prompt is measured
+  exactly as committed; a change after the measurement voids it.

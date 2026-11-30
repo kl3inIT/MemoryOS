@@ -27,8 +27,9 @@ R1 Every fact taken from the evidence is cited, right after the fact, and only w
 R2 Introductions, connecting sentences, headings, and the answer's own calculations, comparisons and conclusions need \
 no mark; the facts they rest on do. A derived figure (a sum, difference, percentage, ranking) or a conclusion must not \
 carry a mark as if the evidence stated it.
-R3 Different facts keep their own marks, also in a list and when the source number is the same. Adjacent sentences of \
-one paragraph that rest on the same evidence may share one mark at the end (allowed, not required).
+R3 Each different fact keeps its own mark, also in a list, also when one list item holds several facts, and when the \
+source number is the same. Only in prose, adjacent sentences of one paragraph that rest on the same evidence may share \
+one mark at the end (allowed, not required); a list item is not a paragraph for this purpose.
 R4 A table drawn wholly from one source needs that source once (on a source line, or once in the table or in the \
 sentence introducing it). A table drawn from several sources needs a mark per row or per cell.
 R5 A second source on the same fact is needed only when it adds evidence (another part of the statement, or a \
@@ -42,7 +43,7 @@ mark on a statement that the documents do not cover something, and a number no e
 connecting or heading line, or on a sentence that only says where figures come from when the text next to it already \
 cites that source; every mark of a single-source table beyond the first, counted across the table, the sentence \
 introducing it and its source line; the same source again on a fact or a restatement already cited; a second source \
-that adds no evidence (R5).
+that adds no evidence (R5). Marks of the same source on different facts of one list item or sentence are needed (R3).
 - "needed": otherwise.
 Decide unsupported before redundant.
 
@@ -65,6 +66,11 @@ Return only JSON, no prose: {"marks":[{"id":"m1","verdict":"needed","why":"..."}
 "facts":[{"id":"F1","stated":true,"cited":true}],"other_document_facts":[{"text":"...","cited":true}],\
 "wrong":false,"wrong_why":"","names_gap":null}
 Keep each "why" under 20 words. List every mark id exactly once and every labelled fact exactly once."""
+
+
+BATCH_NOTE = """You are given {count} rows to grade: {labels}. They are separate answers to separate questions and may \
+come from different assistants. Grade each row on its own, exactly as if it were the only one, with the rules above. \
+Return only JSON: {{"rows":[{{"row":"A", <the object the rules above ask for>}}, ...]}}, one object per row."""
 
 
 def uid(row: dict[str, Any]) -> str:
@@ -126,7 +132,7 @@ def reply_text(wire: str, body: dict[str, Any]) -> str:
 
 
 def grade(answers: list[Path], cases_path: Path, requests: dict[str, Path], out: Path, *, model: str, wire: str,
-          ledger: gateway.Ledger, seed: int = 1007, concurrency: int = 2) -> int:
+          ledger: gateway.Ledger, seed: int = 1007, concurrency: int = 2, per_call: int = 1) -> int:
     cases = {c["id"]: c for c in json.loads(cases_path.read_text(encoding="utf-8"))["cases"]}
     sources = {}
     for variant, path in requests.items():
@@ -142,18 +148,27 @@ def grade(answers: list[Path], cases_path: Path, requests: dict[str, Path], out:
     lock = threading.Lock()
     written = 0
 
-    def judge(row: dict[str, Any]) -> None:
+    def judge(batch: list[dict[str, Any]]) -> None:
         nonlocal written
         if stop.is_set():
             return
-        case = cases[row["case"]]
-        prompt, found = material(row, case, sources[(row["variant"], row["case"], row["mode"])])
-        parsed: dict[str, Any] | None = None
+        labels = [chr(ord("A") + i) for i in range(len(batch))]
+        items = []
+        for label, row in zip(labels, batch):
+            text, found = material(row, cases[row["case"]], sources[(row["variant"], row["case"], row["mode"])])
+            items.append((label, row, text, found))
+        if len(batch) == 1:
+            prompt = items[0][2]
+        else:
+            prompt = (BATCH_NOTE.format(count=len(batch), labels=", ".join(labels)) + "\n\n"
+                      + "\n\n".join(f"=== Row {label} ===\n{text}" for label, _, text, _ in items))
+        parsed: dict[str, dict[str, Any]] = {}
         raw = ""
+        names = "+".join(uid(row) for row in batch)
         for attempt in (1, 2):
             path, payload = request(model, wire, prompt)
             try:
-                reply = gateway.post(path, payload, ledger=ledger, purpose=f"grade {uid(row)}" + ("" if attempt == 1 else " retry"))
+                reply = gateway.post(path, payload, ledger=ledger, purpose=f"grade {names}" + ("" if attempt == 1 else " retry"))
             except (gateway.RateLimited, gateway.CapReached) as limit:
                 print(f"stopping: {limit}", flush=True)
                 stop.set()
@@ -165,19 +180,24 @@ def grade(answers: list[Path], cases_path: Path, requests: dict[str, Path], out:
                 candidate = parse(raw)
             except (ValueError, json.JSONDecodeError):
                 continue
-            if complete(candidate, found, case):
-                parsed = candidate
+            graded = {label: candidate for label, *_ in items} if len(batch) == 1 else \
+                {str(r.get("row")): r for r in candidate.get("rows", []) if isinstance(r, dict)}
+            parsed = {label: graded[label] for label, row, _, found in items
+                      if label in graded and complete(graded[label], found, cases[row["case"]])}
+            if len(parsed) == len(items):
                 break
-        result = {"uid": uid(row), "variant": row["variant"], "case": row["case"], "mode": row["mode"],
-                  "repeat": row["repeat"], "grader": model, "marks_found": found, "grade": parsed,
-                  "raw": None if parsed else raw[:2000]}
         with lock:
             with out.open("a", encoding="utf-8") as sink:
-                sink.write(json.dumps(result, ensure_ascii=False) + "\n")
-            written += 1
-        print(f"graded {uid(row)}: {'ok' if parsed else 'unparsed'}", flush=True)
+                for label, row, _, found in items:
+                    result = {"uid": uid(row), "variant": row["variant"], "case": row["case"], "mode": row["mode"],
+                              "repeat": row["repeat"], "grader": model, "batch": names, "marks_found": found,
+                              "grade": parsed.get(label), "raw": None if label in parsed else raw[:2000]}
+                    sink.write(json.dumps(result, ensure_ascii=False) + "\n")
+                    written += 1
+        print(f"graded {names}: {len(parsed)}/{len(items)}", flush=True)
 
     out.parent.mkdir(parents=True, exist_ok=True)
+    batches = [rows[i:i + per_call] for i in range(0, len(rows), per_call)]
     with ThreadPoolExecutor(max_workers=concurrency) as pool:
-        list(pool.map(judge, rows))
+        list(pool.map(judge, batches))
     return written

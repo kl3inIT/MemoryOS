@@ -46,6 +46,7 @@ def main() -> None:
     judge.add_argument("--wire", default="openai", choices=["openai", "anthropic"])
     judge.add_argument("--ledger", type=Path, required=True)
     judge.add_argument("--cap", type=int, default=400)
+    judge.add_argument("--per-call", type=int, default=1, help="answers graded in one call, in a seeded random order")
 
     tables = sub.add_parser("report", help="print the before-and-after tables")
     tables.add_argument("--answers", type=Path, nargs="+", required=True)
@@ -71,7 +72,7 @@ def main() -> None:
         print(f"{changed} rows asked again in {args.out}")
     elif args.command == "grade":
         written = grade.grade(args.answers, args.cases, _variants(args.variant), args.out, model=args.model,
-                              wire=args.wire, ledger=gateway.Ledger(args.ledger, args.cap))
+                              wire=args.wire, ledger=gateway.Ledger(args.ledger, args.cap), per_call=args.per_call)
         print(f"{written} grades written to {args.out}")
     elif args.command == "report":
         print(report.report(report.load(args.answers, args.grades, args.cases, args.adjust), args.variants))

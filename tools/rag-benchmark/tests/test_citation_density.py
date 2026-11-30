@@ -75,12 +75,18 @@ class _Gateway(BaseHTTPRequestHandler):
             self._send(200, {"content": [{"type": "text", "text": type(self).answer}], "stop_reason": "end_turn",
                              "usage": {"input_tokens": 100, "output_tokens": 20}})
         else:
-            ids = re.findall(r"\{(m\d+)\}", body["messages"][1]["content"].split("Answer:\n<<<")[1])
-            verdict = {"marks": [{"id": i, "verdict": "needed" if i == "m1" else "redundant", "why": "x"} for i in ids],
-                       "facts": [{"id": "F1", "stated": True, "cited": True}, {"id": "F2", "stated": True, "cited": True},
-                                 {"id": "F3", "stated": False, "cited": False}],
-                       "other_document_facts": [], "wrong": False, "wrong_why": "", "names_gap": None}
-            self._send(200, {"choices": [{"message": {"content": "```json\n" + json.dumps(verdict) + "\n```"}}]})
+            content = body["messages"][1]["content"]
+
+            def verdict(part: str) -> dict:
+                ids = re.findall(r"\{(m\d+)\}", part.split("Answer:\n<<<")[1])
+                return {"marks": [{"id": i, "verdict": "needed" if i == "m1" else "redundant", "why": "x"} for i in ids],
+                        "facts": [{"id": "F1", "stated": True, "cited": True}, {"id": "F2", "stated": True, "cited": True},
+                                  {"id": "F3", "stated": False, "cited": False}],
+                        "other_document_facts": [], "wrong": False, "wrong_why": "", "names_gap": None}
+            rows = re.split(r"=== Row ([A-Z]) ===\n", content)
+            reply = verdict(content) if len(rows) == 1 else \
+                {"rows": [{"row": label, **verdict(part)} for label, part in zip(rows[1::2], rows[2::2])]}
+            self._send(200, {"choices": [{"message": {"content": "```json\n" + json.dumps(reply) + "\n```"}}]})
 
     def _send(self, status: int, payload: dict) -> None:
         data = json.dumps(payload).encode()
@@ -183,3 +189,17 @@ def test_the_hand_regrade_adds_uncited_facts_to_the_graded_row(fake_gateway: typ
     assert rows["grounded"]["m_uncited_facts"] == 1 and rows["grounded"]["m_uncited_facts_grader"] == 0
     assert rows["standard"]["m_uncited_facts"] == 0
     assert "| grounded | 0 / 1 |" in report.uncited_overall(list(rows.values()), ["old"])
+
+
+def test_two_answers_graded_in_one_call_each_get_their_own_grade(fake_gateway: type[_Gateway], tmp_path: Path) -> None:
+    ledger = gateway.Ledger(tmp_path / "calls.jsonl", 400)
+    old = _requests(tmp_path / "requests.json")
+    answers, grades = tmp_path / "answers.jsonl", tmp_path / "grades.jsonl"
+    run.run({"old": old, "new": old}, answers, model="sonnet", repeats=1, ledger=ledger, only={"vi-single-fact"})
+    fake_gateway.seen = []
+    assert grade.grade([answers], CASES, {"old": old, "new": old}, grades, model="judge", wire="openai", ledger=ledger,
+                       per_call=2) == 4
+    assert len(fake_gateway.seen) == 2 and ledger.count("judge") == 2
+    rows = [json.loads(line) for line in grades.read_text(encoding="utf-8").splitlines()]
+    assert all(r["grade"] and r["grade"]["marks"][0]["id"] == "m1" for r in rows)
+    assert len({r["batch"] for r in rows}) == 2

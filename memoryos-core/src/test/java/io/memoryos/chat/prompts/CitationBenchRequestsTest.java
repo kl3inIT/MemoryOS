@@ -42,6 +42,8 @@ import tools.jackson.databind.node.ObjectNode;
  * tools write it (SearchTool, WebTools, an inlined attachment), and numbered in registration order.
  *
  * <p>{@code MEMORYOS_CITATION_BENCH_OUT=<file> ./gradlew :memoryos-core:test --tests '*CitationBenchRequestsTest'}
+ * writes the requests of {@code cases.json}, or of the file {@code MEMORYOS_CITATION_BENCH_CASES} names (round 2:
+ * {@code cases-round2.json}). Every case file is built and checked either way.
  * writes the requests as Anthropic Messages JSON for {@code citation_density/run.py}. Without it the test only checks
  * that every case builds and that each mode carries its own guidance.
  */
@@ -55,7 +57,22 @@ class CitationBenchRequestsTest {
     @Test
     void everyCaseBuildsAGroundedAndAStandardAnswerRequest() throws IOException {
         Path root = repositoryRoot();
-        JsonNode cases = json.readTree(Files.readString(root.resolve("tools/rag-benchmark/citation_density/cases.json")));
+        String chosen = System.getenv().getOrDefault("MEMORYOS_CITATION_BENCH_CASES", "cases.json");
+        ArrayNode requests = json.createArrayNode();
+        for (String file : List.of("cases.json", "cases-round2.json")) {
+            ArrayNode built = build(root.resolve("tools/rag-benchmark/citation_density/" + file));
+            if (file.equals(chosen)) requests = built;
+        }
+        String out = System.getenv("MEMORYOS_CITATION_BENCH_OUT");
+        if (out != null && !out.isBlank()) {
+            Path target = Path.of(out).toAbsolutePath();
+            Files.createDirectories(Objects.requireNonNull(target.getParent()));
+            Files.writeString(target, json.writerWithDefaultPrettyPrinter().writeValueAsString(requests) + "\n");
+        }
+    }
+
+    private ArrayNode build(Path file) throws IOException {
+        JsonNode cases = json.readTree(Files.readString(file));
         ArrayNode requests = json.createArrayNode();
         for (JsonNode item : cases.get("cases")) {
             for (String mode : List.of("grounded", "standard")) requests.add(request(item, mode));
@@ -70,12 +87,7 @@ class CitationBenchRequestsTest {
             assertTrue(reminder.startsWith("<system-reminder>"), request.get("case").asString());
             assertFalse(request.get("sources").isEmpty(), request.get("case").asString());
         }
-        String out = System.getenv("MEMORYOS_CITATION_BENCH_OUT");
-        if (out != null && !out.isBlank()) {
-            Path target = Path.of(out).toAbsolutePath();
-            Files.createDirectories(Objects.requireNonNull(target.getParent()));
-            Files.writeString(target, json.writerWithDefaultPrettyPrinter().writeValueAsString(requests) + "\n");
-        }
+        return requests;
     }
 
     private ObjectNode request(JsonNode item, String mode) {

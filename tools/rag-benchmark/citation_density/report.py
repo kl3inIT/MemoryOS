@@ -21,7 +21,8 @@ def load(answers: Iterable[Path], grades: Iterable[Path], cases_path: Path, adju
     extra: dict[tuple[str, str, str, int], int] = {}
     if adjust is not None:
         for item in json.loads(adjust.read_text(encoding="utf-8"))["rows"]:
-            extra[(item["variant"], item["case"], item["mode"], item["repeat"])] = len(item["uncited"])
+            # "uncited": facts the grader called cited that the hand check finds uncited; "cited": the reverse.
+            extra[(item["variant"], item["case"], item["mode"], item["repeat"])] = len(item.get("uncited", [])) - len(item.get("cited", []))
     graded: dict[tuple[str, str, str, int], Any] = {}
     for path in grades:
         for line in path.read_text(encoding="utf-8").splitlines():
@@ -162,10 +163,39 @@ def report(rows: list[Row], variants: list[str]) -> str:
     for split, title in (("tune", "Cases the new prompt was written against"), ("heldout", "Held-out cases")):
         for mode in ("grounded", "standard"):
             parts.append(f"### {title}, {mode} mode\n\n{table(rows, split, mode, variants)}\n")
+    if set(variants) == {"old", "new"}:
+        parts.append("### Decision (round-2 rule)\n\n" + decision(rows) + "\n")
     parts.append("### Facts from documents with no citation, all cases\n\n" + uncited_overall(rows, variants) + "\n")
     parts.append("### Re-asked rows (final inference only)\n\n" + reasked(rows, variants) + "\n")
     parts.append("### Per case (sums over repeats)\n\n" + per_case(rows, variants) + "\n")
     return "\n".join(parts)
+
+
+GATES = [("Facts from documents with no citation", "m_uncited_facts"), ("Unsupported marks", "m_unsupported"),
+         ("Wrong answers", "m_wrong"), ("`UNCITED` refusals on covered questions", "m_uncited_refusal_covered")]
+
+
+def decision(rows: list[Row], old: str = "old", new: str = "new") -> str:
+    """Round 2's rule (owner, 2026-12-01): in each mode over all cases, and separately on the held-out cases, none of
+    the gates may be higher for the new prompt than for the old. No allowance."""
+    for row in rows:
+        row["m_uncited_refusal_covered"] = bool(row.get("m_uncited_refusal")) and not row["uncovered_case"]
+    lines = ["| Group | Gate | Old | New | Holds |", "| --- | --- | --- | --- | --- |"]
+    holds = True
+    for scope, keep in (("all cases", lambda r: True), ("held-out cases", lambda r: r["split"] == "heldout")):
+        for mode in ("grounded", "standard"):
+            for label, key in GATES:
+                graded = key != "m_uncited_refusal_covered"
+                if mode == "standard" and not graded:
+                    continue
+                pick = [r for r in rows if keep(r) and r["mode"] == mode and (not graded or r.get("grade"))]
+                o = sum(int(r.get(key) or 0) for r in pick if r["variant"] == old)
+                n = sum(int(r.get(key) or 0) for r in pick if r["variant"] == new)
+                ok = n <= o
+                holds = holds and ok
+                lines.append(f"| {mode}, {scope} | {label} | {o} | {n} | {'yes' if ok else '**no**'} |")
+    lines.append(f"\n**Decision rule {'holds' if holds else 'does not hold'}.**")
+    return "\n".join(lines)
 
 
 def uncited_overall(rows: list[Row], variants: list[str]) -> str:
