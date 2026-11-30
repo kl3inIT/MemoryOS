@@ -1604,6 +1604,103 @@ class ChatSessionApiIntegrationTest {
         assertEquals("outcome", events.getLast().type());
     }
 
+    /**
+     * #1007 through the API and PostgreSQL: the answer inference after a search carries the one citation rule in its
+     * final reminder in standard and in grounded mode, the grounded block only in grounded mode, and none of the
+     * wordings it replaced; the citation gate keeps a repeated mark and still refuses a grounded answer without one.
+     */
+    @Test
+    void theCitationRuleReachesTheModelInBothModesAndTheGateStillRefusesAnUncitedGroundedAnswer() throws Exception {
+        var document = UUID.randomUUID();
+        var generation = UUID.randomUUID();
+        var tenant = new TenantId(TENANT);
+        when(searchIndex.identity()).thenReturn("space");
+        when(searchIndex.batch(any(), any(), any(), any())).thenAnswer(call -> call.<List<SearchQuery>>getArgument(1).stream()
+                .map(query -> query.text().equals("leave") ? List.of(new SearchHit(document, generation, 0, "HR policy", "text/plain",
+                        "Annual leave is twelve days. Unused days expire on 31 March.", "[]", Instant.EPOCH, .9)) : List.<SearchHit>of()).toList());
+        when(chunks.currentGenerations(any(), any(), any())).thenReturn(Map.of(document, generation));
+        when(sourceSearch.readableMetadata(any(), any())).thenReturn(Map.of(document, List.of(new DocumentSourceMetadata(
+                searchSource, UUID.randomUUID(), SourceType.FILE, Instant.EPOCH, Instant.EPOCH, List.of()))));
+        when(chunks.isCurrent(any(), any(), any(), any())).thenReturn(true);
+        when(searchIndex.document(ArgumentMatchers.eq(tenant), ArgumentMatchers.eq(document), ArgumentMatchers.eq(generation), ArgumentMatchers.anyInt(), ArgumentMatchers.anyInt()))
+                .thenReturn(new SearchDocument(document, generation, "HR policy", "text/plain", List.of(), 0, 1, false));
+        when(model.call(any(Prompt.class))).thenAnswer(call -> {
+            String text = call.<Prompt>getArgument(0).getContents();
+            if (text.contains("Judge the last Person message")) return response("{\"CONVERSATIONAL\": 0.01}", "stop", 7);
+            if (text.contains("provide a standalone query")) return response("{\"query\":\"leave\"}", "stop", 7);
+            if (text.contains("provide a set of keyword only queries")) return response("{\"queries\":[]}", "stop", 7);
+            if (text.contains("You scope an internal search to a time filter")) return response("{\"field\":\"updated\",\"start\":null,\"end\":null}", "stop", 7);
+            return response("{\"sections\":[1]}", "stop", 7);
+        });
+        var answer = new AtomicReference<String>();
+        var answered = new CopyOnWriteArrayList<Prompt>();
+        when(model.stream(any(Prompt.class))).thenAnswer(call -> {
+            Prompt prompt = call.getArgument(0);
+            if (prompt.getInstructions().stream().noneMatch(ToolResponseMessage.class::isInstance))
+                return Flux.just(new ChatResponse(List.of(new Generation(
+                        AssistantMessage.builder().content("").toolCalls(List.of(new AssistantMessage.ToolCall("search-1", "function",
+                                "search_knowledge", "{\"queries\":[\"leave\"]}"))).build(),
+                        ChatGenerationMetadata.builder().finishReason("tool_calls").build())),
+                        ChatResponseMetadata.builder().usage(new DefaultUsage(12, 12)).build()));
+            answered.add(prompt);
+            return Flux.just(response(answer.get(), "stop", 12));
+        });
+        String repeated = "Annual leave is twelve days [1]. Unused days expire on 31 March [1].";
+
+        answer.set(repeated);
+        var standard = ask(create());
+        assertEquals("COMPLETED", standard.path("status").asText(), standard.toString());
+        assertEquals(repeated, standard.path("content").asText(), "the gate keeps a repeated mark");
+        assertCitationRule(answered.getLast(), false);
+
+        jdbc.sql("DELETE FROM chat_settings WHERE tenant_id = :tenant").param("tenant", TENANT).update();
+        UUID managers = grantCapability("MODELS_MANAGE");
+        try {
+            mockMvc.perform(put("/api/chat/settings/grounded").with(authentication(actor)).with(csrf()).header("X-MemoryOS-CSRF", "1")
+                    .contentType(MediaType.APPLICATION_JSON).content("{\"groundedAnswers\":true,\"groundedAllowWeb\":false,\"revision\":0}"))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.groundedAnswers").value(true));
+            var cited = ask(create());
+            assertEquals(repeated, cited.path("content").asText(), cited.toString());
+            assertTrue(cited.path("refusalReason").isNull() || cited.path("refusalReason").isMissingNode(), cited.toString());
+            assertEquals(document.toString(), cited.path("sources").get(0).path("documentId").asText());
+            assertCitationRule(answered.getLast(), true);
+
+            answer.set("Annual leave is twelve days, and this sentence cites nothing.");
+            var uncited = ask(create());
+            assertCitationRule(answered.getLast(), true);
+            assertEquals("uncited", uncited.path("refusalReason").asText(), uncited.toString());
+            assertFalse(uncited.path("content").asText().contains("cites nothing"), uncited.toString());
+        } finally {
+            jdbc.sql("DELETE FROM chat_settings WHERE tenant_id = :tenant").param("tenant", TENANT).update();
+            jdbc.sql("DELETE FROM iam_group_memberships WHERE tenant_id=:tenant AND group_id=:group AND actor_id=:actor")
+                    .param("tenant", TENANT).param("group", managers).param("actor", actor.getPrincipal().actorId().value()).update();
+        }
+    }
+
+    private JsonNode ask(JsonNode session) throws Exception {
+        String id = send(session, UUID.randomUUID().toString()).path("assistantMessageId").asText();
+        awaitOutcome(id, "COMPLETED");
+        return StreamSupport.stream(history(session).spliterator(), false)
+                .filter(message -> id.equals(message.path("id").asText())).findFirst().orElseThrow();
+    }
+
+    /** The answer inference's system message and final reminder, as the model received them. */
+    private static void assertCitationRule(Prompt prompt, boolean grounded) {
+        String system = prompt.getInstructions().getFirst().getText();
+        String reminder = prompt.getInstructions().getLast().getText();
+        assertNotNull(system);
+        assertNotNull(reminder);
+        assertTrue(reminder.startsWith("<system-reminder>"), reminder);
+        assertTrue(reminder.contains("Cite every fact you take from the evidence right after it, with only the evidence that states it"), reminder);
+        assertTrue(reminder.contains("Do not cite introductions, connecting sentences, or your own calculations and conclusions"), reminder);
+        assertTrue(reminder.contains("A table drawn from one source cites it once, on a source line"), reminder);
+        assertEquals(grounded, system.contains("# Answer only from the organization's documents"), system);
+        assertEquals(grounded, system.contains("Cite the facts you take from the evidence as the citation rules of the final reminder say."), system);
+        for (String replaced : List.of("Cite every statement", "Cite every document whose facts", "cite relevant statements INLINE",
+                "Remember to provide inline citations"))
+            assertFalse(prompt.getContents().contains(replaced), replaced);
+    }
+
     @Test
     void deepResearchClarifiesThenRunsParallelAgentsThroughProductToolsAndPersistsMergedCitations() throws Exception {
         String modelId = researchModel();

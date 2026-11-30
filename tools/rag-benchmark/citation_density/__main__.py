@@ -30,6 +30,13 @@ def main() -> None:
     answer.add_argument("--ledger", type=Path, required=True)
     answer.add_argument("--cap", type=int, default=400, help="calls allowed for the model, counted in the ledger")
 
+    retry = sub.add_parser("again", help="ask again, with tools allowed, the rows whose answer came back empty")
+    retry.add_argument("--variant", action="append", required=True)
+    retry.add_argument("--out", type=Path, required=True)
+    retry.add_argument("--model", default=SONNET)
+    retry.add_argument("--ledger", type=Path, required=True)
+    retry.add_argument("--cap", type=int, default=400)
+
     judge = sub.add_parser("grade", help="grade every answer blind with one grader")
     judge.add_argument("--answers", type=Path, nargs="+", required=True)
     judge.add_argument("--variant", action="append", required=True, help="name=requests.json (for the evidence)")
@@ -58,6 +65,9 @@ def main() -> None:
                           ledger=gateway.Ledger(args.ledger, args.cap), only=set(args.only or []) or None,
                           tool_choice=args.tool_choice)
         print(f"{written} rows written to {args.out}")
+    elif args.command == "again":
+        changed = run.again(_variants(args.variant), args.out, model=args.model, ledger=gateway.Ledger(args.ledger, args.cap))
+        print(f"{changed} rows asked again in {args.out}")
     elif args.command == "grade":
         written = grade.grade(args.answers, args.cases, _variants(args.variant), args.out, model=args.model,
                               wire=args.wire, ledger=gateway.Ledger(args.ledger, args.cap))

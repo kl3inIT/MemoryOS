@@ -145,3 +145,17 @@ def test_a_rate_limit_stops_the_run_and_keeps_the_rows_already_written(
                       only={"vi-single-fact"}, concurrency=1)
     assert written == 0
     assert len(fake_gateway.seen) == 1
+
+
+def test_the_next_cycle_moves_the_same_reminder_after_the_search_that_found_nothing(tmp_path: Path) -> None:
+    request = json.loads(_requests(tmp_path / "requests.json").read_text(encoding="utf-8"))[0]["request"]
+    assistant = [{"type": "thinking", "thinking": "", "signature": "s"},
+                 {"type": "tool_use", "id": "t2", "name": "search_knowledge", "input": {"queries": ["phụ cấp"]}}]
+    following = run.next_cycle(request, assistant)
+    assert following["messages"][-2] == {"role": "assistant", "content": assistant}
+    last = following["messages"][-1]["content"]
+    assert last[0] == {"type": "tool_result", "tool_use_id": "t2", "content": run.NO_EVIDENCE["search_knowledge"]}
+    assert last[-1]["text"].startswith("<system-reminder>")
+    # The earlier turn no longer carries the reminder, and the original request is left as it was.
+    assert all(block.get("type") != "text" for block in following["messages"][2]["content"])
+    assert request["messages"][-1]["content"][-1]["text"].startswith("<system-reminder>")

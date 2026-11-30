@@ -27,6 +27,9 @@ export MEMORYOS_BENCH_GATEWAY_URL=https://hypomnema.vadan.app MEMORYOS_BENCH_GAT
 B=../../docs/increments/active/chat-citation-density/bench
 python -m citation_density answer --variant old=$B/requests-old.json --variant new=$B/requests-new.json \
   --repeats 3 --out $B/answers.jsonl --ledger $B/calls.jsonl --cap 400
+# rows left empty because tool_choice none kept the model from searching again: one more cycle, nothing new found
+python -m citation_density again --variant old=$B/requests-old.json --variant new=$B/requests-new.json \
+  --out $B/answers.jsonl --ledger $B/calls.jsonl --cap 400
 python -m citation_density grade --answers $B/answers.jsonl --cases citation_density/cases.json \
   --variant old=$B/requests-old.json --variant new=$B/requests-new.json --out $B/grades.jsonl --ledger $B/calls.jsonl
 python -m citation_density report --answers $B/answers.jsonl --grades $B/grades.jsonl --cases citation_density/cases.json
@@ -39,5 +42,7 @@ inside the same ledger and cap, and say that the grader wrote the answers. A rat
 the rows; running it again continues.
 
 The request declares the turn's tools and sets `tool_choice` to `none`, so the model answers the inference being
-measured instead of searching again. `tools/rag-benchmark`'s `citation` check (each number names a source) is not this
+measured instead of searching again. A model that thinks by default may then end with no text when it wanted another
+search (Opus did on every partly covered and uncovered case); `again` asks those rows with tools allowed, answers
+its search with no new evidence as `SearchTool` does, and moves the same final reminder after that result. `tools/rag-benchmark`'s `citation` check (each number names a source) is not this
 measurement.

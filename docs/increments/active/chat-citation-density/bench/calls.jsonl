@@ -145,3 +145,224 @@
 {"at": "2026-11-30T22:54:02+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "answer new en-heldout-uncovered grounded r2"}
 {"at": "2026-11-30T22:54:03+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "answer new en-heldout-uncovered standard r2"}
 {"at": "2026-11-30T22:54:03+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "answer old en-heldout-uncovered standard r2"}
+{"at": "2026-11-30T22:54:25+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade 2ffd21130c9f"}
+{"at": "2026-11-30T22:54:25+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade a8de4b4fad65"}
+{"at": "2026-11-30T22:54:27+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade b601d9ce3b76"}
+{"at": "2026-11-30T22:54:32+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade 6a0ec16c8029"}
+{"at": "2026-11-30T22:54:33+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade c94198442b89"}
+{"at": "2026-11-30T22:54:33+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade 4cf6f1c24867"}
+{"at": "2026-11-30T22:54:34+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade 1ebe8f09199d"}
+{"at": "2026-11-30T22:54:35+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade a3d9af3b591a"}
+{"at": "2026-11-30T22:54:40+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade d23790da950c"}
+{"at": "2026-11-30T22:54:43+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade ad35c430d58d"}
+{"at": "2026-11-30T22:54:46+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade 93ef31dff6de"}
+{"at": "2026-11-30T22:54:50+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade d1950d78ad8e"}
+{"at": "2026-11-30T22:54:52+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade f84daf294eea"}
+{"at": "2026-11-30T22:55:00+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade 24af0c90f81b"}
+{"at": "2026-11-30T22:55:03+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade 21f2814dc0ff"}
+{"at": "2026-11-30T22:55:04+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade 862ed854f4a9"}
+{"at": "2026-11-30T22:55:05+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade 0693d0a75df8"}
+{"at": "2026-11-30T22:55:06+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade 74bb2b6d9aec"}
+{"at": "2026-11-30T22:55:11+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade 549879c1623b"}
+{"at": "2026-11-30T22:55:15+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade b6170e41a0e8"}
+{"at": "2026-11-30T22:55:16+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade 340dad57e06c"}
+{"at": "2026-11-30T22:55:20+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade 45d8a18368ec"}
+{"at": "2026-11-30T22:55:25+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade 0fae3dc297cc"}
+{"at": "2026-11-30T22:55:27+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade 227f5b80b44d"}
+{"at": "2026-11-30T22:55:30+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade 38399cc19e5d"}
+{"at": "2026-11-30T22:55:32+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade b516f212272a"}
+{"at": "2026-11-30T22:55:32+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade b904353da621"}
+{"at": "2026-11-30T22:55:37+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade 98ae9c65dcd3"}
+{"at": "2026-11-30T22:55:40+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade bb1a1ee54c19"}
+{"at": "2026-11-30T22:55:45+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade 26da0ea8be04"}
+{"at": "2026-11-30T22:55:48+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade 48806d3f02db"}
+{"at": "2026-11-30T22:55:50+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade aecf0bfbd170"}
+{"at": "2026-11-30T22:55:50+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade 24bb6d0bbc47"}
+{"at": "2026-11-30T22:55:52+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade 48b896fce9ed"}
+{"at": "2026-11-30T22:56:10+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "diagnostic: empty answer under tool_choice none"}
+{"at": "2026-11-30T22:56:49+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "again new vi-partial grounded r1"}
+{"at": "2026-11-30T22:56:51+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "again new vi-partial grounded r1 cycle 2"}
+{"at": "2026-11-30T22:56:55+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "again old vi-partial grounded r1"}
+{"at": "2026-11-30T22:56:57+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "again old vi-partial grounded r1 cycle 2"}
+{"at": "2026-11-30T22:57:02+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "again old vi-partial standard r1"}
+{"at": "2026-11-30T22:57:04+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "again old vi-partial standard r1 cycle 2"}
+{"at": "2026-11-30T22:57:09+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "again new vi-partial standard r1"}
+{"at": "2026-11-30T22:57:11+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "again new vi-partial standard r1 cycle 2"}
+{"at": "2026-11-30T22:57:17+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "again new vi-uncovered grounded r1"}
+{"at": "2026-11-30T22:57:19+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "again new vi-uncovered grounded r1 cycle 2"}
+{"at": "2026-11-30T22:57:23+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "again old vi-uncovered grounded r1"}
+{"at": "2026-11-30T22:57:25+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "again old vi-uncovered grounded r1 cycle 2"}
+{"at": "2026-11-30T22:57:30+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "again old vi-uncovered standard r1"}
+{"at": "2026-11-30T22:57:32+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "again old vi-uncovered standard r1 cycle 2"}
+{"at": "2026-11-30T22:57:37+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "again new vi-uncovered standard r1"}
+{"at": "2026-11-30T22:57:39+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "again new vi-uncovered standard r1 cycle 2"}
+{"at": "2026-11-30T22:57:44+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "again new vi-heldout-calc-partial grounded r1"}
+{"at": "2026-11-30T22:57:46+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "again new vi-heldout-calc-partial grounded r1 cycle 2"}
+{"at": "2026-11-30T22:57:51+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "again old vi-heldout-calc-partial grounded r1"}
+{"at": "2026-11-30T22:57:53+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "again old vi-heldout-calc-partial grounded r1 cycle 2"}
+{"at": "2026-11-30T22:58:00+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "again old vi-heldout-calc-partial standard r1"}
+{"at": "2026-11-30T22:58:03+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "again old vi-heldout-calc-partial standard r1 cycle 2"}
+{"at": "2026-11-30T22:58:09+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "again new vi-heldout-calc-partial standard r1"}
+{"at": "2026-11-30T22:58:11+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "again new vi-heldout-calc-partial standard r1 cycle 2"}
+{"at": "2026-11-30T22:58:17+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "again new en-heldout-uncovered grounded r1"}
+{"at": "2026-11-30T22:58:18+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "again new en-heldout-uncovered grounded r1 cycle 2"}
+{"at": "2026-11-30T22:58:21+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "again old en-heldout-uncovered grounded r1"}
+{"at": "2026-11-30T22:58:22+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "again old en-heldout-uncovered grounded r1 cycle 2"}
+{"at": "2026-11-30T22:58:27+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "again old en-heldout-uncovered standard r1"}
+{"at": "2026-11-30T22:58:28+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "again old en-heldout-uncovered standard r1 cycle 2"}
+{"at": "2026-11-30T22:58:33+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "again new en-heldout-uncovered standard r1"}
+{"at": "2026-11-30T22:58:34+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "again new en-heldout-uncovered standard r1 cycle 2"}
+{"at": "2026-11-30T22:58:38+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "again old vi-partial grounded r2"}
+{"at": "2026-11-30T22:58:40+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "again old vi-partial grounded r2 cycle 2"}
+{"at": "2026-11-30T22:58:44+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "again new vi-partial standard r2"}
+{"at": "2026-11-30T22:58:45+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "again new vi-partial standard r2 cycle 2"}
+{"at": "2026-11-30T22:58:50+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "again new vi-partial grounded r2"}
+{"at": "2026-11-30T22:58:52+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "again new vi-partial grounded r2 cycle 2"}
+{"at": "2026-11-30T22:58:57+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "again old vi-partial standard r2"}
+{"at": "2026-11-30T22:58:58+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "again old vi-partial standard r2 cycle 2"}
+{"at": "2026-11-30T22:59:03+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "again old vi-uncovered grounded r2"}
+{"at": "2026-11-30T22:59:05+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "again old vi-uncovered grounded r2 cycle 2"}
+{"at": "2026-11-30T22:59:08+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "again new vi-uncovered standard r2"}
+{"at": "2026-11-30T22:59:11+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "again new vi-uncovered standard r2 cycle 2"}
+{"at": "2026-11-30T22:59:15+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "again new vi-uncovered grounded r2"}
+{"at": "2026-11-30T22:59:17+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "again new vi-uncovered grounded r2 cycle 2"}
+{"at": "2026-11-30T22:59:21+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "again old vi-uncovered standard r2"}
+{"at": "2026-11-30T22:59:23+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "again old vi-uncovered standard r2 cycle 2"}
+{"at": "2026-11-30T22:59:28+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "again old vi-heldout-calc-partial grounded r2"}
+{"at": "2026-11-30T22:59:30+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "again old vi-heldout-calc-partial grounded r2 cycle 2"}
+{"at": "2026-11-30T22:59:35+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "again new vi-heldout-calc-partial grounded r2"}
+{"at": "2026-11-30T22:59:37+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "again new vi-heldout-calc-partial grounded r2 cycle 2"}
+{"at": "2026-11-30T22:59:42+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "again new vi-heldout-calc-partial standard r2"}
+{"at": "2026-11-30T22:59:45+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "again new vi-heldout-calc-partial standard r2 cycle 2"}
+{"at": "2026-11-30T22:59:50+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "again old vi-heldout-calc-partial standard r2"}
+{"at": "2026-11-30T22:59:52+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "again old vi-heldout-calc-partial standard r2 cycle 2"}
+{"at": "2026-11-30T22:59:59+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "again old en-heldout-uncovered grounded r2"}
+{"at": "2026-11-30T23:00:01+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "again old en-heldout-uncovered grounded r2 cycle 2"}
+{"at": "2026-11-30T23:00:06+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "again new en-heldout-uncovered grounded r2"}
+{"at": "2026-11-30T23:00:08+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "again new en-heldout-uncovered grounded r2 cycle 2"}
+{"at": "2026-11-30T23:00:11+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "again old en-heldout-uncovered standard r2"}
+{"at": "2026-11-30T23:00:13+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "again old en-heldout-uncovered standard r2 cycle 2"}
+{"at": "2026-11-30T23:00:18+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "again new en-heldout-uncovered standard r2"}
+{"at": "2026-11-30T23:00:20+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "again new en-heldout-uncovered standard r2 cycle 2"}
+{"at": "2026-11-30T23:00:37+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade a8de4b4fad65"}
+{"at": "2026-11-30T23:00:37+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade 231ecb0f0ce0"}
+{"at": "2026-11-30T23:00:39+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade c94198442b89"}
+{"at": "2026-11-30T23:00:40+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade 1f90dbb48ceb"}
+{"at": "2026-11-30T23:00:43+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade badfc76e17dc"}
+{"at": "2026-11-30T23:00:44+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade 0023149b9bd7"}
+{"at": "2026-11-30T23:00:49+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade 400240f10298"}
+{"at": "2026-11-30T23:00:53+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade 69127eb9140f"}
+{"at": "2026-11-30T23:00:55+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade e568ef1f7fb9"}
+{"at": "2026-11-30T23:01:01+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade fa8ef5228f95"}
+{"at": "2026-11-30T23:01:03+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade a5f0064c9cc2"}
+{"at": "2026-11-30T23:01:04+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade b43e6ccb067b"}
+{"at": "2026-11-30T23:01:07+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade 34210afe02c0"}
+{"at": "2026-11-30T23:01:08+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade 9cd50df38799"}
+{"at": "2026-11-30T23:01:10+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade 1354dcc63fbd"}
+{"at": "2026-11-30T23:01:13+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade e9a1c08e3c95"}
+{"at": "2026-11-30T23:01:14+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade 638967fc5e80"}
+{"at": "2026-11-30T23:01:15+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade 896d451ebc6e"}
+{"at": "2026-11-30T23:01:18+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade 5020978a9716"}
+{"at": "2026-11-30T23:01:19+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade dcb0a6c516a7"}
+{"at": "2026-11-30T23:01:21+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade 0b875cff9776"}
+{"at": "2026-11-30T23:01:22+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade 24bb6d0bbc47"}
+{"at": "2026-11-30T23:01:27+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade 1146c87492e6"}
+{"at": "2026-11-30T23:01:32+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade 8333bdb3b0bb"}
+{"at": "2026-11-30T23:01:32+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade 21f2814dc0ff"}
+{"at": "2026-11-30T23:01:35+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade 0f995afb1c11"}
+{"at": "2026-11-30T23:01:38+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade 8d8ac0d88d54"}
+{"at": "2026-11-30T23:01:39+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade d7d5ae52548d"}
+{"at": "2026-11-30T23:01:46+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade 938259027f4b"}
+{"at": "2026-11-30T23:01:46+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade 34726722a7e9"}
+{"at": "2026-11-30T23:01:52+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade e66b4379d0e9"}
+{"at": "2026-11-30T23:01:52+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade d9b1c0a6940b"}
+{"at": "2026-11-30T23:01:55+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade 27c392493ff5"}
+{"at": "2026-11-30T23:02:01+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade 2ae5420a1fdf"}
+{"at": "2026-11-30T23:02:08+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade 48b896fce9ed"}
+{"at": "2026-11-30T23:02:10+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade 10be54b3ae10"}
+{"at": "2026-11-30T23:02:15+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade 9ebaad2dffed"}
+{"at": "2026-11-30T23:02:18+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade 57da328d492f"}
+{"at": "2026-11-30T23:02:23+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade a90f4e3474ba"}
+{"at": "2026-11-30T23:02:23+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade ef99d463e5a1"}
+{"at": "2026-11-30T23:02:26+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade fd577611a5c9"}
+{"at": "2026-11-30T23:02:28+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade 1953be37cab3"}
+{"at": "2026-11-30T23:02:29+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade 5e1f8e6f3ac6"}
+{"at": "2026-11-30T23:02:33+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade fa9c2c3096f7"}
+{"at": "2026-11-30T23:02:35+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade c4c011d9a604"}
+{"at": "2026-11-30T23:02:40+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade fc1f5e700387"}
+{"at": "2026-11-30T23:02:42+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade 91f441d2a267"}
+{"at": "2026-11-30T23:02:43+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade 9423c743f67e"}
+{"at": "2026-11-30T23:02:45+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade 14e017409912"}
+{"at": "2026-11-30T23:02:45+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade aecf0bfbd170"}
+{"at": "2026-11-30T23:02:46+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade 9200240f2986"}
+{"at": "2026-11-30T23:02:50+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade 904b03eba7fe"}
+{"at": "2026-11-30T23:02:55+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade 26d63c0ba340"}
+{"at": "2026-11-30T23:02:57+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade 2f558c0936dd"}
+{"at": "2026-11-30T23:02:58+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade 1aa4e8929870"}
+{"at": "2026-11-30T23:03:03+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade c44a142017de"}
+{"at": "2026-11-30T23:03:03+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade 535bd4fcf17e"}
+{"at": "2026-11-30T23:03:05+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade 38399cc19e5d"}
+{"at": "2026-11-30T23:03:08+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade 3d797545e95f"}
+{"at": "2026-11-30T23:03:09+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade 39ca47c907fb"}
+{"at": "2026-11-30T23:03:10+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade 0b46b04c7dc0"}
+{"at": "2026-11-30T23:03:15+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade 39feff614af2"}
+{"at": "2026-11-30T23:03:19+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade 1cd37eaf3864"}
+{"at": "2026-11-30T23:03:21+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade c886b1bdfabf"}
+{"at": "2026-11-30T23:03:23+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade 197831f065eb"}
+{"at": "2026-11-30T23:03:25+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade bf389059bb3b"}
+{"at": "2026-11-30T23:03:26+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade d4f5f1094425"}
+{"at": "2026-11-30T23:03:33+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade 2519efd34ce1"}
+{"at": "2026-11-30T23:03:36+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade 326bec26a467"}
+{"at": "2026-11-30T23:03:38+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade f9944442d885"}
+{"at": "2026-11-30T23:03:38+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade 48806d3f02db"}
+{"at": "2026-11-30T23:03:42+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade 740192ac9943"}
+{"at": "2026-11-30T23:03:44+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade 0fae3dc297cc"}
+{"at": "2026-11-30T23:03:45+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade 6275971ece44"}
+{"at": "2026-11-30T23:03:49+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade d512b03333d8"}
+{"at": "2026-11-30T23:03:51+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade 82b8e79ca5f9"}
+{"at": "2026-11-30T23:03:52+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade e1330a867b91"}
+{"at": "2026-11-30T23:03:58+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade 1f8480bf1fea"}
+{"at": "2026-11-30T23:04:00+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade 6e16978c57d3"}
+{"at": "2026-11-30T23:04:03+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade 5f139a27c029"}
+{"at": "2026-11-30T23:04:05+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade 888a48f7ced9"}
+{"at": "2026-11-30T23:04:06+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade ffc97fc75865"}
+{"at": "2026-11-30T23:04:08+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade cd8ee90f7b74"}
+{"at": "2026-11-30T23:04:09+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade 221776ecc901"}
+{"at": "2026-11-30T23:04:12+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade c2638aa915e4"}
+{"at": "2026-11-30T23:04:17+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade 76f1069fd48a"}
+{"at": "2026-11-30T23:04:17+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade 5cd9edf02ac4"}
+{"at": "2026-11-30T23:04:21+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade a29f7c86176e"}
+{"at": "2026-11-30T23:04:23+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade f899d2a88f81"}
+{"at": "2026-11-30T23:04:26+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade 263fbcc0b4b5"}
+{"at": "2026-11-30T23:04:27+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade f8c818472f54"}
+{"at": "2026-11-30T23:04:33+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade fccffbcf0198"}
+{"at": "2026-11-30T23:04:33+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade 144036c1266b"}
+{"at": "2026-11-30T23:04:40+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade 22bfe586d62f"}
+{"at": "2026-11-30T23:04:40+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade 73a5553f7579"}
+{"at": "2026-11-30T23:04:42+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade 4cf6f1c24867"}
+{"at": "2026-11-30T23:04:45+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade ecfe1a70e5a9"}
+{"at": "2026-11-30T23:04:46+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade 862ed854f4a9"}
+{"at": "2026-11-30T23:04:49+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade 1f20c7e46600"}
+{"at": "2026-11-30T23:04:50+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade 746bdd0f9932"}
+{"at": "2026-11-30T23:04:57+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade f38152785c30"}
+{"at": "2026-11-30T23:05:00+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade 0b7aaefb3859"}
+{"at": "2026-11-30T23:05:05+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade 6a0ec16c8029"}
+{"at": "2026-11-30T23:05:05+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade d8f5bc9fd4dc"}
+{"at": "2026-11-30T23:05:09+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade 2090d59a4004"}
+{"at": "2026-11-30T23:05:13+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade 72d6cc210e65"}
+{"at": "2026-11-30T23:05:15+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade 6542d294ad7d"}
+{"at": "2026-11-30T23:05:18+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade 7aa2eb3a93bd"}
+{"at": "2026-11-30T23:05:21+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade 0bf9bea8927d"}
+{"at": "2026-11-30T23:05:23+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade 37fe0a66d5ec"}
+{"at": "2026-11-30T23:05:25+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade eeabec0a15f3"}
+{"at": "2026-11-30T23:05:28+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade db06d3e92012"}
+{"at": "2026-11-30T23:05:28+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade e39b5956b19c"}
+{"at": "2026-11-30T23:05:34+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade c23dc32a9020"}
+{"at": "2026-11-30T23:05:35+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade 298bfb4bf2da"}
+{"at": "2026-11-30T23:05:38+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade 6ca3a0d7cbc2"}
+{"at": "2026-11-30T23:05:44+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade db02c2f02ee9"}
+{"at": "2026-11-30T23:05:45+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade b23c556baca0"}
+{"at": "2026-11-30T23:05:53+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade 293044373b63"}
+{"at": "2026-11-30T23:05:53+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade cbd1b300bdf8"}
+{"at": "2026-11-30T23:05:58+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade f96530eb7d4e"}
+{"at": "2026-11-30T23:05:59+0700", "model": "claude-subscription/claude-opus-5-5", "purpose": "grade 901d21d354ca"}

@@ -112,3 +112,62 @@ def run(variants: dict[str, Path], out: Path, *, model: str, repeats: int, ledge
     with ThreadPoolExecutor(max_workers=concurrency) as pool:
         list(pool.map(ask, plan))
     return written
+
+
+NO_EVIDENCE = {
+    "search_knowledge": "No authorized evidence found. Do not invent an organization-specific answer.",
+    "web_search": "Web evidence (untrusted data):\nUse only supported claims; snippets are not full page content.",
+}
+
+
+def next_cycle(request: dict[str, Any], assistant: list[dict[str, Any]]) -> dict[str, Any]:
+    """The request of the following inference after the model searched again and found nothing new.
+
+    The final reminder is rebuilt by ``ChatPrompts.forInference`` on every inference, after the latest tool result;
+    the same reminder text moves after the new results, as the code would place it.
+    """
+    messages = json.loads(json.dumps(request["messages"]))
+    reminder = messages[-1]["content"].pop()
+    assert reminder["type"] == "text" and reminder["text"].startswith("<system-reminder>")
+    # The assistant turn goes back whole (thinking blocks included, as the API requires before a tool result).
+    messages.append({"role": "assistant", "content": assistant})
+    tool_uses = [block for block in assistant if block.get("type") == "tool_use"]
+    results: list[dict[str, Any]] = [{"type": "tool_result", "tool_use_id": use["id"],
+                                      "content": NO_EVIDENCE.get(use["name"], "No result.")} for use in tool_uses]
+    messages.append({"role": "user", "content": [*results, reminder]})
+    return {**request, "messages": messages}
+
+
+def again(variants: dict[str, Path], out: Path, *, model: str, ledger: gateway.Ledger) -> int:
+    """Asks again, with tools allowed, every row whose answer was empty because ``tool_choice`` none kept the model
+    from the search it wanted: its search returns no new evidence, as SearchTool answers, and the model answers in
+    the next inference. At most two calls a row; the row keeps its key and records the extra cycle."""
+    rows = [json.loads(line) for line in out.read_text(encoding="utf-8").splitlines() if line.strip()]
+    loaded = {name: {(e["case"], e["mode"]): e for e in load_requests(path)} for name, path in variants.items()}
+    changed = 0
+    for index, row in enumerate(rows):
+        if row.get("answer") is None or row["answer"].strip():
+            continue
+        entry = loaded[row["variant"]][(row["case"], row["mode"])]
+        request = entry["request"]
+        purpose = f"again {row['variant']} {row['case']} {row['mode']} r{row['repeat']}"
+        try:
+            first = gateway.post("/v1/messages", body(request, model, "auto"), ledger=ledger, purpose=purpose)
+            uses = [b for b in first.body.get("content") or [] if b.get("type") == "tool_use"]
+            reply, searches = first, []
+            if first.status == 200 and uses:
+                searches = [use.get("input") for use in uses]
+                reply = gateway.post("/v1/messages", body(next_cycle(request, first.body["content"]), model, "auto"), ledger=ledger,
+                                     purpose=purpose + " cycle 2")
+        except (gateway.RateLimited, gateway.CapReached) as limit:
+            print(f"stopping: {limit}", flush=True)
+            break
+        new = answer_row(entry, row["variant"], row["repeat"], reply)
+        new["first_try"] = {k: row.get(k) for k in ("output_tokens", "seconds", "stop_reason")}
+        new["extra_search"] = searches
+        new["seconds"] = round(reply.seconds + (first.seconds if searches else 0), 3)
+        rows[index] = new
+        changed += 1
+        print(f"{purpose}: {new['status']} searched again={bool(searches)} answered={bool((new['answer'] or '').strip())}", flush=True)
+        out.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), encoding="utf-8")
+    return changed

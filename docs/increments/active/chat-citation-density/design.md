@@ -128,7 +128,7 @@ Prompt assertions and stub-model tests check only the text and the flow; citatio
   the answer inference with its final reminder. The old prompt's 36 requests were written from `main` and committed
   before the prompt changed ([`bench/requests-old.json`](bench/requests-old.json)); the new ones are
   [`bench/requests-new.json`](bench/requests-new.json).
-- **Answers.** `python -m citation_density answer` sends each request to `claude-subscription/claude-sonnet-5-5`
+- **Answers.** `python -m citation_density answer` sends each request to `claude-subscription/claude-sonnet-5-5` (Opus in the run, see below)
   through the Hypomnema gateway, both prompts with the same evidence, model and settings (4,096 output tokens, tools
   declared, `tool_choice` none so the model answers this inference), the prompts interleaved inside each repeat, at
   most 2 calls at a time. Every attempt, retries and trials included, goes to a ledger that refuses the call after the
@@ -144,8 +144,8 @@ Prompt assertions and stub-model tests check only the text and the flow; citatio
   uncovered questions; marks per answer; marks repeating the group before (the issue's staging count); input and output
   tokens; seconds. `tools/rag-benchmark`'s `citation` check only tests that each number names a source and is not this
   measurement.
-- **Budget.** 18 cases x 2 modes x 2 prompts x 3 repeats = 216 Sonnet answers with Luna grading; if Sonnet must grade,
-  2 repeats (144 answers + 144 grades). Trials and retries count.
+- **Budget.** 400 calls of the measured model, trials and retries included: 2 repeats (144 answers + 144 grades) when
+  one model answers and grades.
 - **Decision rule, fixed before any run.** Recommend merging only if, in each mode, on tuned and on held-out cases,
   redundant marks fall and none of missing citations, unsupported marks, wrong answers or `uncited` refusals on covered
   questions rises by more than one row per repeat; otherwise, or if the spread makes it unclear, the pull request stays
@@ -153,7 +153,7 @@ Prompt assertions and stub-model tests check only the text and the flow; citatio
 
 ## Status of the measurement
 
-Not run. On 2026-11-30 the gateway refused this Task's key for both models: `403 permission_error: this key may not
-use model "claude-subscription/claude-sonnet-5-5"` and the same for `codex-subscription/gpt-6-luna` (the key lists
-only `claude-subscription/claude-opus-5-5`, which the owner excluded from the measurement). The pull request is a
-draft; [verification.md](verification.md) gives the exact commands.
+Run on 2026-11-30 with Opus, by owner decision, after the gateway refused this Task's key for Sonnet and Luna:
+Opus wrote and graded every answer, 2 repeats (365 Opus calls of the 400 allowed). Results, method changes (the
+empty answers asked again with one more search cycle) and the decision are in [verification.md](verification.md#the-measurement-opus-2026-11-30).
+Opus graded its own answers and staging runs Sonnet, so the effect on Sonnet is not measured.

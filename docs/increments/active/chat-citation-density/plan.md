@@ -1,23 +1,24 @@
 # Plan: Chat cites the facts taken from documents
 
-[Design](design.md). One pull request on the branch of #1007, opened as a draft while the measurement has not run.
+[Design](design.md). One pull request on the branch of #1007.
 
 1. Labelled synthetic cases with fixed evidence (`tools/rag-benchmark/citation_density/cases.json`), 13 to write
    against and 5 held out. Done.
 2. `CitationBenchRequestsTest` builds every case's answer request in both modes with `ChatPrompts`; the old prompt's
    requests are written from `main` and committed with the cases before the prompt changes (`bench/requests-old.json`).
    Done.
-3. `citation_density` runner, blind grader, report and hand-check sample, with a call ledger capped at 400 Sonnet
-   calls, and their tests (`tools/rag-benchmark/tests/test_citation_density.py`, against a local fake gateway). Done.
-4. Measure the old prompt: `answer` with Sonnet, 3 repeats. **Blocked**: the gateway refuses this Task's key for
-   Sonnet and Luna (403, 2026-11-30).
+3. `citation_density` runner, blind grader, report and hand-check sample, with a call ledger capped at 400
+   calls of the measured model, and their tests (`tools/rag-benchmark/tests/test_citation_density.py`, against a local fake gateway). Done.
+4. Measure the old prompt. The gateway refuses this Task's key for Sonnet and Luna (403); by owner decision Opus
+   answers and grades, 2 repeats. Done (answers `df22d70eb`).
 5. One shared citation rule in `ChatPrompts.CITATION_GUIDANCE`; the knowledge-base block drops its citation paragraph
    and the grounded block points to the shared rule. `bench/requests-new.json` rebuilt. Done.
 6. Tests: both modes and file- and Web-only turns get the shared rule in the final reminder and no other citation rule;
    the grounded block keeps the uncited "not covered" reply; `CitationGate` keeps repeated marks and still refuses an
-   uncited grounded answer; existing prompt tests kept or moved to where the rule now lives. Done.
+   uncited grounded answer; existing prompt tests kept or moved to where the rule now lives; through the API and
+   PostgreSQL, `ChatSessionApiIntegrationTest.theCitationRuleReachesTheModelInBothModesAndTheGateStillRefusesAnUncitedGroundedAnswer`. Done.
 7. Measure the new prompt with the same evidence, model, settings and repeats; grade both blind; hand-check a sample;
-   write the tables into `verification.md` and the pull request. **Blocked** with step 4.
+   write the tables into `verification.md` and the pull request. Done: the rule fixed in the design is met.
 8. Spec `docs/specs/chat.md`, matrix `docs/tests/chat.md`, roadmap row. Done.
 9. Isolated-stack end-to-end check of the exact head before merging (web, API, Worker, PostgreSQL, OpenSearch, stub
    model): the new text reaches the model in both modes, answers stream and their marks open, `CitationGate` still
