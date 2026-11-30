@@ -15,6 +15,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 import org.springframework.ai.tokenizer.TokenCountEstimator;
@@ -30,6 +31,8 @@ public final class StructuredDocumentChunker {
     private static final int MAX_CHUNKS = 10_000;
     /** Heading levels run 1 to 8, so a trail of bare headings glued forward stops at eight. */
     private static final int MAX_HEADINGS = 8;
+    /** Any run of whitespace, Unicode's included (no-break and ideographic spaces, line and paragraph separators). */
+    private static final Pattern WHITESPACE = Pattern.compile("\\s+", Pattern.UNICODE_CHARACTER_CLASS);
     private final ObjectMapper mapper;
     private final TokenCountEstimator tokens = Tokenizers.cl100k();
 
@@ -292,12 +295,25 @@ public final class StructuredDocumentChunker {
         return value.reverse().toString();
     }
 
+    /**
+     * The header: a {@code Title:} line and, under headings, a {@code Section:} line, each one line, so that
+     * {@link DocumentChunk#body} removes all of it. A title or heading of several lines is read on one, its whitespace
+     * runs collapsed to a space as LightRAG's {@code _clean_heading_text} does (#997).
+     */
     private String prefix(String title, List<String> headings) {
-        String value = "Title: " + title.strip() + (headings.isEmpty() ? "" : "\nSection: " + String.join(" > ", headings));
+        String value = "Title: " + oneLine(title) + (headings.isEmpty() ? ""
+                : "\nSection: " + headings.stream().map(StructuredDocumentChunker::oneLine).collect(Collectors.joining(" > ")));
         // Reserve most of each passage for actual content; truncate on code point boundaries.
         while (tokens.estimate(value) > 192) value = value.substring(0, value.offsetByCodePoints(0,
                 Math.max(1, value.codePointCount(0, value.length()) * 3 / 4)));
+        // A cut inside "Section: " would leave a line body() reads as text; the title line alone stays.
+        int lineBreak = value.indexOf('\n');
+        if (lineBreak >= 0 && !value.startsWith("Section: ", lineBreak + 1)) value = value.substring(0, lineBreak);
         return value + "\n";
+    }
+
+    private static String oneLine(String text) {
+        return WHITESPACE.matcher(text).replaceAll(" ").strip();
     }
 
     private void appendLabelledTable(List<DocumentChunk> result, Table table, TableContext context) {
