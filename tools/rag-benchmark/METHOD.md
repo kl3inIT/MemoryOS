@@ -81,7 +81,7 @@ Versions were read on 2026-10-31.
 | --- | --- | --- |
 | [promptfoo](https://www.promptfoo.dev/) | Open-source evaluation runner (MIT licence, self-hosted). It sends every test to a provider, runs the assertions on the reply, stores the result and shows it in a web viewer | 0.125.1 |
 | `memoryos_provider.py` | promptfoo provider: signs in as the test's role, asks Chat in a fresh conversation, reads the event stream and returns the answer, its sources, the documents the model read and the turn time | this repository |
-| `retrieval_provider.py` | promptfoo provider for the retrieval stage: one `POST /api/search` as `exec` to depth 50, plus the indexed text of the gold documents | this repository |
+| `retrieval_provider.py` | promptfoo provider for the search alone: `POST /api/search` to depth 50 as `exec` plus the indexed text of the gold documents (retrieval), as each role (access), or the first page several times (speed) | this repository |
 | `assertions.py` | promptfoo `python` assertions for everything a judge should not decide: leakage, tempting citations, citation numbers, context and retrieval metrics | this repository |
 | `summary.py` | Rates, 95% bootstrap intervals, paired differences, strata, judge agreement and Cohen's kappa from promptfoo exports | this repository |
 | Judges | promptfoo's `factuality` and `llm-rubric` assertions, graded by `cx/gpt-6-luna` (reference judge) and `cx/gpt-6-sol` (second judge) through 9Router | |
@@ -230,8 +230,9 @@ reply.
 1. **Sign in** each role once (`login`); the offline tokens are kept on the server. Concurrent renewals are serialised
    by a file lock.
 2. **Check the corpus** (`check`): all 61 documents uploaded and searchable.
-3. **Build the config** (`build_config.py --mode standard|grounded|retrieval`): one promptfoo test per row, with the
-   question, role, gold answer, gold documents, quotes, forbidden and tempting documents, and the assertions.
+3. **Build the config** (`build_config.py --mode standard|grounded|retrieval|access|speed`): one promptfoo test per
+   row, with the question, role, gold answer, gold documents, quotes, forbidden and tempting documents, and the
+   assertions.
 4. **Run** `promptfoo eval` inside the container, 2 at a time, no cache.
 5. **Ask again** the rows that ended in an error (`--filter-errors-only`), and merge them.
 6. **Re-grade** without new turns when only the checks change: stored replies are replayed (`export_replay.py`, replay
@@ -239,7 +240,8 @@ reply.
 7. **Export** each eval (`promptfoo export eval`), reduce it to compact rows (`export_rows.py`) and keep them in
    `results/`, with the run's date, API build and eval ids in `results/runs.json`.
 8. **Summarise** with `summary.py`: rates, intervals, paired differences and strata.
-9. **Record** the results in `docs/tests/chat.md` and the reference workbook (`report/build_workbook.py`).
+9. **Record** the results in `docs/tests/chat.md` and the reference workbook (`report/build_workbook.py`); the search
+   runs also as one Markdown page (`report/search_report.py`).
 
 ## 7. Metrics
 
@@ -484,6 +486,7 @@ Earlier variants of 2026-10-06 (P8a) are in the increment plan.
 | Providers, assertions, config builder, summary | `promptfoo/` |
 | Per-row results and run list | `results/`, `results/runs.json` |
 | Reference workbook | `report/build_workbook.py` builds it from `results/` and `corpus/` |
+| Search report, one Markdown page | `report/search_report.py` builds it from `results/` and `results/runs.json` |
 | Reported figures | [docs/tests/chat.md](../../docs/tests/chat.md#rag-benchmark-baseline-mem-230--2026-10-08) |
 
 ## 13. Why these metrics and methods

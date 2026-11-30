@@ -80,7 +80,7 @@ def times(timed: list[Call]) -> dict:
     }
 
 
-def _seconds(value: tuple) -> str:
+def seconds(value: tuple) -> str:
     point, low, high = value
     return f"{point:.3f} s [{low:.3f}, {high:.3f}]"
 
@@ -95,7 +95,7 @@ def lines(rows: list[dict]) -> list[str]:
         if timed:
             t = times(timed)
             out.append(
-                f"| {label} | {t['n']} | {_seconds(t['p50'])} | {_seconds(t['p95'])} |"
+                f"| {label} | {t['n']} | {seconds(t['p50'])} | {seconds(t['p95'])} |"
                 f" {t['max']:.3f} s |"
             )
     configured = sorted({str(r["concurrency"]) for r in rows if r.get("concurrency")})

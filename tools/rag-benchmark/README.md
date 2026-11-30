@@ -17,7 +17,8 @@ baseline is in [docs/tests/chat.md](../../docs/tests/chat.md#rag-benchmark-basel
 | `corpus/questions.jsonl` | the 120 frozen questions, each with evidence passages and an expectation per role |
 | `memoryos_bench/` | login, provisioning, fingerprint and the Chat client; Python standard library only |
 | `authoring/` | how the questions were drawn, validated and frozen ([brief](authoring/BRIEF.md), [review](corpus/review.md)) |
-| `promptfoo/` | the providers, the custom assertions, the typing variants and the config builder |
+| `promptfoo/` | the providers, the custom assertions, the typing variants, the config builder and the summaries |
+| `report/` | the reference workbook, the charts and the search report |
 
 ## Corpus
 
@@ -160,6 +161,18 @@ and verdict, what the model read and cited, the answer, the turn time), reduced 
 comparison tables with 95% intervals, each rate beside an `AVERAGEIFS` formula that recomputes it, the main
 results side by side with charts (`report/compare.py`, `report/charts.py`), and the terms, environment and reasons
 of [METHOD.md](METHOD.md), read from that file.
+
+`report/search_report.py` builds the one-page Markdown report of the search runs: what each run was (label, date, API
+build, corpus fingerprint against this checkout), the rates with their intervals, the differences from a named
+baseline, the typing variants, access by role, search time, the stability of named pairs, and what the numbers do not
+say. It reads every search run in `results/`, or the files it is given (rows or promptfoo exports), and needs only
+Python. Add a new run to `results/runs.json` first: a file it does not name is reported as not recorded.
+
+```bash
+python report/search_report.py --out search-report.md
+python report/search_report.py results/a.jsonl results/b.jsonl --baseline results/a.jsonl \
+  --pair results/a.jsonl results/b.jsonl --out search-report.md
+```
 
 ```bash
 python promptfoo/export_rows.py results/<run>.jsonl run.json [regrade.json | retry.json ...]   # in the container
