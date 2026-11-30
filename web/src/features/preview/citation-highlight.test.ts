@@ -2,6 +2,7 @@
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  firstDrawn,
   paintCitations,
   placeCitations,
   placementStatus,
@@ -208,6 +209,84 @@ describe("placeCitations", () => {
     expect(marks(placed)).toEqual(["*Số cuối năm"]);
     expect(placed?.focus?.map((range) => range.toString())).toEqual(["Số cuối năm"]);
     expect(placementStatus(placed!, "exact")).toBe("exact");
+  });
+
+  describe("a Word table without a header row under its heading", () => {
+    const cell = (text: string) => `<td><p><span>${text}</span></p></td>`;
+    const row = (...cells: string[]) => `<tr>${cells.map(cell).join("")}</tr>`;
+    const table = (...rows: string[]) => `<table>${rows.join("")}</table>`;
+    const passage =
+      "BAN KIỂM SOÁT\n\n- Bà Bùi Thị Như Quỳnh: - Ông Ngô Hòa\nTrưởng ban: Thành viên";
+    const place = (
+      html: string,
+      query: string,
+      kind: "partial" | "none" = "partial",
+      text = passage,
+    ) =>
+      placeCitations(render(html), [text], ["SVC > BAN KIỂM SOÁT"], question(query), undefined, [
+        kind,
+      ])[0]!;
+
+    it("is located, and the words of the question marked in it", () => {
+      const placed = place(
+        `<h2>BAN KIỂM SOÁT</h2>${table(
+          row("- Bà Bùi Thị Như Quỳnh", "Trưởng ban"),
+          row("- Ông Ngô Hòa", "Thành viên"),
+        )}<h2>BAN TỔNG GIÁM ĐỐC</h2>`,
+        "ban hang",
+      );
+      expect(placed.confidence).toBe("exact");
+      expect(marks(placed)).toEqual(["BAN", "ban"]);
+      expect(placementStatus(placed, "partial")).toBe("exact");
+    });
+
+    const other = table(row("- Bà Lê Thị Mai", "Chánh văn phòng"));
+    it("is opened at its heading when it is not found, with the words the heading holds, and never as marked", () => {
+      const placed = place(`<h2>BAN KIỂM SOÁT</h2>${other}`, "ban hang");
+      expect(placed.confidence).toBe("none");
+      expect(placed.range).toBeUndefined();
+      expect(placed.heading?.toString()).toBe("BAN KIỂM SOÁT");
+      expect(marks(placed)).toEqual(["BAN"]);
+      expect(firstDrawn(placed)?.toString()).toBe("BAN");
+      expect(placementStatus(placed, "partial")).toBe("approximate");
+    });
+
+    it.each([
+      [
+        "the heading holds none of the question",
+        `<h2>BAN KIỂM SOÁT</h2>${other}`,
+        "thành viên",
+        "partial",
+      ],
+      [
+        "its label says it holds none of the question",
+        `<h2>BAN KIỂM SOÁT</h2>${other}`,
+        "ban hang",
+        "none",
+      ],
+    ] as const)("is opened at its heading with nothing marked when %s", (_, html, query, kind) => {
+      const placed = place(html, query, kind);
+      expect(placed.heading?.toString()).toBe("BAN KIỂM SOÁT");
+      expect(placed.marks).toEqual([]);
+      expect(placementStatus(placed, kind)).toBe("none");
+    });
+
+    it.each([
+      ["occurs twice", `<h2>BAN KIỂM SOÁT</h2>${other}<h2>BAN KIỂM SOÁT</h2>`],
+      ["is part of a longer one", `<h2>BAN KIỂM SOÁTS</h2>${other}`],
+      ["is not in the document", other],
+    ])("is not guessed at when its heading %s", (_, html) => {
+      expect(place(html, "ban hang")).toEqual({ confidence: "none" });
+    });
+
+    it("is not opened at its heading when no question was asked, as Chat cites it", () => {
+      const placed = placeCitations(
+        render(`<h2>BAN KIỂM SOÁT</h2>${other}`),
+        [passage],
+        ["SVC > BAN KIỂM SOÁT"],
+      );
+      expect(placed).toEqual([{ confidence: "none" }]);
+    });
   });
 
   it("marks no word in a passage whose kind says it holds none, and says it is only outlined", () => {
