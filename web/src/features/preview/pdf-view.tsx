@@ -18,6 +18,7 @@ import {
 } from "./pdf-pages";
 import { CitationRegion } from "./citation-region";
 import { HighlightLegend } from "./highlight-legend";
+import { measurePrinted, measureText } from "./measure-text";
 import { placedInkLines, placedWordSpans } from "./ink-outline";
 import {
   locatePdfPassage,
@@ -79,15 +80,6 @@ type TextDocument = { getPage: (pageNumber: number) => Promise<TextPage> };
 
 /** No regions: shared, so a citation without any does not draw again on every render. */
 const NO_BOXES: readonly PdfHighlight[] = [];
-
-let measuring: CanvasRenderingContext2D | null | undefined;
-/** A run's characters measured in its font family, so a mark covers its letters rather than a share of them. */
-function measureText(text: string, fontFamily: string): number {
-  measuring ??= document.createElement("canvas").getContext("2d");
-  if (!measuring) return text.length;
-  measuring.font = `100px ${fontFamily}`;
-  return measuring.measureText(text).width;
-}
 
 /**
  * Where a page's cited regions look for the question: not yet, while the page's text or the OCR's lines are read; in
@@ -175,6 +167,7 @@ export function PdfView({
    * (`boxes` empty), it is looked for in those pages' own text, and where it is found its lines are drawn as its
    * regions and it is reported `approximate`; a page without text (a scan) gives `none`. An empty text is waited for
    * while `pending`, and is otherwise a text that could not be read: the citation is then placed nowhere (`none`).
+   * The text also says what the words of its OCR lines are.
    */
   passage?: { text: string; section?: string; pending?: boolean };
   /**
@@ -391,7 +384,10 @@ export function PdfView({
     }
     return found;
   }, [sought, boxes, pageViews, pageTexts, renderedWidth, linesPending]);
-  const questionLines = useMemo(() => lineMarks(lines, sought), [lines, sought]);
+  const questionLines = useMemo(
+    () => lineMarks(lines, sought, passageText),
+    [lines, sought, passageText],
+  );
   // Words of the question are located in the citation, on whichever of its pages: its other regions, which hold none,
   // are then not drawn.
   const holds = (box: PdfHighlight) => {
@@ -644,6 +640,7 @@ export function PdfView({
             questionLines,
             spans,
             (outlined) => pdfBoxRect(outlined, view, renderedWidth)?.outline,
+            measurePrinted,
           )
         : [];
     if (marked.length)

@@ -205,6 +205,7 @@ export function FilePreview({
           image={image}
           boxes={boxes}
           lines={lines}
+          passage={texts[active]}
           linesPending={linesPending}
           terms={terms}
           kind={kinds[active]}
@@ -393,6 +394,7 @@ type CitedImage = {
   alt: string;
   boxes: readonly PdfHighlight[];
   lines: readonly ScanLine[];
+  passage?: string;
   linesPending: boolean;
   terms?: QueryTerms;
   kind?: MatchKind;
@@ -546,7 +548,7 @@ function HighlightedText({
     // A range whose text left the document collapses onto where it was, and paints nothing.
     const swapped = replaced
       ? new MutationObserver(() => {
-          if (placements.some((placement) => placement.range?.collapsed)) placeAgain();
+          if (placements.some(({ range, heading }) => (range ?? heading)?.collapsed)) placeAgain();
         })
       : undefined;
     swapped?.observe(root, { childList: true, subtree: true });
@@ -564,6 +566,7 @@ function HighlightedText({
     open(
       (chosen && firstDrawn(chosen)) ??
         chosen?.range ??
+        chosen?.heading ??
         placements.find((found) => found.range)?.range,
     );
     return () => {

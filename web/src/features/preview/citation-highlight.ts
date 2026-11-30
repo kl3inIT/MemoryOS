@@ -1,4 +1,5 @@
 import {
+  locateHeading,
   locatePassage,
   markQuery,
   normalizeForMatch,
@@ -13,6 +14,11 @@ export type CitationPlacement = {
   confidence: "exact" | "approximate" | "none";
   /** Absent whenever the passage could not be placed; nothing is drawn for it. */
   range?: Range;
+  /**
+   * The heading of a passage that could not be placed, where the document holds it once: what the reader is opened
+   * at, with the question's words in it marked, and never as the passage itself.
+   */
+  heading?: Range;
   /**
    * Where the reader's question occurs inside the placed passage: the whole question, or its words alone when
    * the passage does not hold it. Absent when no question was given, empty when nothing of it occurs.
@@ -79,9 +85,10 @@ export function placeCitations(
   const document_ = normalizeForMatch(read.raw);
   return passages.map((passage, index) => {
     const found = locatePassage(document_, passage, sections[index]);
-    if (found.confidence === "none") return UNPLACED;
-    const sentences = meaning?.index === index ? meaning.sentences : undefined;
     const expected = wordsExpected(kinds[index]);
+    if (found.confidence === "none")
+      return headed(read, document_, sections[index], terms, expected);
+    const sentences = meaning?.index === index ? meaning.sentences : undefined;
     return placed(read, document_, found, found.confidence, terms, sentences, expected);
   });
 }
@@ -104,13 +111,37 @@ export function placeQuery(
   return placed(read, document_, whole, "exact", terms, meaning, expected);
 }
 
-/** What the rail says of a placement, given how its passage answers the question that was asked. */
+/** A searched passage that could not be placed, at its heading when the document holds that once. */
+function headed(
+  { runs }: ReadText,
+  document_: NormalizedText,
+  section: string | undefined,
+  terms: QueryTerms | undefined,
+  expected: boolean,
+): CitationPlacement {
+  const at = terms?.phrase.trim() ? locateHeading(document_, section) : undefined;
+  const heading = at && rangeOf(runs, at.start, at.end);
+  if (!at || !heading || !terms) return UNPLACED;
+  const marks = (expected ? markQuery(document_, terms, at) : []).flatMap(
+    ({ start, end, whole }) => {
+      const range = rangeOf(runs, start, end);
+      return range ? [{ range, whole }] : [];
+    },
+  );
+  return { confidence: "none", heading, marks };
+}
+
+/**
+ * What the rail says of a placement, given how its passage answers the question that was asked. A passage that was not
+ * found is never said to be marked: the words of its heading are near it at most.
+ */
 export function placementStatus(
   placement: CitationPlacement,
   kind: MatchKind | undefined,
 ): CitationConfidence {
   const { confidence, marks, meaning } = placement;
-  if (confidence === "none" || !marks || marks.length || meaning?.length) return confidence;
+  if (confidence === "none") return marks?.length ? "approximate" : "none";
+  if (!marks || marks.length || meaning?.length) return confidence;
   return wordsExpected(kind) ? "unmatched" : "outlined";
 }
 

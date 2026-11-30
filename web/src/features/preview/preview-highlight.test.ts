@@ -131,6 +131,82 @@ describe("locatePassage", () => {
     expect(found.text?.endsWith("Hóa đơn taxi")).toBe(true);
   });
 
+  // A Word table without a header row, as a staging report gave its passage: the chunker labels each row's cells with
+  // the first row's, and the passage opens with the heading the table stands under.
+  const board = {
+    raw: "BAN KIỂM SOÁT\n- Bà Bùi Thị Như Quỳnh\nTrưởng ban\n- Ông Ngô Hòa\nThành viên\nBAN TỔNG GIÁM ĐỐC",
+    passage: "BAN KIỂM SOÁT\n\n- Bà Bùi Thị Như Quỳnh: - Ông Ngô Hòa\nTrưởng ban: Thành viên",
+    text: "BAN KIỂM SOÁT\n- Bà Bùi Thị Như Quỳnh\nTrưởng ban\n- Ông Ngô Hòa\nThành viên",
+  };
+
+  it("finds a table without a header row by its first row, then the row's values", () => {
+    expect(highlighted(board.raw, board.passage)).toEqual({
+      confidence: "exact",
+      text: board.text,
+    });
+  });
+
+  it("finds several rows and three columns of a table without a header row", () => {
+    const rows = [
+      "- Bà Bùi Thị Như Quỳnh Trưởng ban Bổ nhiệm ngày 01/04/2023",
+      "- Ông Ngô Hòa Thành viên Bổ nhiệm ngày 01/04/2023",
+      "- Bà Trần Thu Hà Thành viên Miễn nhiệm ngày 30/06/2025",
+    ];
+    const raw = `BAN KIỂM SOÁT\n${rows.join("\n")}\nBAN TỔNG GIÁM ĐỐC`;
+    const cells = (name: string, post: string, date: string) =>
+      [
+        `- Bà Bùi Thị Như Quỳnh: ${name}`,
+        `Trưởng ban: ${post}`,
+        `Bổ nhiệm ngày 01/04/2023: ${date}`,
+      ].join("\n");
+    const second = cells("- Ông Ngô Hòa", "Thành viên", "Bổ nhiệm ngày 01/04/2023");
+    const third = cells("- Bà Trần Thu Hà", "Thành viên", "Miễn nhiệm ngày 30/06/2025");
+    expect(highlighted(raw, `BAN KIỂM SOÁT\n\n${second}\n${third}`)).toEqual({
+      confidence: "exact",
+      text: `BAN KIỂM SOÁT\n${rows.join("\n")}`,
+    });
+    // A later row alone is found by its values, as before.
+    expect(highlighted(raw, third)).toEqual({ confidence: "exact", text: rows[2] });
+  });
+
+  it("tells two tables that read the same by the heading they stand under, and places neither without it", () => {
+    const table = board.raw.slice("BAN KIỂM SOÁT\n".length, -"BAN TỔNG GIÁM ĐỐC".length);
+    const raw = `NHIỆM KỲ 2020\n${table}NHIỆM KỲ 2025\n${table}KẾT THÚC`;
+    const cells = "- Bà Bùi Thị Như Quỳnh: - Ông Ngô Hòa\nTrưởng ban: Thành viên";
+    expect(highlighted(raw, cells)).toEqual({ confidence: "none" });
+    const found = locatePassage(normalizeForMatch(raw), cells, "NHIỆM KỲ 2025");
+    expect(found.confidence).toBe("approximate");
+    expect(found.confidence !== "none" && found.start).toBeGreaterThan(raw.indexOf("2025"));
+    // Under the heading it opens with, the table is one.
+    expect(highlighted(raw, `NHIỆM KỲ 2025\n\n${cells}`)).toEqual({
+      confidence: "exact",
+      text: `NHIỆM KỲ 2025\n${table}`.trim(),
+    });
+  });
+
+  it("does not read the column without a header as a word of the table's first row", () => {
+    expect(
+      highlighted(
+        "BAN KIỂM SOÁT\n- Bà Bùi Thị Như Quỳnh\n- Ông Ngô Hòa Thành viên",
+        "BAN KIỂM SOÁT\n\n- Bà Bùi Thị Như Quỳnh: - Ông Ngô Hòa\nColumn 2: Thành viên",
+      ),
+    ).toEqual({
+      confidence: "exact",
+      text: "BAN KIỂM SOÁT\n- Bà Bùi Thị Như Quỳnh\n- Ông Ngô Hòa Thành viên",
+    });
+  });
+
+  it("keeps prose with a colon as prose beside a table without a header row", () => {
+    const raw = `Địa điểm: Hà Nội\n${board.raw}`;
+    expect(highlighted(raw, `Địa điểm: Hà Nội\n${board.passage}`)).toEqual({
+      confidence: "exact",
+      text: `Địa điểm: Hà Nội\n${board.text}`,
+    });
+    expect(highlighted("Họp tại: phòng số 2\nKết luận: thông qua", "Họp tại: phòng số 3")).toEqual({
+      confidence: "none",
+    });
+  });
+
   it("keeps a labelled line the document holds, which is prose and not a cell", () => {
     const raw = "Địa điểm: Hà Nội\nVé máy bay Hạng phổ thông Thẻ lên máy bay";
     expect(

@@ -157,6 +157,17 @@ describe("a scanned PDF opened from Search", () => {
     30_000,
   );
 
+  it("marks a word the OCR misread by a diacritic, at the place of the passage that holds it", async () => {
+    const reader = await open("không quá 12 tháng", [
+      { ...line, text: "Chu kỳ hoạt động của Công ty thường không quả 12 tháng." },
+    ]);
+
+    expect(reader.label()).toBe("exact");
+    await waitFor(() => expect(reader.status()).toBe("Đã đánh dấu"));
+    expect(reader.marks("whole")).toHaveLength(1);
+    expect(reader.marks("word")).toHaveLength(0);
+  }, 30_000);
+
   it("says the words are not located when its lines hold only words that differ by their diacritics", async () => {
     const reader = await open("chu kỳ", [{ ...line, text: "Chủ kỷ niệm" }]);
 
