@@ -218,6 +218,17 @@ describe("placeCitations", () => {
     const passage =
       "BAN KIỂM SOÁT\n\n- Bà Bùi Thị Như Quỳnh: - Ông Ngô Hòa\nTrưởng ban: Thành viên";
 
+    it("does not end a section at a heading styled inside a table cell", () => {
+      // Docling reads a heading in a cell as the table's content, so the table stays under "Sales".
+      const container = render(
+        `<h2>Sales</h2><table>${row("Name", "Qty")}${row("Alice", "10 20")}` +
+          `<tr><td><p class="docx_heading1"><span>Catalogue</span></p></td><td><p>5</p></td></tr>` +
+          `${row("Alice", "10 20")}</table>`,
+      );
+      const [placed] = placeCitations(container, ["Name: Alice\nQty: 10 20"], ["Sales"]);
+      expect(placed?.confidence).toBe("none");
+    });
+
     it("tells two tables that read the same by the heading each stands under, in Markdown and Word", () => {
       const board = table(
         row("- Bà Bùi Thị Như Quỳnh", "Trưởng ban"),

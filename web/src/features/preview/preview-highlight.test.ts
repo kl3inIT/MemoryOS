@@ -220,6 +220,18 @@ describe("locatePassage", () => {
     ).toEqual({ confidence: "exact", text: "Alice 10 20\nPrices changed in May.\nBob 5 6" });
   });
 
+  it("does not place a row by its values where its labels and its heading point at another table", () => {
+    // A paragraph before a table without a header, and a heading of the same words before a table with one.
+    const raw =
+      "Quarterly sales were published.\nAlice 10 20\n" +
+      "Quarterly sales were published.\nName Qty Price\nAlice 10 20";
+    const passage = "Quarterly sales were published.\n\nName: Alice\nQty: 10\nPrice: 20";
+    expect(highlighted(raw, passage, "Quarterly sales were published.")).toEqual({
+      confidence: "none",
+    });
+    expect(highlighted(raw, passage)).toEqual({ confidence: "none" });
+  });
+
   describe("a row repeated in two places", () => {
     const table = "- Bà Bùi Thị Như Quỳnh\nTrưởng ban\n- Ông Ngô Hòa\nThành viên\n";
     const raw = `NHIỆM KỲ 2020\n${table}NHIỆM KỲ 2025\n${table}KẾT THÚC`;
