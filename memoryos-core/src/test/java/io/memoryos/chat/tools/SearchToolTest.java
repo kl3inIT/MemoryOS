@@ -56,6 +56,7 @@ import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.boot.context.properties.bind.Binder;
 import reactor.core.publisher.Mono;
 
 class SearchToolTest {
@@ -89,8 +90,11 @@ class SearchToolTest {
 
     /** A null allowlist is an agent that restricts nothing; an empty one restricts the turn to no Source at all. */
     private SearchTool tool(int availableTokens, Duration timeout, boolean detectFilters, @Nullable List<UUID> sourceIds) {
-        var tool = new SearchTool(search, scope.actor(), runner, Tokenizers.cl100k(),
-                new ChatSearchProperties(30, 10, 6000, timeout, detectFilters, Duration.ofSeconds(1)), () -> {
+        return tool(availableTokens, new ChatSearchProperties(30, 10, 6000, timeout, detectFilters, Duration.ofSeconds(1)), sourceIds);
+    }
+
+    private SearchTool tool(int availableTokens, ChatSearchProperties limits, @Nullable List<UUID> sourceIds) {
+        var tool = new SearchTool(search, scope.actor(), runner, Tokenizers.cl100k(), limits, () -> {
                     if (stopped.get()) throw new CancellationException();
                 }, () -> availableTokens, events::add, Mono.never(), List.of(new UserMessage("policy")), new SearchTimings(new SimpleMeterRegistry(), ObservationRegistry.NOOP), sourceIds);
         tool.activity().beforeToolCall(new BeforeToolCallContext(new ToolCall("tool-1", "search_knowledge", "{}")));
@@ -651,6 +655,33 @@ class SearchToolTest {
             return new SearchTool.Selection(List.of(1));
         });
         try (var tool = tool(8000)) { assertTrue(tool.searchKnowledge(List.of("policy"), null).contains("Section 19")); }
+    }
+
+    @Test
+    void defaultSelectionBudgetShowsAsManyFullCandidatesAsOnyxsBudgetShowsItsChunks() {
+        // Onyx fits 25,600 / (75 + 3 x 512) = 15 full three-chunk sections; 768-token chunks under the old 25,600 fit 10.
+        var tokens = Tokenizers.cl100k();
+        String full = "policy" + " policy".repeat(767);
+        assertEquals(768, tokens.estimate(full));
+        var result = candidates();
+        var sections = IntStream.range(0, 50).mapToObj(i -> {
+            var chunks = IntStream.range(3 * i, 3 * i + 3).mapToObj(ordinal -> new SearchHit(document, generation, ordinal,
+                    "Policy", "text/plain", full, "[]", Instant.EPOCH, .9)).toList();
+            return new SearchSection(chunks.get(1), chunks);
+        }).toList();
+        when(result.hits()).thenReturn(sections.stream().map(SearchSection::anchor).toList());
+        when(result.sections()).thenReturn(sections);
+        var prompt = new AtomicReference<String>();
+        when(runner.createObject(anyString(), eq(SearchTool.Selection.class))).thenAnswer(call -> {
+            prompt.set(call.getArgument(0));
+            return new SearchTool.Selection(List.of(1));
+        });
+        var defaults = new Binder().bindOrCreate("memoryos.chat.search", ChatSearchProperties.class);
+        try (var tool = tool(200_000, defaults, null)) { tool.searchKnowledge(List.of("policy"), null); }
+        assertTrue(tokens.estimate(prompt.get()) <= defaults.selectionTokens());
+        int shown = prompt.get().split("\"section_id\"", -1).length - 1;
+        int truncated = prompt.get().split("\\[truncated]", -1).length - 1;
+        assertTrue(shown - truncated >= 15, shown + " shown, " + truncated + " truncated");
     }
 
     @Test
