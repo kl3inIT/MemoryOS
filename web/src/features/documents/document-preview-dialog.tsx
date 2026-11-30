@@ -176,7 +176,6 @@ export function DocumentPreviewDialog({
       !fileId &&
       (reading.activeMatch?.kind === "none" || reading.activeMatch?.kind === "title"),
   });
-  const uncited = variant === "chat" && Boolean(reader) && selection.matches.length === 0;
   const located =
     listed ||
     (kind === "pdf"
@@ -212,35 +211,36 @@ export function DocumentPreviewDialog({
       >
         <DocumentPreviewHeader
           selection={selection}
+          variant={variant}
           download={reader?.url}
           full={full}
           onFull={() => setFull((open) => !open)}
         />
-        {/* A Chat citation whose text the server could not confirm has no rail, so its views are switched here. */}
-        {notice || uncited ? (
-          <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border-subtle px-5 py-2 sm:px-6">
-            {notice ? (
-              <p role="status" className="font-secondary-body text-content-secondary">
-                {notice}
-              </p>
-            ) : (
-              <span aria-hidden="true" />
-            )}
-            {uncited ? (
-              <Button
-                size="sm"
-                prominence="internal"
-                onClick={() => setPassages((shown) => !shown)}
-              >
-                {passages ? ui("Tệp gốc") : ui("Toàn bộ đoạn trích")}
-              </Button>
-            ) : null}
-          </div>
+        {/* A Chat citation whose document changed since the answer says so under the header (#1005). */}
+        {notice ? (
+          <p
+            role="status"
+            className="shrink-0 border-b border-border-subtle px-5 py-2 font-secondary-body text-content-secondary sm:px-6"
+          >
+            {notice}
+          </p>
         ) : null}
 
         <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
           {/* min-w-0 keeps a wide original — a workbook with many columns — from pushing the rail out. */}
           <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+            {/* A Chat citation of a document carries no match either (#1011), and keeps its passages one click away. */}
+            {reader && selection.matches.length === 0 && variant === "chat" ? (
+              <div className="flex shrink-0 justify-end border-b border-border-subtle px-5 py-2 sm:px-6">
+                <Button
+                  size="sm"
+                  prominence="internal"
+                  onClick={() => setPassages((shown) => !shown)}
+                >
+                  {passages ? ui("Tệp gốc") : ui("Toàn bộ đoạn trích")}
+                </Button>
+              </div>
+            ) : null}
             {reader && !passages ? (
               <LazyOriginalView
                 reader={reader}
@@ -262,6 +262,7 @@ export function DocumentPreviewDialog({
                 active={reading.activeMatchIndex}
                 onPlaced={onPlaced}
                 onActive={reading.select}
+                uncited={variant === "chat" && selection.matches.length === 0}
                 thumbnails
               />
             ) : (
@@ -308,11 +309,14 @@ export function DocumentPreviewDialog({
 /** What the document is and where it lives, and the commands on the whole dialog. */
 function DocumentPreviewHeader({
   selection,
+  variant,
   download,
   full,
   onFull,
 }: {
   selection: DocumentSelection;
+  /** A Chat citation of a document marks no match (#1011), so it does not say one is highlighted. */
+  variant: "search" | "chat";
   /** Where the stored original is downloaded from; absent, there is no original. */
   download?: string;
   full: boolean;
@@ -338,7 +342,7 @@ function DocumentPreviewHeader({
                   providerUrl={selection.providerUrl}
                   title={selection.title}
                 />
-              ) : (
+              ) : variant === "chat" && selection.matches.length === 0 ? null : (
                 ui("Extracted document text with the selected match highlighted.")
               )}
             </div>

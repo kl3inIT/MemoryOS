@@ -12,7 +12,9 @@ import type { ChatSource } from "./chat-evidence";
 
 /**
  * One document citation inside the narrow panel: its passages and its stored original share the reading
- * state, so the original opens on the same match and paints the passages that were actually cited.
+ * state. A document's citation carries no match (#1011), so both open at the document's start and mark nothing;
+ * a conversation file's indexed citation opens on the passage its search matched when the server confirmed its
+ * text (#1005).
  */
 export function ChatDocumentEvidence({
   source,
@@ -62,6 +64,7 @@ function CitedEvidence({
 }) {
   const reading = useDocumentReading(selection, "chat", source.fileId ?? undefined, cited);
   const location = readSourceLocation(selection.matches[0]?.provenance ?? []);
+  // The original is the generation the passage reader served (#1005), the current one when the file changed.
   const original = source.documentId
     ? {
         reader: documentOriginalReader("chat", source.documentId, selection.generation),
@@ -72,6 +75,7 @@ function CitedEvidence({
         citations: reading.citations,
         pending: reading.pending,
         sections: reading.sections,
+        uncited: selection.matches.length === 0,
       }
     : undefined;
   return (

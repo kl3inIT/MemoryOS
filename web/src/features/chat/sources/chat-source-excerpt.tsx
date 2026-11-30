@@ -3,9 +3,10 @@ import { cn } from "@/lib/utils";
 import type { ChatSource } from "./chat-evidence";
 
 /**
- * Cited text of a source as an inline block, so it can sit inside buttons and hover cards alike. Until #1006 shows
- * the evidence of each statement, a Document citation quotes nothing and nothing is read to quote it, so the caller
- * keeps only the source's title and details. {@code quote} draws a quoted text as one.
+ * Cited text of a source as an inline block, so it can sit inside buttons and hover cards alike. An indexed
+ * document's citation has none (#1011): the passage search matched is not the evidence for the statement, and an
+ * excerpt of it would read as evidence, so its title and details stand alone and no passage is read for it.
+ * {@code quote} draws a quoted text as one.
  */
 export function SourceExcerpt({
   source,

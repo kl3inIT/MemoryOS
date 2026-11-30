@@ -5,9 +5,8 @@ import type { ChatSource } from "./chat-evidence";
 type Translate = ReturnType<typeof useAppTranslation>;
 
 /**
- * Type and provider as plain text, for places that cannot hold a link. No page or sheet from the cited passage: until
- * #1006 the reader opens at the document's start, so a saved location would describe nothing it shows (#1011's
- * rule); the provenance stays stored and in the API.
+ * Type and provider as plain text, for places that cannot hold a link. No page or sheet is shown (#1011): a
+ * citation's recorded provenance is the cited window's, not where the evidence for the statement is.
  */
 export function sourceMeta(source: ChatSource, ui: Translate): string[] {
   if (source.web) return [];

@@ -280,9 +280,7 @@ function SourcePanelBody({
           <ChatSourceHeader source={selected}>
             {/* The tabs name their own view; the passage hint would be false on the original tab. */}
             {original ? null : (
-              <p className="mt-3 text-xs leading-5 text-content-muted">
-                {selected.fileId ? t("fileCitation") : t("highlighted")}
-              </p>
+              <p className="mt-3 text-xs leading-5 text-content-muted">{t("fileCitation")}</p>
             )}
           </ChatSourceHeader>
           {!documentCitation ? (
