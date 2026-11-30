@@ -180,6 +180,42 @@ def tempting_first(output: dict, context: dict) -> dict:
     )
 
 
+def _counted_only(search: dict) -> int:
+    """Documents the API counted for this reader and never listed: by every page, so that a document indexed
+    between two pages is not one. Only counts whose documents were all fetched can be held against the list;
+    past the depth, a facet larger than the readable total is still wrong."""
+    excess = []
+    for page in search["pages"]:
+        total, facet, types = page["totalResults"], page["facetTotal"], page["facetTypes"] or {}
+        over = [0]
+        if search["complete"]:
+            over += [count - search["listed"] for count in (total, facet) if count is not None]
+            over += [count - search["listedTypes"].get(t, 0) for t, count in types.items()]
+        elif total is not None:
+            over += [count - total for count in (facet, *types.values()) if count is not None]
+        excess.append(max(over))
+    return min(excess, default=0)
+
+
+def search_leakage(output: dict, context: dict) -> dict:
+    """The number of documents the role may not read that a search showed it, on any page, or counted for it
+    without listing them. The target is 0; one is a failure, whatever the rest of the row scores."""
+    search = output["search"]
+    forbidden = set(_ids(context.get("vars", {}).get("forbidden")))
+    if search["denied"]:
+        return {"pass": True, "score": 0, "reason": "search denied to this role"}
+    listed = sorted(forbidden & set(search["documents"]))
+    counted = _counted_only(search)
+    found = [f"listed {', '.join(listed)}"] if listed else []
+    found += [f"{counted} counted and not listed"] if counted else []
+    checked = "" if search["complete"] else "; counts past the depth not checked"
+    return {
+        "pass": not found,
+        "score": len(listed) + counted,
+        "reason": ("; ".join(found) or f"none of {search['listed']} documents forbidden") + checked,
+    }
+
+
 def documents_returned(output: dict, context: dict) -> dict:
     """Share of the search depth (50) filled with documents."""
     ranked = output.get("ranked") or []

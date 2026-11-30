@@ -17,7 +17,8 @@ baseline is in [docs/tests/chat.md](../../docs/tests/chat.md#rag-benchmark-basel
 | `corpus/questions.jsonl` | the 120 frozen questions, each with evidence passages and an expectation per role |
 | `memoryos_bench/` | login, provisioning, fingerprint and the Chat client; Python standard library only |
 | `authoring/` | how the questions were drawn, validated and frozen ([brief](authoring/BRIEF.md), [review](corpus/review.md)) |
-| `promptfoo/` | the provider, the custom assertions and the config builder |
+| `promptfoo/` | the providers, the custom assertions, the typing variants, the config builder and the summaries |
+| `report/` | the reference workbook, the charts and the search report |
 
 ## Corpus
 
@@ -98,6 +99,58 @@ python promptfoo/summary.py retrieval-keyword.json --against retrieval-hybrid.js
 
 `summary.py` resamples questions, not rows, and merges a baseline export with its stage re-grade.
 
+### How a question is typed
+
+`--typing` adds two variants of each of the 92 questions that were asked with diacritics
+([method](METHOD.md#76-how-a-question-is-typed)): `unaccented`, every diacritic dropped, and `typo`, one fixed typing
+error. The frozen questions are not edited: the variants are made while the config is built, and a variant's row keeps
+its question's id. `summary.py` then prints each variant minus the same question as asked, paired, from the one run.
+
+```bash
+python promptfoo/build_config.py --mode retrieval --typing --label hybrid --out promptfoo/retrieval-typing.yaml
+python promptfoo/summary.py retrieval-typing.json
+```
+
+### Search by role
+
+`--mode access` searches all 120 questions as each of the 7 roles (840 rows) and scores two things in code
+([method](METHOD.md#77-search-access-by-role)): `search_leakage`, the number of documents the role may not read that a
+page listed or a count gave away (target 0, one is a failure), and `recall_at_10` over the evidence the role may read.
+It needs the offline token of every role, and no Chat.
+
+```bash
+python promptfoo/build_config.py --mode access --label release --out promptfoo/access.yaml
+python promptfoo/summary.py access.json --by role=exec,role=finance,role=legal,role=governance,role=ir,role=hr,role=outsider
+```
+
+### Search time
+
+Every search row records its calls: when each started and how long it took. `seconds` of a row is its first page's
+time; rows recorded before this have none. `--mode speed` measures time alone: the first page of each of the 120
+questions as `exec`, once and then `--repeats` times more (2 by default), with no gold lookups beside it
+([method](METHOD.md#78-search-time)). `summary.py` prints p50, p95 and the maximum of the first calls and of the
+repeats, with the concurrency.
+
+```bash
+python promptfoo/build_config.py --mode speed --concurrency 1 --label release --out promptfoo/speed.yaml
+python promptfoo/summary.py speed.json
+```
+
+Wait ten minutes after any other search run as `exec` before a speed run: the API keeps a question's vector that long,
+so a question searched just before is not a first call. Leave out `-j` when running it, since `-j` overrides the
+concurrency the config records.
+
+### Two runs of one configuration
+
+`stability.py` compares the rankings of two runs question by question and says how many changed: only in order, in
+which documents, in the first result, and in a metric ([method](METHOD.md#79-ranking-stability)). It reads promptfoo
+exports (to depth 50) or the rows kept in `results/` (the first 10 documents).
+
+```bash
+python promptfoo/stability.py retrieval-1.json retrieval-2.json --depth 50
+python promptfoo/stability.py results/retrieval-a.jsonl results/retrieval-b.jsonl
+```
+
 ## Recorded results and the reference workbook
 
 `results/` keeps every reported run as compact JSON lines (one row per question and role: each metric's score
@@ -108,6 +161,18 @@ and verdict, what the model read and cited, the answer, the turn time), reduced 
 comparison tables with 95% intervals, each rate beside an `AVERAGEIFS` formula that recomputes it, the main
 results side by side with charts (`report/compare.py`, `report/charts.py`), and the terms, environment and reasons
 of [METHOD.md](METHOD.md), read from that file.
+
+`report/search_report.py` builds the one-page Markdown report of the search runs: what each run was (label, date, API
+build, corpus fingerprint against this checkout), the rates with their intervals, the differences from a named
+baseline, the typing variants, access by role, search time, the stability of named pairs, and what the numbers do not
+say. It reads every search run in `results/`, or the files it is given (rows or promptfoo exports), and needs only
+Python. Add a new run to `results/runs.json` first: a file it does not name is reported as not recorded.
+
+```bash
+python report/search_report.py --out search-report.md
+python report/search_report.py results/a.jsonl results/b.jsonl --baseline results/a.jsonl \
+  --pair results/a.jsonl results/b.jsonl --out search-report.md
+```
 
 ```bash
 python promptfoo/export_rows.py results/<run>.jsonl run.json [regrade.json | retry.json ...]   # in the container

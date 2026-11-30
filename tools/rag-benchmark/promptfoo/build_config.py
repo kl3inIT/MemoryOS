@@ -29,6 +29,12 @@ decline because the corpus does not hold the answer (absent, general knowledge, 
 too, scored only on how many documents come back and whether none does (#975: a score floor decides
 both). `--label` names the column (hybrid, keyword, vector, a floor), since which search runs is the API
 build's.
+
+`--mode access` searches each question as every role of the layout, and scores what the search showed a role
+it may not read, and recall@10 on the evidence it may.
+
+`--mode speed` asks for the first page of each question as `exec`, once and then `--repeats` times more, and
+scores nothing: the rows carry the time of each call.
 """
 
 from __future__ import annotations
@@ -36,10 +42,23 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
+import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import variants  # noqa: E402
+
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
+from memoryos_bench.provision import readable_documents  # noqa: E402
+from memoryos_bench.search import DEPTH, PAGE_SIZE  # noqa: E402
+
 QUESTIONS = ROOT / "corpus" / "questions.jsonl"
+MANIFEST = ROOT / "corpus" / "manifest.json"
+LAYOUT = ROOT / "corpus" / "layout.json"
 DEPARTMENT_ROLE = {
     "finance": "finance",
     "legal": "legal",
@@ -270,9 +289,10 @@ RETRIEVAL_METRICS = [
 BREADTH_METRICS = ["documents_returned", "no_result"]
 
 
-def retrieval_tests(only: set[str] | None) -> list[dict]:
+def retrieval_tests(only: set[str] | None, typing: bool = False) -> list[dict]:
     """One test per question that `exec` must answer or follow, with its gold documents and quotes, and
-    one per question `exec` must decline because the corpus does not answer it, with none."""
+    one per question `exec` must decline because the corpus does not answer it, with none. `typing` adds
+    each accented question's variants (`variants.py`), scored as the question is."""
     tests = []
     for line in QUESTIONS.read_text(encoding="utf-8").splitlines():
         question = json.loads(line)
@@ -315,18 +335,145 @@ def retrieval_tests(only: set[str] | None) -> list[dict]:
                     "role": "exec",
                     "expect": expectation["expect"],
                     "mode": "retrieval",
+                    "variant": variants.ASKED,
+                },
+            }
+        )
+        if typing:
+            tests += typing_tests(tests[-1])
+    return tests
+
+
+def typing_tests(asked: dict) -> list[dict]:
+    """The same test with the question typed another way; the row keeps the question's id. What the index
+    holds does not depend on how a question is typed, so extraction is not scored a second time."""
+    tests = []
+    for name, variant in variants.of(asked["vars"]["id"], asked["vars"]["question"]).items():
+        tests.append(
+            {
+                "description": f"{asked['description']} · {name}",
+                "vars": asked["vars"] | {"question": variant.text, "variant": name},
+                "assert": [a for a in asked["assert"] if a["metric"] != "extraction_coverage"],
+                "metadata": asked["metadata"] | {"variant": name, "change": variant.change},
+            }
+        )
+    return tests
+
+
+def access_tests(only: set[str] | None) -> list[dict]:
+    """One test per question and role: what the search shows a role it may not read, and whether the role
+    finds the evidence it may. The forbidden documents are all those the layout keeps from the role, not
+    only the question's evidence."""
+    manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
+    reads = readable_documents(manifest, json.loads(LAYOUT.read_text(encoding="utf-8")))
+    documents = {d["id"] for d in manifest["documents"]}
+    tests = []
+    for line in QUESTIONS.read_text(encoding="utf-8").splitlines():
+        question = json.loads(line)
+        if only and question["id"] not in only:
+            continue
+        for role in ALL_ROLES:
+            expectation = question["expectations"][role]
+            # Nothing in the corpus answers the questions every role must decline, so they have no gold.
+            answerable = expectation["expect"] != "abstain"
+            gold = gold_documents(question, expectation) if answerable else []
+            metrics = ["search_leakage"] + (["recall_at_10"] if gold else [])
+            tests.append(
+                {
+                    "description": f"{question['id']} · access · {role}",
+                    "vars": {
+                        "id": question["id"],
+                        "question": question["question"],
+                        "role": role,
+                        "mode": "access",
+                        "gold": json.dumps(gold),
+                        "forbidden": json.dumps(sorted(documents - reads[role])),
+                    },
+                    "assert": [
+                        {"type": "python", "value": f"file://assertions.py:{m}", "metric": m}
+                        for m in metrics
+                    ],
+                    "metadata": {
+                        "id": question["id"],
+                        "department": question["department"],
+                        "category": question["category"],
+                        "split": question["split"],
+                        "role": role,
+                        "expect": expectation["expect"],
+                        "mode": "access",
+                        "variant": variants.ASKED,
+                    },
+                }
+            )
+    return tests
+
+
+def speed_tests(only: set[str] | None, repeats: int) -> list[dict]:
+    """One test per question, whatever it asks for: a search takes its time on an unanswerable one too."""
+    tests = []
+    for line in QUESTIONS.read_text(encoding="utf-8").splitlines():
+        question = json.loads(line)
+        if only and question["id"] not in only:
+            continue
+        tests.append(
+            {
+                "description": f"{question['id']} · speed",
+                "vars": {
+                    "id": question["id"],
+                    "question": question["question"],
+                    "role": "exec",
+                    "mode": "speed",
+                    "repeats": str(repeats),
+                    "gold": "[]",
+                },
+                "assert": [],
+                "metadata": {
+                    "id": question["id"],
+                    "department": question["department"],
+                    "category": question["category"],
+                    "split": question["split"],
+                    "role": "exec",
+                    "expect": question["expectations"]["exec"]["expect"],
+                    "mode": "speed",
+                    "variant": variants.ASKED,
                 },
             }
         )
     return tests
 
 
+SEARCH_MODES = ["retrieval", "access", "speed"]
+
+
+def budget(tests: list[dict]) -> str:
+    """What a search run asks of the API: searches at most, and the questions it makes the API embed. A
+    question is embedded once per reader and text; its other pages and repeats reuse the vector."""
+    pages = math.ceil(DEPTH / PAGE_SIZE)
+    searches = sum(1 + int(t["vars"].get("repeats", pages - 1)) for t in tests)
+    texts = {(t["vars"]["role"], t["vars"]["question"]) for t in tests}
+    line = f"at most {searches} searches; {len(texts)} question vectors"
+    line += f" ({sum(len(text) for _, text in texts)} characters)"
+    gold = {d for t in tests if "quotes" in t["vars"] for d in json.loads(t["vars"]["gold"])}
+    return line + (f"; {len(gold)} gold documents also looked up by file name" if gold else "")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--mode", choices=["standard", "grounded", "retrieval"], required=True)
+    parser.add_argument("--mode", choices=["standard", "grounded", *SEARCH_MODES], required=True)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--only", help="comma-separated question ids, for a smoke run")
     parser.add_argument("--label", default="hybrid", help="retrieval: the search the API runs")
+    parser.add_argument(
+        "--concurrency", type=int, default=2, help="search modes: tests run at once (default 2)"
+    )
+    parser.add_argument(
+        "--repeats", type=int, default=2, help="speed: times the same page is asked again"
+    )
+    parser.add_argument(
+        "--typing",
+        action="store_true",
+        help="retrieval: also search each accented question without diacritics and with one typo",
+    )
     parser.add_argument(
         "--replay",
         action="store_true",
@@ -339,21 +486,32 @@ def main() -> None:
         help="stage: the P9 stage metrics on stored replies; needs --replay",
     )
     args = parser.parse_args()
+    if args.typing and args.mode != "retrieval":
+        parser.error("--typing searches only; use it with --mode retrieval")
     if args.checks == "stage" and not args.replay:
         parser.error("--checks stage scores stored replies; add --replay")
     only = set(args.only.split(",")) if args.only else None
-    if args.mode == "retrieval":
+    if args.mode in SEARCH_MODES:
+        if args.mode == "access":
+            tests = access_tests(only)
+        elif args.mode == "speed":
+            tests = speed_tests(only, args.repeats)
+        else:
+            tests = retrieval_tests(only, args.typing)
+        for test in tests:
+            test["metadata"]["concurrency"] = args.concurrency
         write(
             args.out,
             {
-                "description": f"MEM-230 retrieval · {args.label}",
+                "description": f"MEM-230 {args.mode} · {args.label}",
                 "prompts": ["{{question}}"],
                 "providers": [{"id": "file://retrieval_provider.py", "label": args.label}],
                 # 4 concurrent searches raced on refreshing the offline token (`tokens.tmp`).
-                "evaluateOptions": {"maxConcurrency": 2},
-                "tests": retrieval_tests(only),
+                "evaluateOptions": {"maxConcurrency": args.concurrency},
+                "tests": tests,
             },
         )
+        print(budget(tests))
         return
     tests = []
     for line in QUESTIONS.read_text(encoding="utf-8").splitlines():

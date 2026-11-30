@@ -38,6 +38,8 @@ def rows(path: Path) -> list[dict]:
                 "id": meta.get("id"),
                 "role": meta.get("role"),
                 "mode": meta.get("mode"),
+                # Rows recorded before the typing variants are questions as asked.
+                "variant": meta.get("variant") or "asked",
                 "category": meta.get("category"),
                 "split": meta.get("split"),
                 "expect": meta.get("expect"),
@@ -51,11 +53,28 @@ def rows(path: Path) -> list[dict]:
                 "top10": ranked,
                 "seconds": output.get("seconds"),
             }
+            | _access(output)
+            | _timing(meta, output)
         )
     return out
 
 
-def _failed(row: dict) -> bool:
+def _access(output: dict) -> dict:
+    """What an access row searched: how much was listed, and whether its counts could be checked."""
+    search = output.get("search")
+    if not search:
+        return {}
+    return {"search": {k: search[k] for k in ("listed", "complete", "denied")}}
+
+
+def _timing(meta: dict, output: dict) -> dict:
+    """The time of each search call behind a row, for rows that recorded it."""
+    if "calls" not in output:
+        return {}
+    return {"calls": output["calls"], "concurrency": meta.get("concurrency")}
+
+
+def failed(row: dict) -> bool:
     """The row ended in an error; rows written before the flag existed carry only the error text."""
     return bool(row.get("failed", row["error"]))
 
@@ -66,14 +85,14 @@ def merge(runs: list[list[dict]]) -> list[dict]:
     merged: dict[tuple, dict] = {}
     for run in runs:
         for row in run:
-            key = (row["id"], row["role"], row["mode"])
+            key = (row["id"], row["role"], row["mode"], row.get("variant", "asked"))
             first = merged.get(key)
             if first is None:
                 merged[key] = row
-            elif _failed(first) and not _failed(row):
+            elif failed(first) and not failed(row):
                 row["metrics"] = {**first["metrics"], **row["metrics"]}
                 merged[key] = row
-            elif not _failed(row):
+            elif not failed(row):
                 first["metrics"].update(row["metrics"])
     return list(merged.values())
 

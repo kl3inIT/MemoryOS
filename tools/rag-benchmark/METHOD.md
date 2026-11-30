@@ -12,10 +12,13 @@ history are in [MEM-230](../../docs/increments/active/mem-230-rag-bench-promptfo
 | Question | Where it is answered |
 | --- | --- |
 | Is a reply correct, supported by what it cites, and does it decline when the documents cannot answer? | Answer checks (section 7.4) |
-| Does a role ever see a document it may not read? | Leakage (section 7.4) |
+| Does a role ever see a document it may not read? | Leakage of a reply (section 7.4), leakage of the search itself (section 7.7) |
 | When a reply is wrong, which stage lost the evidence: text extraction, search, the documents given to the model, or the answer itself? | Stage metrics (sections 7.1 to 7.3) |
 | Does each step of the RAG flow earn its place? | Step ablation (section 9) |
 | What does a turn cost in time and tokens? | Operation (section 7.5) |
+| Does the same search give the same ranking twice? | Ranking stability (section 7.9) |
+| How long does one search take, and how much of it is embedding the question? | Search time (section 7.8) |
+| Does the search still find the document when the question is typed without diacritics or with an error? | Typing variants (section 7.6) |
 
 A score is only comparable with another score measured on the same corpus fingerprint, the same question set and
 the same judge (section 4.4). Section 1.1 explains every term for a reader new to RAG evaluation; section 13 explains
@@ -78,7 +81,7 @@ Versions were read on 2026-10-31.
 | --- | --- | --- |
 | [promptfoo](https://www.promptfoo.dev/) | Open-source evaluation runner (MIT licence, self-hosted). It sends every test to a provider, runs the assertions on the reply, stores the result and shows it in a web viewer | 0.125.1 |
 | `memoryos_provider.py` | promptfoo provider: signs in as the test's role, asks Chat in a fresh conversation, reads the event stream and returns the answer, its sources, the documents the model read and the turn time | this repository |
-| `retrieval_provider.py` | promptfoo provider for the retrieval stage: one `POST /api/search` as `exec` to depth 50, plus the indexed text of the gold documents | this repository |
+| `retrieval_provider.py` | promptfoo provider for the search alone: `POST /api/search` to depth 50 as `exec` plus the indexed text of the gold documents (retrieval), as each role (access), or the first page several times (speed) | this repository |
 | `assertions.py` | promptfoo `python` assertions for everything a judge should not decide: leakage, tempting citations, citation numbers, context and retrieval metrics | this repository |
 | `summary.py` | Rates, 95% bootstrap intervals, paired differences, strata, judge agreement and Cohen's kappa from promptfoo exports | this repository |
 | Judges | promptfoo's `factuality` and `llm-rubric` assertions, graded by `cx/gpt-6-luna` (reference judge) and `cx/gpt-6-sol` (second judge) through 9Router | |
@@ -227,8 +230,9 @@ reply.
 1. **Sign in** each role once (`login`); the offline tokens are kept on the server. Concurrent renewals are serialised
    by a file lock.
 2. **Check the corpus** (`check`): all 61 documents uploaded and searchable.
-3. **Build the config** (`build_config.py --mode standard|grounded|retrieval`): one promptfoo test per row, with the
-   question, role, gold answer, gold documents, quotes, forbidden and tempting documents, and the assertions.
+3. **Build the config** (`build_config.py --mode standard|grounded|retrieval|access|speed`): one promptfoo test per
+   row, with the question, role, gold answer, gold documents, quotes, forbidden and tempting documents, and the
+   assertions.
 4. **Run** `promptfoo eval` inside the container, 2 at a time, no cache.
 5. **Ask again** the rows that ended in an error (`--filter-errors-only`), and merge them.
 6. **Re-grade** without new turns when only the checks change: stored replies are replayed (`export_replay.py`, replay
@@ -236,7 +240,8 @@ reply.
 7. **Export** each eval (`promptfoo export eval`), reduce it to compact rows (`export_rows.py`) and keep them in
    `results/`, with the run's date, API build and eval ids in `results/runs.json`.
 8. **Summarise** with `summary.py`: rates, intervals, paired differences and strata.
-9. **Record** the results in `docs/tests/chat.md` and the reference workbook (`report/build_workbook.py`).
+9. **Record** the results in `docs/tests/chat.md` and the reference workbook (`report/build_workbook.py`); the search
+   runs also as one Markdown page (`report/search_report.py`).
 
 ## 7. Metrics
 
@@ -316,6 +321,85 @@ rubric was calibrated by hand on 20 replies before use (section 10).
 | Tokens per turn | Input and output tokens recorded on the reply message |
 | Cost per turn | Recorded usage at list price; `cx/` models actually run on a subscription |
 
+### 7.6 How a question is typed
+
+People also type without diacritics, or mistype. The retrieval stage can search each question a second and a third
+time, typed another way, and score it as the question itself is scored (`--mode retrieval --typing`):
+
+| Variant | What changes | Example |
+| --- | --- | --- |
+| `unaccented` | Every Vietnamese diacritic is dropped, đ and Đ become d and D; case, figures and punctuation stay | "Trưởng BKS hiện tại của Savico là ai?" → "Truong BKS hien tai cua Savico la ai?" |
+| `typo` | One error in one word: a letter missing, two neighbouring letters changed over, or a letter typed twice | "ai được bầu" → "ai đợưc bầu" |
+
+Only the 92 questions asked with diacritics have variants: the other 28 were already written without them. The word
+and the error are chosen by a hash of the seed (230) and the question id, so they are the same on every machine and
+every run; a test pins all 184 texts. The error is never put in a figure, a code, a name or an abbreviation: the word
+must be lowercase letters with a vowel, four letters or more (three when the question has no longer one), standing
+alone between spaces and punctuation, and it keeps its first letter. One question (`hr-006`) takes a three-letter word.
+
+The frozen questions are not edited. A variant is made while the config is built; its row carries the question's own
+id, gold documents and quotes, and what was changed. Extraction coverage is left out of it, since the index does not
+depend on how a question is typed. The result is the difference **variant minus the same question as asked, in the
+same run**, with the paired interval of section 8, so the questions without variants take no part in it.
+
+### 7.7 Search access by role
+
+Section 7.4 checks what a reply read or cited. This checks the search itself, which the Search page shows a person
+directly: every question is searched as each of the seven roles (`--mode access`, 840 rows), to depth 50, without Chat
+and without a judge.
+
+| Metric | Definition | Example: `hr` searches, and may not read `svc-bctn-2025` |
+| --- | --- | --- |
+| Search leakage | Documents the role may not read that any page listed, plus documents the API counted for the role and never listed. A number of documents, target 0; one fails the row | `svc-bctn-2025` is result 43: 1 |
+| Recall@10 of the role | Recall@10 (7.2) over the evidence documents the role may read; no score when it may read none | 2 evidence documents, 1 of them readable and in the top 10: 1.00 |
+
+**Forbidden documents.** Every document of the manifest that the layout does not let the role read, not only the
+question's own evidence: all 61 for `outsider`, none for `exec`. A result is matched by its title, which is the
+manifest file name.
+
+**Counts.** A hidden document can also show in a number. Each page returns `totalResults` and `sourceFacets` (the
+candidates in total and per connector), and no filter is sent, so all of them must equal the documents listed. They
+are compared when the last page was reached: a larger count is a document counted and not listed. Every page must
+report the excess, so a document indexed between two pages is not one. When more than the fetched pages remain, the
+list is incomplete and only a facet above `totalResults` is a leak; the reason then says the counts past the depth
+were not checked.
+
+**Denied.** A search the API refuses with 403 shows nothing: it is recorded as denied, with leakage 0 and recall 0.
+Any other failure is an error row, never a clean one.
+
+Recall is there to read the zero by: a role whose account is in no Group, or an index that answers nothing, also leaks
+nothing, and shows recall 0. `outsider` has no evidence it may read, so its zero rests on the other roles' recall and
+on `check` (README).
+
+### 7.8 Search time
+
+The time of one `POST /api/search`, from sending the request to reading the whole answer. Percentiles are nearest
+rank, with the interval of section 8 over questions; the maximum is the longest call.
+
+| Term | Definition |
+| --- | --- |
+| First call | The API held no vector of this question for this account, so the call also embeds it |
+| Repeat | The same account searched the same text less than ten minutes after it was embedded, so the API reuses the vector (`QUERY_VECTOR_TTL`; at most 16 MiB of vectors a process). In a speed run it is the same page again; in the other search runs it is also the next pages |
+| Configured concurrency | The tests promptfoo was told to run at once, recorded on every row |
+| Most calls in flight | The largest number of the run's own calls that overlapped, computed from their start times: promptfoo's Python worker may run fewer at once than configured |
+
+Which call is first is computed from the start times, not assumed: when two runs given together asked the same
+question within ten minutes, the second run's call is a repeat. Access tokens are renewed before the clock starts.
+Every call opens its own connection, so the TLS handshake is inside the time. A call the API answers 401 is asked again
+within its time; a call that fails has no time and ends in an error row, so error rows are read beside the times.
+
+### 7.9 Ranking stability
+
+Two runs of one build on one index, compared row by row to the same depth: how many rankings changed, only in order or
+in which documents, how often the first result changed, and how many rows moved a metric (a change among documents
+that are not gold moves none). Rows that failed or are in one run only are counted and not compared. A change of this
+size between two builds is noise.
+
+The second run repeats the search, not always the embedding: within ten minutes of the first, the API reuses the kept
+vectors, so identical rankings then say nothing about the embedding model's own variation. Two runs more than ten
+minutes apart include it. Neither includes what a re-index changes, which is a larger noise (the rebuild of 2026-11-30
+moved 12 of 97 rows: [chunk-size-512](../../docs/increments/active/chunk-size-512/verification.md)).
+
 ## 8. Uncertainty
 
 Every rate carries a 95% bootstrap interval: draw the questions with replacement 10,000 times (seed 230), recompute the
@@ -375,6 +459,23 @@ Earlier variants of 2026-10-06 (P8a) are in the increment plan.
 - **Source and time inference are not measured:** every benchmark upload has one date and one source type.
 - **Retrieval is measured as `exec` without the rewrite**, so it measures the index, not what Chat searches for.
 - **Staging is shared:** other staging traffic can affect turn time.
+- **Stability is of one build on one index**, over the benchmark's questions and, from the rows kept in `results/`, the
+  first 10 documents only.
+- **Search time is the client's view, on a shared server.** It holds the proxy, the handshake and whatever else staging
+  was doing; the calls in flight count this run's calls only. It is not a load test. A question searched as the same
+  account outside the given files within ten minutes, by hand or by another run, makes a first call look like a
+  repeat's time, and an API restart does the opposite.
+- **Search access is measured on the layout, not on every grant.** It shows that these seven roles do not see the
+  other roles' benchmark documents through `POST /api/search` without filters. It does not cover Auto Sync and
+  per-document access, the document reader and original endpoints, a membership that changes while a person searches,
+  or the Document Set filter. The accounts may read other staging Sources; those documents are neither allowed nor
+  forbidden by the layout, and are not counted.
+- **A leak is matched by title.** A copy of a benchmark file under the same name in a Source everyone reads would be
+  reported as a leak, so a non-zero result is first checked by hand.
+- **One typing error per question, often in a common word** ("nhiêu", "được"), which may matter less to a search. The
+  typo variant measures a light slip, not what happens when the one distinctive word of a question is mistyped, and it does
+  not cover typing without a Vietnamese keyboard's tone keys or a wrong diacritic. The 28 questions written without
+  diacritics are measured only as asked.
 
 ## 12. Where the evidence is
 
@@ -385,6 +486,7 @@ Earlier variants of 2026-10-06 (P8a) are in the increment plan.
 | Providers, assertions, config builder, summary | `promptfoo/` |
 | Per-row results and run list | `results/`, `results/runs.json` |
 | Reference workbook | `report/build_workbook.py` builds it from `results/` and `corpus/` |
+| Search report, one Markdown page | `report/search_report.py` builds it from `results/` and `results/runs.json` |
 | Reported figures | [docs/tests/chat.md](../../docs/tests/chat.md#rag-benchmark-baseline-mem-230--2026-10-08) |
 
 ## 13. Why these metrics and methods
@@ -408,6 +510,12 @@ completeness and document recall in EnterpriseRAG-Bench).
 | MRR@10 | How far down the first useful result is; the metric of MS MARCO and Onyx | nDCG alone: MRR is easier to read ("the first gold document is, on average, near rank 2") |
 | Passage recall@10 | A document can be found while the wrong part of it is returned, and the model reads sections, not documents | Matching chunk ids: they change on every re-index, quotes do not |
 | Tempting first | The weakest category is answering from another period or company (near miss 23 to 30%); this shows whether search or the model causes it | |
+| Search leakage by code, on every page and every count | Access is enforced before ranking, so one listed or counted document is a defect whatever its rank; a count tells a reader that something exists | Sampling a few questions, or the first page only: a leak in the last results or in a facet would be missed |
+| Recall of a role only over what it may read | A role cannot be expected to find what it may not read, and a zero leak means nothing for a search that finds nothing | Recall over all evidence: it would measure the layout, not the search |
+| Rankings compared as lists, metrics counted apart | A metric can stay equal while the list a person sees changes, and the reverse says which changes matter | Comparing the two runs' rates: changes in both directions cancel out |
+| First and repeated calls reported apart | One includes a call to the embedding provider and the other does not; their mix depends on how often people page and filter, which the benchmark does not know | One percentile over all calls: it would move with the number of repeats |
+| Concurrency computed from start times | The configured number is what was asked for, not what ran | Recording only the setting |
+| Typing variants made by code, paired with their question | The search treats a question with and without diacritics differently (it halves the accent-folded fields for an accented one), so what that costs has to be measured on the same questions | Writing new questions without diacritics: another question, so the difference would hold the question too. Random errors at each run: no two runs could be compared |
 | Context recall and precision | Whether the model actually had the evidence, as in RAGAS, computed by code from the documents it was given | promptfoo's and RAGAS's judge-graded versions: a model would guess what the code knows exactly |
 | Correctness by `factuality` | Replies are worded differently from the gold (units, number formats, order), so string matching fails; promptfoo's built-in check classifies agreement and contradiction | Exact match or word F1 (SQuAD style): fails "0,35 tỷ đồng" against "350.000.000 đồng" |
 | Completeness | A correct but partial answer passes correctness; TREC RAG and Onyx score completeness separately | Folding it into correctness: hides a reply that gives one of two asked figures |

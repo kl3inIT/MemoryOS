@@ -22,6 +22,10 @@ class Api:
         self._origin = origin.rstrip("/")
         self._session = session
 
+    def sign_in(self) -> None:
+        """Renews the access token when it is due, so that a timed call does not wait for it."""
+        self._session.bearer()
+
     def get(self, path: str, **query: object) -> object:
         return self._call("GET", path, query=query)
 
