@@ -56,14 +56,21 @@ type PageRect = { page: number; left: number; top: number; right: number; bottom
  *
  * `placed` is every element whose `data-slot` ends in `citation-box`, whatever its `data-variant`: where the reader put
  * the citation, from its recorded box or from its page's text. `drawn` is what a person sees of it: the regions
- * filled (no variant) or outlined (`outline`, none of the question located in them), and the sentences lit for the
- * question (`pdf-citation-focus`). A `hidden` region is drawn nowhere: an unseen placeholder while its page's text is
- * being read, or a region whose question was located in its page's text, whose sentences are then lit instead. The
- * reader legend's own selector, `:not([data-variant])`, names the fill alone, so an outline is added to it here.
+ * filled (no variant) or outlined (`outline`, none of the question located in them), the sentences lit for the
+ * question (`pdf-citation-focus`), and the question's marks (`pdf-citation-mark`), which may lie outside any lit
+ * sentence when a match runs across a sentence's end. A `hidden` region is drawn nowhere: an unseen placeholder
+ * while its page's text is being read, or a region that holds none of the question while it was located elsewhere
+ * in the citation (in this region's page text, or in another region of the citation, its page text or its OCR
+ * lines), whose sentences or lines are then lit instead. The reader legend's own selector, `:not([data-variant])`,
+ * names the fill alone, so an outline is added to it here.
  */
 export function pdfRegionsIn(root: Element): { drawn: PageRect[]; placed: PageRect[] } {
-  const read = (selector: string) =>
-    [...root.querySelectorAll(`figure[data-slot="pdf-page"] ${selector}`)].flatMap((element) => {
+  const read = (selectors: readonly string[]) =>
+    [
+      ...root.querySelectorAll(
+        selectors.map((selector) => `figure[data-slot="pdf-page"] ${selector}`).join(", "),
+      ),
+    ].flatMap((element) => {
       const figure = element.closest<HTMLElement>('figure[data-slot="pdf-page"]');
       const area = figure?.firstElementChild?.getBoundingClientRect();
       if (!figure || !area || !area.width || !area.height) return [];
@@ -79,9 +86,27 @@ export function pdfRegionsIn(root: Element): { drawn: PageRect[]; placed: PageRe
       ];
     });
   return {
-    drawn: read(
-      '[data-slot$="citation-box"]:not([data-variant="hidden"]), [data-slot="pdf-citation-focus"]',
-    ),
-    placed: read('[data-slot$="citation-box"]'),
+    drawn: read([
+      '[data-slot$="citation-box"]:not([data-variant="hidden"])',
+      '[data-slot="pdf-citation-focus"]',
+      '[data-slot="pdf-citation-mark"]',
+    ]),
+    placed: read(['[data-slot$="citation-box"]']),
   };
+}
+
+/**
+ * The width of each prefix of each run, `[run][i]` for its first `i` characters, measured as the reader measures a
+ * mark's letters (`measure-text.ts`: a 2D canvas, the run's font family at 100px). Run in the browser.
+ */
+export function prefixWidthsIn(runs: readonly { str: string; fontFamily: string }[]): number[][] {
+  const context = document.createElement("canvas").getContext("2d");
+  return runs.map(({ str, fontFamily }) => {
+    if (!context) return Array.from({ length: str.length + 1 }, (_, index) => index);
+    context.font = `100px ${fontFamily}`;
+    return Array.from(
+      { length: str.length + 1 },
+      (_, index) => Math.round(context.measureText(str.slice(0, index)).width * 100) / 100,
+    );
+  });
 }

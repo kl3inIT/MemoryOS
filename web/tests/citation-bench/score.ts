@@ -200,11 +200,12 @@ export function coverage(drawn: ReadonlySet<number>, truth: ReadonlySet<number>)
 }
 
 /**
- * What the rail says of a citation once it is read: `exact` (marked); `approximate` (placed without a record of where:
- * a PDF passage found in its page's text, or a text original's passage not found whose heading alone was marked,
- * `placementStatus` in `citation-highlight.ts`); `unmatched` (its region drawn, none of the question's words located
- * in it); `outlined` (its region drawn, the citation holds none of the question); or `none` (not placed). The rail
- * says both kinds of `approximate` alike, so the benchmark tells them apart only by format.
+ * What the rail says of a citation once it is read: `exact` (marked); `approximate` (placed without a record of where,
+ * or not verbatim: a PDF passage found in its page's text; in a text original, a passage found only by its two ends
+ * or, occurring more than once, under its heading (`locatePassage` in `preview-highlight.ts`), or not found with its
+ * heading alone marked (`placementStatus` in `citation-highlight.ts`)); `unmatched` (its region drawn, none of the
+ * question's words located in it); `outlined` (its region drawn, the citation holds none of the question); or `none`
+ * (not placed). The rail says every kind of `approximate` alike, so the benchmark tells PDF from text only by format.
  */
 export type Confidence = "exact" | "approximate" | "unmatched" | "outlined" | "none";
 

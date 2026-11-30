@@ -2,7 +2,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import { vietnameseUi } from "../../src/i18n/app-translations.en.ts";
-import { paintedTextIn, pdfRegionsIn } from "./reader-dom.ts";
+import { pageWords, type PdfPage } from "./pdf-words.ts";
+import { paintedTextIn, pdfRegionsIn, prefixWidthsIn } from "./reader-dom.ts";
 import {
   coverage,
   locateTruth,
@@ -339,7 +340,7 @@ test("every placement the rail can show is read, in both languages", () => {
   expect(railStatus("Chỉ khoanh đoạn")).toBe("outlined");
 });
 
-test("a hidden region is placed but not drawn; a filled or outlined one and the lit sentences are drawn", async ({
+test("a hidden region is placed but not drawn; a filled or outlined one, the lit sentences and the marks are drawn", async ({
   page: browser,
 }) => {
   // A 600 × 800 page as main's reader draws it: a filled region, one hidden (an unseen placeholder: its page's text
@@ -354,6 +355,8 @@ test("a hidden region is placed but not drawn; a filled or outlined one and the 
       '<span data-slot="pdf-citation-box" data-variant="hidden" style="position:absolute;left:0;top:400px;width:600px;height:80px"></span>',
       '<span data-slot="pdf-citation-box" data-variant="outline" style="position:absolute;left:300px;top:720px;width:150px;height:40px"></span>',
       '<span data-slot="pdf-citation-focus" style="position:absolute;left:60px;top:400px;width:240px;height:40px"></span>',
+      // A match that runs past the lit sentence's end: its mark lies outside every lit sentence.
+      '<span data-slot="pdf-citation-mark" data-whole="true" style="position:absolute;left:300px;top:400px;width:60px;height:40px"></span>',
       "</div></figure></div>",
     ].join(""),
   );
@@ -362,7 +365,8 @@ test("a hidden region is placed but not drawn; a filled or outlined one and the 
   const hiddenBox = { page: 4, left: 0, top: 0.5, right: 1, bottom: 0.6 };
   const outlinedBox = { page: 4, left: 0.5, top: 0.9, right: 0.75, bottom: 0.95 };
   const litSentence = { page: 4, left: 0.1, top: 0.5, right: 0.5, bottom: 0.55 };
-  expect(regions.drawn).toEqual([filledBox, outlinedBox, litSentence]);
+  const markPast = { page: 4, left: 0.5, top: 0.5, right: 0.6, bottom: 0.55 };
+  expect(regions.drawn).toEqual([filledBox, outlinedBox, litSentence, markPast]);
   expect(regions.placed).toEqual([filledBox, hiddenBox, outlinedBox]);
 });
 
@@ -463,4 +467,53 @@ test("the rail's newer placements are their own shares, and a file shown in its 
     none: 0,
     withTruth: 2,
   });
+});
+
+test("each word of a text item is placed on its own, so a lit sentence covers only its own words", async ({
+  page: browser,
+}) => {
+  // One pdf.js item holding two sentences on page 3; the question "leave needs approval" lights the second only.
+  const line = "Staff get twenty days of leave. Annual leave needs approval.";
+  const page3: PdfPage = {
+    page: 3,
+    width: 600,
+    height: 800,
+    items: [
+      {
+        str: line,
+        fontFamily: "sans-serif",
+        left: 60,
+        base: 112,
+        width: 480,
+        height: 12,
+        eol: true,
+      },
+    ],
+  };
+  const prefixes = await browser.evaluate(prefixWidthsIn, page3.items);
+  const original = pageWords(page3, prefixes);
+  expect(original.map((word) => word.text)).toHaveLength(10);
+  // The words run left to right across the item, each at its own centre, not all at the item's.
+  const xs = original.map((word) => word.x!);
+  expect(xs).toEqual([...xs].sort((a, b) => a - b));
+  expect(new Set(xs).size).toBe(10);
+  // The lit sentence, placed as the reader places a mark: the item's width shared by measured letters.
+  const item = page3.items[0]!;
+  const whole = prefixes[0]![line.length]!;
+  const at = (index: number) => item.left + (prefixes[0]![index]! / whole) * item.width;
+  const start = line.indexOf("Annual");
+  const lit = {
+    page: 3,
+    left: (at(start) - 2) / 600,
+    top: (item.base - item.height - 2) / 800,
+    right: (at(line.length) + 2) / 600,
+    bottom: (item.base + 2) / 800,
+  };
+  const row = pdfRow(cited([3]), exact, original, line, {
+    drawn: [lit],
+    placed: [{ page: 3, left: 0, top: 0, right: 1, bottom: 1 }],
+  });
+  // The passage is the whole line; the four words lit are its last four.
+  expect(row).toMatchObject({ truth: "found", pageCorrect: true, precision: 1 });
+  expect(row.recall).toBeCloseTo(4 / 10, 10);
 });

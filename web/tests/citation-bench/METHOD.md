@@ -19,7 +19,9 @@ measured readers older than the current main:
 | `citation-locating-2026-11-29-before-probe`  | release 2384b420                               |
 | `citation-locating-2026-11-30-after-reindex` | release 45f6aa6c, then bd2b7b74 from 04:10 UTC |
 
-Neither had #985 (the rail's status follows what is drawn; the unread state), #1000 and #1001 (the marks, the
+The harness that scored them also placed every word of a pdf.js text item at the item's centre;
+words are now placed on their own (step 4), so a rectangle covering part of an item scores differently. Neither
+reader had #985 (the rail's status follows what is drawn; the unread state), #1000 and #1001 (the marks, the
 legend and the region variants), or #979 (a PDF passage without a box placed from its page's text, reported
 `approximate`). Their rail labels were only _Đã đánh dấu_, _Gần đúng_, _Không tìm thấy_ and _Không có lớp văn
 bản_, and their regions were read with the selectors of that time. The harness now reads the reader as it is on
@@ -44,27 +46,33 @@ authors show that an area measure such as IoU is inflated by blank space.
    rail in turn.
 3. **Reading what the reader shows.** For the selected citation the harness reads, from the page:
    - the rail's placement label (`RAIL_LABELS` in `score.ts`, checked against the rail's source and the English
-     catalog by `score.test.ts`): _Đã đánh dấu_ is `exact`; _Gần đúng_ `approximate` (placed with no record of where:
-     on a PDF, a passage found in its page's text; in a text original, a passage not found whose heading alone was
-     marked; the rail says both alike, so only the format tells them apart); _Chưa định vị được từ_ `unmatched` (the region drawn, none of the question's words
+     catalog by `score.test.ts`): _Đã đánh dấu_ is `exact`; _Gần đúng_ `approximate` (placed with no record of where,
+     or not verbatim: on a PDF, a passage found in its page's text; in a text original, a passage found only by its
+     two ends, a passage that occurs more than once found under its heading, or a passage not found whose heading
+     alone was marked; the rail says all of them alike, so only the format tells PDF from text apart); _Chưa định vị được từ_ `unmatched` (the region drawn, none of the question's words
      located in it); _Chỉ khoanh đoạn_ `outlined` (the region drawn, the citation holds none of the question);
      _Không tìm thấy_ and _Không có lớp văn bản_ `none`. The harness waits while the label says _Đang tìm…_ or
      _Chưa xem_ (not viewed yet); one still saying so after 20 seconds is `none`. The words are kept as `railLabel`;
    - on a PDF, after the cited pages are drawn, two sets of rectangles as fractions of their displayed page
      (`pdfRegionsIn` in `reader-dom.ts`). _Drawn_ is what a person sees of the citation: its regions filled (no
-     `data-variant`) or outlined (`outline`, none of the question located in them), and the sentences lit for the
-     question (`pdf-citation-focus`). _Placed_ is every element whose `data-slot` ends in `citation-box`, whatever
+     `data-variant`) or outlined (`outline`, none of the question located in them), the sentences lit for the
+     question (`pdf-citation-focus`) and the question's marks (`pdf-citation-mark`, which can lie past a lit
+     sentence's end when a match runs across it). _Placed_ is every element whose `data-slot` ends in `citation-box`, whatever
      its variant: where the reader put the citation, from its recorded box or from its page's text. A `hidden`
      region is placed and drawn nowhere: it is an unseen placeholder while its page's text is being read, or a region
-     whose question was located in its page's text, whose sentences are lit instead. The scores use _drawn_; the
+     holding none of the question while the question was located elsewhere in the citation (in this region's page
+     text, or in another region of the citation, its page text or its OCR lines), whose sentences or lines are lit
+     instead. The scores use _drawn_; the
      rows keep _placed_ as `placedPages`;
    - on a text original (Word, Markdown, text), the character ranges painted with any of the reader's citation
      highlights (`memoryos-citation`, `-passage`, `-term`, `-word`, `-outline`) in the text the dialog shows beside
      its header and rail.
 4. **Where the passage really is.** The passage is the matched chunk's stored text without the `Title:` and
    `Section:` lines, the text the reader is given. The original's words come from the same bytes the reader
-   displays: a PDF read by pdf.js in Node (text items through each page's displayed viewport, a word placed at the
-   centre of its item), a text original from the dialog's text. The passage's place is the window a quarter longer
+   displays: a PDF read by pdf.js in Node (text items through each page's displayed viewport; each word placed at
+   the centre of its own box within its item, the item's width shared among its characters by their widths as the
+   reader's `measure-text.ts` measures them in the browser, so a lit sentence covers exactly its own words), a text
+   original from the dialog's text. The passage's place is the window a quarter longer
    than the passage, over the original's words in reading order across pages, that holds most of the passage's
    words as a multiset, each word weighted by how few pages hold it (`ln(1 + pages / pages holding it)`; a word the
    text never holds weighs as a word on every page). Numbers keep their separators, so `122.292.000` is one word. The

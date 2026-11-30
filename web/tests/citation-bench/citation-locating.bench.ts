@@ -13,8 +13,8 @@ import { join } from "node:path";
 import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import type { PDFDocumentProxy } from "pdfjs-dist/legacy/build/pdf.mjs";
 import type { Result, SearchDocument, SearchPage } from "../../src/lib/hey-api/types.gen.ts";
-import { openPdf, pdfPageWords } from "./pdf-words.ts";
-import { paintedTextIn, pdfRegionsIn } from "./reader-dom.ts";
+import { openPdf, pdfWords, type MeasureRuns } from "./pdf-words.ts";
+import { paintedTextIn, pdfRegionsIn, prefixWidthsIn } from "./reader-dom.ts";
 import {
   passageBody,
   pdfRow,
@@ -99,10 +99,12 @@ class Originals {
   private passages = new Map<string, Promise<SearchDocument>>();
   private readonly request: APIRequestContext;
   private readonly cache: string;
+  private readonly measure: MeasureRuns;
 
-  constructor(request: APIRequestContext, cache: string) {
+  constructor(request: APIRequestContext, cache: string, measure: MeasureRuns) {
     this.request = request;
     this.cache = cache;
+    this.measure = measure;
     mkdirSync(cache, { recursive: true });
   }
 
@@ -150,10 +152,7 @@ class Originals {
       writeFileSync(file, await response.body());
     }
     const pdf = await openPdf(new Uint8Array(readFileSync(file)));
-    const all: Word[] = [];
-    for (let page = 1; page <= pdf.numPages; page += 1)
-      all.push(...(await pdfPageWords(pdf, page)));
-    return { pdf, words: all };
+    return { pdf, words: await pdfWords(pdf, this.measure) };
   }
 }
 
@@ -210,9 +209,17 @@ test("citation locating on the opened original", async ({ page, context }) => {
   test.setTimeout(0);
   const out = required("OUT");
   const label = required("LABEL");
+  // An original's text items are measured in the app's own page, as its reader measures them, a few thousand at a time.
+  const measure: MeasureRuns = async (runs) => {
+    const widths: number[][] = [];
+    for (let from = 0; from < runs.length; from += 4000)
+      widths.push(...(await page.evaluate(prefixWidthsIn, runs.slice(from, from + 4000))));
+    return widths;
+  };
   const originals = new Originals(
     context.request,
     process.env.MEMORYOS_BENCH_CACHE ?? join(process.env.TMPDIR ?? ".", "memoryos-citation-bench"),
+    measure,
   );
   const questions = readFileSync(QUESTIONS, "utf8")
     .split("\n")

@@ -4,7 +4,7 @@
 
 | Gate | Result |
 | --- | --- |
-| `pnpm bench:citations score` (the scoring's own tests, Playwright runner, no server: the truth finder, the PDF, Word and rail-only rows, the summary's denominators, the rail labels against the rail's source and catalog, and the Word and PDF reads in Chromium) | 18 passed |
+| `pnpm bench:citations score` (the scoring's own tests, Playwright runner, no server: the truth finder, the PDF, Word and rail-only rows, the summary's denominators, the rail labels against the rail's source and catalog, the Word and PDF reads and per-word PDF placement in Chromium) | 20 passed |
 | `pnpm typecheck` (`tsc -b`; `tsconfig.node.json` now includes `tests/citation-bench`) | no errors |
 | `oxlint --deny-warnings .`, `oxfmt --check .`, `knip` | clean |
 | `staging-session.py` on zm | prints a storage state holding `KEYCLOAK_IDENTITY` and `KEYCLOAK_SESSION`; the harness signs in with it as *Benchmark Exec* |
@@ -50,7 +50,9 @@ changed during the run (all 147 `structured-cl100k-768-v5`, none updated). The r
 
 ### Which reader these runs measured
 
-The numbers stay as measured. The probe measured the web reader of release 2384b420; the after-reindex run that of
+The numbers stay as measured, scored by the harness of their time, which placed every word of a pdf.js text item at
+the item's centre; the harness now places each word on its own, measured as the reader measures marks, so a new run
+scores a rectangle that covers part of an item differently. The probe measured the web reader of release 2384b420; the after-reindex run that of
 release 45f6aa6c, then bd2b7b74 from 04:10 UTC. Neither reader had #985, #1000, #1001 or #979, which main has since
 gained: the rail's status follows what is drawn, with *Chưa xem* (not viewed yet), *Chưa định vị được từ* and
 *Chỉ khoanh đoạn*; new marks, legend and region variants; and a PDF passage without a box placed from its page's
@@ -59,17 +61,18 @@ measured"), and a new baseline needs a new run on a staging that runs the curren
 *unmatched* (*Chưa định vị được từ*: the region drawn, none of the question's words located) and *outlined* (*Chỉ
 khoanh đoạn*: the region outlined, the citation holds none of the question) shares beside *exact*, *approximate* and
 *none*; the readers measured here had neither state, so the table below has no column for them (both are 0). On
-the current reader, "Drawn" counts a filled or outlined region and the sentences lit for the question, never a
-`hidden` region (an unseen placeholder while a page's text is read, or a region whose question was located in that
-text). The readers measured here had no `hidden` region; their `pending` placeholder, the same box while a page's
+the current reader, "Drawn" counts a filled or outlined region, the sentences lit for the question and the
+question's marks, never a `hidden` region (an unseen placeholder while a page's text is read, or a region holding
+none of the question while it was located elsewhere in the citation: its page's text, or another region's text or
+OCR lines). The readers measured here had no `hidden` region; their `pending` placeholder, the same box while a page's
 text was read, was counted as drawn, so their drawn share may count a region an instant before it showed.
 
 ### Per format
 
 Rail shares and the drawn share are over all citations (a picture's, a workbook's or a passages-only file's would be
 left out of the drawn share; this corpus has none); page accuracy, precision and recall over the citations whose
-passage was found in the original's text (*n*). A citation into a scanned page counts in the rail's shares only,
-even when its words are found on another page. The summaries in the `.json` files were recomputed from their rows by
+passage was found in the original's text (*n*). A citation into a scanned page counts in the rail's shares and the
+drawn share, never in page accuracy, precision or recall, even when its words are found on another page. The summaries in the `.json` files were recomputed from their rows by
 `summarize.ts` and `derive-before.ts` as of commit 05340fc1 (review of #995: a first version counted 4 scan rows in
 "All") and stay as written; today's `summarize` gives the same numbers on these rows and adds only the `unmatched`
 and `outlined` shares, both 0.
@@ -105,7 +108,7 @@ after run's truth.
 - Of the 803 text-page citations, 77 have no truth: 75 passages not found in the text (legacy font encodings,
   OCR text differing from the text layer, column-ordered tables) and 2 too short. Four scan-page citations have
   their words on another, text page (all four drawn on the recorded scan page); like every scan citation they count
-  in the rail's shares only.
+  in the rail's shares and the drawn share only.
 
 ## Open
 
