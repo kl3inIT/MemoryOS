@@ -97,7 +97,7 @@ function levelCopy(ui: AppTranslate, level: Level, searched: boolean) {
         ? {
             label: ui("Vùng liên quan"),
             detail: ui(
-              "Câu chứa từ bạn tìm; khi đoạn không trùng chữ nào, câu gần nghĩa nhất hoặc cả đoạn.",
+              "Câu chứa từ bạn tìm; khi đoạn không trùng chữ nào, câu gần nghĩa nhất nếu có.",
             ),
           }
         : {

@@ -2223,8 +2223,8 @@ Object.assign(vietnameseUi, {
   "Khớp vài từ": "Matches some words",
   "Chỉ có một số từ của câu tìm.": "Holds only some words of your question.",
   "Vùng liên quan": "Related text",
-  "Câu chứa từ bạn tìm; khi đoạn không trùng chữ nào, câu gần nghĩa nhất hoặc cả đoạn.":
-    "The sentence holding your words; when the passage shares none, its closest sentence in meaning or the whole passage.",
+  "Câu chứa từ bạn tìm; khi đoạn không trùng chữ nào, câu gần nghĩa nhất nếu có.":
+    "The sentence holding your words; when the passage shares none, its closest sentence in meaning, if any.",
   "Đoạn được trích dẫn": "Cited passage",
   "Đoạn mà câu trả lời dẫn tới.": "The passage the answer points to.",
   "Đoạn đang xem": "Passage you are reading",
