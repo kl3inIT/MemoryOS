@@ -8,12 +8,15 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import io.memoryos.document.DocumentChunk;
 import io.memoryos.document.DocumentContentException;
 import io.memoryos.document.ExtractedDocument;
+import io.memoryos.shared.Sha256;
+import io.memoryos.shared.Tokenizers;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.function.UnaryOperator;
 import java.util.stream.IntStream;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -27,8 +30,10 @@ import tools.jackson.databind.node.ObjectNode;
  * Stored `memoryos-extraction-v1` artifacts must chunk as they did before the v2 model. The
  * `*.convention-v2.json` expectations were recorded by running the convention-v2 chunker on the
  * v1 fixtures before the model existed; they are not derived from the code under test. Since
- * convention v5 a heading is no chunk of its own, so the recorded heading chunks are left out and
- * the rest renumbered; every heading of these fixtures has a body, so no Section: line changes.
+ * convention v6 a heading is no chunk of its own but opens the text of the passage after it, so each
+ * recorded heading chunk's text is moved to the front of the next recorded chunk's body, its location
+ * cited first, and the rest renumbered; every heading of these fixtures has a body, so no Section: line
+ * changes.
  */
 class ExtractionArtifactReaderTest {
     private static final String TITLE = "Tài liệu kiểm thử";
@@ -43,19 +48,19 @@ class ExtractionArtifactReaderTest {
     @ParameterizedTest
     @ValueSource(strings = {"spreadsheet", "google-docs", "plain"})
     void upgradedNativeArtifactsChunkExactlyAsBefore(String fixture) throws IOException {
-        var expected = recordedWithoutHeadingChunks(fixture);
+        var expected = recordedWithHeadingsInTheirPassage(fixture);
         var actual = chunker.chunk(TITLE, resource(fixture + ".json"));
 
         assertEquals(expected.size(), actual.size());
         for (int i = 0; i < actual.size(); i++) {
             assertSameChunk(expected.get(i), actual.get(i));
-            assertEquals(expected.get(i).path("provenanceJson").asString(), actual.get(i).provenanceJson());
+            assertSameProvenance(expected.get(i), actual.get(i), location -> location);
         }
     }
 
     @Test
     void upgradedDoclingArtifactChunksAsBeforeWithOnlyContractLocationKeys() throws IOException {
-        var expected = recordedWithoutHeadingChunks("docling");
+        var expected = recordedWithHeadingsInTheirPassage("docling");
         var actual = chunker.chunk(TITLE, resource("docling.json"));
 
         // Convention v5 reads the rows of a table on a page together, so only the other passages are as before.
@@ -66,8 +71,7 @@ class ExtractionArtifactReaderTest {
         for (int i = 0; i < after.size(); i++) {
             assertSameChunk(before.get(i), after.get(i), false);
             // Docling `charspan` is dropped; one location is an object and none is null.
-            assertEquals(contractProvenance(mapper.readTree(before.get(i).path("provenanceJson").asString())),
-                    mapper.readTree(after.get(i).provenanceJson()));
+            assertSameProvenance(before.get(i), after.get(i), this::contractProvenance);
         }
         assertEquals(IntStream.range(0, actual.size()).boxed().toList(), actual.stream().map(DocumentChunk::ordinal).toList());
         assertEquals(expected.size() - 2, actual.size());
@@ -80,7 +84,10 @@ class ExtractionArtifactReaderTest {
                 .filter(chunk -> chunk.blockIndex() == LABELLED_TABLE_BLOCK).toList();
 
         assertEquals(1, table.size());
-        var location = mapper.readTree(table.getFirst().provenanceJson());
+        // The table opens with its heading, whose location is cited before the table's rows.
+        assertTrue(DocumentChunk.body(table.getFirst().content()).startsWith("Bảng cân đối kế toán\n\n"),
+                table.getFirst().content());
+        var location = mapper.readTree(table.getFirst().provenanceJson()).get(1);
         assertTrue(location.path("tableRowEnd").asInt() > location.path("tableRow").asInt(), location.toString());
         // Each row keeps its labelled values; a blank line parts one row from the next.
         assertTrue(table.getFirst().content().contains("\n\n"), table.getFirst().content());
@@ -94,10 +101,10 @@ class ExtractionArtifactReaderTest {
         // Convention v2 read it as "Row: Phải thu khách hàng\nColumn 1: …\nColumn 2: 45.000"; v4 read one passage a
         // row. A table on a page is cited by its box, so v5 reads its rows as one passage.
         assertEquals(List.of(
-                "Title: Tài liệu kiểm thử\nSection: Báo cáo tài chính quý I > Thuyết minh\n[A1] Phải thu khách hàng\n[B1] 45.000"
-                        + "\n\n[A2] Trả trước người bán\n[B2] 7.500"),
+                "Title: Tài liệu kiểm thử\nSection: Báo cáo tài chính quý I > Thuyết minh\nThuyết minh\n\n"
+                        + "[A1] Phải thu khách hàng\n[B1] 45.000\n\n[A2] Trả trước người bán\n[B2] 7.500"),
                 rows.stream().map(DocumentChunk::content).toList());
-        var location = mapper.readTree(rows.getFirst().provenanceJson());
+        var location = mapper.readTree(rows.getFirst().provenanceJson()).get(1);
         assertEquals(0, location.path("tableRow").asInt());
         assertEquals(1, location.path("tableRowEnd").asInt());
         assertEquals(3, location.path("source").path("page_no").asInt());
@@ -105,7 +112,7 @@ class ExtractionArtifactReaderTest {
 
     @Test
     void googleSheetsProvenanceKeepsTheSheetIndexInsteadOfTheProviderProperties() throws IOException {
-        var expected = recordedWithoutHeadingChunks("google-sheets");
+        var expected = recordedWithHeadingsInTheirPassage("google-sheets");
         var actual = chunker.chunk(TITLE, resource("google-sheets.json"));
 
         assertEquals(expected.size(), actual.size());
@@ -121,7 +128,7 @@ class ExtractionArtifactReaderTest {
         var chunks = chunker.chunk(TITLE, resource("sharepoint.json"));
 
         assertEquals(List.of(
-                "Title: Tài liệu kiểm thử\nSection: Quy trình mua sắm\nMọi đề nghị mua sắm phải được phê duyệt.\n\nLập phiếu đề nghị",
+                "Title: Tài liệu kiểm thử\nSection: Quy trình mua sắm\nQuy trình mua sắm\n\nMọi đề nghị mua sắm phải được phê duyệt.\n\nLập phiếu đề nghị",
                 "Title: Tài liệu kiểm thử\nSection: Quy trình mua sắm\n[A1] Hạn mức\n[B1] Người duyệt",
                 "Title: Tài liệu kiểm thử\nSection: Quy trình mua sắm\n[A2] Dưới 50 triệu\n[B2] Trưởng phòng"),
                 chunks.stream().map(DocumentChunk::content).toList());
@@ -166,18 +173,68 @@ class ExtractionArtifactReaderTest {
         }
     }
 
-    /** The recorded chunks without those of a heading block, each numbered by its new place. */
-    private ArrayNode recordedWithoutHeadingChunks(String fixture) throws IOException {
+    /**
+     * The recorded chunks with the text of each heading block's chunk opening the next chunk's body after a blank line,
+     * each numbered by its new place. A text passage then starts at its first heading's block, a table's keeps its
+     * table's, and the headings' recorded locations are kept as {@code lead}, which the passage cites first.
+     */
+    private ArrayNode recordedWithHeadingsInTheirPassage(String fixture) throws IOException {
         var recorded = (ArrayNode) mapper.readTree(resource(fixture + ".convention-v2.json"));
         var headingBlocks = ExtractionArtifactReader.read(mapper, resource(fixture + ".json")).blocks().stream()
                 .filter(block -> block.kind() == ExtractedDocument.Kind.HEADING).map(ExtractedDocument.Block::index)
                 .toList();
         var kept = mapper.createArrayNode();
+        var heading = new StringBuilder();
+        var lead = mapper.createArrayNode();
+        int leadBlock = -1;
         for (JsonNode chunk : recorded) {
-            if (headingBlocks.contains(chunk.path("blockIndex").asInt())) continue;
-            kept.add(((ObjectNode) chunk.deepCopy()).put("ordinal", kept.size()));
+            String content = chunk.path("content").asString();
+            String body = DocumentChunk.body(content);
+            if (headingBlocks.contains(chunk.path("blockIndex").asInt())) {
+                if (heading.isEmpty()) leadBlock = chunk.path("blockIndex").asInt();
+                else heading.append("\n\n");
+                heading.append(body);
+                lead.add(chunk.path("provenanceJson").asString());
+                continue;
+            }
+            var expected = (ObjectNode) chunk.deepCopy();
+            if (!heading.isEmpty()) {
+                String led = content.substring(0, content.length() - body.length()) + heading + "\n\n" + body;
+                expected.put("content", led).put("contentSha256", Sha256.hex(led))
+                        .put("tokenCount", Tokenizers.cl100k().estimate(led));
+                if (!mapper.readTree(chunk.path("provenanceJson").asString()).has("tableRow")) {
+                    expected.put("blockIndex", leadBlock);
+                }
+                expected.set("lead", lead);
+                heading.setLength(0);
+                lead = mapper.createArrayNode();
+            }
+            kept.add(expected.put("ordinal", kept.size()));
         }
         return kept;
+    }
+
+    /**
+     * The passage cites what the recorded chunk did, read through {@code contract}; a passage a heading opens cites the
+     * heading's location first, when it has one, and the recorded chunk's after it.
+     */
+    private void assertSameProvenance(JsonNode expected, DocumentChunk actual, UnaryOperator<JsonNode> contract) {
+        JsonNode recorded = contract.apply(mapper.readTree(expected.path("provenanceJson").asString()));
+        JsonNode cited = mapper.readTree(actual.provenanceJson());
+        var lead = new ArrayList<JsonNode>();
+        expected.path("lead").forEach(json -> {
+            JsonNode location = contract.apply(mapper.readTree(json.asString()));
+            if (!location.isNull()) lead.add(location);
+        });
+        if (lead.isEmpty()) {
+            assertEquals(recorded, cited);
+            return;
+        }
+        assertTrue(cited.isArray() && cited.size() > lead.size(), cited.toString());
+        for (int i = 0; i < lead.size(); i++) assertEquals(lead.get(i), cited.get(i));
+        var rest = mapper.createArrayNode();
+        for (int i = lead.size(); i < cited.size(); i++) rest.add(cited.get(i));
+        assertEquals(recorded, rest.size() == 1 ? rest.get(0) : rest);
     }
 
     private void assertSameChunk(JsonNode expected, DocumentChunk actual) {

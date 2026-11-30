@@ -57,12 +57,11 @@ class StructuredDocumentChunkerTest {
                    "polygon":[[110,230],[800,230],[800,290],[110,290]]}}]}
                 """.formatted(box));
 
-        // The heading is the passage's section, not a passage, so its line is cited by none.
-        // The two paragraphs share one passage, so it carries both blocks' lines in block order.
+        // The heading opens the passage with the two paragraphs, so it carries the three blocks' lines in block order.
         var passage = chunks.getFirst();
-        assertEquals(List.of("Nghỉ phép năm được tính", "theo tháng.", "Nghỉ ốm cần giấy của bác sĩ."),
+        assertEquals(List.of("Quy định", "Nghỉ phép năm được tính", "theo tháng.", "Nghỉ ốm cần giấy của bác sĩ."),
                 texts(passage.linesJson()));
-        var first = mapper.readTree(passage.linesJson()).get(0);
+        var first = mapper.readTree(passage.linesJson()).get(1);
         assertEquals(1, first.path("page_no").asInt());
         assertEquals("TOPLEFT", first.path("bbox").path("coord_origin").asString());
         assertEquals(4, first.path("bbox").path("polygon").size());
@@ -166,7 +165,8 @@ class StructuredDocumentChunkerTest {
                 """);
         var bodies = chunks.stream().map(chunk -> DocumentChunk.body(chunk.content())).toList();
         assertTrue(bodies.contains("Áp dụng cho mọi nhân viên."), bodies.toString());
-        assertTrue(bodies.contains("Nộp hóa đơn trong vòng 07 ngày."), bodies.toString());
+        // The heading is in the Section: line and in the body of the passage it opens.
+        assertTrue(bodies.contains("Thanh toán\n\nNộp hóa đơn trong vòng 07 ngày."), bodies.toString());
         assertTrue(bodies.stream().noneMatch(body -> body.startsWith("Title: ") || body.startsWith("Section: ")),
                 bodies.toString());
         assertEquals("No header here", DocumentChunk.body("No header here"));
@@ -189,7 +189,8 @@ class StructuredDocumentChunkerTest {
         assertEquals(3, location.path("page_no").asInt());
         assertEquals(12.5, location.path("bbox").path("l").asDouble());
         assertEquals("TOPLEFT", location.path("bbox").path("coord_origin").asString());
-        assertEquals(1, passage.blockIndex());
+        // The passage starts at its heading; a heading without a location adds none to its provenance.
+        assertEquals(0, passage.blockIndex());
         assertEquals(chunks, chunker.chunk("Chính sách công tác", """
                 {"schema":"memoryos-extraction-v2","blocks":[
                   {"index":0,"kind":"HEADING","headingLevel":1,"text":"Thanh toán"},
@@ -300,7 +301,7 @@ class StructuredDocumentChunkerTest {
                 """);
 
         var row = chunks.stream().filter(chunk -> chunk.content().contains("Tiền mặt")).findFirst().orElseThrow();
-        assertTrue(row.content().endsWith("Section: BÁO CÁO TÌNH HÌNH TÀI CHÍNH\nColumn 1: Tiền mặt\nSố cuối kỳ / Giá gốc: 37.200.070.561"),
+        assertTrue(row.content().endsWith("Section: BÁO CÁO TÌNH HÌNH TÀI CHÍNH\nBÁO CÁO TÌNH HÌNH TÀI CHÍNH\n\nColumn 1: Tiền mặt\nSố cuối kỳ / Giá gốc: 37.200.070.561"),
                 row.content());
         assertTrue(chunks.stream().noneMatch(chunk -> chunk.content().contains(": \n") || chunk.content().endsWith(": ")
                 || chunk.content().contains("Column 1: \n")));
@@ -387,11 +388,12 @@ class StructuredDocumentChunkerTest {
         assertEquals(2, chunks.size());
         assertTrue(chunks.get(0).content().contains("Đoạn mở đầu"));
         assertTrue(chunks.get(0).content().contains("Section") == false);
-        assertEquals("Title: Báo cáo\nSection: Kết quả kinh doanh\nDoanh thu tăng.", chunks.get(1).content());
+        assertEquals("Title: Báo cáo\nSection: Kết quả kinh doanh\nKết quả kinh doanh\n\nDoanh thu tăng.",
+                chunks.get(1).content());
     }
 
     @Test
-    void aHeadingIsTheSectionOfTheChunksUnderItAndNeverAChunkOfItsOwn() {
+    void aHeadingOpensTheTextOfThePassageUnderItAndIsNeverAChunkOfItsOwn() {
         var chunks = chunker.chunk("Báo cáo", """
                 {"schema":"memoryos-extraction-v2","blocks":[
                   {"index":0,"kind":"HEADING","headingLevel":1,"text":"Hoạt động"},
@@ -403,11 +405,12 @@ class StructuredDocumentChunkerTest {
                 """);
 
         assertEquals(List.of(
-                "Title: Báo cáo\nSection: Hoạt động\nBan Kiểm soát họp bốn lần.",
-                "Title: Báo cáo\nSection: Hoạt động > Kết quả\n[A1] Doanh thu",
-                "Title: Báo cáo\nSection: Kiến nghị\nTối ưu tồn kho."),
+                "Title: Báo cáo\nSection: Hoạt động\nHoạt động\n\nBan Kiểm soát họp bốn lần.",
+                "Title: Báo cáo\nSection: Hoạt động > Kết quả\nKết quả\n\n[A1] Doanh thu",
+                "Title: Báo cáo\nSection: Kiến nghị\nKiến nghị\n\nTối ưu tồn kho."),
                 chunks.stream().map(DocumentChunk::content).toList());
-        assertEquals(List.of(1, 3, 5), chunks.stream().map(DocumentChunk::blockIndex).toList());
+        // A text passage starts at its heading; a table's passages keep the table's block.
+        assertEquals(List.of(0, 3, 4), chunks.stream().map(DocumentChunk::blockIndex).toList());
     }
 
     @Test
@@ -427,10 +430,13 @@ class StructuredDocumentChunkerTest {
 
         String glued = "Section: III. Ý KIẾN VỀ TÌNH HÌNH HOẠT ĐỘNG > 1. Kết quả kinh doanh hợp nhất\n";
         assertEquals(List.of(
-                "Title: svc-bc-bks-2025.pdf\n" + glued + "Doanh thu đạt 94% kế hoạch.",
+                "Title: svc-bc-bks-2025.pdf\n" + glued
+                        + "III. Ý KIẾN VỀ TÌNH HÌNH HOẠT ĐỘNG\n\n1. Kết quả kinh doanh hợp nhất\n\nDoanh thu đạt 94% kế hoạch.",
+                // The headings opened the passage before; the table under them does not repeat them.
                 "Title: svc-bc-bks-2025.pdf\n" + glued + "[A1] Cổ tức 5%",
                 // "1." had a body, so its sibling "2." takes its place and the trail it was glued to.
-                "Title: svc-bc-bks-2025.pdf\nSection: 2. Tình hình tài chính\nBáo cáo tài chính được kiểm toán."),
+                "Title: svc-bc-bks-2025.pdf\nSection: 2. Tình hình tài chính\n2. Tình hình tài chính\n\n"
+                        + "Báo cáo tài chính được kiểm toán."),
                 chunks.stream().map(DocumentChunk::content).toList());
         assertEquals(List.of("III. Ý KIẾN VỀ TÌNH HÌNH HOẠT ĐỘNG", "1. Kết quả kinh doanh hợp nhất"),
                 chunks.getFirst().headings());
@@ -453,6 +459,10 @@ class StructuredDocumentChunkerTest {
                 List.of("Báo cáo tài chính", "Bảng cân đối", "Tiền"),
                 List.of("Báo cáo tài chính", "Bảng cân đối", "Phải thu")),
                 chunks.stream().map(DocumentChunk::headings).toList());
+        // Bare headings open the next passage in document order, a closed one too, each once.
+        assertEquals(List.of("Báo cáo tài chính\n\nBảng cân đối\n\nTiền\n\nTiền gửi ngân hàng.",
+                "Ghi chú trống\n\nPhải thu\n\nPhải thu khách hàng."),
+                chunks.stream().map(chunk -> DocumentChunk.body(chunk.content())).toList());
     }
 
     @Test
@@ -482,7 +492,7 @@ class StructuredDocumentChunkerTest {
     }
 
     @Test
-    void aDocumentOfHeadingsAloneStaysSearchableByItsLastHeading() {
+    void aDocumentOfHeadingsAloneIsOnePassageOfThemAll() {
         var chunks = chunker.chunk("Bìa", """
                 {"schema":"memoryos-extraction-v2","blocks":[
                   {"index":0,"kind":"HEADING","headingLevel":1,"text":"Savico"},
@@ -493,9 +503,136 @@ class StructuredDocumentChunkerTest {
 
         assertEquals(1, chunks.size());
         var chunk = chunks.getFirst();
-        assertEquals("Title: Bìa\nSection: Savico > Báo cáo thường niên 2025\nBáo cáo thường niên 2025", chunk.content());
-        assertEquals(2, chunk.blockIndex());
+        assertEquals("Title: Bìa\nSection: Savico > Báo cáo thường niên 2025\nSavico\n\nBáo cáo thường niên 2025",
+                chunk.content());
+        assertEquals(0, chunk.blockIndex());
         assertEquals(1, mapper.readTree(chunk.provenanceJson()).path("page_no").asInt());
+    }
+
+    @Test
+    void trailingHeadingsCloseTheDocumentAsAPassageOfTheirOwn() {
+        // Haystack's MarkdownHeaderSplitter keeps trailing headers as a last chunk rather than drop them.
+        var chunks = chunker.chunk("Biên bản", """
+                {"schema":"memoryos-extraction-v2","blocks":[
+                  {"index":0,"kind":"HEADING","headingLevel":1,"text":"Nội dung"},
+                  {"index":1,"kind":"PARAGRAPH","text":"Đại hội thông qua chương trình."},
+                  {"index":2,"kind":"HEADING","headingLevel":1,"text":"Phụ lục"},
+                  {"index":3,"kind":"TABLE","text":"","table":{"cells":[]}},
+                  {"index":4,"kind":"HEADING","headingLevel":2,"text":"Danh sách cổ đông",
+                   "locations":[{"page_no":4,"bbox":{"l":10.0,"t":20.0,"r":300.0,"b":60.0,"coord_origin":"TOPLEFT"}}]}]}
+                """);
+
+        assertEquals(List.of("Nội dung\n\nĐại hội thông qua chương trình.", "Phụ lục\n\nDanh sách cổ đông"),
+                chunks.stream().map(chunk -> DocumentChunk.body(chunk.content())).toList());
+        assertEquals(List.of("Phụ lục", "Danh sách cổ đông"), chunks.getLast().headings());
+        assertEquals(2, chunks.getLast().blockIndex());
+        assertEquals(4, mapper.readTree(chunks.getLast().provenanceJson()).path("page_no").asInt());
+    }
+
+    @Test
+    void onlyThePassageAHeadingOpensCarriesItAndItsTokensCountTowardTheBound() {
+        String text = "Cổ đông biểu quyết thông qua từng nội dung của chương trình đại hội. ".repeat(120);
+        var chunks = chunker.chunk("Biên bản", mapper.writeValueAsString(Map.of("schema", ExtractedDocument.SCHEMA,
+                "blocks", List.of(
+                        Map.of("kind", "HEADING", "index", 0, "headingLevel", 1,
+                                "text", "6. Giới thiệu và thông qua Chương trình của Đại Hội"),
+                        Map.of("kind", "PARAGRAPH", "index", 1, "text", text)))));
+
+        assertTrue(chunks.size() > 1);
+        assertTrue(chunks.stream().allMatch(chunk -> chunk.tokenCount() <= StructuredDocumentChunker.MAX_TOKENS));
+        var bodies = chunks.stream().map(chunk -> DocumentChunk.body(chunk.content())).toList();
+        assertTrue(bodies.getFirst().startsWith("6. Giới thiệu và thông qua Chương trình của Đại Hội\n\nCổ đông"));
+        assertTrue(bodies.stream().skip(1).noneMatch(body -> body.contains("Giới thiệu")), bodies.toString());
+        // Every continuation keeps the heading as its section.
+        assertTrue(chunks.stream().allMatch(chunk -> chunk.content().contains(
+                "\nSection: 6. Giới thiệu và thông qua Chương trình của Đại Hội\n")));
+    }
+
+    @Test
+    void aHeadingLongerThanAPassageSplitsWithinTheBound() {
+        String heading = "Điều khoản chuyển tiếp áp dụng cho toàn bộ các đơn vị thành viên ".repeat(80).strip();
+        var chunks = chunker.chunk("Quy chế", mapper.writeValueAsString(Map.of("schema", ExtractedDocument.SCHEMA,
+                "blocks", List.of(
+                        Map.of("kind", "HEADING", "index", 0, "headingLevel", 1, "text", heading),
+                        Map.of("kind", "PARAGRAPH", "index", 1, "text", "Hiệu lực từ ngày ký."),
+                        Map.of("kind", "HEADING", "index", 2, "headingLevel", 1, "text", heading),
+                        Map.of("kind", "TABLE", "index", 3, "text", "", "locations", List.of(Map.of("page_no", 2)),
+                                "table", Map.of("cells", List.of(Map.of("row", 0, "column", 0, "text", "Mã CT-9"))))))));
+
+        assertTrue(chunks.stream().allMatch(chunk -> chunk.tokenCount() <= StructuredDocumentChunker.MAX_TOKENS));
+        String bodies = chunks.stream().map(chunk -> DocumentChunk.body(chunk.content())).reduce("", String::concat);
+        assertTrue(bodies.contains("Hiệu lực từ ngày ký."));
+        assertTrue(bodies.contains("[A1] Mã CT-9"));
+        assertTrue(chunks.stream().filter(chunk -> chunk.blockIndex() == 3).allMatch(chunk ->
+                mapper.readTree(chunk.provenanceJson()).path("tableRow").asInt() == 0));
+    }
+
+    @Test
+    void aHeadingOpensTheFirstPassageOfATableWithItsLocationAndLines() {
+        String box = "\"coord_origin\":\"TOPLEFT\",\"frame_width\":1000.0,\"frame_height\":800.0";
+        var root = mapper.createObjectNode().put("schema", ExtractedDocument.SCHEMA);
+        var blocks = root.putArray("blocks");
+        blocks.add(mapper.readTree("""
+                {"index":0,"kind":"HEADING","headingLevel":2,"text":"2.2. Phiếu Lấy Ý Kiến không hợp lệ:",
+                 "locations":[{"page_no":3,"bbox":{"l":50,"t":40,"r":600,"b":70,%s}}]}""".formatted(box)));
+        var table = blocks.addObject().put("index", 1).put("kind", "TABLE").put("text", "");
+        table.putArray("locations").add(mapper.readTree("{\"page_no\":3,\"bbox\":{\"l\":50,\"t\":100,\"r\":950,\"b\":700,%s}}"
+                .formatted(box)));
+        var cells = table.putObject("table").putArray("cells");
+        cells.addObject().put("text", "Cổ đông").put("columnHeader", true).put("row", 0).put("column", 0);
+        cells.addObject().put("text", "Số phiếu").put("columnHeader", true).put("row", 0).put("column", 1);
+        for (int row = 1; row <= 200; row++) {
+            cells.addObject().put("text", "Cổ đông số " + row).put("row", row).put("column", 0);
+            cells.addObject().put("text", row + ".000").put("row", row).put("column", 1);
+        }
+        var lines = root.putArray("lines");
+        lines.add(mapper.readTree("""
+                {"block":0,"page_no":3,"text":"2.2. Phiếu Lấy Ý Kiến không hợp lệ:","bbox":{"l":55,"t":45,"r":590,"b":65,%s,
+                 "polygon":[[55,45],[590,45],[590,65],[55,65]]}}"""
+                .formatted(box)));
+        lines.add(mapper.readTree("""
+                {"block":1,"page_no":3,"text":"Cổ đông số 1","bbox":{"l":55,"t":110,"r":300,"b":130,%s,
+                 "polygon":[[55,110],[300,110],[300,130],[55,130]]}}""".formatted(box)));
+
+        var chunks = chunker.chunk("Biên bản kiểm phiếu.pdf", mapper.writeValueAsString(root));
+
+        assertTrue(chunks.size() > 1 && chunks.stream().allMatch(chunk -> chunk.blockIndex() == 1));
+        assertTrue(chunks.stream().allMatch(chunk -> chunk.tokenCount() <= StructuredDocumentChunker.MAX_TOKENS));
+        var first = chunks.getFirst();
+        assertTrue(DocumentChunk.body(first.content()).startsWith(
+                "2.2. Phiếu Lấy Ý Kiến không hợp lệ:\n\nCổ đông: Cổ đông số 1\nSố phiếu: 1.000\n\n"), first.content());
+        // The heading's box comes first, then the table's rows as every table passage cites them.
+        var location = mapper.readTree(first.provenanceJson());
+        assertEquals(40, location.get(0).path("bbox").path("t").asInt());
+        assertEquals(1, location.get(1).path("tableRow").asInt());
+        assertEquals(100, location.get(1).path("source").path("bbox").path("t").asInt());
+        assertEquals(List.of("2.2. Phiếu Lấy Ý Kiến không hợp lệ:", "Cổ đông số 1"), texts(first.linesJson()));
+        // The later passages of the split table hold rows only, cite the table alone and carry its lines alone.
+        int next = location.get(1).path("tableRowEnd").asInt() + 1;
+        for (var chunk : chunks.subList(1, chunks.size())) {
+            assertTrue(DocumentChunk.body(chunk.content()).startsWith("Cổ đông: Cổ đông số " + next + "\n"), chunk.content());
+            var rows = mapper.readTree(chunk.provenanceJson());
+            assertEquals(next, rows.path("tableRow").asInt());
+            next = rows.path("tableRowEnd").asInt(rows.path("tableRow").asInt()) + 1;
+            assertEquals(List.of("Cổ đông số 1"), texts(chunk.linesJson()));
+        }
+        assertEquals(201, next);
+    }
+
+    @Test
+    void aHeadingOpensOnlyTheFirstRowOfATableThatKeepsARowAPassage() {
+        var chunks = chunker.chunk("Quy chế", """
+                {"schema":"memoryos-extraction-v2","blocks":[
+                  {"index":0,"kind":"HEADING","headingLevel":1,"text":"Mức phụ cấp"},
+                  {"index":1,"kind":"TABLE","text":"","table":{"cells":[
+                    {"row":0,"column":0,"text":"Chức danh"},{"row":0,"column":1,"text":"Mức"},
+                    {"row":1,"column":0,"text":"Trưởng phòng"},{"row":1,"column":1,"text":"2.000.000"}]}}]}
+                """);
+
+        assertEquals(List.of("Mức phụ cấp\n\n[A1] Chức danh\n[B1] Mức", "[A2] Trưởng phòng\n[B2] 2.000.000"),
+                chunks.stream().map(chunk -> DocumentChunk.body(chunk.content())).toList());
+        assertEquals(List.of(0, 1), chunks.stream()
+                .map(chunk -> mapper.readTree(chunk.provenanceJson()).path("tableRow").asInt()).toList());
     }
 
     @Test
