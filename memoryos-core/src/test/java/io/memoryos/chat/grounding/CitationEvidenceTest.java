@@ -46,7 +46,7 @@ class CitationEvidenceTest {
     @Test
     void evidenceOnlyInOneOtherSourceMovesTheOccurrenceThere() {
         var prompt = prompt("Lợi nhuận là 182 tỷ đồng [1].", COVER, FIGURES);
-        var decision = CitationEvidence.decide(prompt, "```json\n{\"c1\": [\"" + id(prompt, 2, "Lợi nhuận đạt 182 tỷ đồng.") + "\"]}\n```").getFirst();
+        var decision = CitationEvidence.decide(prompt, "I considered {the claim}.\n```json\n{\"c1\": [\"" + id(prompt, 2, "Lợi nhuận đạt 182 tỷ đồng.") + "\"]}\n```").getFirst();
         assertEquals(Outcome.MOVED, decision.outcome());
         assertEquals(1, decision.citationId());
         assertEquals(2, decision.sourceCitationId());

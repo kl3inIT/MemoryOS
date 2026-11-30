@@ -1,3 +1,10 @@
+import {
+  AssistantRuntimeProvider,
+  ThreadPrimitive,
+  useExternalStoreRuntime,
+  type ThreadMessageLike,
+} from "@assistant-ui/react";
+import { AssistantMessage } from "@/features/chat/thread/chat-thread-messages";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
@@ -207,6 +214,64 @@ describe("an occurrence's evidence", () => {
 });
 
 describe("the marks of an answer", () => {
+  it("opens the second occurrence even when a search step splits the answer text", async () => {
+    const opened: unknown[] = [];
+    function Thread() {
+      const message: ThreadMessageLike = {
+        id: "answer",
+        role: "assistant",
+        content: [
+          { type: "text", text: "Doanh thu thuần khu vực Nam là 120 tỷ đồng [1]. " },
+          {
+            type: "tool-call",
+            toolCallId: "search",
+            toolName: "search_knowledge",
+            args: {},
+            result: "{}",
+          },
+          { type: "text", text: "Khu vực Tây chưa có số liệu [1]." },
+        ],
+        metadata: { custom: { sources: [source()] } },
+      };
+      const runtime = useExternalStoreRuntime({
+        messages: [message],
+        isRunning: false,
+        convertMessage: (value: ThreadMessageLike) => value,
+        onNew: async () => {},
+      });
+      return (
+        <AssistantRuntimeProvider runtime={runtime}>
+          <ThreadPrimitive.Messages
+            components={{ AssistantMessage: () => <AssistantMessage readOnly /> }}
+          />
+        </AssistantRuntimeProvider>
+      );
+    }
+
+    render(
+      <QueryClientProvider client={client()}>
+        <ChatPanelContext
+          value={{
+            open: (...args) => opened.push(args.slice(2)),
+            previewFile: () => {},
+            openArtifact: () => {},
+            close: () => {},
+          }}
+        >
+          <Thread />
+        </ChatPanelContext>
+      </QueryClientProvider>,
+    );
+    const marks = await screen.findAllByRole("button", { name: /^Mở nguồn 1:/ });
+    expect(marks).toHaveLength(2);
+    fireEvent.click(marks[0]!);
+    fireEvent.click(marks[1]!);
+    expect(opened).toEqual([
+      [1, { index: 0, marks: "1,1" }],
+      [1, { index: 1, marks: "1,1" }],
+    ]);
+  });
+
   it("are numbered in order in prose, as the server numbers them, before the answer is cut into blocks", () => {
     const answer = [
       "Doanh thu [1] và lợi nhuận [2]. Sai [0], liên kết [3](https://example.test), `mã [4]`.",

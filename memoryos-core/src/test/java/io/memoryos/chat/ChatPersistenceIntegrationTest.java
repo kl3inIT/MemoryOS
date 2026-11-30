@@ -865,6 +865,8 @@ class ChatPersistenceIntegrationTest {
         jdbc.sql("UPDATE chat_citation_check SET deadline_at = CURRENT_TIMESTAMP - interval '1 second' WHERE message_id = :id")
                 .param("id", lost.assistantMessageId()).update();
         assertEquals(ChatCitationEvidence.FAILED, evidence.read(owner, session.id(), lost.assistantMessageId()));
+        assertFalse(otherReplica.settle(lost.assistantMessageId(), occurrences, null), "An expired check cannot become CHECKED");
+        assertEquals(ChatCitationEvidence.FAILED, evidence.read(owner, session.id(), lost.assistantMessageId()));
         // An orderly shutdown settles what this process still runs.
         assertEquals(1, otherReplica.failAll(List.of(lost.assistantMessageId(), pair.assistantMessageId()), "INTERRUPTED"));
         assertEquals("INTERRUPTED", jdbc.sql("SELECT reason FROM chat_citation_check WHERE message_id = :id")
