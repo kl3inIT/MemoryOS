@@ -43,7 +43,8 @@
               "Row: Kho Bắc 2026\nLượng hàng trả lại: 174 kiện"
             ]
           ],
-          "note": ""
+          "note": "",
+          "source": 1
         },
         {
           "citationId": 1,
@@ -53,7 +54,8 @@
               "Row: Kho Nam 2026\nLượng hàng trả lại: 176 kiện"
             ]
           ],
-          "note": ""
+          "note": "",
+          "source": 1
         }
       ]
     },
@@ -261,7 +263,8 @@
               "Mỗi nhóm được đăng ký tối đa sáu thiết bị đo."
             ]
           ],
-          "note": ""
+          "note": "",
+          "source": 2
         }
       ]
     },
@@ -301,7 +304,8 @@
               "Hạn đăng ký của đợt tháng Bảy là ngày 17/7."
             ]
           ],
-          "note": ""
+          "note": "",
+          "source": 1
         },
         {
           "citationId": 1,
@@ -311,7 +315,8 @@
               "Biên bản phải có chữ ký của điều phối viên."
             ]
           ],
-          "note": ""
+          "note": "",
+          "source": 1
         },
         {
           "citationId": 1,
@@ -356,7 +361,8 @@
               "Trạm Bến Vôi sẽ đóng cửa vào ngày 22/8 để hiệu chuẩn máy."
             ]
           ],
-          "note": "OCR text supports the claim. This scan has no precise position, so the original can only show the quote beside it."
+          "note": "OCR text supports the claim. This scan has no precise position, so the original can only show the quote beside it.",
+          "source": 1
         }
       ]
     },
@@ -494,7 +500,8 @@
               "Đơn đổi lịch phải có chữ ký của điều phối viên."
             ]
           ],
-          "note": ""
+          "note": "",
+          "source": 1
         }
       ]
     },
