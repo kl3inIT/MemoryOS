@@ -59,13 +59,13 @@ public class JdbcChatCitationCheckRepository {
                         List.of(JSON.readValue(row.getString("sources"), ChatSource[].class)))).optional();
     }
 
-    /** Settles a check with what it found; false when it was settled already. */
+    /** Settles a check with what it found before its deadline; false when expired or settled. */
     public boolean settle(UUID message, List<ChatCitationEvidence.Occurrence> occurrences, @Nullable UUID model) {
         return jdbc.sql("""
                         UPDATE chat_citation_check
                         SET status = 'CHECKED', result = CAST(:result AS jsonb), model_configuration_id = :model,
                             finished_at = CURRENT_TIMESTAMP
-                        WHERE message_id = :message AND status = 'CHECKING'
+                        WHERE message_id = :message AND status = 'CHECKING' AND deadline_at > clock_timestamp()
                         """).param("message", message).param("result", JSON.writeValueAsString(new Result(occurrences)))
                 .param("model", model).update() == 1;
     }

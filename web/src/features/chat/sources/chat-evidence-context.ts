@@ -14,6 +14,7 @@ export const EvidenceContext = createContext<{
   evidence?: ChatCitationEvidence;
   /** The numbers of the answer's marks in order, as `citationMarks` reads its text. */
   marks?: string;
+  numbered?: readonly string[];
 }>({
   messageId: "",
   sources: emptySources,

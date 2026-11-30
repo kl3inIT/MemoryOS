@@ -171,20 +171,7 @@ public final class ChatTurnService implements AutoCloseable {
             @Nullable AiUsageLimitService spending, @Nullable ChatGuardrailCheck guardrails,
             @Nullable ChatTurnMetrics metrics, @Nullable ChatCompactions compactions) {
         this(persistence, model, limits, executor, streams, models, web, images, settings, research, mcp, spending,
-                guardrails, metrics, compactions, null);
-    }
-
-    public ChatTurnService(ChatTurnPersistence persistence, ChatModelExecutor model, ChatExecutionProperties limits,
-            TaskExecutor executor, StreamBufferWriter streams, ChatModelSelector models,
-            @Nullable WebConnectionService web,
-            @Nullable ImageConnectionService images, @Nullable ChatSettingsService settings,
-            @Nullable ResearchProperties research,
-            @Nullable McpTurnService mcp,
-            @Nullable AiUsageLimitService spending, @Nullable ChatGuardrailCheck guardrails,
-            @Nullable ChatTurnMetrics metrics, @Nullable ChatCompactions compactions,
-            @Nullable ChatPersonaService personas) {
-        this(persistence, model, limits, executor, streams, models, web, images, settings, research, mcp, spending,
-                guardrails, metrics, compactions, personas, null);
+                guardrails, metrics, compactions, null, null);
     }
 
     public ChatTurnService(ChatTurnPersistence persistence, ChatModelExecutor model, ChatExecutionProperties limits,

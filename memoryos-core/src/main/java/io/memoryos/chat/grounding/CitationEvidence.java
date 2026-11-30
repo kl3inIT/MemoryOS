@@ -246,20 +246,25 @@ public final class CitationEvidence {
         return ids;
     }
 
-    /** The JSON object of a reply, taken from whatever surrounds it (a code fence, a sentence). */
+    /** Read the last complete JSON object, ignoring prose and markdown fences around it. */
     private static JsonNode object(@Nullable String reply) {
+        JsonNode result = null;
         if (reply != null) {
-            int open = reply.indexOf('{'), close = reply.lastIndexOf('}');
-            if (open >= 0 && close > open) {
-                try {
-                    var object = JsonMapper.shared().readTree(reply.substring(open, close + 1));
-                    if (object.isObject()) return object;
+            var mapper = JsonMapper.shared();
+            for (int open = reply.indexOf('{'); open >= 0; open = reply.indexOf('{', open + 1)) {
+                try (var parser = mapper.createParser(reply.substring(open))) {
+                    var candidate = mapper.readTree(parser);
+                    if (candidate.isObject()) {
+                        result = candidate;
+                        open += (int) parser.currentLocation().getCharOffset() - 1;
+                    }
                 } catch (JacksonException unreadable) {
-                    // No result, below.
+                    // A brace in prose (or an incomplete object) does not preclude a later JSON object.
                 }
             }
         }
-        throw new IllegalStateException("The citation check returned no result");
+        if (result == null) throw new IllegalStateException("The citation check returned no result");
+        return result;
     }
 
     private static String normalized(String text) {

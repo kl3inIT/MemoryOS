@@ -1,6 +1,7 @@
 package io.memoryos.chat.execution;
 
 import io.memoryos.ai.ModelAccounting;
+import io.memoryos.ai.ModelBinding;
 import io.memoryos.ai.ModelCalls;
 import io.memoryos.ai.ModelFlow;
 import io.memoryos.ai.ModelResolver;
@@ -31,6 +32,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Semaphore;
+import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -165,18 +167,25 @@ public final class ChatCitationChecks implements AutoCloseable {
         }
         try (var selected = models.resolveFlow(actor, session, ModelFlow.CHAT_CITATION_CHECK)) {
             var binding = selected.binding();
-            int output = binding.outputAtMost(OUTPUT_TOKENS + (binding.reasons() ? REASONING_TOKENS : 0));
-            if (binding.policy().tokens().estimate(prompt.instructions() + prompt.input()) > binding.inputLimit(output))
+            if (binding.policy().tokens().estimate(prompt.instructions() + prompt.input()) > binding.inputLimit(output(binding)))
                 return fail(assistant, "LIMIT");
-            String reply = calls.generateObject(binding, prompt.instructions(), prompt.input(), String.class,
-                    binding.reasons() ? REASONING_TIMEOUT : TIMEOUT, output, 0.0, accounting -> record(actor, selected, accounting));
+            String reply = request(calls, binding, prompt, accounting -> record(actor, selected, accounting));
             List<CitationEvidence.Decision> decisions;
             try { decisions = CitationEvidence.decide(prompt, reply); }
             catch (IllegalStateException unreadable) { return fail(assistant, "MODEL"); }
-            checks.settle(assistant, decisions.stream().map(ChatCitationChecks::occurrence).toList(),
-                    selected.modelConfigurationId());
-            return "checked";
+            return checks.settle(assistant, decisions.stream().map(ChatCitationChecks::occurrence).toList(),
+                    selected.modelConfigurationId()) ? "checked" : "not_settled";
         }
+    }
+
+    static String request(ModelCalls calls, ModelBinding binding, CitationEvidence.Prompt prompt,
+                          Consumer<ModelAccounting> accounting) {
+        return calls.generateObject(binding, prompt.instructions(), prompt.input(), String.class,
+                binding.reasons() ? REASONING_TIMEOUT : TIMEOUT, output(binding), accounting);
+    }
+
+    private static int output(ModelBinding binding) {
+        return binding.outputAtMost(OUTPUT_TOKENS + (binding.reasons() ? REASONING_TOKENS : 0));
     }
 
     /**

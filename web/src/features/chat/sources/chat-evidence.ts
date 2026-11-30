@@ -238,20 +238,27 @@ function codeSpans(line: string): [number, number][] {
 }
 
 /**
- * The answer with each mark written as a link to its citation and its place among the marks
- * (`[[n]](#citation-n-k)`), before the renderer cuts it into blocks: a mark knows which occurrence it is, whichever
- * block it is drawn in.
+ * Number the marks of the joined answer, then render them in their original parts. An activity boundary inside a
+ * mark leaves that mark undrawn without shifting the indices of the marks after it.
  */
-export function numberCitationMarks(text: string): string {
-  const marks = citationMarks(text);
-  if (!marks.length) return text;
-  let out = "";
-  let from = 0;
-  marks.forEach((mark, index) => {
-    out += `${text.slice(from, mark.start)}[[${mark.id}]](#citation-${mark.id}-${index})`;
-    from = mark.end;
+export function numberCitationMarks(parts: readonly string[]) {
+  const marks = citationMarks(parts.join(""));
+  let offset = 0;
+  let index = 0;
+  const numbered = parts.map((text) => {
+    const end = offset + text.length;
+    let out = "";
+    let from = 0;
+    for (; index < marks.length && marks[index]!.start < end; index++) {
+      const mark = marks[index]!;
+      if (mark.end > end) continue;
+      out += `${text.slice(from, mark.start - offset)}[[${mark.id}]](#citation-${mark.id}-${index})`;
+      from = mark.end - offset;
+    }
+    offset = end;
+    return out + text.slice(from);
   });
-  return out + text.slice(from);
+  return { numbered, marks: marks.map((mark) => mark.id).join(",") };
 }
 
 /**

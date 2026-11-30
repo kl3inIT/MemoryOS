@@ -1,4 +1,4 @@
-import { createElement, use, type ReactNode } from "react";
+import { createElement, use, useCallback, type ReactNode } from "react";
 import { TooltipIconButton } from "@/components/composites/tooltip-icon-button";
 import { Link } from "@tanstack/react-router";
 import { useAppTranslation } from "@/i18n/use-app-translation";
@@ -8,6 +8,7 @@ import {
   AuiIf,
   getMcpAppFromToolPart,
   MessagePrimitive,
+  useAui,
   useAuiState,
   type PartState,
 } from "@assistant-ui/react";
@@ -20,11 +21,8 @@ import {
   ChatSources,
   ChatSourcesProvider,
 } from "@/features/chat/sources/chat-sources";
-import {
-  numberCitationMarks,
-  remarkCitations,
-  remarkSandboxLinks,
-} from "@/features/chat/sources/chat-evidence";
+import { remarkCitations, remarkSandboxLinks } from "@/features/chat/sources/chat-evidence";
+import { EvidenceContext } from "@/features/chat/sources/chat-evidence-context";
 import { ChatReadAloudButton } from "@/features/voice/chat-read-aloud";
 import { ChatImages } from "@/features/chat/image/chat-images";
 import { ChatGeneratedFiles } from "@/features/chat/interpreter/chat-generated-files";
@@ -149,6 +147,19 @@ function ChatFailureNotice({ code }: { code?: string }) {
   return <ErrorState className="mt-3" title={title} detail={detail} />;
 }
 
+function ChatAnswerText() {
+  const { numbered } = use(EvidenceContext);
+  const query = useAui().part.query;
+  const text = query?.type === "index" ? numbered?.[query.index] : undefined;
+  const rewrite = useCallback((value: string) => text ?? value, [text]);
+  // Only the answer body can be quoted, not activity, sources or actions.
+  return (
+    <div data-aui-quote-selectable>
+      <MarkdownText remarkPlugins={answerPlugins} components={answerComponents} rewrite={rewrite} />
+    </div>
+  );
+}
+
 /** `followUpsFor` is the answer whose follow-up questions are being written (MEM-266). */
 export function AssistantMessage({
   readOnly,
@@ -197,16 +208,7 @@ export function AssistantMessage({
                   <ChatToolStep part={part} />
                 );
               case "text":
-                // Only the answer body can be quoted, not activity, sources or actions.
-                return part.text.trim() ? (
-                  <div data-aui-quote-selectable>
-                    <MarkdownText
-                      remarkPlugins={answerPlugins}
-                      components={answerComponents}
-                      rewrite={numberCitationMarks}
-                    />
-                  </div>
-                ) : null;
+                return part.text.trim() ? <ChatAnswerText /> : null;
               case "data":
                 return part.name === "research" ? (
                   <ChatResearchView research={part.data as ResearchState} />

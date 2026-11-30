@@ -109,9 +109,9 @@ class ChatCitationChecksTest {
 
     @SuppressWarnings("unchecked")
     private void replies(String reply) {
-        when(calls.generateObject(any(), anyString(), anyString(), eq(String.class), any(), anyInt(), eq(0.0), any()))
+        when(calls.generateObject(any(), anyString(), anyString(), eq(String.class), any(), anyInt(), any()))
                 .thenAnswer(invocation -> {
-                    ((Consumer<ModelAccounting>) invocation.getArgument(7)).accept(ModelAccounting.NONE);
+                    ((Consumer<ModelAccounting>) invocation.getArgument(6)).accept(ModelAccounting.NONE);
                     return reply;
                 });
     }
@@ -121,6 +121,7 @@ class ChatCitationChecksTest {
         readable();
         var model = checkModel();
         replies("{\"c1\": [\"s3\"]}");
+        when(checks.settle(eq(assistant), any(), eq(model))).thenReturn(true);
 
         check(citationChecks, ANSWER, sources);
 
@@ -146,7 +147,7 @@ class ChatCitationChecksTest {
         replies("{\"c1\": []}");
         check(citationChecks, ANSWER, sources);
         verify(calls).generateObject(any(), anyString(), argThat(input -> input.contains("<passage section=\"Kết quả kinh doanh\">")
-                && input.contains("[1]{c1}") && !input.contains("Title: ")), eq(String.class), any(), anyInt(), eq(0.0), any());
+                && input.contains("[1]{c1}") && !input.contains("Title: ")), eq(String.class), any(), anyInt(), any());
     }
 
     @Test
@@ -161,11 +162,22 @@ class ChatCitationChecksTest {
     void aFailedOrTimedOutCallSettlesTheCheckFailed() {
         readable();
         checkModel();
-        when(calls.generateObject(any(), anyString(), anyString(), eq(String.class), any(), anyInt(), eq(0.0), any()))
+        when(calls.generateObject(any(), anyString(), anyString(), eq(String.class), any(), anyInt(), any()))
                 .thenThrow(TurnFailure.DEADLINE.exception());
         check(citationChecks, ANSWER, sources);
         verify(checks).fail(assistant, "MODEL");
         verify(checks, never()).settle(any(), any(), any());
+    }
+
+    @Test
+    void anUnavailableTaskModelFailsWithoutMakingACall() {
+        readable();
+        when(models.resolveFlow(actor, session, ModelFlow.CHAT_CITATION_CHECK))
+                .thenThrow(TurnFailure.MODEL_UNAVAILABLE.exception());
+        check(citationChecks, ANSWER, sources);
+        verify(checks).fail(assistant, "MODEL");
+        verify(checks, never()).settle(any(), any(), any());
+        verifyNoInteractions(calls);
     }
 
     @Test
@@ -232,6 +244,8 @@ class ChatCitationChecksTest {
                 task -> { throw new RejectedExecutionException(); }, 1, meters);
         check(refusing, ANSWER, sources);
         verify(checks).fail(assistant, "REFUSED");
+        verify(checks, never()).settle(any(), any(), any());
+        verifyNoInteractions(calls);
     }
 
     @Test

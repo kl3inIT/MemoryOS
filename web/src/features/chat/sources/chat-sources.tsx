@@ -12,7 +12,7 @@ import {
 import { useAuiState } from "@assistant-ui/react";
 import { Sources } from "@/components/assistant-ui/elements/sources";
 import { ChatSourcePanel } from "./chat-source-panel";
-import { citationMarks, type ChatSource } from "./chat-evidence";
+import { numberCitationMarks, type ChatSource } from "./chat-evidence";
 import { EvidenceContext, emptySources } from "./chat-evidence-context";
 import {
   ChatPanelContext as PanelContext,
@@ -232,20 +232,17 @@ export function ChatSourcesProvider({ children }: { children: ReactNode }) {
     (state) => (state.message.metadata.custom.sources as ChatSource[] | undefined) ?? emptySources,
   );
   const finished = useAuiState((state) => state.message.status?.type !== "running");
-  const text = useAuiState((state) =>
-    state.message.content.map((part) => (part.type === "text" ? part.text : "")).join(""),
+  const parts = useAuiState((state) => state.message.content);
+  const { numbered, marks } = useMemo(
+    () => numberCitationMarks(parts.map((part) => (part.type === "text" ? part.text : ""))),
+    [parts],
   );
   // #1006: a finished answer with a Document citation has its citation check read, for the marks it shows.
   const evidence = useCitationEvidence(messageId, finished && citesDocuments(sources));
-  const marks = useMemo(
-    () =>
-      citationMarks(text)
-        .map((mark) => mark.id)
-        .join(","),
-    [text],
-  );
   return (
-    <EvidenceContext value={{ messageId, sources, evidence, marks }}>{children}</EvidenceContext>
+    <EvidenceContext value={{ messageId, sources, evidence, marks, numbered }}>
+      {children}
+    </EvidenceContext>
   );
 }
 

@@ -284,7 +284,9 @@ describe("the marks of an answer", () => {
       "| Thu nhập | 41 [1] |",
     ].join("\n");
     expect(citationMarks(answer).map((mark) => mark.id)).toEqual([1, 2, 1]);
-    const numbered = numberCitationMarks(answer);
+    const {
+      numbered: [numbered],
+    } = numberCitationMarks([answer]);
     expect(numbered).toContain("Doanh thu [[1]](#citation-1-0) và lợi nhuận [[2]](#citation-2-1).");
     expect(numbered).toContain("| Thu nhập | 41 [[1]](#citation-1-2) |");
     // Code, links and a zero stay as written.
