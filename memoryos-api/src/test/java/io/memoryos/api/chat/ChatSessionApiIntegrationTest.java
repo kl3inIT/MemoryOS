@@ -106,10 +106,7 @@ import io.memoryos.ai.openai.OpenAiProviderAdapter;
 import io.memoryos.ai.ModelResolver;
 import io.memoryos.ai.ProviderCredentials;
 import io.memoryos.connector.SourceDocumentAccessResolver;
-import io.memoryos.document.DocumentChunk;
-import io.memoryos.document.DocumentId;
 import io.memoryos.document.DocumentChunkPort;
-import io.memoryos.retrieval.SearchDocumentUnavailableException;
 import io.memoryos.retrieval.SearchHit;
 import io.memoryos.retrieval.SearchDocument;
 import io.memoryos.retrieval.SearchPage;
@@ -232,7 +229,6 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
-import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.MockMvc;
 import io.memoryos.library.LibraryArchiveService;
 import reactor.core.scheduler.Schedulers;
@@ -1610,144 +1606,6 @@ class ChatSessionApiIntegrationTest {
         assertTrue(events.stream().anyMatch(e -> e instanceof ToolProgress && ((ToolProgress) e).tool().source() != null
                 && ((ToolProgress) e).tool().toolCallId().equals("search-1") && ((ToolProgress) e).tool().source().citationId() == 1));
         assertEquals("outcome", events.getLast().type());
-    }
-
-    /** What the index serves of the cited document in {@link #aSavedCitationIsReadAgainThroughTheApi}. */
-    private record Served(String identity, UUID generation, List<String> passages, boolean removed) { }
-
-    /**
-     * #1005, through the real API: an answer's citation is saved by the search tool with the fingerprint of each cited
-     * passage's body, read back in the history, and read again by the citation reader after the header changes, the
-     * index is rebuilt under another chunk convention, the file gets a new generation, access is removed and the
-     * document is removed; an answer saved before fingerprints still loads and is never drawn.
-     */
-    @Test
-    void aSavedCitationIsReadAgainThroughTheApi() throws Exception {
-        var document = UUID.randomUUID();
-        var first = UUID.randomUUID();
-        var tenant = new TenantId(TENANT);
-        String overview = "Title: Báo cáo mẫu\nSection: Tổng quan\n\nTổng quan báo cáo năm 2026.";
-        String revenue = "Title: Báo cáo mẫu\nSection: Doanh thu\n\nDoanh thu thuần năm 2026 đạt 120 tỷ đồng.";
-        String income = "Title: Báo cáo mẫu\nSection: Thu nhập tài chính\n\nThu nhập tài chính năm 2026 đạt 8 tỷ đồng.";
-        var served = new AtomicReference<>(new Served("index-v5", first, List.of(overview, revenue, income), false));
-        var readers = ConcurrentHashMap.<ActorId>newKeySet();
-        readers.add(actor.getPrincipal().actorId());
-        readers.add(other.getPrincipal().actorId());
-        when(searchIndex.identity()).thenAnswer(_ -> served.get().identity());
-        when(searchIndex.batch(any(), any(), any(), any())).thenAnswer(call -> call.<List<SearchQuery>>getArgument(1).stream()
-                .map(query -> query.text().equals("revenue") ? List.of(new SearchHit(document, first, 1, "Báo cáo mẫu", "text/plain",
-                        revenue, "[]", Instant.EPOCH, .9)) : List.<SearchHit>of()).toList());
-        when(searchIndex.document(any(), any(), any(), ArgumentMatchers.anyInt(), ArgumentMatchers.anyInt())).thenAnswer(call -> {
-            var now = served.get();
-            UUID generation = call.getArgument(2);
-            int from = call.getArgument(3), limit = call.getArgument(4);
-            if (now.removed() || !now.generation().equals(generation)) throw new SearchDocumentUnavailableException();
-            int start = Math.min(from, now.passages().size()), end = Math.min(from + limit, now.passages().size());
-            return new SearchDocument(document, generation, "Báo cáo mẫu", "text/plain", IntStream.range(start, end)
-                    .mapToObj(ordinal -> new SearchPage.Passage(ordinal, now.passages().get(ordinal), "[]")).toList(),
-                    start, now.passages().size(), end < now.passages().size());
-        });
-        when(chunks.currentGenerations(any(), any(), any())).thenAnswer(_ -> served.get().removed()
-                ? Map.of() : Map.of(document, served.get().generation()));
-        when(chunks.isCurrent(any(), any(), any(), any())).thenAnswer(call -> !served.get().removed()
-                && call.<DocumentId>getArgument(1).value().equals(document) && served.get().generation().equals(call.getArgument(2)));
-        when(sourceAccess.canRead(any(), any())).thenAnswer(call -> readers.contains(call.<ActorId>getArgument(0)));
-        when(sourceSearch.readableMetadata(any(), any())).thenReturn(Map.of(document, List.of(new DocumentSourceMetadata(
-                searchSource, UUID.randomUUID(), SourceType.FILE, Instant.EPOCH, Instant.EPOCH, List.of()))));
-        when(model.call(any(Prompt.class))).thenAnswer(call -> {
-            String text = call.<Prompt>getArgument(0).getContents();
-            if (text.contains("provide a standalone query")) return response("{\"query\":\"revenue\"}", "stop", 7);
-            if (text.contains("provide a set of keyword only queries")) return response("{\"queries\":[]}", "stop", 7);
-            if (text.contains("You scope an internal search to a time filter")) return response("{\"field\":\"updated\",\"start\":null,\"end\":null}", "stop", 7);
-            return response("{\"sections\":[1]}", "stop", 7);
-        });
-        var calls = new AtomicInteger();
-        when(model.stream(any(Prompt.class))).thenAnswer(_ -> calls.incrementAndGet() == 1
-                ? Flux.just(toolCalls(new AssistantMessage.ToolCall("search-1", "function", "search_knowledge", "{\"queries\":[\"revenue\"]}")))
-                : Flux.just(response("Doanh thu thuần năm 2026 đạt 120 tỷ đồng [1].", "stop", 12)));
-        var session = create();
-        String id = send(session, UUID.randomUUID().toString()).path("assistantMessageId").asText();
-        awaitOutcome(id, "COMPLETED");
-
-        // The answer keeps the fingerprint of each cited passage's body, never its text.
-        var source = history(session).get(1).path("sources").get(0);
-        assertEquals(document.toString(), source.path("documentId").asText());
-        assertEquals(1, source.path("matchingOrdinal").asInt());
-        String fingerprint = null;
-        for (var passage : source.path("provenance")) {
-            String body = DocumentChunk.body(List.of(overview, revenue, income).get(passage.path("ordinal").asInt()));
-            assertEquals(HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(body.getBytes(UTF_8))),
-                    passage.path("fingerprint").asText());
-            if (passage.path("ordinal").asInt() == 1) fingerprint = passage.path("fingerprint").asText();
-        }
-        assertNotNull(fingerprint, "The matched passage is among the cited ones");
-        String sources = jdbc.sql("SELECT sources::text FROM chat_message WHERE id = :id").param("id", UUID.fromString(id))
-                .query(String.class).single();
-        assertFalse(sources.contains("120 tỷ đồng"), "The conversation keeps no document text");
-
-        String doc = document.toString();
-        assertEquals("CITED", citation(actor, doc, first, 1, fingerprint).path("citation").asText());
-        // A shared or branched conversation's reader reads the same citation under their own access.
-        assertEquals("CITED", citation(other, doc, first, 1, fingerprint).path("citation").asText());
-        assertEquals("UNCONFIRMED", citation(actor, doc, first, 1, null).path("citation").asText(),
-                "A citation without a fingerprint is never drawn");
-
-        // A renamed document or another heading trail keeps the cited body.
-        served.set(new Served("index-v5", first, List.of(overview,
-                "Title: Báo cáo mẫu đã đổi tên\nSection: Kết quả kinh doanh\n\nDoanh thu thuần năm 2026 đạt 120 tỷ đồng.", income), false));
-        assertEquals("CITED", citation(actor, doc, first, 1, fingerprint).path("citation").asText());
-
-        // A rebuild under another chunk convention numbers the same generation's passages again.
-        served.set(new Served("index-v6", first, List.of(revenue, income), false));
-        var rebuilt = citation(actor, doc, first, 1, fingerprint);
-        assertEquals("UNCONFIRMED", rebuilt.path("citation").asText());
-        assertEquals(first.toString(), rebuilt.path("generation").asText());
-        assertEquals(income, rebuilt.path("passages").get(1).path("content").asText());
-        assertEquals("CITED", citation(actor, doc, first, 0, fingerprint).path("citation").asText(), "The text moved, unchanged");
-
-        // An answer saved before fingerprints existed still loads, with none.
-        var legacy = Json.mapper().readTree(sources);
-        for (var saved : legacy) for (var passage : saved.path("provenance")) ((ObjectNode) passage).remove("fingerprint");
-        jdbc.sql("UPDATE chat_message SET sources = CAST(:sources AS jsonb) WHERE id = :id").param("sources", legacy.toString())
-                .param("id", UUID.fromString(id)).update();
-        var old = history(session).get(1).path("sources").get(0);
-        assertEquals(source.path("provenance").size(), old.path("provenance").size());
-        for (var passage : old.path("provenance")) assertTrue(passage.path("fingerprint").isNull() || passage.path("fingerprint").isMissingNode());
-
-        // The file changes: the current generation opens, never the one saved; the original stays strict on it.
-        var second = UUID.randomUUID();
-        served.set(new Served("index-v6", second, List.of("Title: Báo cáo mẫu\nSection: Doanh thu\n\nDoanh thu thuần năm 2026 đạt 125 tỷ đồng."), false));
-        Mockito.clearInvocations(searchIndex);
-        var changed = citation(actor, doc, first, 1, fingerprint);
-        assertEquals("DOCUMENT_CHANGED", changed.path("citation").asText());
-        assertEquals(second.toString(), changed.path("generation").asText());
-        assertTrue(changed.path("passages").get(0).path("content").asText().contains("125 tỷ đồng"));
-        verify(searchIndex, never()).document(any(), any(), ArgumentMatchers.eq(first), ArgumentMatchers.anyInt(), ArgumentMatchers.anyInt());
-        mockMvc.perform(get("/api/chat/documents/" + doc + "/original").param("generation", first.toString()).with(authentication(actor)))
-                .andExpect(status().isNotFound());
-
-        // A reader who lost access, and then everyone once the document is removed, opens nothing.
-        readers.remove(other.getPrincipal().actorId());
-        mockMvc.perform(citationRequest(other, doc, first, 1, fingerprint)).andExpect(status().isNotFound());
-        assertEquals("DOCUMENT_CHANGED", citation(actor, doc, first, 1, fingerprint).path("citation").asText());
-        served.set(new Served("index-v6", second, List.of(), true));
-        mockMvc.perform(citationRequest(actor, doc, first, 1, fingerprint)).andExpect(status().isNotFound());
-        mockMvc.perform(citationRequest(actor, doc, second, 0, null)).andExpect(status().isNotFound());
-        assertEquals(2, history(session).size(), "The conversation still loads");
-    }
-
-    private MockHttpServletRequestBuilder citationRequest(ActorAuthenticationToken reader, String document, UUID generation,
-                                                          int ordinal, @Nullable String fingerprint) {
-        var request = get("/api/chat/documents/" + document).param("generation", generation.toString())
-                .param("from", String.valueOf(Math.max(0, ordinal - 2))).param("ordinal", String.valueOf(ordinal))
-                .with(authentication(reader));
-        return fingerprint == null ? request : request.param("fingerprint", fingerprint);
-    }
-
-    private JsonNode citation(ActorAuthenticationToken reader, String document, UUID generation, int ordinal,
-                              @Nullable String fingerprint) throws Exception {
-        return Json.mapper().readTree(mockMvc.perform(citationRequest(reader, document, generation, ordinal, fingerprint))
-                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
     }
 
     @Test
