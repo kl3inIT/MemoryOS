@@ -3,6 +3,7 @@ package io.memoryos.api;
 import io.memoryos.ai.ReasoningEffort;
 import io.memoryos.api.security.BrowserMutation;
 import io.memoryos.connector.SourceRunTrigger;
+import io.memoryos.retrieval.CitationState;
 import io.memoryos.usage.AiUsageLimitScope;
 import io.swagger.v3.oas.annotations.OpenAPIDefinition;
 import io.swagger.v3.oas.annotations.enums.SecuritySchemeIn;
@@ -101,6 +102,8 @@ class OpenApiConfiguration {
                     }
                     configureNullableProperty(components, "SourceRun", "trigger",
                             new StringSchema()._enum(Arrays.stream(SourceRunTrigger.values()).map(Enum::name).toList()));
+                    configureNullableProperty(components, "ChatCitedDocument", "citation",
+                            new StringSchema()._enum(Arrays.stream(CitationState.values()).map(Enum::name).toList()));
                     configureNullableProperty(components, "UserListItem", "role",
                             new Schema<>().$ref("#/components/schemas/TenantMembershipRole"));
                     configureNullableProperty(components, "UserListItem", "accountType",

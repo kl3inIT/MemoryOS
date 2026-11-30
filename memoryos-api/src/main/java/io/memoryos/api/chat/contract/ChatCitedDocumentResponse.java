@@ -22,7 +22,7 @@ public record ChatCitedDocumentResponse(
         @Schema(requiredMode = REQUIRED) int firstOrdinal,
         @Schema(requiredMode = REQUIRED) int totalChunks,
         @Schema(requiredMode = REQUIRED) boolean hasMore,
-        @Schema(requiredMode = REQUIRED, types = {"string", "null"}, description = "CITED when the cited generation is "
+        @Schema(requiredMode = REQUIRED, description = "CITED when the cited generation is "
                 + "served and the passage at the cited ordinal is the cited text; UNCONFIRMED when it is served but that "
                 + "passage's text differs or no fingerprint was given; DOCUMENT_CHANGED when another generation is served; "
                 + "null when no ordinal was given, or this window of the cited generation does not hold it")
