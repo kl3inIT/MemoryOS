@@ -1,0 +1,92 @@
+{
+  "label": "Before the reindex, derived: an estimate, not a measurement",
+  "derivedFrom": "citation-locating-2026-11-30-after-reindex.jsonl",
+  "rule": "Every citation into one of the 21 PaddleOCR-VL PDFs of the reindex list is counted as it was before the reindex: rail none, nothing drawn, page wrong and recall 0 when its passage has a truth, no precision. Every other citation is kept as measured. The rule rests on the documents' passages having recorded page_no without bbox before the reindex (the task's SQL of 2026-11-30, and the 2026-11-29 probe for svc-bb-nq-dhdcd-2025, hax-bb-nq-dhdcd-2025 and hax-bb-nq-dhdcd-2026). It is our own reconstruction; no reference does this. It ignores that the reindex may also have changed those documents' chunks and so the Search ranking.",
+  "reindexedCitations": 590,
+  "overall": {
+    "citations": 1753,
+    "passages": 1101,
+    "exact": 0.6622932116371933,
+    "approximate": 0.0011409013120365088,
+    "none": 0.3365658870507701,
+    "drawn": 0.6634341129492299,
+    "withTruth": 732,
+    "pageAccuracy": {
+      "n": 730,
+      "mean": 0.8342465753424657
+    },
+    "precision": {
+      "n": 626,
+      "mean": 0.8273058073128345
+    },
+    "recall": {
+      "n": 732,
+      "mean": 0.7310060695231941
+    }
+  },
+  "byFormat": {
+    "docx": {
+      "citations": 2,
+      "passages": 1,
+      "exact": 0.0,
+      "approximate": 1.0,
+      "none": 0.0,
+      "drawn": 1.0,
+      "withTruth": 2,
+      "pageAccuracy": {
+        "n": 0,
+        "mean": null
+      },
+      "precision": {
+        "n": 2,
+        "mean": 0.9450721649484536
+      },
+      "recall": {
+        "n": 2,
+        "mean": 0.8267716535433071
+      }
+    },
+    "pdf-scan": {
+      "citations": 948,
+      "passages": 590,
+      "exact": 0.48523206751054854,
+      "approximate": 0.0,
+      "none": 0.5147679324894515,
+      "drawn": 0.48523206751054854,
+      "withTruth": 4,
+      "pageAccuracy": {
+        "n": 4,
+        "mean": 0.0
+      },
+      "precision": {
+        "n": 0,
+        "mean": null
+      },
+      "recall": {
+        "n": 4,
+        "mean": 0.0
+      }
+    },
+    "pdf-text": {
+      "citations": 803,
+      "passages": 510,
+      "exact": 0.8729763387297634,
+      "approximate": 0.0,
+      "none": 0.12702366127023662,
+      "drawn": 0.8729763387297634,
+      "withTruth": 726,
+      "pageAccuracy": {
+        "n": 726,
+        "mean": 0.8388429752066116
+      },
+      "precision": {
+        "n": 624,
+        "mean": 0.8269283510383613
+      },
+      "recall": {
+        "n": 726,
+        "mean": 0.7347698341375914
+      }
+    }
+  }
+}

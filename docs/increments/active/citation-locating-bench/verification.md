@@ -1,0 +1,91 @@
+# Verification
+
+## Checks of the change
+
+| Gate | Result |
+| --- | --- |
+| `pnpm bench:citations score` (the scoring's own tests, Playwright runner, no server) | 9 passed |
+| `pnpm typecheck` (`tsc -b`; `tsconfig.node.json` now includes `tests/citation-bench`) | no errors |
+| `oxlint --deny-warnings .`, `oxfmt --check .`, `knip` | clean |
+| `staging-session.py` on zm | prints a storage state holding `KEYCLOAK_IDENTITY` and `KEYCLOAK_SESSION`; the harness signs in with it as *Benchmark Exec* |
+
+## What could be measured before the reindex
+
+The plan was one full run before the reindex. It could not be kept:
+
+- The reindex of the 21 PaddleOCR-VL PDFs (item 1) ran on staging between about 21:40 and 22:20 UTC on 2026-11-29,
+  while the harness was being finished. After it, every current passage of each of them records a `bbox` (SQL on
+  `document_chunks`, 2026-11-30 01:30 UTC); the two Tika-fallback VETC PDFs and the two Chat pictures still record
+  none.
+- A full run from 20:01 to 20:50 UTC, before the reindex, was cut by the 20:50 deploy of release 45f6aa6c, and its
+  file was overwritten by the next attempt. It is lost.
+- Later attempts were cut by probe images replacing the API and rebuilding every Document's chunks (`rankprobe`,
+  `probe976q`) and by the #976 probe re-extracting documents. The run below was made inside the shared staging
+  benchmark lock (`flock /home/dat/.memoryos-bench.lock` on zm), after checking the release images and a quiet index.
+
+So the "before" is recorded two ways, as agreed with the coordinator on 2026-11-30:
+
+1. **Measured, small**: a 4-question probe at about 19:20 UTC on 2026-11-29 (cross-001, finance-001, hr-001,
+   legal-001; 48 citations; web of release 2384b420 with the PR #969 API image). It was scored by an earlier truth
+   finder, so only what the reader showed is kept: the rail's shares and the drawn share.
+2. **Derived, an estimate**: the full run after the reindex with every citation into the 21 reindexed PDFs counted
+   as it was before (rail *none*, nothing drawn, page wrong and recall 0 where its passage has a truth). This is our
+   own reconstruction, not a measurement, and no reference does it. It rests on those documents' passages having
+   recorded `page_no` without `bbox` before the reindex (the task's SQL; the probe saw it for svc-bb-nq-dhdcd-2025 and
+   hax-bb-nq-dhdcd-2025/2026), and it ignores that the reindex may also have changed their chunks and so the ranking.
+
+## Runs on staging
+
+| Run | When (UTC) | Build | Questions | Citations | File |
+| --- | --- | --- | --- | --- | --- |
+| Before, measured probe | 2026-11-29 ~19:20 | web 2384b420, API `pr969-ab9f439c` | 4 | 48 | `citation-locating-2026-11-29-before-probe` |
+| After the reindex, before the page-text fallback | 2026-11-30 03:53–04:58 | release 45f6aa6c, then bd2b7b74 from 04:10 (below) | 120 | 1,753 (1,101 passages), 1 result lost | `citation-locating-2026-11-30-after-reindex` |
+| Before, derived estimate | from the run above | | 120 | 1,753, of which 590 into the reindexed PDFs | `citation-locating-2026-11-30-before-derived` |
+
+Files are in `tools/rag-benchmark/results/`. During the after run, Deploy staging released bd2b7b74 at 04:09–04:10
+(the workflow does not take the lock). Its changes over 45f6aa6c are a backend test date (#992) and keeping a Word
+citation marked when the reader returns to its tab (#991): neither places nor ranks a citation, and no Document
+changed during the run (all 147 `structured-cl100k-768-v5`, none updated). The run was kept; its one failed result
+(cross-028, rank 5, HTTP 502 for a passage window) falls in that restart.
+
+### Per format
+
+Rail shares and drawn share are over all citations; page accuracy, precision and recall over the citations whose
+passage was found in the original's text (*n*). A scanned page has no text, so its passages have no truth.
+
+| Format | Run | Citations | Exact | Approx. | None | Drawn | Page accuracy (n) | Precision (n) | Recall (n) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| PDF text | Before, probe | 17 | 100% | 0% | 0% | 100% | | | |
+| PDF text | Before, derived *(estimate)* | 803 | 87.3% | 0% | 12.7% | 87.3% | 83.9% (726) | 82.7% (624) | 73.5% (726) |
+| PDF text | After the reindex | 803 | 100% | 0% | 0% | 100% | 97.8% (726) | 83.8% (726) | 85.6% (726) |
+| PDF scan | Before, probe | 30 | 56.7% | 0% | 43.3% | 56.7% | | | |
+| PDF scan | Before, derived *(estimate)* | 948 | 48.5% | 0% | 51.5% | 48.5% | | | |
+| PDF scan | After the reindex | 948 | 100% | 0% | 0% | 100% | | | |
+| Word | Before, probe | 1 | 0% | 100% | 0% | not measured | | | |
+| Word | After the reindex | 2 | 0% | 100% | 0% | 100% | | 94.5% (2) | 82.7% (2) |
+| All | Before, probe | 48 | 70.8% | 2.1% | 27.1% | 70.8% | | | |
+| All | Before, derived *(estimate)* | 1,753 | 66.2% | 0.1% | 33.7% | 66.3% | 83.4% (730) | 82.7% (626) | 73.1% (732) |
+| All | After the reindex | 1,753 | 99.9% | 0.1% | 0% | 100% | 97.3% (730) | 83.8% (728) | 85.1% (732) |
+
+The corpus has no pictures, Markdown, text or workbooks, so those formats have no rows; the fixture test covers
+their locator. The derived precision counts only what stays drawn, so it barely moves; the derived rows keep the
+after run's truth.
+
+### Reading it
+
+- After the reindex every PDF citation the benchmark opens is drawn from a recorded box: the rail says *exact* for
+  all 1,751 PDF citations. On text pages the region is on the passage's page 97.8% of the time; 83.8% of a region's
+  words are the passage's and 85.6% of the passage's words are inside it.
+- Precision is held down by table rows: a row's region is its whole table (METHOD, "Reading the numbers").
+- 12.7% of text-page PDF citations belonged to the reindexed documents. These are the citations the PDF page-text
+  fallback would have placed had they not been reindexed. After the reindex, no PDF citation of the benchmark lacks a
+  box, so the after-fallback run can show the fallback only where a page has text and no box; on this corpus it is
+  expected to change nothing unless a document loses its boxes.
+- Of the 803 text-page citations, 77 have no truth: 75 passages not found in the text (legacy font encodings,
+  OCR text differing from the text layer, column-ordered tables) and 2 too short. Four scan-page citations have a
+  truth on another, text page and count in "All" only, all four with their region on the recorded scan page.
+
+## Open
+
+- The run after the PDF page-text fallback (#979) is on staging: `pnpm bench:citations` with a new label, inside
+  the staging lock, its numbers added to the table above.

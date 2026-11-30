@@ -3,10 +3,11 @@
 How often a Search citation is placed on the original a person opens, and how well: the share the reader reports
 placed, whether the drawn region is on the cited passage's page, and how much of the region is the passage and of
 the passage the region. It measures the deployed web reader, so a run before and after a reader or extraction
-change compares the two. The baseline and later runs are in the
+change compares the two. The runs are in the
 [increment's verification](../../../docs/increments/active/citation-locating-bench/verification.md); the files are
-in [`tools/rag-benchmark/results/`](../../../tools/rag-benchmark/results/) as `citation-locating-<label>.jsonl` (one
-row per citation) and `.json` (the run and its summary).
+in [`tools/rag-benchmark/results/`](../../../tools/rag-benchmark/results/) as `citation-locating-<date>-<label>.jsonl`
+(one row per citation) and `.json` (the run, the staging it ran on and its summary). A run never reuses another
+run's file name.
 
 ## Why these measures
 
@@ -84,6 +85,15 @@ Search, so their rows are absent; their locator is covered by the fixture test
   a run; a run during which they changed is run again from the start. A result that fails (an error page, a page that
   did not draw in time) is opened once more; one that fails twice is listed in the `.json`'s `errors`.
 
+## The derived "before" estimate
+
+The reindex of the 21 PaddleOCR-VL PDFs happened before a full run could be kept, so the "before" of that change is
+also given as an estimate derived from the run after it (`citation-locating-2026-11-30-before-derived.json`): every
+citation into one of those documents counts as the reader showed such a citation before (rail `none`, nothing
+drawn, page wrong and recall 0 when its passage has a truth, no precision), and every other citation as measured.
+It rests on those passages having recorded a page without a box, and ignores that the reindex may have changed their
+chunks and the ranking. It is our own reconstruction, not a measurement; no reference does it.
+
 ## Running it
 
 From `web/`, against a running MemoryOS whose Keycloak session for the benchmark account is in a Playwright storage
@@ -92,6 +102,12 @@ staging host and run it there, where the realm's bootstrap administrator imperso
 changes and none leaves the host); `<subject>` is the account's Keycloak user id (the subject in
 `external_identity_bindings` of the `Benchmark - Điều hành` Group's member). Bring the printed state to the machine
 that runs the benchmark, readable by you only, and delete it after the run.
+
+Staging is shared with other benchmarks. Hold the shared lock on the staging host for the whole run (`flock -w 86400
+/home/dat/.memoryos-bench.lock …`, queued behind whoever holds it), and inside it check, before and after, that the
+API, worker and web run the images `/apps/memoryos/deployments/current.env` names and that no Document is being
+indexed or re-extracted; record the image digests and start and end times in the run's `.json`. Deploy staging does
+not take the lock.
 
 ```bash
 python3 staging-session.py <subject> > state.json   # on the staging host
