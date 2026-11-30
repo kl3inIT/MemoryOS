@@ -146,7 +146,8 @@ function CredentialForm({
   }, [saving, onBusyChange]);
 
   async function save(value: { credentialName: string; directoryId: string; clientId: string }) {
-    if (stepBusy || !value.credentialName.trim() || !authenticationReady) return;
+    // Not `stepBusy`: it includes this save. It disables the button and is no reason to refuse here.
+    if (!value.credentialName.trim() || !authenticationReady) return;
     // A direct call, not a mutation: the secret or keystore is read here and never enters React Query.
     const authentication = credentialInput.current?.take();
     if (!authentication) {

@@ -14,6 +14,7 @@ import io.memoryos.document.DocumentId;
 import io.memoryos.document.DocumentIndexState;
 import io.memoryos.shared.Sha256;
 import io.memoryos.shared.TenantId;
+import io.memoryos.retrieval.PassageSentences;
 import io.memoryos.retrieval.SearchHit;
 import io.memoryos.retrieval.SearchDocument;
 import io.memoryos.retrieval.SearchDocumentUnavailableException;
@@ -29,6 +30,7 @@ import io.memoryos.retrieval.embedding.ValidatedEmbeddingService;
 import io.memoryos.retrieval.settings.SearchGeneration;
 import io.memoryos.retrieval.settings.SearchGenerations;
 import io.memoryos.usage.AiUsageFlow;
+import java.text.Normalizer;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -62,6 +64,14 @@ public class OpenSearchIndexService implements SearchIndex {
     private final SearchTimings timings;
     private static final int ACCESS_UPDATE_BATCH = 128;
     /**
+     * The title weights of {@link #lexicalQuery}, those Onyx uses for the same fields (its {@code search.py}); the
+     * passage's words and phrase keep the default boost 1.
+     */
+    private static final double TITLE_BOOST = 0.1;
+    private static final double TITLE_PHRASE_BOOST = 0.2;
+    /** The boost of an accent-folded field when the question carries a Vietnamese diacritic. */
+    private static final String ACCENTED_FOLDED_BOOST = "^0.5";
+    /**
      * The most chunks written before a batch waits for a refresh. One refresh builds the vector graph of everything
      * written since the last, and the request that waits for it waits for all of that: without a bound the last
      * batch of 1,100 chunks at 3,072 dimensions waited 25 seconds of the 30 a request may take (MEM-249).
@@ -75,6 +85,12 @@ public class OpenSearchIndexService implements SearchIndex {
     private final Map<String, UUID> ensured = new ConcurrentHashMap<>();
     /** One verification or creation at a time per index; other indexes and verified writes are not held up. */
     private final Map<String, Object> ensuring = new ConcurrentHashMap<>();
+    /**
+     * Whether each index maps {@code body}, the passage without the chunker's header, read from its mapping once. An
+     * index created before the field keeps matching words in {@code content}, header included, until the rebuild its
+     * chunk convention starts replaces it; its strict mapping refuses the field, so it is never written there.
+     */
+    private final Map<String, Boolean> bodied = new ConcurrentHashMap<>();
     private static final Duration QUERY_VECTOR_TTL = Duration.ofMinutes(10);
     private static final long QUERY_VECTOR_BYTES = 16L * 1024 * 1024;
     /**
@@ -157,6 +173,7 @@ public class OpenSearchIndexService implements SearchIndex {
         gateway.delete("/_search/pipeline/" + pipeline(identity));
         sweepCursors.remove(identity);
         ensured.remove(identity);
+        bodied.remove(identity);
         return !gateway.exists("/" + identity);
     }
 
@@ -200,6 +217,7 @@ public class OpenSearchIndexService implements SearchIndex {
             }
             fields.put("title", textMapping());
             fields.put("content", textMapping());
+            fields.put("body", textMapping());
             fields.put("ordinal", Map.of("type", "integer"));
             fields.put("updated_at", Map.of("type", "date"));
             fields.put("provenance", Map.of("type", "text", "index", false));
@@ -214,6 +232,7 @@ public class OpenSearchIndexService implements SearchIndex {
         }
         var mapping = gateway.json("GET", "/" + identity + "/_mapping", Map.of(), null).path(identity).path("mappings");
         verifyGeneration(generation, mapping);
+        bodied.put(identity, mapping.path("properties").has("body"));
         // Additive mapping keeps the vector identity and all reusable embeddings intact.
         if (!mapping.path("properties").has("user_file_id")) gateway.json("PUT", "/" + identity + "/_mapping", Map.of(),
                 Map.of("properties", Map.of("user_file_id", Map.of("type", "keyword"))));
@@ -334,6 +353,7 @@ public class OpenSearchIndexService implements SearchIndex {
                 source.put("title", document.title());
                 source.put("media_type", document.mediaType());
                 source.put("content", chunk.content());
+                if (bodied(identity)) source.put("body", DocumentChunk.body(chunk.content()));
                 source.put("provenance", chunk.provenanceJson());
                 source.put("updated_at", document.updatedAt().toString());
                 source.put("source_metadata", sourceMetadata);
@@ -422,7 +442,7 @@ public class OpenSearchIndexService implements SearchIndex {
         if (scope.sources().isEmpty()) return List.of();
         return searchPrepared(active, scope.tenant(), query, queryVector(active, scope.tenant(), scope.actor(), query, null), mediaTypes,
                 new SearchFilters(Set.of(), null, updated), scope.sources().keySet().stream().map(UUID::toString).toList(),
-                ids(scope.wholeSources()), scope.accessTokens());
+                scope.accessTokens());
     }
 
     /** Embed each distinct text once for this Search call, and only a text this reader has no kept vector of. */
@@ -450,8 +470,7 @@ public class OpenSearchIndexService implements SearchIndex {
         }
         List<Callable<List<SearchHit>>> tasks = texts.stream().<Callable<List<SearchHit>>>map(text ->
                 () -> timings.measure(SearchTimings.Stage.HYBRID, () -> searchPrepared(active, scope.tenant(), text, vectors.get(text), List.of(), filters,
-                        scope.sources().keySet().stream().map(UUID::toString).toList(), ids(scope.wholeSources()),
-                        scope.accessTokens()))).toList();
+                        scope.sources().keySet().stream().map(UUID::toString).toList(), scope.accessTokens()))).toList();
         var results = SearchTasks.run(tasks, checkActive);
         // The adapter uses the same hybrid request for both groups. Reuse identical IO but retain
         // each group's rank list and weight for fusion.
@@ -460,18 +479,7 @@ public class OpenSearchIndexService implements SearchIndex {
 
     private List<SearchHit> searchPrepared(SearchGenerations.Active active, TenantId tenant, String query, float[] vector,
             List<String> mediaTypes, SearchFilters restrictions, List<String> sourceIds, Collection<String> accessTokens) {
-        return searchPrepared(active, tenant, query, vector, mediaTypes, restrictions, sourceIds, List.of(), List.of(), accessTokens);
-    }
-
-    private List<SearchHit> searchPrepared(SearchGenerations.Active active, TenantId tenant, String query, float[] vector,
-            List<String> mediaTypes, SearchFilters restrictions, List<String> sourceIds, List<String> wholeSources,
-            Collection<String> accessTokens) {
-        return searchPrepared(active, tenant, query, vector, mediaTypes, restrictions, sourceIds, List.of(), wholeSources,
-                accessTokens);
-    }
-
-    private static List<String> ids(Set<UUID> sources) {
-        return sources.stream().map(UUID::toString).sorted().toList();
+        return searchPrepared(active, tenant, query, vector, mediaTypes, restrictions, sourceIds, List.of(), accessTokens);
     }
 
     /**
@@ -487,6 +495,24 @@ public class OpenSearchIndexService implements SearchIndex {
         var vector = active.embeddings().query(text, caller);
         queryVectors.put(key, vector);
         return vector;
+    }
+
+    /**
+     * The cosine similarity of each sentence to the question under the PRESENT generation's model: the question's
+     * vector is the one this reader's search kept, or a new one kept for the next request; the sentences are embedded
+     * as documents are, in batches of the model's size. The caller has authorized the passage they come from.
+     */
+    public List<Double> similarities(TenantId tenant, ActorId actor, String query, List<String> sentences) {
+        var active = generations.present();
+        var caller = queryCaller(tenant, actor);
+        float[] question = queryVector(active, tenant, actor, query, caller);
+        var embeddings = active.embeddings();
+        var scores = new ArrayList<Double>(sentences.size());
+        for (int offset = 0; offset < sentences.size(); offset += embeddings.batchSize()) {
+            var inputs = sentences.subList(offset, Math.min(offset + embeddings.batchSize(), sentences.size()));
+            for (float[] vector : embeddings.documents(inputs, caller)) scores.add(PassageSentences.cosine(question, vector));
+        }
+        return List.copyOf(scores);
     }
 
     private static ValidatedEmbeddingService.@Nullable Caller queryCaller(TenantId tenant, @Nullable ActorId actor) {
@@ -505,19 +531,19 @@ public class OpenSearchIndexService implements SearchIndex {
         if (allowed.isEmpty()) return List.of();
         // Owner-private files are authorized by the explicit owner file mappings, not by Source access.
         return searchPrepared(active, tenant, query, queryVector(active, tenant, actor, query, queryCaller(tenant, actor)), List.of(),
-                SearchFilters.NONE, List.of(), allowed, List.of(), null);
+                SearchFilters.NONE, List.of(), allowed, null);
     }
 
     private List<SearchHit> searchPrepared(SearchGenerations.Active active, TenantId tenant, String query, float[] vector,
             List<String> mediaTypes, SearchFilters restrictions, List<String> sourceIds, List<Object> privateFiles,
-            List<String> wholeSources, @Nullable Collection<String> accessTokens) {
+            @Nullable Collection<String> accessTokens) {
         String identity = active.identity();
         List<Object> filters = new ArrayList<>();
         filters.add(term("tenant_id", tenant.value().toString()));
         filters.add(term("index_identity", identity));
         filters.add(privateFiles.isEmpty() ? Map.of("bool", Map.of("must_not", List.of(Map.of("exists", Map.of("field", "user_file_id")))))
                 : Map.of("bool", Map.of("should", privateFiles, "minimum_should_match", 1)));
-        if (accessTokens != null) filters.add(accessFilter(accessTokens, wholeSources));
+        if (accessTokens != null) filters.add(accessFilter(accessTokens));
         if (!mediaTypes.isEmpty()) filters.add(Map.of("terms", Map.of("media_type", mediaTypes)));
         // One origin must satisfy every source condition at once; the dates are the provider's, never MemoryOS's.
         List<Object> origins = new ArrayList<>();
@@ -537,7 +563,7 @@ public class OpenSearchIndexService implements SearchIndex {
         var response = gateway.jsonOrMissing("POST", "/" + readAlias(identity) + "/_search", Map.of(), Map.of(
                 "size", properties.candidateLimit(), "_source", Map.of("excludes", List.of("vector")),
                 "search_pipeline", hybridPipeline(),
-                "query", hybridQuery(query, vector, filters, active.generation().minimumSemanticScore())));
+                "query", hybridQuery(query, vector, filters, active.generation().minimumSemanticScore(), bodied(identity))));
         if (OpenSearchGateway.indexMissing(response)) return List.of();
         var hits = new ArrayList<SearchHit>();
         for (var hit : response.path("hits").path("hits")) {
@@ -550,14 +576,61 @@ public class OpenSearchIndexService implements SearchIndex {
         return List.copyOf(hits);
     }
 
-    private Object hybridQuery(String query, float[] vector, List<Object> filters, double minimumSemanticScore) {
+    private Object hybridQuery(String query, float[] vector, List<Object> filters, double minimumSemanticScore, boolean bodied) {
         Object filter = Map.of("bool", Map.of("filter", filters));
-        Object keyword = Map.of("bool", Map.of("filter", filters, "must", List.of(Map.of("multi_match", Map.of(
-                "query", query, "fields", List.of("title^2", "title.folded^2", "content", "content.folded"))))));
+        Object keyword = Map.of("bool", Map.of("filter", filters, "must", List.of(lexicalQuery(query, bodied))));
         Object semantic = Map.of("knn", Map.of("vector", Map.of(
                 "vector", vector, "min_score", minimumSemanticScore,
                 "method_parameters", Map.of("ef_search", properties.candidateLimit()), "filter", filter)));
         return Map.of("hybrid", Map.of("pagination_depth", properties.candidateLimit(), "queries", List.of(keyword, semantic)));
+    }
+
+    /**
+     * The words of the question in the passage itself, and only slightly in the title. Every passage of a document
+     * repeats its title and heading trail in {@code content}, so matching there gives each passage the question's
+     * words when the question names the document, and the shortest passage, a table row or a signature, the best
+     * score. The passage's own text is matched as words and as a phrase (slop 1), both at the default boost, so a
+     * passage holding the question as one phrase scores above one holding its words apart; the title adds a small
+     * boost, as words and as a phrase, so a document named by the question still ranks above one that is not,
+     * without its title deciding which passage is shown. A question typed with Vietnamese diacritics halves every
+     * accent-folded field, so "bán" ranks a passage holding "bán" above one holding "bạn"; a question typed without
+     * them keeps the folded fields whole, because the reader may have meant any accented word. The clauses are all
+     * {@code should}, so any one of them matches a passage (the default of a bool without {@code must}) and none
+     * requires a share of the question's words. An index without {@code body} matches as before.
+     */
+    static Object lexicalQuery(String query, boolean bodied) {
+        if (!bodied) return Map.of("multi_match", Map.of(
+                "query", query, "fields", List.of("title^2", "title.folded^2", "content", "content.folded")));
+        String folded = hasVietnameseDiacritic(query) ? ACCENTED_FOLDED_BOOST : "";
+        List<String> body = List.of("body", "body.folded" + folded);
+        List<String> title = List.of("title", "title.folded" + folded);
+        return Map.of("bool", Map.of("should", List.of(
+                Map.of("multi_match", Map.of("query", query, "fields", body)),
+                Map.of("multi_match", Map.of("query", query, "type", "phrase", "slop", 1, "fields", body)),
+                Map.of("multi_match", Map.of("query", query, "fields", title, "boost", TITLE_BOOST)),
+                Map.of("multi_match", Map.of("query", query, "type", "phrase", "slop", 1,
+                        "fields", title, "boost", TITLE_PHRASE_BOOST)))));
+    }
+
+    /** Whether the index maps {@code body}: read once from its mapping; a missing index answers nothing either way. */
+    private boolean bodied(String identity) {
+        Boolean known = bodied.get(identity);
+        if (known != null) return known;
+        var response = gateway.jsonOrMissing("GET", "/" + identity + "/_mapping", Map.of(), null);
+        if (OpenSearchGateway.indexMissing(response)) return true;
+        boolean found = response.path(identity).path("mappings").path("properties").has("body");
+        bodied.put(identity, found);
+        return found;
+    }
+
+    /** Whether the text carries a diacritic: a combining mark once decomposed, or the letter đ, which has none. */
+    static boolean hasVietnameseDiacritic(String text) {
+        if (text.indexOf('đ') >= 0 || text.indexOf('Đ') >= 0) return true;
+        String decomposed = Normalizer.normalize(text, Normalizer.Form.NFD);
+        for (int index = 0; index < decomposed.length(); index++) {
+            if (Character.getType(decomposed.charAt(index)) == Character.NON_SPACING_MARK) return true;
+        }
+        return false;
     }
 
     /** Bounded metadata and ordinal-window query; no embedding or PostgreSQL content load. */
@@ -844,16 +917,10 @@ public class OpenSearchIndexService implements SearchIndex {
      * Readers match public documents or shared tokens. Chunks written before access fields existed stay visible
      * until their ACCESS backfill completes; the post-query database recheck still authorizes every hit.
      */
-    /**
-     * What the reader may read: public chunks, chunks granted to one of its tokens, and every chunk with an origin in one
-     * of {@code wholeSources}, which a public bot reads whole (MEM-298); the recheck after the query is exact.
-     */
-    private static Map<String, Object> accessFilter(Collection<String> tokens, List<String> wholeSources) {
+    private static Map<String, Object> accessFilter(Collection<String> tokens) {
         List<Object> allowed = new ArrayList<>();
         allowed.add(Map.of("term", Map.of("access_public", true)));
         if (!tokens.isEmpty()) allowed.add(Map.of("terms", Map.of("access_control_list", tokens.stream().sorted().toList())));
-        if (!wholeSources.isEmpty()) allowed.add(Map.of("nested", Map.of("path", "source_metadata",
-                "query", Map.of("terms", Map.of("source_metadata.source_id", wholeSources)))));
         allowed.add(Map.of("bool", Map.of("must_not", List.of(Map.of("exists", Map.of("field", "access_public"))))));
         return Map.of("bool", Map.of("should", allowed, "minimum_should_match", 1));
     }

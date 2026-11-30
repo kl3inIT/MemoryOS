@@ -7,13 +7,9 @@ name: CI
       - 'docs/**'
       - '*.md'
       - 'tools/visual-paradigm-mcp/**'
+  # The required check also needs a result on documentation-only pull requests.
   pull_request:
-    paths-ignore:
-      - 'docs/**'
-      - '*.md'
-      - 'tools/visual-paradigm-mcp/**'
-  # A merge that produced no run leaves main with nothing to deploy from, and an empty commit cannot start one
-  # because a push that changes no file matches every ignored path. This is the way back.
+  # Run the full verification and image build graph on a branch without publishing a release.
   workflow_dispatch:
 
 permissions:
@@ -39,14 +35,19 @@ jobs:
       contents: read # Read the revision and the pull requests a main commit came from.
       actions: read # Find the pull request run that verified this tree.
     outputs:
+      infrastructure: ${{ steps.scope.outputs.infrastructure }}
       backend: ${{ steps.scope.outputs.backend }}
+      backend_images: ${{ steps.scope.outputs.backend_images }}
+      keycloak_image: ${{ steps.scope.outputs.keycloak_image }}
+      frontend_image: ${{ steps.scope.outputs.frontend_image }}
       web: ${{ steps.scope.outputs.web }}
       landing: ${{ steps.scope.outputs.landing }}
-      sandbox: ${{ steps.scope.outputs.sandbox }}
+      interpreter: ${{ steps.scope.outputs.interpreter }}
       tree: ${{ steps.scope.outputs.tree }}
       backend_verified: ${{ steps.verified.outputs.backend }}
+      backend_legs: ${{ steps.backend.outputs.legs }}
       web_verified: ${{ steps.verified.outputs.web }}
-      sandbox_verified: ${{ steps.verified.outputs.sandbox }}
+      interpreter_verified: ${{ steps.verified.outputs.interpreter }}
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -60,63 +61,92 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
         run: |
           set -euo pipefail
-          backend=true
-          web=true
-          landing=true
-          sandbox=true
-          # Main pushes build and publish every area. A pull request selects areas from its merge
-          # commit, whose first parent is the base branch tip; unknown paths or an empty diff select all.
+          declare -A selected
+          areas=(infrastructure backend backend_images keycloak_image web frontend_image landing interpreter)
+          for area in "${areas[@]}"; do
+            selected[$area]=true
+          done
+          # Main pushes and dispatches select every area. The PR merge commit's first parent is its base tip.
           if [[ "$EVENT_NAME" == pull_request ]]; then
-            mapfile -t changed < <(git diff --name-only HEAD^1 HEAD)
+            git diff --no-renames --name-only -z HEAD^1 HEAD > "$RUNNER_TEMP/changed-paths"
+            mapfile -d '' -t changed < "$RUNNER_TEMP/changed-paths"
             if (( ${#changed[@]} > 0 )); then
-              backend=false
-              web=false
-              landing=false
-              sandbox=false
+              for area in "${areas[@]}"; do
+                selected[$area]=false
+              done
               for path in "${changed[@]}"; do
-                # Mirror paths-ignore: only root-level Markdown is documentation; nested .md can be source.
                 if [[ "$path" != */* && "$path" == *.md ]]; then
                   continue
                 fi
                 case "$path" in
-                  docs/*|tools/visual-paradigm-mcp/*|memoryos-interpreter/*)
+                  docs/*|tools/visual-paradigm-mcp/*)
                     ;;
                   openapi.yml)
-                    backend=true
-                    web=true
+                    selected[backend]=true
+                    selected[web]=true
+                    selected[frontend_image]=true
+                    ;;
+                  .github/workflows/*|.github/scripts/*|.github/dependabot.yml|tools/interpreter-eval/*)
+                    selected[infrastructure]=true
+                    ;;
+                  .github/gradle/*|gradle.properties)
+                    selected[backend]=true
+                    ;;
+                  Dockerfile|Dockerfile.dockerignore|.github/backend-images.hcl)
+                    selected[infrastructure]=true
+                    selected[backend_images]=true
+                    ;;
+                  .dockerignore)
+                    selected[backend_images]=true
+                    selected[frontend_image]=true
+                    ;;
+                  build-logic/*|memoryos-core/*|memoryos-sources/*|memoryos-api/*|memoryos-worker/*|gradle/*|build.gradle.kts|settings.gradle.kts|gradlew|gradlew.bat)
+                    selected[backend]=true
+                    selected[backend_images]=true
                     ;;
                   infrastructure/deployment/compose.landing.yaml)
-                    backend=true
-                    landing=true
+                    selected[infrastructure]=true
+                    selected[landing]=true
                     ;;
-                  build-logic/*|memoryos-core/*|memoryos-integration-*/*|memoryos-extraction/*|memoryos-api/*|memoryos-worker/*|memoryos-channels/*|gradle/*|build.gradle.kts|settings.gradle.kts|gradle.properties|gradlew|gradlew.bat|Dockerfile|infrastructure/*)
-                    backend=true
+                  infrastructure/keycloak/*)
+                    selected[infrastructure]=true
+                    selected[keycloak_image]=true
                     ;;
-                  memoryos-sandbox/*)
-                    sandbox=true
+                  infrastructure/*)
+                    selected[infrastructure]=true
+                    ;;
+                  memoryos-interpreter/*)
+                    selected[interpreter]=true
                     ;;
                   web/*)
-                    web=true
+                    selected[web]=true
+                    selected[frontend_image]=true
                     ;;
                   landing/*)
-                    landing=true
+                    selected[landing]=true
+                    ;;
+                  .github/actions/pnpm-project/*)
+                    selected[web]=true
+                    selected[landing]=true
                     ;;
                   *)
-                    backend=true
-                    web=true
-                    landing=true
-                    sandbox=true
+                    for area in "${areas[@]}"; do
+                      selected[$area]=true
+                    done
                     ;;
                 esac
               done
             fi
           fi
-          printf 'backend=%s\nweb=%s\nlanding=%s\nsandbox=%s\n' "$backend" "$web" "$landing" "$sandbox" >> "$GITHUB_OUTPUT"
+          # Backend verification includes the infrastructure checks when recording a reusable result.
+          if [[ "${selected[backend]}" == true ]]; then selected[infrastructure]=true; fi
+          for area in "${areas[@]}"; do
+            printf '%s=%s\n' "$area" "${selected[$area]}" | tee -a "$GITHUB_OUTPUT" >> "$GITHUB_STEP_SUMMARY"
+          done
           printf 'tree=%s\n' "$(git rev-parse 'HEAD^{tree}')" >> "$GITHUB_OUTPUT"
-          printf 'Verification areas: backend=%s web=%s landing=%s sandbox=%s\n' "$backend" "$web" "$landing" "$sandbox" >> "$GITHUB_STEP_SUMMARY"
 
-      # A main commit whose tree a same-repository pull request run already verified does not run those tests
-      # again; its images are still built, because their revision label names the main commit (ADR 0021). A fork's
+      # A main commit whose tree a same-repository pull request run already verified reuses those PR tests.
+      # Its images are still built, because their revision label names the main commit (ADR 0021). A fork's
       # artifact is never trusted: it could carry the name of another pull request's tree. Any failure to prove the
       # match leaves every test in place.
       - name: Reuse the verification of an identical pull request tree
@@ -146,7 +176,7 @@ jobs:
             return 1
           }
           if run=$(areas); then
-            for area in backend web sandbox; do
+            for area in backend web interpreter; do
               verified=false
               if grep -qx "$area=true" "$RUNNER_TEMP/verified/areas"; then verified=true; fi
               printf '%s=%s\n' "$area" "$verified" >> "$GITHUB_OUTPUT"
@@ -157,10 +187,28 @@ jobs:
             printf 'No same-repository pull request run verified tree %s; every test runs.\n' "$TREE" >> "$GITHUB_STEP_SUMMARY"
           fi
 
+      - name: Select backend test shards
+        id: backend
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BACKEND_VERIFIED: ${{ steps.verified.outputs.backend }}
+        run: |
+          pr_legs=(core-ai core-chat core-connectors core-architecture core-retrieval core-other api-contracts api-other sources-worker)
+          main_legs=(core-main api-main)
+          if [[ "$EVENT_NAME" == pull_request ]]; then
+            legs=("${pr_legs[@]}")
+          elif [[ "$BACKEND_VERIFIED" == true ]]; then
+            legs=("${main_legs[@]}")
+          else
+            legs=("${pr_legs[@]}" "${main_legs[@]}")
+          fi
+          legs_json=$(jq --compact-output --null-input '$ARGS.positional' --args "${legs[@]}")
+          printf 'legs=%s\n' "$legs_json" >> "$GITHUB_OUTPUT"
+
   # Deployment, monitoring and workflow checks need no JVM, so they run beside the Gradle legs instead of before them.
   infrastructure:
     needs: changes
-    if: ${{ needs.changes.outputs.backend == 'true' && needs.changes.outputs.backend_verified != 'true' }}
+    if: ${{ needs.changes.outputs.infrastructure == 'true' && needs.changes.outputs.backend_verified != 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -191,10 +239,9 @@ jobs:
         env:
           MEMORYOS_API_IMAGE: memoryos-api:config-check
           MEMORYOS_WORKER_IMAGE: memoryos-worker:config-check
-          MEMORYOS_CHANNELS_IMAGE: memoryos-channels:config-check
           MEMORYOS_WEB_IMAGE: memoryos-web:config-check
-          MEMORYOS_SANDBOX_IMAGE: memoryos-sandbox:config-check
-          MEMORYOS_SANDBOX_COMPUTER_IMAGE: memoryos-sandbox-computer:config-check
+          MEMORYOS_INTERPRETER_IMAGE: memoryos-interpreter:config-check
+          MEMORYOS_INTERPRETER_EXECUTOR_IMAGE: memoryos-interpreter-executor:config-check
           MEMORYOS_KEYCLOAK_IMAGE: memoryos-keycloak:config-check
           MEMORYOS_POSTGRES_ADMIN_PASSWORD: config-check-only
           MEMORYOS_DATABASE_PASSWORD: config-check-only
@@ -241,25 +288,16 @@ jobs:
       - name: Verify the run_python evaluation's scoring
         run: python3 -m unittest discover -s tools/interpreter-eval/tests -t tools/interpreter-eval
 
-  # One runner held every module's tests, and core alone took eight of its ten minutes while api, the integrations
-  # and worker competed for the same four CPUs. Each leg now owns a runner; together they are the repository's `check`.
+  # A verified PR tree can supply the regular shards. Main still runs its own integration shards.
   backend:
     needs: changes
-    if: ${{ needs.changes.outputs.backend == 'true' && needs.changes.outputs.backend_verified != 'true' }}
+    if: ${{ needs.changes.outputs.backend == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        include:
-          # Core has the runner to itself: three JVMs, each with its PostgreSQL container and up to 1.5 GiB heap.
-          - leg: core
-            tasks: ':memoryos-core:check'
-          - leg: api
-            tasks: ':memoryos-api:check'
-          - leg: integrations-worker
-            tasks: >-
-              :memoryos-integration-lark:check :memoryos-integration-google:check :memoryos-integration-microsoft:check :memoryos-integration-zalo:check :memoryos-integration-whatsapp:check :memoryos-integration-opensandbox:check :memoryos-extraction:check :memoryos-worker:check :memoryos-channels:check
+        leg: ${{ fromJSON(needs.changes.outputs.backend_legs) }}
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -275,30 +313,23 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
 
-      # MEM-283: the WhatsApp bridge, a Go binary the channels image carries.
-      - name: Set up Go
-        if: ${{ matrix.leg == 'integrations-worker' }}
-        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
-        with:
-          go-version-file: memoryos-integration-whatsapp/bridge/go.mod
-          cache-dependency-path: memoryos-integration-whatsapp/bridge/go.sum
-
-      - name: Verify the WhatsApp bridge
-        if: ${{ matrix.leg == 'integrations-worker' }}
-        working-directory: memoryos-integration-whatsapp/bridge
-        run: |
-          test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
-          go vet ./...
-          go test ./...
-          CGO_ENABLED=0 go build -trimpath -o /dev/null .
-
       - name: Build and verify
         env:
           MEMORYOS_CORE_TEST_FORKS: 3
-          TASKS: ${{ matrix.tasks }}
+          BACKEND_TEST_SHARD: ${{ matrix.leg }}
         run: |
-          read -ra tasks <<< "$TASKS"
-          ./gradlew clean "${tasks[@]}" --no-daemon
+          gradle_args=(--no-daemon)
+          case "$BACKEND_TEST_SHARD" in
+            core-architecture) tasks=(:memoryos-core:check) ;;
+            core-*) tasks=(:memoryos-core:test) ;;
+            api-*) tasks=(:memoryos-api:test) ;;
+            sources-worker) tasks=(:memoryos-sources:check :memoryos-worker:check) ;;
+            *) exit 2 ;;
+          esac
+          if [[ "$BACKEND_TEST_SHARD" != sources-worker ]]; then
+            gradle_args+=(--init-script .github/gradle/test-shards.gradle)
+          fi
+          ./gradlew "${gradle_args[@]}" "${tasks[@]}"
 
       - name: Upload backend test reports
         if: ${{ !cancelled() }}
@@ -308,20 +339,18 @@ jobs:
           name: backend-tests-${{ matrix.leg }}
           path: |
             memoryos-core/build/test-results/test/*.xml
-            memoryos-integration-*/build/test-results/test/*.xml
-            memoryos-extraction/build/test-results/test/*.xml
+            memoryos-sources/build/test-results/test/*.xml
             memoryos-api/build/test-results/test/*.xml
             memoryos-worker/build/test-results/test/*.xml
-            memoryos-channels/build/test-results/test/*.xml
           if-no-files-found: warn
           retention-days: 3
 
       - name: Upload core test heap diagnostics
-        if: ${{ failure() && matrix.leg == 'core' }}
+        if: ${{ failure() && startsWith(matrix.leg, 'core-') }}
         continue-on-error: true
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: core-test-diagnostics
+          name: core-test-diagnostics-${{ matrix.leg }}
           path: memoryos-core/build/test-diagnostics/
           if-no-files-found: ignore
           retention-days: 3
@@ -370,7 +399,7 @@ jobs:
       fail-fast: false
       matrix:
         # Playwright's CI guidance: one worker per runner, scale with shards. fullyParallel splits by test.
-        shard: [1, 2, 3, 4, 5, 6]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
     container:
       image: mcr.microsoft.com/playwright:v1.64.1-noble@sha256:7852dc5a7d72f5fe458a597d690f6c42fbc8e9e26ddfa95f8e6ef552558d9bbf
       options: --user 1001
@@ -388,13 +417,17 @@ jobs:
       - name: Exercise browser states
         run: pnpm --dir web test:e2e --shard=${{ matrix.shard }}/${{ strategy.job-total }}
 
-  # The shards run the dev server, which sends no deployment policy. These specs run once against the production
-  # build served with nginx.conf's CSP and Permissions-Policy, and fail on any violation the browser reports.
+  # Dev-server fixtures send no deployment policy. These shards exercise the production build with
+  # nginx.conf's CSP and Permissions-Policy and fail on any violation the browser reports.
   frontend-preview:
     needs: changes
-    if: ${{ needs.changes.outputs.web == 'true' && needs.changes.outputs.web_verified != 'true' }}
+    if: ${{ github.event_name != 'pull_request' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     container:
       image: mcr.microsoft.com/playwright:v1.64.1-noble@sha256:7852dc5a7d72f5fe458a597d690f6c42fbc8e9e26ddfa95f8e6ef552558d9bbf
       options: --user 1001
@@ -413,13 +446,12 @@ jobs:
         env:
           MEMORYOS_E2E_PREVIEW: "1"
         run: >-
-          pnpm --dir web test:e2e
+          pnpm --dir web test:e2e --shard=${{ matrix.shard }}/${{ strategy.job-total }}
           chat-generated-file-preview identity-shell groups-list search meetings
-
 
   frontend-image:
     needs: changes
-    if: ${{ needs.changes.outputs.web == 'true' }}
+    if: ${{ needs.changes.outputs.frontend_image == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -594,16 +626,128 @@ jobs:
           compression-level: 1
           retention-days: 2
 
-  # MEM-270: the OpenSandbox server with MemoryOS's configuration, and the computer image every conversation's sandbox
-  # starts from. The smoke test proves the tools the design lists are in the computer image.
-  sandbox:
+  # MEM-110: the memoryos-interpreter service and the executor image each run_python call starts from.
+  interpreter:
     needs: changes
-    if: ${{ needs.changes.outputs.sandbox == 'true' }}
+    if: ${{ needs.changes.outputs.interpreter == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     permissions:
       contents: read # Check out the revision the images are built from.
       packages: write # Push the verified images to GHCR on a main push; no pull request step pushes.
+    outputs:
+      images: ${{ steps.push.outputs.images }}
+    defaults:
+      run:
+        working-directory: memoryos-interpreter/service
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
+        with:
+          enable-cache: true
+          cache-dependency-glob: memoryos-interpreter/service/uv.lock
+
+      - name: Resolve image metadata
+        id: meta
+        run: printf 'build-date=%s\n' "$(git show -s --format=%cI HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Verify interpreter service
+        if: ${{ needs.changes.outputs.interpreter_verified != 'true' }}
+        run: |
+          uv sync --frozen
+          uv run ruff check .
+          uv run ruff format --check .
+          uv run mypy .
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      # Layer caches live in GHCR beside the images, outside the Actions cache and its 10 GB eviction. Every run
+      # reads them; only a main push writes them.
+      - name: Authenticate to GHCR for layer caches
+        env:
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: printf '%s' "$REGISTRY_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+
+      # Integration and e2e tests start real executor containers from this image on the runner's daemon.
+      - name: Build executor image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: memoryos-interpreter/executor
+          tags: |
+            ghcr.io/kl3init/memoryos-interpreter-executor:latest
+            memoryos-interpreter-executor:sha-${{ github.sha }}
+          load: true
+          provenance: false
+          sbom: false
+          build-args: |
+            VCS_REF=${{ github.sha }}
+            BUILD_DATE=${{ steps.meta.outputs.build-date }}
+          cache-from: type=registry,ref=ghcr.io/kl3init/memoryos-interpreter-executor:buildcache
+          cache-to: ${{ github.event_name == 'push' && 'type=registry,ref=ghcr.io/kl3init/memoryos-interpreter-executor:buildcache,mode=max,ignore-error=true' || '' }}
+
+      - name: Run integration tests
+        if: ${{ needs.changes.outputs.interpreter_verified != 'true' }}
+        run: uv run pytest tests/integration_tests --tb=short
+
+      - name: Build service image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: memoryos-interpreter/service
+          tags: |
+            memoryos-interpreter:ci
+            memoryos-interpreter:sha-${{ github.sha }}
+          load: true
+          provenance: false
+          sbom: false
+          build-args: |
+            VCS_REF=${{ github.sha }}
+            BUILD_DATE=${{ steps.meta.outputs.build-date }}
+          cache-from: type=registry,ref=ghcr.io/kl3init/memoryos-interpreter:buildcache
+          cache-to: ${{ github.event_name == 'push' && 'type=registry,ref=ghcr.io/kl3init/memoryos-interpreter:buildcache,mode=max,ignore-error=true' || '' }}
+
+      # test_concurrent_execute.py sends 5 requests at once; the default limit of 4 would reject one.
+      - name: Run e2e tests against the service container
+        if: ${{ needs.changes.outputs.interpreter_verified != 'true' }}
+        run: |
+          docker run --detach --name memoryos-interpreter-ci --publish 127.0.0.1:8000:8000 \
+            --user root --volume /var/run/docker.sock:/var/run/docker.sock \
+            --env MAX_CONCURRENT_EXECUTIONS=5 --env ALLOW_UNAUTHENTICATED=true memoryos-interpreter:ci
+          for _ in {1..30}; do
+            curl --silent --fail http://127.0.0.1:8000/health && break
+            sleep 2
+          done
+          uv run pytest tests/e2e --tb=short
+
+      - name: Show service logs on failure
+        if: ${{ failure() }}
+        run: docker logs memoryos-interpreter-ci || true
+
+      - name: Push verified interpreter images to GHCR
+        id: push
+        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+        uses: ./.github/actions/push-release-images
+        with:
+          components: interpreter interpreter-executor
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Remove registry credentials
+        if: ${{ always() }}
+        run: docker logout ghcr.io
+
+  backend-images:
+    needs: changes
+    if: ${{ needs.changes.outputs.backend_images == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read # Check out the revision the images are built from.
+      packages: write # Push the images from Bake only on a main push.
     outputs:
       images: ${{ steps.push.outputs.images }}
     steps:
@@ -626,97 +770,41 @@ jobs:
           REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: printf '%s' "$REGISTRY_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
 
-      - name: Build computer image
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: memoryos-sandbox/computer
-          tags: memoryos-sandbox-computer:sha-${{ github.sha }}
-          load: true
-          provenance: false
-          sbom: false
-          build-args: |
-            VCS_REF=${{ github.sha }}
-            BUILD_DATE=${{ steps.meta.outputs.build-date }}
-          cache-from: type=registry,ref=ghcr.io/kl3init/memoryos-sandbox-computer:buildcache
-          cache-to: ${{ github.event_name == 'push' && 'type=registry,ref=ghcr.io/kl3init/memoryos-sandbox-computer:buildcache,mode=max,ignore-error=true' || '' }}
-
-      - name: Check the computer image's tools
-        if: ${{ needs.changes.outputs.sandbox_verified != 'true' }}
-        run: |
-          docker run --rm --user 1000 "memoryos-sandbox-computer:sha-$GITHUB_SHA" bash -euo pipefail -c '
-            [[ "$(id -un)" == sandbox && "$PWD" == /workspace && -w /workspace ]]
-            for tool in bash git jq rg fd file 7z bc pandoc soffice tesseract convert ffmpeg node python3 sqlite3 \
-                qpdf pdftotext recalc-xlsx check-docx pptx-to-pdf uv; do
-              command -v "$tool" > /dev/null || { echo "missing $tool" >&2; exit 1; }
-            done
-            # The helpers start from their shebang, which names the virtual environment of the image.
-            for helper in recalc-xlsx check-docx pptx-to-pdf; do
-              interpreter=$(sed -n "1s/^#!//p" "$(command -v "$helper")")
-              [[ -x "$interpreter" ]] || { echo "$helper starts $interpreter, which is missing" >&2; exit 1; }
-            done
-            tesseract --list-langs 2>/dev/null | grep -qx vie
-            node -e "require(\"pptxgenjs\")"
-            python3 -c "import duckdb, matplotlib, openpyxl, pandas, plotly, pypdfium2, pytesseract, xlsxwriter"
-            # The command user owns the venv, so uv pip install can add a package to it.
-            [[ -w "$VIRTUAL_ENV/lib/python3.14/site-packages" && -w "$VIRTUAL_ENV/bin" ]]
-          '
-
-      # run_python's stack and office tools, run in the image as a sandbox runs them (MEM-271).
-      - name: Test the computer image
-        if: ${{ needs.changes.outputs.sandbox_verified != 'true' }}
+      - name: Build API and worker together
         env:
-          IMAGE: memoryos-sandbox-computer:sha-${{ github.sha }}
-        run: python3 -m unittest discover -s memoryos-sandbox/computer/tests -v
+          VCS_REF: ${{ github.sha }}
+          BUILD_DATE: ${{ steps.meta.outputs.build-date }}
+          RELEASE_TAG: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && format('sha-{0}-{1}-{2}', github.sha, github.run_id, github.run_attempt) || '' }}
+        run: docker buildx bake --file .github/backend-images.hcl --metadata-file "$RUNNER_TEMP/backend-images.json"
 
-      - name: Build server image
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: memoryos-sandbox/server
-          tags: memoryos-sandbox:sha-${{ github.sha }}
-          load: true
-          provenance: false
-          sbom: false
-          build-args: |
-            VCS_REF=${{ github.sha }}
-            BUILD_DATE=${{ steps.meta.outputs.build-date }}
-
-      # The server must start with the key from a file, on a read-only root, and refuse a request without the key.
-      - name: Start the server as Compose runs it
-        if: ${{ needs.changes.outputs.sandbox_verified != 'true' }}
-        run: |
-          key_dir=$(mktemp -d)
-          openssl rand -hex 32 > "$key_dir/api-key.txt"
-          docker run --detach --name memoryos-sandbox-ci --publish 127.0.0.1:8090:8090 --read-only \
-            --tmpfs /tmp --tmpfs /root --user root --cap-drop ALL --cap-add DAC_OVERRIDE \
-            --volume /var/run/docker.sock:/var/run/docker.sock --volume "$key_dir:/run/secrets:ro" \
-            --env SANDBOX_API_KEY_FILE=/run/secrets/api-key.txt "memoryos-sandbox:sha-$GITHUB_SHA"
-          for _ in {1..30}; do
-            curl --silent --fail http://127.0.0.1:8090/health && break
-            sleep 2
-          done
-          curl --silent --fail http://127.0.0.1:8090/health
-          status=$(curl --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:8090/v1/sandboxes)
-          [[ "$status" == 401 || "$status" == 403 ]] || { echo "Unauthenticated request answered $status" >&2; exit 1; }
-
-      - name: Show server logs on failure
-        if: ${{ failure() }}
-        run: docker logs memoryos-sandbox-ci || true
-
-      - name: Push verified sandbox images to GHCR
+      - name: Record backend image digests
         id: push
         if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
-        uses: ./.github/actions/push-release-images
-        with:
-          components: sandbox sandbox-computer
-          token: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          for component in api worker; do
+            digest=$(jq -er --arg component "$component" '.[$component]["containerimage.digest"]' "$RUNNER_TEMP/backend-images.json")
+            [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+            image="ghcr.io/kl3init/memoryos-$component@$digest"
+            docker buildx imagetools inspect --format '{{json .Image}}' "$image" |
+              jq -e --arg sha "$GITHUB_SHA" '
+                .config.Labels | .["org.opencontainers.image.revision"] == $sha
+                and .["org.opencontainers.image.source"] == "https://github.com/kl3inIT/MemoryOS"
+              ' > /dev/null
+            printf 'MEMORYOS_%s_IMAGE=%s\n' "${component^^}" "$image" >> "$RUNNER_TEMP/backend-images.env"
+          done
+          {
+            echo 'images<<MEMORYOS_IMAGES'
+            cat "$RUNNER_TEMP/backend-images.env"
+            echo 'MEMORYOS_IMAGES'
+          } >> "$GITHUB_OUTPUT"
 
       - name: Remove registry credentials
         if: ${{ always() }}
         run: docker logout ghcr.io
 
-  backend-images:
+  keycloak-image:
     needs: changes
-    if: ${{ needs.changes.outputs.backend == 'true' }}
+    if: ${{ needs.changes.outputs.keycloak_image == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -744,60 +832,6 @@ jobs:
           REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: printf '%s' "$REGISTRY_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
 
-      # Both targets share the Gradle build stage; each keeps its own cache scope and reads the other's.
-      - name: Build production API image
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: .
-          target: api
-          tags: memoryos-api:sha-${{ github.sha }}
-          load: true
-          provenance: false
-          sbom: false
-          build-args: |
-            VCS_REF=${{ github.sha }}
-            BUILD_DATE=${{ steps.meta.outputs.build-date }}
-          cache-from: |
-            type=registry,ref=ghcr.io/kl3init/memoryos-api:buildcache
-            type=registry,ref=ghcr.io/kl3init/memoryos-worker:buildcache
-          cache-to: ${{ github.event_name == 'push' && 'type=registry,ref=ghcr.io/kl3init/memoryos-api:buildcache,mode=max,ignore-error=true' || '' }}
-
-      - name: Build production worker image
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: .
-          target: worker
-          tags: memoryos-worker:sha-${{ github.sha }}
-          load: true
-          provenance: false
-          sbom: false
-          build-args: |
-            VCS_REF=${{ github.sha }}
-            BUILD_DATE=${{ steps.meta.outputs.build-date }}
-          cache-from: |
-            type=registry,ref=ghcr.io/kl3init/memoryos-api:buildcache
-            type=registry,ref=ghcr.io/kl3init/memoryos-worker:buildcache
-          cache-to: ${{ github.event_name == 'push' && 'type=registry,ref=ghcr.io/kl3init/memoryos-worker:buildcache,mode=max,ignore-error=true' || '' }}
-
-      # MEM-246: the chat bots' process, from the same Gradle build stage.
-      - name: Build production channels image
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: .
-          target: channels
-          tags: memoryos-channels:sha-${{ github.sha }}
-          load: true
-          provenance: false
-          sbom: false
-          build-args: |
-            VCS_REF=${{ github.sha }}
-            BUILD_DATE=${{ steps.meta.outputs.build-date }}
-          cache-from: |
-            type=registry,ref=ghcr.io/kl3init/memoryos-api:buildcache
-            type=registry,ref=ghcr.io/kl3init/memoryos-worker:buildcache
-            type=registry,ref=ghcr.io/kl3init/memoryos-channels:buildcache
-          cache-to: ${{ github.event_name == 'push' && 'type=registry,ref=ghcr.io/kl3init/memoryos-channels:buildcache,mode=max,ignore-error=true' || '' }}
-
       # The login theme is inside this image, so a release carries its own sign-in page.
       - name: Build production Keycloak image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
@@ -816,12 +850,12 @@ jobs:
       - name: Prove the Keycloak image serves the MemoryOS login theme
         run: infrastructure/keycloak/smoke-test-image.sh "memoryos-keycloak:sha-$GITHUB_SHA"
 
-      - name: Push verified backend images to GHCR
+      - name: Push verified Keycloak image to GHCR
         id: push
         if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
         uses: ./.github/actions/push-release-images
         with:
-          components: api worker keycloak channels
+          components: keycloak
           token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Remove registry credentials
@@ -883,32 +917,40 @@ jobs:
   gate:
     name: CI Gate
     if: ${{ always() }}
-    needs: [changes, infrastructure, backend, frontend-check, frontend, frontend-preview, frontend-image, backend-images, landing, sandbox, secrets, migrations]
+    needs: [changes, infrastructure, backend, frontend-check, frontend, frontend-preview, frontend-image, backend-images, keycloak-image, landing, interpreter, secrets, migrations]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:
       - name: Require every selected job to succeed and every unselected job to be skipped
         env:
           RESULTS: ${{ toJSON(needs) }}
+          EVENT_NAME: ${{ github.event_name }}
         run: |
-          # An area job may be skipped only when change detection succeeded and did not select that area, or, for
-          # a test-only job, when it found the area already verified on this tree.
-          jq --exit-status '
+          jq --exit-status --arg event "$EVENT_NAME" '
             . as $jobs
             | ($jobs.changes.outputs // {}) as $area
-            | def ok(jobs; result): all(jobs[]; $jobs[.].result == result);
-              def selected(name; tests; images):
-                if $area[name] != "true" then ok(tests + images; "skipped")
-                elif $area[name + "_verified"] == "true" then ok(tests; "skipped") and ok(images; "success")
-                else ok(tests + images; "success") end;
-            ($jobs | keys) == ["backend", "backend-images", "changes", "frontend", "frontend-check", "frontend-image", "frontend-preview", "infrastructure", "landing", "migrations", "sandbox", "secrets"]
-            and $jobs.changes.result == "success"
-            and $jobs.secrets.result == "success"
-            and $jobs.migrations.result == "success"
-            and selected("backend"; ["infrastructure", "backend"]; ["backend-images"])
-            and selected("web"; ["frontend-check", "frontend", "frontend-preview"]; ["frontend-image"])
-            and selected("landing"; []; ["landing"])
-            and selected("sandbox"; []; ["sandbox"])
+            | def selected(name): $area[name] == "true";
+              def verified(name): $area[name + "_verified"] == "true";
+              {
+                changes: true,
+                secrets: true,
+                migrations: true,
+                infrastructure: (selected("infrastructure") and (verified("backend") | not)),
+                backend: selected("backend"),
+                "backend-images": selected("backend_images"),
+                "keycloak-image": selected("keycloak_image"),
+                "frontend-check": (selected("web") and (verified("web") | not)),
+                frontend: (selected("web") and (verified("web") | not)),
+                "frontend-preview": ($event != "pull_request"),
+                "frontend-image": selected("frontend_image"),
+                landing: selected("landing"),
+                interpreter: selected("interpreter")
+              } as $expected
+            | def verdicts: ["infrastructure", "backend", "backend_images", "keycloak_image",
+                             "web", "frontend_image", "landing", "interpreter"];
+              all(verdicts[]; $area[.] == "true" or $area[.] == "false")
+              and ($jobs | keys) == ($expected | keys)
+              and all($expected | keys[]; $jobs[.].result == (if $expected[.] then "success" else "skipped" end))
           ' <<< "$RESULTS"
 
       # A main commit with this exact tree can reuse these results instead of running the tests again.
@@ -918,7 +960,7 @@ jobs:
           AREAS: ${{ toJSON(needs.changes.outputs) }}
         run: |
           mkdir -p verified
-          jq --raw-output '"backend=\(.backend)\nweb=\(.web)\nlanding=\(.landing)\nsandbox=\(.sandbox)"' <<< "$AREAS" > verified/areas
+          jq --raw-output '"backend=\(.backend)\nweb=\(.web)\nlanding=\(.landing)\ninterpreter=\(.interpreter)"' <<< "$AREAS" > verified/areas
 
       - name: Preserve the verified tree for main
         if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
@@ -933,14 +975,14 @@ jobs:
     name: Publish verified release
     # Without a status function the condition would also require every job behind the gate to have run, and a main
     # push whose tree a pull request verified skips the test jobs, which skipped this job too (run 37041478495). The
-    # gate already judged those jobs, so the gate and the three image jobs are checked by name.
+    # gate already judged those jobs, so check the gate and the release image jobs by name.
     if: >-
       ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main'
       && needs.gate.result == 'success' && needs.backend-images.result == 'success'
-      && needs.frontend-image.result == 'success' && needs.sandbox.result == 'success' }}
+      && needs.keycloak-image.result == 'success' && needs.frontend-image.result == 'success' && needs.interpreter.result == 'success' }}
     # The image jobs already pushed what they verified; this job only names those digests as a release, and only
     # after CI Gate. A tag in GHCR without this job's artifact is not deployable.
-    needs: [gate, backend-images, frontend-image, sandbox]
+    needs: [gate, backend-images, keycloak-image, frontend-image, interpreter]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -958,11 +1000,12 @@ jobs:
         env:
           IMAGES: |
             ${{ needs.backend-images.outputs.images }}
+            ${{ needs.keycloak-image.outputs.images }}
             ${{ needs.frontend-image.outputs.images }}
-            ${{ needs.sandbox.outputs.images }}
+            ${{ needs.interpreter.outputs.images }}
         run: |
           mkdir release
-          for component in api worker web keycloak channels sandbox sandbox-computer; do
+          for component in api worker web interpreter interpreter-executor keycloak; do
             # Compose rejects a hyphen in an environment key.
             key=${component//-/_}
             key="MEMORYOS_${key^^}_IMAGE"

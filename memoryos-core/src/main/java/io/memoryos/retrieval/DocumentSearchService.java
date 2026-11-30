@@ -6,6 +6,7 @@ import io.memoryos.connector.SourceDocumentAccessResolver;
 import io.memoryos.connector.SourceSearchService;
 import io.memoryos.connector.SourceSearchScope;
 import io.memoryos.connector.SourceType;
+import io.memoryos.document.DocumentChunk;
 import io.memoryos.document.DocumentChunkPort;
 import io.memoryos.document.DocumentId;
 import io.memoryos.document.PassageLine;
@@ -194,8 +195,12 @@ public class DocumentSearchService {
 
     private static SearchPage.Section section(List<SearchHit> chunks) {
         var best = chunks.stream().min(HIT_ORDER).orElseThrow();
+        // Every chunk opens with the chunker's header. Inside one passage only the first keeps it: a later header
+        // would sit mid-text where the original has none, and the citation could not be located in the preview.
+        String content = chunks.getFirst().content() + chunks.stream().skip(1)
+                .map(hit -> "\n" + DocumentChunk.body(hit.content())).collect(Collectors.joining());
         return new SearchPage.Section(chunks.getFirst().ordinal(), chunks.getLast().ordinal(), best.ordinal(),
-                best.score(), chunks.stream().map(SearchHit::content).collect(Collectors.joining("\n")),
+                best.score(), content, best.content(),
                 chunks.stream().map(hit -> new SearchPage.ChunkProvenance(hit.ordinal(), hit.provenanceJson())).toList());
     }
 
@@ -215,6 +220,24 @@ public class DocumentSearchService {
         authorization.require(actor, IamCapability.SEARCH_READ, false);
         requireDocumentAccess(actor, tenant, id, generation);
         return documents.passageLines(tenant, new DocumentId(id), generation, ordinal);
+    }
+
+    /**
+     * Search reader for the sentences of one passage closest in meaning to the question, for a passage matched by
+     * meaning that holds none of its words. Same authority as {@link #passageLines}: SEARCH_READ, a readable
+     * Document and the generation it serves. Offsets are into the passage body, its title and section lines
+     * removed; a passage with no sentence close enough answers none.
+     */
+    public List<PassageSentences.Sentence> passageSentences(ActorId actor, UUID id, UUID generation, int ordinal, String query) {
+        String question = query.strip();
+        if (ordinal < 0 || ordinal > 9999 || question.isEmpty() || question.length() > 1000) throw new SearchRequestException();
+        var tenant = tenants.findActiveTenant(actor).orElseThrow(SearchDocumentUnavailableException::new);
+        authorization.require(actor, IamCapability.SEARCH_READ, false);
+        requireDocumentAccess(actor, tenant, id, generation);
+        var passages = search.document(tenant, id, generation, ordinal, 1).passages();
+        if (passages.isEmpty()) throw new SearchDocumentUnavailableException();
+        String body = DocumentChunk.body(passages.getFirst().content());
+        return PassageSentences.closest(body, sentences -> search.similarities(tenant, actor, question, sentences));
     }
 
     /**
@@ -279,11 +302,6 @@ public class DocumentSearchService {
 
     /** Rank authorization-filtered chunks from bounded queries; no LLM is used by Retrieval. */
     public SourceSearchScope scope(ActorId actor) { return timings.measure(SearchTimings.Stage.PREFETCH, () -> sourceSearch.scope(actor)); }
-
-    /** A public bot's scope over its assistant's {@code attached} Sources (MEM-298); see {@link SourceSearchService#attachedScope}. */
-    public SourceSearchScope attachedScope(ActorId actor, Set<UUID> attached) {
-        return timings.measure(SearchTimings.Stage.PREFETCH, () -> sourceSearch.attachedScope(actor, attached));
-    }
 
     public SearchResults ranked(SourceSearchScope scope, List<SearchQuery> queries, SearchFilters filters, Runnable checkActive) {
         if (queries.isEmpty() || queries.size() > 8) throw new SearchRequestException();

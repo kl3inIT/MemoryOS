@@ -71,7 +71,74 @@ class StructuredDocumentChunkerTest {
         // The provenance a citation carries is what it was without lines.
         assertTrue(mapper.readTree(passage.provenanceJson()).get(0).path("lines").isMissingNode());
         assertTrue(chunks.stream().filter(chunk -> chunk.content().contains("Phép năm"))
-                .allMatch(chunk -> chunk.linesJson() == null), "a table's rows carry no lines");
+                .allMatch(chunk -> chunk.linesJson() == null), "a table the OCR located no line in carries none");
+    }
+
+    @Test
+    void theRowsOfAScannedTableAreOnePassageThatCarriesTheTablesLines() {
+        String box = "\"coord_origin\":\"TOPLEFT\",\"frame_width\":1000.0,\"frame_height\":800.0";
+        var chunks = chunker.chunk("Báo cáo tài chính năm 2023.pdf", """
+                {"schema":"memoryos-extraction-v2","blocks":[
+                  {"index":0,"kind":"HEADING","headingLevel":1,"text":"BẢNG CÂN ĐỐI KẾ TOÁN"},
+                  {"index":1,"kind":"TABLE","text":"","locations":[{"page_no":7,"bbox":{"l":50,"t":100,"r":950,"b":500,%1$s}}],
+                   "table":{"cells":[
+                    {"row":0,"column":0,"text":"TÀI SẢN","columnHeader":true},
+                    {"row":0,"column":1,"text":"Mã số","columnHeader":true},
+                    {"row":1,"column":0,"text":"Nguyên giá"},{"row":1,"column":1,"text":"228"},
+                    {"row":2,"column":0,"text":"Giá trị hao mòn lũy kế"},{"row":2,"column":1,"text":"229"}]}}],
+                 "lines":[
+                  {"block":1,"page_no":7,"text":"Nguyên giá","bbox":{"l":60,"t":150,"r":300,"b":180,%1$s,
+                   "polygon":[[60,150],[300,150],[300,180],[60,180]]}},
+                  {"block":1,"page_no":7,"text":"Giá trị hao mòn lũy kế","bbox":{"l":60,"t":190,"r":400,"b":220,%1$s,
+                   "polygon":[[60,190],[400,190],[400,220],[60,220]]}}]}
+                """.formatted(box));
+
+        var table = chunks.stream().filter(chunk -> chunk.blockIndex() == 1).toList();
+        // One row a passage made each row a passage of a title and two numbers, which the title alone matched best.
+        assertEquals(1, table.size());
+        assertTrue(table.getFirst().content().endsWith(
+                "TÀI SẢN: Nguyên giá\nMã số: 228\n\nTÀI SẢN: Giá trị hao mòn lũy kế\nMã số: 229"), table.getFirst().content());
+        var location = mapper.readTree(table.getFirst().provenanceJson());
+        assertEquals(1, location.path("tableRow").asInt());
+        assertEquals(2, location.path("tableRowEnd").asInt());
+        assertEquals(7, location.path("source").path("page_no").asInt());
+        // The table's lines let the reader of the scan mark the line that holds the question, not the whole table.
+        assertEquals(List.of("Nguyên giá", "Giá trị hao mòn lũy kế"), texts(table.getFirst().linesJson()));
+    }
+
+    @Test
+    void aPageTableFillsEachPassageToTheBoundAndAWorkbookKeepsOneRowAPassage() {
+        var root = mapper.createObjectNode().put("schema", ExtractedDocument.SCHEMA);
+        var blocks = root.putArray("blocks");
+        var page = blocks.addObject().put("index", 0).put("kind", "TABLE");
+        page.putArray("locations").addObject().put("page_no", 3);
+        var sheet = blocks.addObject().put("index", 1).put("kind", "TABLE").put("sheetName", "Số liệu");
+        sheet.putArray("locations").addObject().put("sheetIndex", 0).put("sheetName", "Số liệu");
+        for (var block : List.of(page, sheet)) {
+            var cells = block.putObject("table").putArray("cells");
+            cells.addObject().put("text", "Chỉ tiêu").put("columnHeader", true).put("row", 0).put("column", 0);
+            cells.addObject().put("text", "Giá trị").put("columnHeader", true).put("row", 0).put("column", 1);
+            for (int row = 1; row <= 200; row++) {
+                cells.addObject().put("text", "Khoản mục số " + row).put("row", row).put("column", 0);
+                cells.addObject().put("text", row + ".000.000").put("row", row).put("column", 1);
+            }
+        }
+
+        var chunks = chunker.chunk("Bảng dài", mapper.writeValueAsString(root));
+
+        var paged = chunks.stream().filter(chunk -> chunk.blockIndex() == 0).toList();
+        assertTrue(paged.size() > 1 && paged.size() < 20, "rows fill passages to the bound: " + paged.size());
+        assertTrue(paged.stream().allMatch(chunk -> chunk.tokenCount() <= StructuredDocumentChunker.MAX_TOKENS));
+        // Passages follow one another without a gap or an overlap, and every row is read once.
+        int next = 1;
+        for (var chunk : paged) {
+            var location = mapper.readTree(chunk.provenanceJson());
+            assertEquals(next, location.path("tableRow").asInt());
+            next = location.path("tableRowEnd").asInt(location.path("tableRow").asInt()) + 1;
+        }
+        assertEquals(201, next);
+        // A workbook row is located by its own number, so it stays a passage of its own.
+        assertEquals(200, chunks.stream().filter(chunk -> chunk.blockIndex() == 1).count());
     }
 
     private List<String> texts(String linesJson) {
@@ -88,6 +155,22 @@ class StructuredDocumentChunkerTest {
                 ]}}]}
                 """);
         assertTrue(chunks.getFirst().content().contains("[A1] Nội dung trong ô"));
+    }
+
+    @Test
+    void bodyIsThePassageWithoutTheHeaderTheChunkerWrites() {
+        var chunks = chunker.chunk("Chính sách công tác", """
+                {"schema":"memoryos-extraction-v2","blocks":[
+                  {"index":0,"kind":"PARAGRAPH","text":"Áp dụng cho mọi nhân viên."},
+                  {"index":1,"kind":"HEADING","headingLevel":1,"text":"Thanh toán"},
+                  {"index":2,"kind":"PARAGRAPH","text":"Nộp hóa đơn trong vòng 07 ngày."}]}
+                """);
+        var bodies = chunks.stream().map(chunk -> DocumentChunk.body(chunk.content())).toList();
+        assertTrue(bodies.contains("Áp dụng cho mọi nhân viên."), bodies.toString());
+        assertTrue(bodies.contains("Nộp hóa đơn trong vòng 07 ngày."), bodies.toString());
+        assertTrue(bodies.stream().noneMatch(body -> body.startsWith("Title: ") || body.startsWith("Section: ")),
+                bodies.toString());
+        assertEquals("No header here", DocumentChunk.body("No header here"));
     }
 
     @Test

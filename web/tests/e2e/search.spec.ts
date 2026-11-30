@@ -12,12 +12,12 @@ const documentId = "73835d74-d386-4b4e-b392-ad7f81e3b55a";
 const generation = "6b780b3a-de22-4307-ace9-6c2f44e22fc1";
 const passage = {
   ordinal: 2,
-  content: "Mỗi nhân viên có 12 ngày nghỉ phép. <script>alert('x')</script>",
+  content: "Mỗi nhân viên có 12 ngày nghỉ phép.",
   provenanceJson: "[]",
 };
 const nextPassage = {
   ordinal: 3,
-  content: "Đăng ký nghỉ với quản lý trước ba ngày.",
+  content: "Đăng ký nghỉ với quản lý trước ba ngày. <script>alert('x')</script>",
   provenanceJson: "[]",
 };
 const sections = [
@@ -27,6 +27,8 @@ const sections = [
     matchingOrdinal: 3,
     score: 0.8,
     content: `Title: HR-2026 Quy định nghỉ phép\n${"Thông tin nội bộ và hướng dẫn thực hiện. ".repeat(12)}${passage.content}\n${nextPassage.content}`,
+    // The card describes the chunk that matched, the one the original marks: ordinal 3.
+    matchingContent: `Title: HR-2026 Quy định nghỉ phép\n${nextPassage.content}`,
     provenance: [
       { ordinal: 2, provenanceJson: "[]" },
       { ordinal: 3, provenanceJson: "[]" },
@@ -38,6 +40,7 @@ const sections = [
     matchingOrdinal: 40,
     score: 0.7,
     content: "Ngày phép còn lại được đối soát cuối năm.",
+    matchingContent: "Ngày phép còn lại được đối soát cuối năm.",
     provenance: [{ ordinal: 40, provenanceJson: "[]" }],
   },
 ];
@@ -49,7 +52,7 @@ test.beforeEach(async ({ page }) => {
         actorId: "7b9f56d0-3026-4d2d-8e5f-1d6af6da93a1",
         authorizationVersion: 1,
         uiLanguage: "en",
-        tenant: { displayName: "Tasco", role: "MEMBER" },
+        tenant: { displayName: "Công ty Mẫu", role: "MEMBER" },
         capabilities: [
           "SYSTEM_BASIC",
           "SEARCH_READ",
@@ -203,7 +206,7 @@ test("picks a range of update days on the calendar beside the presets", async ({
         actorId: "7b9f56d0-3026-4d2d-8e5f-1d6af6da93a1",
         authorizationVersion: 1,
         uiLanguage: "vi",
-        tenant: { displayName: "Tasco", role: "MEMBER" },
+        tenant: { displayName: "Công ty Mẫu", role: "MEMBER" },
         capabilities: ["SYSTEM_BASIC", "SEARCH_READ", "CHAT_READ", "CHAT_WRITE"],
         scopedCapabilities: [],
       },
@@ -233,6 +236,7 @@ test("picks a range of update days on the calendar beside the presets", async ({
         matchingOrdinal: 0,
         score: 0.8,
         content: "Doanh thu quý III tăng 12% so với cùng kỳ, chủ yếu nhờ mảng logistics.",
+        matchingContent: "Doanh thu quý III tăng 12% so với cùng kỳ, chủ yếu nhờ mảng logistics.",
         provenance: [{ ordinal: 0, provenanceJson: "[]" }],
       },
     ],
@@ -518,6 +522,8 @@ test("shows source type, provider and authors, links to Google Drive and outline
                 ...sections[0],
                 content:
                   "Bảng theo dõi ngày phép 2026: Alice còn 8 ngày nghỉ phép, Bình còn 5 ngày, Chi đã dùng hết.",
+                matchingContent:
+                  "Bảng theo dõi ngày phép 2026: Alice còn 8 ngày nghỉ phép, Bình còn 5 ngày, Chi đã dùng hết.",
                 provenance: [{ ordinal: 2, provenanceJson: '[{"sheetName":"2026"}]' }],
               },
             ],
@@ -536,6 +542,8 @@ test("shows source type, provider and authors, links to Google Drive and outline
               {
                 ...sections[0],
                 content:
+                  "Quy trình nghỉ phép: gửi đơn trên cổng nội bộ, quản lý duyệt trong hai ngày làm việc.",
+                matchingContent:
                   "Quy trình nghỉ phép: gửi đơn trên cổng nội bộ, quản lý duyệt trong hai ngày làm việc.",
                 provenance: [{ ordinal: 2, provenanceJson: "[]" }],
               },
@@ -997,7 +1005,7 @@ test("draws a tilted line and an arched heading of a picture around their letter
   await expectMarks();
 });
 
-test("marks the question in its line on a picture, the line lighter and the citation's other line faint", async ({
+test("marks the question in its line on a picture, over the citation's lines in the light mark", async ({
   page,
 }) => {
   // The picture and the OCR's outlines of the case above; the lines the OCR located in each block, as Search's
@@ -1077,7 +1085,12 @@ test("marks the question in its line on a picture, the line lighter and the cita
             updatedAt: "2026-09-08T00:00:00Z",
             score: 0.8,
             sections: [
-              { ...sections[0], matchingOrdinal: 2, provenance: [{ ordinal: 2, provenanceJson }] },
+              {
+                ...sections[0],
+                matchingOrdinal: 2,
+                matchingContent: `Title: HR-2026 Quy định nghỉ phép\n${passage.content}`,
+                provenance: [{ ordinal: 2, provenanceJson }],
+              },
             ],
             sourceTypes: ["FILE"],
             authors: [],
@@ -1127,7 +1140,7 @@ test("marks the question in its line on a picture, the line lighter and the cita
   );
 
   // The tilted line holds the question: its stroke is the focus and the question is laid over its start, cut to
-  // the slab "Doanh thu" takes. The heading's stroke stays, faint, so the reader still sees the whole citation.
+  // the slab "Doanh thu" takes. The heading's stroke stays, in the same light mark, so the whole citation shows.
   const tones = (index: number) =>
     regions
       .nth(index)
@@ -1168,7 +1181,7 @@ test("marks the question in its line on a picture, the line lighter and the cita
   expect(inSlab([654, 281]), "the line's last letters").toBe(false);
 });
 
-test("marks the question in its line on a scanned PDF page, the line lighter and the other block faint", async ({
+test("marks the question in its line on a scanned PDF page, the other block in the light mark", async ({
   page,
 }) => {
   // Two cited blocks on a page without a text layer, in user space; the OCR located two lines in the first and
@@ -1207,7 +1220,12 @@ test("marks the question in its line on a scanned PDF page, the line lighter and
             updatedAt: "2026-09-08T00:00:00Z",
             score: 0.8,
             sections: [
-              { ...sections[0], matchingOrdinal: 2, provenance: [{ ordinal: 2, provenanceJson }] },
+              {
+                ...sections[0],
+                matchingOrdinal: 2,
+                matchingContent: `Title: HR-2026 Quy định nghỉ phép\n${passage.content}`,
+                provenance: [{ ordinal: 2, provenanceJson }],
+              },
             ],
             sourceTypes: ["FILE"],
             authors: [],
@@ -1254,7 +1272,7 @@ test("marks the question in its line on a scanned PDF page, the line lighter and
 
   const regions = page.getByRole("dialog").locator('[data-slot="pdf-citation-box"]');
   await expect(regions).toHaveCount(2);
-  // The page has no text to mark, so the marked line is drawn in the first block and the second block is faint.
+  // The page has no text to mark, so the marked line is drawn in the first block; the second holds none of it.
   await expect(regions.nth(0)).toHaveAttribute("data-shape", "lines");
   await expect(regions.nth(0).locator("polygon[data-band]")).toHaveCount(1);
   await expect(regions.nth(0).locator("polygon[data-band]")).toHaveAttribute("data-tone", "focus");
@@ -1318,6 +1336,7 @@ function matchedPassages(
           matchingOrdinal: index * 10,
           score: 0.9 - index * 0.05,
           content: match.content,
+          matchingContent: match.content,
           provenance: [{ ordinal: index * 10, provenanceJson: match.provenanceJson }],
         })),
         sourceTypes: ["FILE"],
@@ -1488,22 +1507,18 @@ test("marks the words of the question inside the located passages of a text orig
   // The passage being read points at its sentence with the question marked over it, not at the whole
   // passage. The heading holds the question too, but it is no cited passage, so it carries no mark.
   await expect.poll(() => painted("memoryos-citation-term")).toEqual(["nghỉ phép"]);
-  expect(await painted("memoryos-citation-focus")).toEqual([lines[1]]);
+  // The other passage, which holds only "nghỉ", is not drawn: only the passage being read is.
+  expect(await painted("memoryos-citation")).toEqual([lines[1]]);
   expect(await painted("memoryos-citation-word")).toEqual([]);
-  expect(await painted("memoryos-citation-active")).toEqual([]);
-  // The other passage holds only "nghỉ": a faint hint under that word, and no fill.
-  expect(await painted("memoryos-citation")).toEqual([]);
-  expect(await painted("memoryos-citation-hint")).toEqual(["nghỉ"]);
 
-  // Stepping to it underlines its lone word, and the first passage keeps only its hint.
+  // Stepping to it underlines its lone word over its sentence, and the first passage is no longer drawn.
   await dialog.getByRole("button", { name: "Next passage" }).click();
-  await expect.poll(() => painted("memoryos-citation-focus")).toEqual([lines[2]]);
+  await expect.poll(() => painted("memoryos-citation")).toEqual([lines[2]]);
   expect(await painted("memoryos-citation-word")).toEqual(["nghỉ"]);
   expect(await painted("memoryos-citation-term")).toEqual([]);
-  expect(await painted("memoryos-citation-hint")).toEqual(["nghỉ phép"]);
 });
 
-test("marks the question and its sentence inside a PDF's cited region, and outlines a match by meaning", async ({
+test("marks the question and its sentence inside a PDF's cited region, and fills a match by meaning", async ({
   page,
 }) => {
   const title = "Leave handbook.pdf";
@@ -1548,8 +1563,9 @@ test("marks the question and its sentence inside a PDF's cited region, and outli
   await expect(best.getByText("Exact match")).toBeVisible();
   await expect(best.getByText("Page 3")).toBeVisible();
   await expect(best.locator('mark[data-mark="phrase"]')).toHaveText("leave policy");
+  // The second holds none of the words, but the title ("Leave handbook") holds one: it says so.
   const related = page.getByRole("button", { name: `Open related match 2 in ${title}` });
-  await expect(related.getByRole("img", { name: "Related in meaning" })).toBeVisible();
+  await expect(related.getByRole("img", { name: "Title match" })).toBeVisible();
   await expect(related.locator("mark")).toHaveCount(0);
 
   await best.click();
@@ -1570,13 +1586,13 @@ test("marks the question and its sentence inside a PDF's cited region, and outli
   expect(markBox.width).toBeLessThan(regionBox.width * 0.5);
   expect(markBox.height).toBeLessThan(regionBox.height + 8);
 
-  // A match found by meaning holds none of the words: its region is outlined, and nothing is marked.
+  // A match found by meaning holds none of the words: its whole region takes the light mark, nothing is marked.
   await dialog.getByRole("button", { name: "Next passage" }).click();
   await expect(dialog.getByRole("spinbutton", { name: "Page number" })).toHaveValue("5");
-  await expect(box).toHaveAttribute("data-variant", "outline");
+  await expect(box).not.toHaveAttribute("data-variant");
   await expect(box).toBeInViewport();
   await expect(mark).toHaveCount(0);
   const rail = dialog.getByRole("complementary");
   await expect(rail.getByText("Exact match")).toBeVisible();
-  await expect(rail.getByText("Related in meaning")).toBeVisible();
+  await expect(rail.getByText("Title match")).toBeVisible();
 });

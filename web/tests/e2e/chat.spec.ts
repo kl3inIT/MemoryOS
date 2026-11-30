@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { ASSISTANTS_SHOWN } from "../../src/lib/assistants-shown";
 import { fulfillPdfRange, rangedBytes, rangedHandbookPdf } from "../fixtures/ranged-pdf";
 import { fixtureModels, fixtureSource } from "../fixtures/chat-data";
 import { expectNoSeriousA11yViolations } from "./axe";
@@ -620,7 +621,7 @@ for (const manager of [false, true]) {
       })
     ).json();
     await page.goto(`/chat/${session.id}`);
-    await page.getByRole("textbox", { name: "Câu hỏi", exact: true }).fill("VETC có những ai");
+    await page.getByRole("textbox", { name: "Câu hỏi", exact: true }).fill("Công ty có những ai");
     await page.getByRole("button", { name: "Gửi câu hỏi" }).click();
     if (manager) {
       await expect(page.getByRole("alert")).toContainText("Provider từ chối API key");
@@ -670,8 +671,10 @@ test("mobile drawer, Search navigation, and leaving a running chat only closes t
   await expect(page.getByRole("banner").getByRole("button", { name: /chuyển chế độ/ })).toHaveCount(
     0,
   );
-  // An open topic shows its assistant's sidebar; the app's pages are on the home behind Back.
-  await navigation.getByRole("button", { name: "Về danh sách trợ lý" }).click();
+  // An open topic shows its assistant's sidebar, with the app's pages on the home behind Back, unless the
+  // assistants are hidden and the home stays.
+  if (ASSISTANTS_SHOWN)
+    await navigation.getByRole("button", { name: "Về danh sách trợ lý" }).click();
   await navigation.getByRole("link", { name: "Tìm tài liệu", exact: true }).click();
   await expect(page).toHaveURL(/\/search$/);
   await expect(navigation).toBeHidden();

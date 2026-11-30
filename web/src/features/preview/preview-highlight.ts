@@ -151,8 +151,11 @@ export type QueryTerms = { phrase: string; words: readonly string[] };
 /** One marked occurrence, as offsets into the source; `whole` when it is the whole question. */
 export type QueryMark = { start: number; end: number; whole: boolean };
 
-/** How a passage answers a question: it holds the whole question, some of its words, or none of them. */
-export type MatchKind = "exact" | "partial" | "none";
+/**
+ * How a passage answers a question: it holds the whole question, some of its words, or none of them; `title` is
+ * a passage holding none of them in a document whose title holds them, which only a Search result can say.
+ */
+export type MatchKind = "exact" | "partial" | "title" | "none";
 
 type Span = { start: number; end: number };
 

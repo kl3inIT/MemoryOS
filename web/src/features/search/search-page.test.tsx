@@ -66,7 +66,7 @@ const OWNER_SESSION: ApplicationSession = {
   authorizationVersion: 1,
   uiLanguage: "en",
   tenant: {
-    displayName: "Tasco",
+    displayName: "Công ty Mẫu",
     role: "OWNER",
   },
   capabilities: [
@@ -421,6 +421,7 @@ describe("SearchPage", () => {
                 matchingOrdinal: 2,
                 score: 0.8,
                 content: "Nhân viên có 12 ngày nghỉ phép.",
+                matchingContent: "Nhân viên có 12 ngày nghỉ phép.",
                 provenance: [],
               },
             ],

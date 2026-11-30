@@ -160,7 +160,8 @@ function CredentialForm({
   }
 
   async function save(value: { credentialName: string; appId: string }) {
-    if (stepBusy || !value.credentialName.trim() || !secretReady) return;
+    // Not `stepBusy`: it includes this save. It disables the button and is no reason to refuse here.
+    if (!value.credentialName.trim() || !secretReady) return;
     // A direct call, not a mutation: the App Secret is read here and never enters React Query.
     const appSecret = takeSecret();
     if (!appSecret) {

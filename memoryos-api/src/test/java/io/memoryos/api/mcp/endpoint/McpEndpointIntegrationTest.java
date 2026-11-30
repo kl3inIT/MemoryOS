@@ -288,16 +288,18 @@ class McpEndpointIntegrationTest {
         UUID document = UUID.randomUUID();
         when(documents.search(any(), any())).thenReturn(new SearchPage(List.of(new SearchPage.Result(document,
                 UUID.randomUUID(), "Leave policy", "text/plain", Instant.parse("2026-09-30T00:00:00Z"), 1.0,
-                List.of(new SearchPage.Section(0, 0, 0, 1.0, "Annual leave is 12 days.", List.of()))))
+                List.of(new SearchPage.Section(0, 0, 0, 1.0, "Annual leave is 12 days.", "Annual leave is 12 days.", List.of()))))
                 , 0, false, 1, 50, new SearchPage.SourceFacets(1, List.of())));
 
-        var result = json(post(endpointToken(), call("search", Map.of("query", "leave")), "2025-11-25").body())
+        var result = json(post(endpointToken(), call("search", Map.of("query", "nghỉ phép năm")), "2025-11-25").body())
                 .path("result");
         var first = result.path("structuredContent").path("results").get(0);
         assertEquals(document.toString(), first.path("id").asText());
         assertEquals(1, first.path("sourceNumber").asInt());
         assertEquals("Annual leave is 12 days.", first.path("text").asText());
-        assertEquals("http://localhost/search?doc=" + document, first.path("url").asText());
+        // The question travels with the link, so the document view marks its words.
+        assertEquals("http://localhost/search?doc=" + document + "&q=ngh%E1%BB%89%20ph%C3%A9p%20n%C4%83m",
+                first.path("url").asText());
         assertTrue(first.path("sources").isArray(), first.toString());
         assertFalse(result.path("content").isEmpty(), "the same result also travels as text");
     }
@@ -508,14 +510,14 @@ class McpEndpointIntegrationTest {
         // A person is found by part of their name or e-mail address; a % is searched for, not a wildcard.
         jdbc.sql("""
                 INSERT INTO actor_profiles(actor_id, issuer, subject, display_name, email, email_verified, observed_at)
-                SELECT actor_id, issuer, subject, 'Trần Thu Hà', 'ha.tt@tasco.com.vn', TRUE, now()
+                SELECT actor_id, issuer, subject, 'Trần Thu Hà', 'ha.tt@example.test', TRUE, now()
                 FROM external_identity_bindings WHERE subject = :subject
                 ON CONFLICT (actor_id) DO UPDATE SET display_name = EXCLUDED.display_name, email = EXCLUDED.email
                 """).param("subject", OWNER).update();
         var byName = json(api(owner, "GET", "/api/mcp/endpoint/activity?person=thu%20h", null).body());
         assertEquals(2, byName.path("calls").size(), byName.toString());
         assertEquals("Trần Thu Hà", byName.path("calls").get(0).path("actorName").asText());
-        assertEquals(2, json(api(owner, "GET", "/api/mcp/endpoint/activity?person=TASCO.COM", null).body())
+        assertEquals(2, json(api(owner, "GET", "/api/mcp/endpoint/activity?person=EXAMPLE.", null).body())
                 .path("calls").size());
         assertEquals(0, json(api(owner, "GET", "/api/mcp/endpoint/activity?person=%25", null).body())
                 .path("calls").size());

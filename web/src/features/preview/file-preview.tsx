@@ -1,24 +1,18 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useReducer,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
+import { useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
 import { IconButton } from "@/components/ui/icon-button";
 import { useAppTranslation } from "@/i18n/use-app-translation";
 import {
   clearCitations,
   paintCitations,
   placeCitations,
+  placeQuery,
   type CitationPlacement,
 } from "./citation-highlight";
 import { CsvView } from "./csv-view";
 import { DocxView } from "./docx-view";
 import { DownloadView } from "./download-view";
+import { HighlightLegend } from "./highlight-legend";
 import { ImageControls, ImageView } from "./image-view";
 import { LazyPdfView } from "./lazy-pdf-view";
 import { MarkdownView } from "./markdown-view";
@@ -40,8 +34,16 @@ export type PreviewCitations = {
   texts: readonly string[];
   /** The heading each citation was read under, which tells two identical passages apart. */
   sections?: readonly (string | undefined)[];
-  /** The reader's question, marked inside a located passage of a text original or a PDF's cited region. */
+  /**
+   * The reader's question, marked inside a located passage of a text original or a PDF's cited region. Without
+   * citations (a `/search?doc=…&q=…` link) it is marked wherever a text original holds it.
+   */
   terms?: QueryTerms;
+  /**
+   * The sentences of the active citation closest in meaning to the question, for a passage that holds none of
+   * its words; a text original paints them lightly instead of the whole passage.
+   */
+  meaning?: readonly string[];
   /** Pages and regions the extraction recorded; a PDF or a picture, empty when none were recorded. */
   pages?: readonly number[];
   boxes?: readonly PdfHighlight[];
@@ -109,6 +111,7 @@ export function FilePreview({
     texts,
     sections = NONE,
     terms,
+    meaning = NONE,
     pages = NONE,
     boxes = NONE,
     lines = NONE,
@@ -124,6 +127,7 @@ export function FilePreview({
       citations={texts}
       sections={sections}
       terms={terms}
+      meaning={meaning}
       active={active}
       onPlaced={citations.onPlaced}
       onActive={citations.onActive}
@@ -206,6 +210,7 @@ export function FilePreview({
             sheets={content.sheets}
             rows={rows}
             active={active}
+            terms={terms}
             onPlaced={citations.onPlaced}
           />
         </CitationSteps>
@@ -282,7 +287,10 @@ function ControlledImage({
   const [zoom, setZoom] = useState(100);
   const [rotation, setRotation] = useState(0);
   return (
-    <div className="relative flex min-h-0 flex-1 flex-col bg-surface-sunken">
+    <div
+      className="relative flex min-h-0 flex-1 flex-col bg-surface-sunken"
+      data-highlight-scope=""
+    >
       <ImageView
         blob={blob}
         alt={alt}
@@ -293,13 +301,19 @@ function ControlledImage({
         terms={terms}
         onMarked={onMarked}
       />
-      <div className="pointer-events-none absolute inset-x-0 bottom-4 flex justify-center">
-        <div className="pointer-events-auto">
+      <div className="pointer-events-none absolute inset-x-0 bottom-4 flex justify-center px-4">
+        <div className="pointer-events-auto flex items-center gap-1 rounded-xl border border-border-subtle bg-surface-base p-1 shadow-lg">
           <ImageControls
+            bare
             zoom={zoom}
             onZoom={setZoom}
             onRotate={(degrees) => setRotation((turn) => (turn + degrees + 360) % 360)}
           />
+          {boxes.length ? (
+            <div className="border-l border-border-subtle pl-1">
+              <HighlightLegend searched={Boolean(terms?.phrase.trim())} surface="region" />
+            </div>
+          ) : null}
         </div>
       </div>
     </div>
@@ -314,6 +328,7 @@ function HighlightedText({
   citations,
   sections,
   terms,
+  meaning,
   active,
   rendered = false,
   replaced = false,
@@ -324,6 +339,7 @@ function HighlightedText({
   citations: readonly string[];
   sections: readonly (string | undefined)[];
   terms?: QueryTerms;
+  meaning: readonly string[];
   active: number;
   /** A view that renders synchronously is ready as soon as it is in the tree. */
   rendered?: boolean;
@@ -337,8 +353,9 @@ function HighlightedText({
   children: (onRendered: Rendered) => ReactNode;
 }) {
   const container = useRef<HTMLDivElement>(null);
-  const [ready, setReady] = useState(rendered);
-  const onRendered = useCallback(() => setReady(true), []);
+  // How many times the view has drawn its text. Each drawing is new text, so the citations are placed in it again.
+  const [drawing, onRendered] = useReducer((times: number) => times + 1, rendered ? 1 : 0);
+  const shown = useRef(0);
   const report = useRef(onPlaced);
   const [placed, placeAgain] = useReducer((times: number) => times + 1, 0);
   useEffect(() => {
@@ -346,8 +363,27 @@ function HighlightedText({
   }, [onPlaced]);
   useEffect(() => {
     const root = container.current;
-    if (!root || !ready || !citations.length) return undefined;
-    const placements = placeCitations(root, citations, sections, terms);
+    if (!root || !drawing) return undefined;
+    // A view that draws the same citation again leaves the reader where they have scrolled to.
+    const redrawn = shown.current > 0 && shown.current !== drawing;
+    const open = (element: Element | null | undefined) => {
+      shown.current = drawing;
+      if (!redrawn) element?.scrollIntoView({ block: "center" });
+    };
+    if (!citations.length) {
+      // A link that carries the question and no citation: its words and their sentences, never the whole text.
+      if (!terms?.phrase.trim()) return undefined;
+      const { marks = [], focus = [] } = placeQuery(root, terms);
+      if (!marks.length) return undefined;
+      paintCitations([{ confidence: "exact", marks, focus }], 0);
+      const first = marks[0]?.range.startContainer;
+      open(first?.nodeType === Node.ELEMENT_NODE ? (first as Element) : first?.parentElement);
+      return () => clearCitations();
+    }
+    const placements = placeCitations(root, citations, sections, terms, {
+      index: active,
+      sentences: meaning,
+    });
     // A range whose text left the document collapses onto where it was, and paints nothing.
     const swapped = replaced
       ? new MutationObserver(() => {
@@ -362,14 +398,23 @@ function HighlightedText({
       opened?.startContainer.nodeType === Node.ELEMENT_NODE
         ? (opened.startContainer as Element)
         : opened?.startContainer.parentElement;
-    anchor?.scrollIntoView({ block: "center" });
+    open(anchor);
     return () => {
       swapped?.disconnect();
       clearCitations();
     };
-  }, [citations, sections, terms, active, ready, replaced, placed]);
+  }, [citations, sections, terms, meaning, active, drawing, replaced, placed]);
   return (
-    <CitationSteps active={active} total={citations.length} onActive={onActive}>
+    <CitationSteps
+      active={active}
+      total={citations.length}
+      onActive={onActive}
+      legend={
+        citations.length ? (
+          <HighlightLegend searched={Boolean(terms?.phrase.trim())} surface="text" />
+        ) : null
+      }
+    >
       <div ref={container} className="flex min-h-0 flex-1 flex-col">
         {children(onRendered)}
       </div>
@@ -378,19 +423,21 @@ function HighlightedText({
 }
 
 /**
- * A workbook shows its citations on the rows the extraction recorded. Nothing is searched for: the extraction
- * and this preview format numbers and dates differently, and a row number says exactly where the passage came
- * from.
+ * A workbook shows its citations on the rows the extraction recorded. The row is not searched for: the
+ * extraction and this preview format numbers and dates differently, and a row number says exactly where the
+ * passage came from. Inside the row being read, the question is marked in the cells that hold it.
  */
 function WorkbookOriginal({
   sheets,
   rows,
   active,
+  terms,
   onPlaced,
 }: {
   sheets: Sheets;
   rows: readonly (SheetCitation | undefined)[];
   active: number;
+  terms?: QueryTerms;
   onPlaced?: (confidence: readonly CitationConfidence[]) => void;
 }) {
   // Parsing the workbook is the expensive part, so it happens once per workbook rather than once per citation.
@@ -405,30 +452,36 @@ function WorkbookOriginal({
   });
   return (
     <PreviewCanvas>
-      <SheetView sheets={sheets} placements={placements} active={active} />
+      <SheetView sheets={sheets} placements={placements} active={active} terms={terms} />
     </PreviewCanvas>
   );
 }
 
-/** The floating previous/next control a reader steps through the citations with, over any original. */
+/**
+ * The floating toolbar over an original drawn with citations: previous/next to step through them, and the
+ * legend of its marks when the original has one.
+ */
 function CitationSteps({
   active,
   total,
   onActive,
+  legend,
   children,
 }: {
   active: number;
   total: number;
   onActive?: (index: number) => void;
+  legend?: ReactNode;
   children: ReactNode;
 }) {
   return (
-    <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+    <div className="relative flex min-h-0 min-w-0 flex-1 flex-col" data-highlight-scope="">
       {children}
-      {onActive && total > 1 ? (
+      {(onActive && total > 1) || legend ? (
         <div className="pointer-events-none absolute inset-x-0 bottom-3 z-10 flex justify-center px-4">
           <PreviewToolbar>
             <CitationStepControls active={active} total={total} onActive={onActive} />
+            {legend ? <ToolbarGroup>{legend}</ToolbarGroup> : null}
           </PreviewToolbar>
         </div>
       ) : null}

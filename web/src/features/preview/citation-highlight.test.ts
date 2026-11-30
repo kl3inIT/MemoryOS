@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from "vitest";
-import { placeCitations } from "./citation-highlight";
+import { placeCitations, placeQuery } from "./citation-highlight";
 
 function render(html: string) {
   document.body.innerHTML = `<div id="doc">${html}</div>`;
@@ -17,6 +17,19 @@ describe("placeCitations", () => {
     const [placed] = placeCitations(container, ["Doanh thu quý 3 đạt 412 tỷ đồng."]);
     expect(placed?.confidence).toBe("exact");
     expect(placed?.range?.toString()).toBe("Doanh thu quý 3 đạt 412 tỷ đồng.");
+  });
+
+  it("places a passage across blocks whose text holds no space between them", () => {
+    const container = render(
+      "<p>Lợi nhuận sau thuế đạt 87 tỷ đồng.</p><table><tr><td>Chia cổ tức</td><td>66.620.064.000</td></tr></table>",
+    );
+    const [placed] = placeCitations(container, [
+      "Lợi nhuận sau thuế đạt 87 tỷ đồng.\n\nChia cổ tức 66.620.064.000",
+    ]);
+    expect(placed?.confidence).toBe("exact");
+    expect(placed?.range?.toString()).toBe(
+      "Lợi nhuận sau thuế đạt 87 tỷ đồng.Chia cổ tức66.620.064.000",
+    );
   });
 
   it("places a passage that stops inside a styled run", () => {
@@ -115,7 +128,77 @@ describe("placeCitations", () => {
     expect(placed?.focus).toEqual([]);
   });
 
+  it("points a passage matched by meaning at its closest sentences, and only the active citation", () => {
+    const container = render(
+      "<p>Nhân viên được nghỉ 12 ngày mỗi năm. Đơn xin nghỉ gửi trưởng phòng trước ba ngày.</p><p>Lương trả ngày 5 hằng tháng.</p>",
+    );
+    const placed = placeCitations(
+      container,
+      [
+        "Nhân viên được nghỉ 12 ngày mỗi năm. Đơn xin nghỉ gửi trưởng phòng trước ba ngày.",
+        "Lương trả ngày 5 hằng tháng.",
+      ],
+      [],
+      question("thời gian phép"),
+      { index: 0, sentences: ["Nhân viên được nghỉ 12 ngày mỗi năm.", "Không có ở đây."] },
+    );
+    expect(placed[0]?.marks).toEqual([]);
+    // A sentence the passage does not hold is left out rather than drawn somewhere else.
+    expect(placed[0]?.meaning?.map((range) => range.toString())).toEqual([
+      "Nhân viên được nghỉ 12 ngày mỗi năm.",
+    ]);
+    expect(placed[1]?.meaning).toBeUndefined();
+  });
+
+  it("keeps the question's own marks over the sentences found by meaning", () => {
+    const container = render("<p>Nhân viên được nghỉ 12 ngày mỗi năm.</p>");
+    const [placed] = placeCitations(
+      container,
+      ["Nhân viên được nghỉ 12 ngày mỗi năm."],
+      [],
+      question("nghỉ"),
+      { index: 0, sentences: ["Nhân viên được nghỉ 12 ngày mỗi năm."] },
+    );
+    expect(marks(placed)).toEqual(["*nghỉ"]);
+    expect(placed?.meaning).toBeUndefined();
+  });
+
   it("places nothing in an empty container", () => {
     expect(placeCitations(render(""), ["Doanh thu quý 3."])).toEqual([{ confidence: "none" }]);
+  });
+});
+
+describe("placeQuery", () => {
+  const question = (phrase: string) => ({ phrase, words: phrase.split(" ") });
+
+  it("marks the question and its sentence inside an element that is itself the passage", () => {
+    // A passage of the passage list, as Lark and native Google Docs are read.
+    const body = render(
+      "<p>Điều 4. Người lao động được nghỉ phép năm 12 ngày. Thời gian thử việc không tính.</p>",
+    );
+    const placed = placeQuery(body, question("nghỉ phép"));
+    expect(placed.marks?.map((mark) => `${mark.whole ? "*" : ""}${mark.range.toString()}`)).toEqual(
+      ["*nghỉ phép"],
+    );
+    expect(placed.focus?.map((range) => range.toString())).toEqual([
+      "Người lao động được nghỉ phép năm 12 ngày.",
+    ]);
+  });
+
+  it("marks the cell of a workbook row that holds the question, not the row", () => {
+    document.body.innerHTML =
+      "<table><tbody><tr id='row'><td>Đà Nẵng</td><td>Doanh thu bán lẻ</td><td>80</td></tr></tbody></table>";
+    const placed = placeQuery(document.querySelector("#row")!, question("doanh thu"));
+    expect(placed.marks?.map((mark) => mark.range.toString())).toEqual(["Doanh thu"]);
+    expect(placed.focus?.map((range) => range.toString())).toEqual(["Doanh thu bán lẻ"]);
+  });
+
+  it("finds nothing in a passage matched by meaning, and its closest sentences when given", () => {
+    const body = render("<p>Lương trả ngày 5 hằng tháng. Thưởng Tết trả trước 25 tháng Chạp.</p>");
+    const placed = placeQuery(body, question("phụ cấp"), ["Thưởng Tết trả trước 25 tháng Chạp."]);
+    expect(placed.marks).toEqual([]);
+    expect(placed.meaning?.map((range) => range.toString())).toEqual([
+      "Thưởng Tết trả trước 25 tháng Chạp.",
+    ]);
   });
 });

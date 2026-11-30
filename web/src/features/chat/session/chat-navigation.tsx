@@ -15,6 +15,7 @@ import {
   listChatSessionsOptions,
 } from "@/lib/hey-api/@tanstack/react-query.gen";
 import { AgentAvatar } from "@/features/agents/agent-avatar";
+import { ASSISTANTS_SHOWN } from "@/lib/assistants-shown";
 import { personasOptions } from "@/features/chat/chat-personas-api";
 import {
   useChatThreads,
@@ -24,10 +25,8 @@ import { sessionFromThread } from "@/features/chat/runtime/chat-thread-list-adap
 import { ChatHistorySearch } from "./chat-history-search";
 import { ChatProjectsSection } from "./chat-projects-section";
 import { ChatSessionRow } from "./chat-session-row";
-import { AssistantsSection } from "./chat-assistants-section";
 import { SidebarSection } from "./sidebar-section";
 import {
-  assistantLink,
   useAssistantFaces,
   useSidebarAssistants,
   useThreadGroupLabel,
@@ -40,9 +39,10 @@ const SIDEBAR_TOPICS = 20;
 const RECENT_TOPICS = 8;
 
 /**
- * The application sidebar. Its home lists the tools, Projects, the person's assistants and their recent topics; an
+ * The application sidebar. Its home lists Tìm kiếm, "Chủ đề mới", the other tools, Projects and the recent topics; an
  * open topic of an assistant, or a new one, turns it into that assistant's sidebar, as LobeHub's agent sidebar
- * replaces its home (`features/NavPanel`). Back returns to the home without leaving the page.
+ * replaces its home (`features/NavPanel`). Back returns to the home without leaving the page. With the assistants
+ * hidden every page keeps the home sidebar.
  */
 export function ChatNavigation(props: NavigationProps) {
   // Isolated shells have no thread list; the conversation is then read from the cache alone.
@@ -59,27 +59,53 @@ type NavigationProps = {
 /** Reads the open conversation's assistant from the thread list, which holds every row the sidebar opens. */
 function ListedNavigation(props: NavigationProps) {
   const { sessionId } = useParams({ strict: false });
-  // A string, so the selection is stable between renders.
+  // Strings, so the selections are stable between renders.
+  const listedSession = (items: readonly Parameters<typeof sessionFromThread>[0][]) => {
+    const item = sessionId ? items.find((thread) => thread.remoteId === sessionId) : undefined;
+    return item && sessionFromThread(item);
+  };
   const listed = useAuiState((state) => {
-    const item = sessionId
-      ? state.threads.threadItems.find((thread) => thread.remoteId === sessionId)
-      : undefined;
-    const session = item && sessionFromThread(item);
+    const session = listedSession(state.threads.threadItems);
     return session ? (session.projectId ? "" : session.personaId) : undefined;
   });
-  return <Navigation {...props} listed={listed} />;
+  const listedProject = useAuiState(
+    (state) => listedSession(state.threads.threadItems)?.projectId ?? undefined,
+  );
+  return <Navigation {...props} listed={listed} listedProject={listedProject} />;
 }
 
-function Navigation({
+type ListedProps = NavigationProps & {
+  /** The open conversation's assistant as the thread list holds it; empty in a Project. */
+  listed?: string;
+  /** The open conversation's Project as the thread list holds it. */
+  listedProject?: string;
+};
+
+function Navigation(props: ListedProps) {
+  if (ASSISTANTS_SHOWN) return <AssistantAwareNavigation {...props} />;
+  const { collapsed, onNavigate, meetingsTab, listedProject } = props;
+  return (
+    <HomeSidebar
+      collapsed={collapsed}
+      onNavigate={onNavigate}
+      meetingsTab={meetingsTab}
+      listedProject={listedProject}
+    />
+  );
+}
+
+/** The home sidebar, or the assistant's sidebar on an assistant's topic until Back. */
+function AssistantAwareNavigation({
   collapsed,
   onNavigate,
   meetingsTab,
   listed,
-}: NavigationProps & {
-  /** The open conversation's assistant as the thread list holds it; empty in a Project. */
-  listed?: string;
-}) {
-  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  listedProject,
+}: ListedProps) {
+  // The page of the matched routes, which change together with the parameters the assistant is read from. The
+  // location changes first, so keying Back by it showed the previous conversation's assistant for one render on
+  // every navigation after Back, and that remounted the home sidebar and closed its open projects.
+  const pathname = useRouterState({ select: (state) => state.matches.at(-1)?.pathname ?? "" });
   const assistantId = useOpenAssistant(listed);
   // Back shows the home on this page only; the next page decides again.
   const [homeOn, setHomeOn] = useState<string>();
@@ -94,9 +120,9 @@ function Navigation({
   return (
     <HomeSidebar
       collapsed={collapsed}
-      openAssistant={assistantId}
       onNavigate={onNavigate}
       meetingsTab={meetingsTab}
+      listedProject={listedProject}
     />
   );
 }
@@ -134,10 +160,10 @@ function useOpenAssistant(listed?: string) {
 
 function HomeSidebar({
   collapsed,
-  openAssistant,
   onNavigate,
   meetingsTab,
-}: NavigationProps & { openAssistant?: string }) {
+  listedProject,
+}: NavigationProps & { listedProject?: string }) {
   const ui = useAppTranslation();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const threads = useOptionalChatThreads();
@@ -145,6 +171,14 @@ function HomeSidebar({
     <div className="flex h-full min-h-0 flex-col gap-1">
       <SidebarMenu>
         <ChatHistorySearch onNavigate={onNavigate} />
+        <SidebarLink
+          to="/"
+          label={ui("Chủ đề mới")}
+          icon={<SquarePen />}
+          selected={pathname === "/"}
+          strong
+          onNavigate={onNavigate}
+        />
         <SidebarLink
           to="/search"
           label={ui("Search documents")}
@@ -161,42 +195,23 @@ function HomeSidebar({
           onNavigate={onNavigate}
         />
         {collapsed ? (
-          <>
-            <SidebarLink
-              to="/projects"
-              label={ui("Dự án")}
-              icon={<Folder />}
-              selected={pathname.startsWith("/projects")}
-              onNavigate={onNavigate}
-            />
-            <RailAssistants onNavigate={onNavigate} />
-          </>
+          <SidebarLink
+            to="/projects"
+            label={ui("Dự án")}
+            icon={<Folder />}
+            selected={pathname.startsWith("/projects")}
+            onNavigate={onNavigate}
+          />
         ) : null}
       </SidebarMenu>
       {collapsed ? null : (
         <div className="min-h-0 flex-1 overflow-y-auto pt-3">
-          <ChatProjectsSection onNavigate={onNavigate} />
-          <AssistantsSection openAssistant={openAssistant} onNavigate={onNavigate} />
+          <ChatProjectsSection onNavigate={onNavigate} listedProject={listedProject} />
           {threads && <RecentTopics onNavigate={onNavigate} />}
         </div>
       )}
     </div>
   );
-}
-
-/** The assistants as faces on the folded rail; each opens its latest topic. */
-function RailAssistants({ onNavigate }: { onNavigate?: () => void }) {
-  const assistants = useSidebarAssistants();
-  return (assistants.data ?? []).map((assistant) => (
-    <SidebarMenuItem key={assistant.id}>
-      <SidebarMenuButton asChild tooltip={assistant.name}>
-        <Link {...assistantLink(assistant)} onClick={onNavigate}>
-          <AgentAvatar agent={assistant} size="sm" className="-m-1" />
-          <span>{assistant.name}</span>
-        </Link>
-      </SidebarMenuButton>
-    </SidebarMenuItem>
-  ));
 }
 
 /**
