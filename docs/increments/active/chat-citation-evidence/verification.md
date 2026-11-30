@@ -109,5 +109,6 @@ temperature or thinking field in the fixture configuration, and preservation of 
 IDE semantic inspection was unavailable on this worker. The nearest backend checks use local PostgreSQL 18 and
 Redis 6 in place of Testcontainers. The temporary fixture changes are excluded from the branch.
 
-See [measurement](measurement/README.md#independent-review-rerun) for the failed Opus rerun and both baseline
-tables. All 153 attempt rows are recorded. The prompt and held-out labels are frozen.
+See [measurement](measurement/README.md#shipped-request-independent-review-round-2026-11-30) for the shipped
+request on Opus 5.5: the held-out set 3 times (0 wrong, 0 missed of 15 occurrences per run) and the 39 tuned cases
+once (1 wrong highlight of 85, explained case by case; today 55), 75 calls. The 153 earlier refused attempts are kept.

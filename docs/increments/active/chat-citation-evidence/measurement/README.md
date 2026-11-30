@@ -1,35 +1,74 @@
 # Measurement of the citation evidence check (#1006)
 
-## Independent review rerun
+## Shipped request (independent review round, 2026-11-30)
 
-The rerun is incomplete. The worker's own gateway key authenticated to `GET /v1/models`, but the only model
-listed was `codex-subscription/gpt-6.2-sol`. This review round authorizes only
-`claude-subscription/claude-opus-5-5`. All 153 attempts in the rerun failed before returning a gradeable reply.
-The runner initially retained only the exception type (`TurnFailureException`), so the raw rows do not identify
-the upstream status or preserve any provider error body. Later, a local HTTP fixture proved that the runner now
-retains a provider rejection and admits just one HTTP request. No other key or model was used.
+The check now sends no temperature and keeps reasoning off, as measured; the harness builds the request through
+`ChatCitationChecks.request`, the shipped path (`CitationEvidenceMeasurement.measurementUsesTheShippedMessagesRequest`
+checks the Messages body against a local fixture). Embabel prepends the date to the system message in both paths.
+The held-out set ([`held-out.json`](../../../../../memoryos-core/src/test/resources/citation-evidence/held-out.json),
+12 answers, 15 occurrences) was committed in `2da348f11`/`53ea068ec` before any call, with labels by the rules alone.
+No prompt or label was changed after these calls.
 
-Counting all 153 attempts against the cap alongside the earlier 158 calls gives 311 spent and 89 left. Completing both three-run sets would require 153 more, an Opus-enabled worker key and approval
-of the additional budget. The [tuned attempt rows](review-tuned/raw.jsonl) and
-[held-out attempt rows](review-held-out/raw.jsonl) are kept separately. The successful historical pilot and final
-rows below measure the earlier request. No evidence prompt or label was changed after sending the new requests.
+- **Model**: `claude-subscription/claude-opus-5-5`, the worker's own gateway key (its `/v1/models` lists only that
+  model), at most two calls at a time, no retry. No rate limit and no refused call.
+- **Calls**: 75: the held-out set 3 times ([shipped-held-out/](shipped-held-out/), 36) and the 39 tuned cases once
+  ([shipped-tuned/](shipped-tuned/), 39). The cap counts 158 earlier calls and 153 earlier attempts with another
+  worker's key that the gateway refused within ~360 ms ([review-tuned/](review-tuned/), [review-held-out/](review-held-out/)),
+  so 386 of 400 are spent. Running the tuned cases 3 times would have needed 117 and gone over the cap; the two
+  missing tuned runs need the owner's approval (78 calls).
 
-| Set (per run) | Cases / occurrences | Baseline exact / too wide / partial / wrong / not drawn | Completed checks / attempted | New exact / too wide / partial / wrong / not drawn |
-|---|---:|---:|---:|---|
-| Tuned | 39 / 85 | 2 / 28 / 0 / 55 / 0 | 0 / 39 | unavailable |
-| Held-out | 12 / 15 | 1 / 0 / 2 / 12 / 0 | 0 / 12 | unavailable |
+| Set | Cases / occurrences per run | Runs | Today: wrong / part / too wide / only support / not drawn | Check: wrong / part / too wide / only support / not drawn |
+|---|---:|---:|---|---|
+| Tuned (39) | 39 / 85 | 1 | 55 / 0 / 28 / 2 / 0 | **1** / 0 / 0 / 66 / 18 |
+| Held-out | 12 / 15 | 3 (identical) | 12 / 2 / 0 / 1 / 0 | **0** / 0 / 0 / 8 / 7 (each run) |
 
-With every check failed, the product opens all 85 tuned and 15 held-out occurrences per run without highlights,
-losing the baseline's 2 and 1 exact highlights respectively. This is failure handling. There are no measured
-kept highlights, corrected source numbers, missed support rates, or completion token/time results for the new
-request. Per-attempt wall times are in the raw rows. No hard case yielded a model decision. The held-out set was
-committed before requests to cover similar rows, calculation, partial evidence, multiple sources, a wrong number,
-repeated text, list items, and a scan. Scan grades concern the evidence decision and do not prove original placement.
+| Set | Missed evidence (`SUPPORTED`/`MOVED`, nothing drawn) | Source number changed, right / wrong | Today's correct highlights kept / lost | Added time per answer, median / max | Tokens in / out, mean (max) |
+|---|---:|---:|---:|---|---|
+| Tuned | 0 | 5 / 0 | 2 / 0 | 1.46 s / 7.1 s | 1,493 (2,099) / 100 (744) |
+| Held-out | 0 of 24 | 1 / 0 per run | 3 / 0 (1 per run) | 1.01 s / 3.4 s | 958 (1,019) / 38 (186) |
 
-The current harness runs the same citation request, Embabel runner and Anthropic Messages adapter as production.
-It uses a task binding with reasoning effort off and default sampling, with no temperature or thinking field on
-the measured binding. Embabel prepends the date to the system message in both paths. Confirm the granted key lists
-Opus before invoking the command below. Even a successful Opus rerun would not establish quality for staging's model.
+Outcomes as labelled: tuned 84 of 85 (`SUPPORTED` 61, `MOVED` 5, `SEVERAL` 3, `NONE` 15 of 16); held-out 15 of 15 in
+each run (`SUPPORTED` 7, `MOVED` 1, `SEVERAL` 2, `NONE` 5). Nothing is drawn for the held-out set's negation, wrong
+year or amount, own calculation, partial support, no-evidence and two-source cases, as labelled. 21 tuned and 13
+held-out replies wrapped their JSON in prose or a fence; the parser read all of them.
+
+**The one wrong highlight**: `plan-vs-actual-rows`, third mark, "lower than the plan [1]". Its label is `NONE` (the
+writer's comparison of two rows, amended after the pilot; comment case 8). This run marked the actual and the plan
+rows (`s3`, `s4`) and its reply said "a strict reading of the comparison rule would leave c3 empty". The earlier
+request left it empty in all 3 runs. What is drawn is the two figures the comparison uses, not text that contradicts
+it, but by the rules it is a wrong highlight. The prompt was not changed for it (held-out rule).
+
+By category, new request (today's tuned numbers are in the original table below):
+
+| Category | Tuned, 1 run: wrong / part / too wide / only support / not drawn | Held-out, 3 runs: wrong / part / too wide / only support / not drawn |
+|---|---|---|
+| comment-1 one source, many statements | 0 / 0 / 0 / 16 / 1 | |
+| comment-2 same wrong row | 0 / 0 / 0 / 6 / 0 | |
+| comment-3 title instead of figures | 0 / 0 / 0 / 1 / 0 | |
+| comment-4 standalone vs consolidated | 0 / 0 / 0 / 2 / 1 | |
+| comment-5 support over several rows | 0 / 0 / 0 / 2 / 0 | |
+| comment-6 scans | 0 / 0 / 0 / 4 / 0 | |
+| comment-7 Word rows | 0 / 0 / 0 / 7 / 0 | |
+| comment-8 own calculation or conclusion | 0 / 0 / 0 / 1 / 2 | |
+| near-identical rows | 1 / 0 / 0 / 21 / 1 | 0 / 0 / 0 / 6 / 3 |
+| wrong number | 0 / 0 / 0 / 10 / 2 | 0 / 0 / 0 / 3 / 0 |
+| several sources | 0 / 0 / 0 / 1 / 3 | 0 / 0 / 0 / 0 / 6 |
+| partial support | 0 / 0 / 0 / 0 / 1 | 0 / 0 / 0 / 3 / 3 |
+| own calculation / conclusion | 0 / 0 / 0 / 11 / 4 | 0 / 0 / 0 / 0 / 3 |
+| repeated text | | 0 / 0 / 0 / 3 / 3 |
+| list items | 0 / 0 / 0 / 3 / 0 | 0 / 0 / 0 / 6 / 3 |
+| mark position | 0 / 0 / 0 / 6 / 1 | 0 / 0 / 0 / 6 / 3 |
+| negation | 0 / 0 / 0 / 3 / 2 | 0 / 0 / 0 / 0 / 3 |
+| wrong year or amount | 0 / 0 / 0 / 1 / 4 | 0 / 0 / 0 / 6 / 3 |
+| no evidence | 0 / 0 / 0 / 1 / 6 | 0 / 0 / 0 / 0 / 3 |
+| scan | 0 / 0 / 0 / 5 / 0 | 0 / 0 / 0 / 3 / 0 |
+| several rows | 0 / 0 / 0 / 3 / 0 | 0 / 0 / 0 / 3 / 0 |
+
+An occurrence counts in each of its case's categories. Scan grades concern the evidence decision; they do not prove
+placement in the original. **Opus 5.5 does not prove the result for staging's model**: staging may run another
+`CHAT_CITATION_CHECK` model (by default its Chat model), which the owner's signed-in staging test covers.
+
+To rerun (needs the owner's approval beyond 400 calls):
 
 ```sh
 MEMORYOS_CITATION_MEASURE=1 MEMORYOS_CITATION_MEASURE_RUNS=3 \
