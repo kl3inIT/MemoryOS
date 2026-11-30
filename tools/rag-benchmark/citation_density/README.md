@@ -1,0 +1,43 @@
+# Citation density
+
+Measures how Chat answers cite: redundant marks, facts from documents left uncited, marks their source does not
+support, wrong answers and `uncited` refusals, for two versions of Chat's citation instructions on the same fixed
+evidence ([#1007](https://github.com/kl3inIT/MemoryOS/issues/1007),
+[design](../../../docs/increments/active/chat-citation-density/design.md)). It does not touch a running MemoryOS: the
+requests are built by `ChatPrompts` in a core test and sent straight to the model through the Hypomnema gateway.
+Python standard library only.
+
+| Path | Holds |
+| --- | --- |
+| `cases.json` | the synthetic questions with fixed evidence and their labels; `split` `heldout` marks the cases the new text was not written against |
+| `marks.py` | marks as `CitationGate` reads them, groups, the `uncited` test |
+| `gateway.py` | gateway calls and the ledger that counts every attempt and refuses one past the cap |
+| `run.py` | the answers, both prompts interleaved inside each repeat, at most 2 at a time, resumable |
+| `grade.py` | the blind grader and its rubric |
+| `report.py` | the before-and-after tables and the hand-check sample |
+
+## Run
+
+```bash
+# 1. Requests, built by the code of the checked-out commit (grounded and standard mode, final reminder included)
+MEMORYOS_CITATION_BENCH_OUT=$PWD/requests.json ./gradlew :memoryos-core:test --tests '*CitationBenchRequestsTest'
+
+# 2. Answers and grades (from tools/rag-benchmark). The key must be allowed the models; it is never printed.
+export MEMORYOS_BENCH_GATEWAY_URL=https://hypomnema.vadan.app MEMORYOS_BENCH_GATEWAY_KEY=...
+B=../../docs/increments/active/chat-citation-density/bench
+python -m citation_density answer --variant old=$B/requests-old.json --variant new=$B/requests-new.json \
+  --repeats 3 --out $B/answers.jsonl --ledger $B/calls.jsonl --cap 400
+python -m citation_density grade --answers $B/answers.jsonl --cases citation_density/cases.json \
+  --variant old=$B/requests-old.json --variant new=$B/requests-new.json --out $B/grades.jsonl --ledger $B/calls.jsonl
+python -m citation_density report --answers $B/answers.jsonl --grades $B/grades.jsonl --cases citation_density/cases.json
+python -m citation_density sample --answers $B/answers.jsonl --grades $B/grades.jsonl --cases citation_density/cases.json --count 12
+```
+
+`answer` uses `claude-subscription/claude-sonnet-5-5` and `grade` `codex-subscription/gpt-6-luna` (OpenAI wire) by
+default. If the gateway refuses Luna, grade with `--model claude-subscription/claude-sonnet-5-5 --wire anthropic`
+inside the same ledger and cap, and say that the grader wrote the answers. A rate limit stops either command and keeps
+the rows; running it again continues.
+
+The request declares the turn's tools and sets `tool_choice` to `none`, so the model answers the inference being
+measured instead of searching again. `tools/rag-benchmark`'s `citation` check (each number names a source) is not this
+measurement.

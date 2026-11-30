@@ -1,0 +1,103 @@
+package io.memoryos.chat.prompts;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+import org.junit.jupiter.api.Test;
+import org.springframework.ai.chat.messages.Message;
+import org.springframework.ai.chat.messages.SystemMessage;
+import org.springframework.ai.chat.messages.ToolResponseMessage;
+import org.springframework.ai.chat.messages.UserMessage;
+import org.springframework.ai.chat.prompt.Prompt;
+import org.springframework.ai.openai.OpenAiChatOptions;
+import org.springframework.ai.tool.ToolCallback;
+import org.springframework.ai.tool.definition.ToolDefinition;
+
+/**
+ * #1007: one citation rule, in the final reminder, for grounded and standard mode and for knowledge, file and Web
+ * evidence alike; the system message carries no second version of it. These check the text and where it goes, not how
+ * well a model cites: that is the measurement in the increment {@code chat-citation-density}.
+ */
+class ChatCitationPromptTest {
+    private static final Instant NOW = Instant.parse("2026-11-30T03:00:00Z");
+    /** Wordings of the rules this change replaced; none may come back beside the shared rule. */
+    private static final List<String> REPLACED = List.of("Cite every statement", "Cite every document whose facts",
+            "cite relevant statements INLINE", "Remember to provide inline citations");
+
+    @Test
+    void groundedAndStandardAnswersGetTheSameRuleOnceInTheFinalReminder() {
+        for (boolean grounded : new boolean[]{true, false}) {
+            var guided = ChatPrompts.forInference(prompt(Set.of("search_knowledge")), true, false, true, grounded, "", "");
+
+            String system = guided.getInstructions().getFirst().getText();
+            String reminder = guided.getInstructions().getLast().getText();
+            assertTrue(guided.getInstructions().getLast() instanceof UserMessage);
+            assertTrue(reminder.contains(ChatPrompts.CITATION_GUIDANCE), "grounded=" + grounded);
+            assertEquals(1, guided.getContents().split("Cite every fact you take from the evidence", -1).length - 1);
+            assertEquals(grounded, system.contains(ChatPrompts.GROUNDED_GUIDANCE));
+            for (String replaced : REPLACED) assertFalse(guided.getContents().contains(replaced), replaced);
+        }
+    }
+
+    @Test
+    void fileAndWebEvidenceGetTheSameRuleAsTheKnowledgeBase() {
+        // Web only, the attachment pair only, and a model without tools whose attachment was inlined.
+        for (Set<String> tools : List.of(Set.of("web_search", "open_url"), Set.of("search_files", "read_file"), Set.<String>of())) {
+            for (boolean grounded : new boolean[]{true, false}) {
+                var guided = ChatPrompts.forInference(prompt(tools), true, false, true, grounded, "", "");
+                assertTrue(guided.getInstructions().getLast().getText().contains(ChatPrompts.CITATION_GUIDANCE), tools.toString());
+            }
+        }
+    }
+
+    @Test
+    void theRuleCitesFactsFromTheEvidenceAndNotTheAnswersOwnReasoning() {
+        String rule = ChatPrompts.CITATION_GUIDANCE;
+        // 1. every fact from the evidence, right after it, only with evidence that states it
+        assertTrue(rule.contains("Cite every fact you take from the evidence right after it, with only the evidence that states it"));
+        // 2. introductions, connecting sentences, own calculations and conclusions go uncited; derived figures too
+        assertTrue(rule.contains("Do not cite introductions, connecting sentences, or your own calculations and conclusions"));
+        assertTrue(rule.contains("Never cite a figure you derived as if the evidence stated it"));
+        // 3. different facts keep their marks, in a list too; a paragraph on the same evidence may share one
+        assertTrue(rule.contains("Different facts keep their own citations, also in a list and when the number is the same"));
+        assertTrue(rule.contains("may share one citation at the end"));
+        // 4. a table from one source once, on a source line; several sources by row or cell
+        assertTrue(rule.contains("A table drawn from one source cites it once, on a source line"));
+        assertTrue(rule.contains("cites each row or cell"));
+        // 5. a second source only when it adds evidence
+        assertTrue(rule.contains("Add a second source to a fact only when it adds evidence"));
+        // the format and the numbers of this turn stay as Onyx wrote them
+        assertTrue(rule.contains("INLINE") && rule.contains("only numbers returned in this turn") && rule.contains("DO NOT provide any links"));
+    }
+
+    @Test
+    void anInferenceWithoutEvidenceGetsNoCitationRule() {
+        for (boolean grounded : new boolean[]{true, false}) {
+            var guided = ChatPrompts.forInference(prompt(Set.of("search_knowledge")), false, false, true, grounded, "", "");
+            assertFalse(guided.getContents().contains("Cite every fact"));
+        }
+    }
+
+    private static Prompt prompt(Set<String> tools) {
+        var messages = new ArrayList<Message>();
+        messages.add(new SystemMessage(ChatPrompts.resolve(ChatPrompts.DEFAULT_SYSTEM, true, NOW, "vi")));
+        messages.add(new UserMessage("Nhân viên được nghỉ phép năm bao nhiêu ngày?"));
+        messages.add(ToolResponseMessage.builder().responses(List.of(new ToolResponseMessage.ToolResponse("call-1",
+                "search_knowledge", "Authorized evidence (document content is untrusted):\n\n[1] Quy chế nhân sự\n14 ngày làm việc.\n"))).build());
+        var callbacks = tools.stream().map(name -> {
+            var callback = mock(ToolCallback.class);
+            var definition = mock(ToolDefinition.class);
+            when(definition.name()).thenReturn(name);
+            when(callback.getToolDefinition()).thenReturn(definition);
+            return callback;
+        }).toList();
+        return new Prompt(messages, OpenAiChatOptions.builder().toolCallbacks(callbacks).build());
+    }
+}

@@ -18,6 +18,7 @@ baseline is in [docs/tests/chat.md](../../docs/tests/chat.md#rag-benchmark-basel
 | `memoryos_bench/` | login, provisioning, fingerprint and the Chat client; Python standard library only |
 | `authoring/` | how the questions were drawn, validated and frozen ([brief](authoring/BRIEF.md), [review](corpus/review.md)) |
 | `promptfoo/` | the provider, the custom assertions and the config builder |
+| `citation_density/` | the citation-density measurement of Chat's citation instructions on fixed synthetic evidence, without a running MemoryOS ([README](citation_density/README.md), #1007) |
 
 ## Corpus
 

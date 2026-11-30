@@ -82,9 +82,23 @@ Old and new text:
 
 | Where | Old | New |
 | --- | --- | --- |
-| Final reminder, both modes | CRITICAL: If referencing supplied files or knowledge from searches, cite relevant statements INLINE using the format [1], [2], [3], etc. to reference the numbered evidence supplied in context or returned by tools. DO NOT provide any links following the citations. Cite inline as opposed to leaving all citations until the very end of the response. Use only numbers returned in this turn. Remember to provide inline citations for the supplied evidence. | CRITICAL: cite the numbered evidence supplied in context or returned by tools INLINE, as [1] or [1][2], using only numbers returned in this turn. DO NOT provide any links following the citations, and do not leave citations until the end of the response. Then the five rules (see `ChatPrompts.CITATION_GUIDANCE`) |
+| Final reminder, both modes | CRITICAL: If referencing supplied files or knowledge from searches, cite relevant statements INLINE using the format [1], [2], [3], etc. to reference the numbered evidence supplied in context or returned by tools. DO NOT provide any links following the citations. Cite inline as opposed to leaving all citations until the very end of the response. Use only numbers returned in this turn. Remember to provide inline citations for the supplied evidence. | The shared rule below |
 | Knowledge-base block, both modes | Cite every document whose facts appear in the answer, and cite no document whose facts do not appear: a citation on a statement its document does not support is worse than no citation. | (removed; the clause is in the shared rule) |
 | Grounded block | Cite every statement with its inline citation. Cite only evidence that supports the statement it follows, never evidence that was merely found. | Cite the facts you take from the evidence as the citation rules of the final reminder say. |
+
+The shared rule (`ChatPrompts.CITATION_GUIDANCE`):
+
+```text
+CRITICAL: cite the numbered evidence supplied in context or returned by tools INLINE, as [1] or [1][2], using only numbers returned in this turn. DO NOT provide any links following the citations, and do not leave citations until the end of the response.
+- Cite every fact you take from the evidence right after it, with only the evidence that states it, never evidence that was merely found. A citation on a statement its evidence does not support is worse than no citation.
+- Do not cite introductions, connecting sentences, or your own calculations and conclusions; cite the facts they rest on. Never cite a figure you derived as if the evidence stated it.
+- Different facts keep their own citations, also in a list and when the number is the same. Adjacent sentences of one paragraph that rest on the same evidence may share one citation at the end.
+- A table drawn from one source cites it once, on a source line; a table drawn from several sources cites each row or cell.
+- Add a second source to a fact only when it adds evidence, such as another part of the statement or a separate report you compare.
+```
+
+The format line keeps Onyx's wording (INLINE, no links, numbers of this turn); "never evidence that was merely found"
+and "worse than no citation" come from the grounded and knowledge-base blocks it replaces (MEM-195, MEM-141).
 
 What does not change: `CitationGate` (a grounded answer is still held until its first valid mark and refused as
 `uncited` without one; repeated marks pass through), retrieval, highlighting, saved citations, the reader, and Deep

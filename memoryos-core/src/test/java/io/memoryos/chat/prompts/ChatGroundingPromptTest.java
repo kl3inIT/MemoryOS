@@ -33,10 +33,11 @@ class ChatGroundingPromptTest {
 
     @Test
     void aCitationMustCarryTheStatementItIsAttachedTo() {
-        // The reply that invented 145% did cite a document; citing at all was never the problem.
-        assertTrue(ChatPrompts.SEARCH_GUIDANCE.contains("cite no document whose facts do not"));
+        // The reply that invented 145% did cite a document; citing at all was never the problem. Since #1007 the
+        // clause lives in the one citation rule every answer with evidence receives.
+        assertTrue(ChatPrompts.CITATION_GUIDANCE.contains("with only the evidence that states it"));
+        assertTrue(ChatPrompts.CITATION_GUIDANCE.contains("worse than no citation"));
         assertTrue(ChatPrompts.SEARCH_GUIDANCE.contains("nearest thing"));
-        assertTrue(ChatPrompts.SEARCH_GUIDANCE.contains("worse than no citation"));
     }
 
     @Test

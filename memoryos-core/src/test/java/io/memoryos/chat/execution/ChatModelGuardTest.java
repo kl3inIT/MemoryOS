@@ -122,7 +122,7 @@ class ChatModelGuardTest {
         var calls = new AtomicInteger();
         when(provider.stream(any(Prompt.class))).thenAnswer(call -> {
             Prompt sent = call.getArgument(0);
-            assertEquals(calls.incrementAndGet() > 1, sent.getContents().contains("cite relevant statements INLINE"));
+            assertEquals(calls.incrementAndGet() > 1, sent.getContents().contains("cite the numbered evidence supplied in context or returned by tools INLINE"));
             return Flux.just(response("Answer", "stop", 12));
         });
         twoCycles.stream(prompt).blockLast();

@@ -63,6 +63,27 @@ class CitationGateTest {
     }
 
     @Test
+    void aRepeatedMarkIsKeptBecauseItCanSupportAnotherFact() {
+        // #1007 rule 6: fewer marks is the prompt's job; two [1] can carry two different rules of one document.
+        var gate = grounded(1);
+        String shown = run(gate, "Không quá 4 giờ một ngày [1]. ", "Phải được trưởng bộ phận phê duyệt [1].");
+        assertEquals("Không quá 4 giờ một ngày [1]. Phải được trưởng bộ phận phê duyệt [1].", shown + gate.finish().text());
+    }
+
+    @Test
+    void aTableCitedOnceOnItsSourceLineIsHeldUntilThatLineThenShownWhole() {
+        // #1007 rule 4: a single-source table carries one mark on its source line; with no mark before it, a
+        // grounded answer is held until that line, as any answer is held until its first valid citation.
+        var gate = grounded(2);
+        String table = "| Quý | Doanh thu |\n| --- | --- |\n| I | 120,4 |\n| II | 135,0 |\n";
+        assertEquals("", run(gate, table));
+        String shown = run(gate, "\nNguồn: [1]");
+        var ending = gate.finish();
+        assertEquals(table + "\nNguồn: [1]", shown + ending.text());
+        assertEquals(CitationGate.Outcome.ANSWERED, ending.outcome());
+    }
+
+    @Test
     void aTrailingOpenBracketIsNotHeldForever() {
         var gate = grounded(1);
         String shown = run(gate, "Theo [1] thì mảng [quan trọng");

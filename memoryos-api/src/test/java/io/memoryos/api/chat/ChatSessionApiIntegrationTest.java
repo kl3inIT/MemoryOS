@@ -1582,7 +1582,7 @@ class ChatSessionApiIntegrationTest {
                     ChatResponseMetadata.builder().usage(new DefaultUsage(12, 12)).build()));
             assertTrue(prompt.toString().contains("[1] HR policy"));
             assertTrue(prompt.toString().contains("Employee handbook"));
-            assertTrue(prompt.getContents().contains("cite relevant statements INLINE"));
+            assertTrue(prompt.getContents().contains("cite the numbered evidence supplied in context or returned by tools INLINE"));
             return Flux.just(response("Annual leave is twelve days [1].", "stop", 12));
         });
         var session = create();
