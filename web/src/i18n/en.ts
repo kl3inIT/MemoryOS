@@ -36,7 +36,6 @@ export const en = {
     documentSource: "Document · Source {{number}}",
     sourceNumber: "Source {{number}}",
     fileCitation: "Read the cited file content.",
-    highlighted: "Cited passages are highlighted.",
     readSource: "Read source {{number}}: {{title}}",
     documentTitle: "Document content: {{title}}",
     reading: "Reading file…",
@@ -48,9 +47,6 @@ export const en = {
     download: "Download original",
     fileExcerpt: "Attachment · Open the cited passage.",
     wholeFile: "Attachment · Whole-file citation.",
-    loadingExcerpt: "Loading excerpt…",
-    unavailable: "This source is unavailable or has changed.",
-    openContext: "Open the document to read its context.",
   },
   feedback: {
     optional: "Add a reason or a comment (optional).",

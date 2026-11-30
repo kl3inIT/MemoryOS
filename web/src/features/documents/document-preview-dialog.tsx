@@ -247,7 +247,21 @@ export function DocumentPreviewDialog({
               />
             )}
           </div>
-          {/* A document opened from the library carries no citation, so it shows the original alone. */}
+          {/*
+            A document opened from the library carries no citation, so it shows the original alone. A Chat citation
+            of a document carries none either (#1011), and keeps its passages one click from the original.
+          */}
+          {reader && selection.matches.length === 0 && variant === "chat" ? (
+            <div className="flex shrink-0 justify-end border-t border-border-subtle px-5 py-2.5 lg:border-t-0 lg:border-l">
+              <Button
+                size="sm"
+                prominence="internal"
+                onClick={() => setPassages((shown) => !shown)}
+              >
+                {passages ? ui("Tệp gốc") : ui("Toàn bộ đoạn trích")}
+              </Button>
+            </div>
+          ) : null}
           {reader && selection.matches.length > 0 ? (
             <CitationRail
               entries={selection.matches.map((match, index) => ({
@@ -310,9 +324,9 @@ function DocumentPreviewHeader({
                   providerUrl={selection.providerUrl}
                   title={selection.title}
                 />
-              ) : (
+              ) : selection.matches.length > 0 ? (
                 ui("Extracted document text with the selected match highlighted.")
-              )}
+              ) : null}
             </div>
           </DialogDescription>
         </div>

@@ -229,18 +229,6 @@ const withAndWithoutMatch = [
 ] as const;
 
 describe("a Chat citation of an indexed document", () => {
-  it.each(withAndWithoutMatch)("is given no match to draw, %s", (_, matchingOrdinal) => {
-    const selection = citationSelection(
-      documentSource(matchingOrdinal === undefined ? {} : { matchingOrdinal }),
-    );
-    expect(selection.matches).toEqual([]);
-    expect(selection).toMatchObject({
-      documentId: DOCUMENT,
-      generation: GENERATION,
-      title: "Quy chế công tác phí.md",
-    });
-  });
-
   it.each(withAndWithoutMatch)(
     "opens its passages in the side panel at the start, with nothing marked, %s",
     async (_, matchingOrdinal) => {
