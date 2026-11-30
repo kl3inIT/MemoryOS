@@ -1,0 +1,109 @@
+# Citation-locating benchmark: method
+
+How often a Search citation is placed on the original a person opens, and how well: the share the reader reports
+placed, whether the drawn region is on the cited passage's page, and how much of the region is the passage and of
+the passage the region. It measures the deployed web reader, so a run before and after a reader or extraction
+change compares the two. The baseline and later runs are in the
+[increment's verification](../../../docs/increments/active/citation-locating-bench/verification.md); the files are
+in [`tools/rag-benchmark/results/`](../../../tools/rag-benchmark/results/) as `citation-locating-<label>.jsonl` (one
+row per citation) and `.json` (the run and its summary).
+
+## Why these measures
+
+No reference product measures this: Onyx, RAGFlow and Kotaemon have no test or evaluation of in-document
+highlighting. Research that does scores boxes a model predicts: FinRAGBench-V (page- and block-level citation
+precision and recall), DocAttriBench (box F1), MCite-RL (IoU), BoundingDocs (answer boxes per word). MemoryOS does
+not predict boxes; it maps a cited passage onto the original. FinRAGBench-V's page- and block-level precision and
+recall are adopted as the headline, counted over the text a region covers rather than its pixels, because its
+authors show that an area measure such as IoU is inflated by blank space.
+
+## What a run does
+
+1. **Who and what.** The 120 frozen questions of the RAG benchmark (`tools/rag-benchmark/corpus/questions.jsonl`)
+   are asked on the Search page as the benchmark's `exec` account, which reads exactly the 61 benchmark documents
+   (60 PDF, one Word file). Search only: no Chat answer and no model call beyond the search's own embedding.
+2. **Opening.** For each question, each of the first 5 results is opened by its title, as a person opens it (the
+   dialog with the original and the citation rail). Each of the result's cited passages is then selected on the
+   rail in turn.
+3. **Reading what the reader shows.** For the selected citation the harness reads, from the page:
+   - the rail's placement label: _Đã đánh dấu_ is `exact`, _Gần đúng_ `approximate`; _Không tìm thấy_, _Không có
+     lớp văn bản_ and a label still _Đang tìm…_ after 20 seconds are `none` (the words are kept as `railLabel`);
+   - on a PDF, every element whose `data-slot` ends in `citation-box` on a page (the cited regions, the same
+     selector as the reader's legend), as fractions of its displayed page, after the cited pages are drawn;
+   - on a text original (Word, Markdown, text), the character ranges painted with the reader's three citation
+     highlights (`memoryos-citation`, `-term`, `-word`) in the text the dialog shows beside its header and rail.
+4. **Where the passage really is.** The passage is the matched chunk's stored text without the `Title:` and
+   `Section:` lines, the text the reader is given. The original's words come from the same bytes the reader
+   displays: a PDF read by pdf.js in Node (text items through each page's displayed viewport, a word placed at the
+   centre of its item), a text original from the dialog's text. The passage's place is the window a quarter longer
+   than the passage, over the original's words in reading order across pages, that holds most of the passage's
+   words as a multiset, each word weighted by how few pages hold it (`ln(1 + pages / pages holding it)`; a word the
+   text never holds weighs as a word on every page). Numbers keep their separators, so `122.292.000` is one word. The
+   passage is found when the window holds at least 60% of the passage's weight; its words are the window's words the
+   passage holds, the window trimmed of words at its ends the passage does not need. This is independent of the
+   reader's locator, so a change to the locator cannot move its own yardstick.
+5. **Scores per citation**, over citations whose passage was found:
+   - _page accuracy_: a region is drawn on a page that holds the passage's words (nothing drawn counts as wrong);
+   - _precision_: of the words inside the drawn regions (a PDF word counts when its centre is inside, as the
+     reader's own marking decides), the share that are the passage's; only when something with words was drawn;
+   - _recall_: of the passage's words, the share inside the drawn regions; nothing drawn counts 0.
+
+A summary gives, per format and overall, the citations and distinct passages, the share `exact`, `approximate`,
+`none`, the share with something drawn, and, over citations with a found passage, the mean page accuracy, precision
+and recall with their counts.
+
+## Formats
+
+| Format                     | Meaning                                                                                                                                       |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pdf-text`                 | A PDF citation whose first recorded page has a text layer in pdf.js                                                                           |
+| `pdf-scan`                 | A PDF citation whose first recorded page has no text layer: no truth can be found, so only the rail's shares and the drawn share are measured |
+| `pdf-no-page`              | A PDF citation whose provenance records no page (a Tika fallback)                                                                             |
+| `docx`, `markdown`, `text` | Text originals, located by the reader in their rendered text                                                                                  |
+| `image`, `xlsx-csv`        | Pictures and workbooks: the rail's shares only                                                                                                |
+
+The benchmark corpus holds PDFs and one Word file only. Pictures, Markdown, text and workbooks never reach `exec`'s
+Search, so their rows are absent; their locator is covered by the fixture test
+`web/src/features/chat/sources/citation-locating.test.tsx`.
+
+## Reading the numbers
+
+- A table row's provenance is its whole table's box, so the region of a row citation is the table and its
+  precision is low by construction.
+- In a text original that holds the question, the reader paints the sentences holding it, not the whole passage, so
+  recall there is the share of the passage those sentences cover.
+- A passage is not found in a PDF's text when the page has no text layer, when its text layer is in a legacy
+  Vietnamese font encoding pdf.js reads as other characters, when the chunk came from OCR and differs from the text
+  layer, or when a table's text runs column by column so a row's words are not near each other. Such citations count
+  in the rail's shares and the drawn share but not in page accuracy, precision or recall; the summary's `withTruth`
+  says how many remain.
+- A result's passages and the Search ranking come from the running API: compare runs on the same corpus fingerprint
+  and chunk convention (the `.json` names the build), and read a difference of a few citations as ranking noise.
+- Staging is shared, and a probe image or a release can replace the API mid-run and rebuild every Document's chunks.
+  Note the API, worker and web images (and their start times) and the Documents' `chunk_convention` before and after
+  a run; a run during which they changed is run again from the start. A result that fails (an error page, a page that
+  did not draw in time) is opened once more; one that fails twice is listed in the `.json`'s `errors`.
+
+## Running it
+
+From `web/`, against a running MemoryOS whose Keycloak session for the benchmark account is in a Playwright storage
+state. On staging, sign the account in without a browser: copy `tests/citation-bench/staging-session.py` to the
+staging host and run it there, where the realm's bootstrap administrator impersonates the account (no password
+changes and none leaves the host); `<subject>` is the account's Keycloak user id (the subject in
+`external_identity_bindings` of the `Benchmark - Điều hành` Group's member). Bring the printed state to the machine
+that runs the benchmark, readable by you only, and delete it after the run.
+
+```bash
+python3 staging-session.py <subject> > state.json   # on the staging host
+MEMORYOS_BENCH_STATE=state.json \
+MEMORYOS_BENCH_OUT=../tools/rag-benchmark/results/citation-locating-<label> \
+MEMORYOS_BENCH_LABEL="<what this run is>" MEMORYOS_BENCH_BUILD="<web and api builds>" \
+pnpm bench:citations
+```
+
+`MEMORYOS_BENCH_ORIGIN` (default `https://staging.vadan.app`), `MEMORYOS_BENCH_TOP` (results per question, 5),
+`MEMORYOS_BENCH_ONLY` (question ids, comma separated), `MEMORYOS_BENCH_CACHE` (where originals are kept between
+runs) and `MEMORYOS_BENCH_CHROMIUM` (a Chromium to launch) are optional. A run cut short is finished with
+`MEMORYOS_BENCH_RESUME=1`: the questions already in the results file are kept and not asked again. A full run takes
+one to two hours and downloads the 61 originals (about 430 MB) once. `pnpm bench:citations score` runs the scoring's
+own tests alone, without a server.

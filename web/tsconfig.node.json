@@ -24,6 +24,8 @@
     "vite.config.ts",
     "scripts/*.ts",
     "playwright.staging.config.ts",
-    "tests/staging/**/*.ts"
+    "playwright.citation-bench.config.ts",
+    "tests/staging/**/*.ts",
+    "tests/citation-bench/**/*.ts"
   ]
 }

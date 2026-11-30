@@ -1,0 +1,262 @@
+/**
+ * Scoring for the citation-locating benchmark. It knows nothing of the reader: it is given the words of an
+ * original (each with where it sits), a cited passage, and what the reader drew, and says where the passage
+ * really is and how much of the drawing covers it. The truth is found independently of the reader's locator, by
+ * word overlap, so a change to the locator cannot move its own yardstick. See METHOD.md in this folder.
+ */
+
+/** A word of an original: its normalized text, the unit (page) it is on, and where it sits on that unit. */
+export type Word = {
+  text: string;
+  unit: number;
+  /** Centre as fractions of the displayed page, for a PDF; absent for a text original. */
+  x?: number;
+  y?: number;
+  /** Characters `[start, end)` in the rendered text, for a text original; absent for a PDF. */
+  start?: number;
+  end?: number;
+};
+
+/** A drawn region on a page, as fractions of the displayed page. */
+export type Region = { page: number; left: number; top: number; right: number; bottom: number };
+
+/**
+ * Words: letters with their marks and digits, lowercased in NFC so a decomposed accent still matches; a number
+ * keeps its separators (`122.292.000` is one word), or every figure of a statement would share its `000`.
+ */
+const WORD = /[\p{L}\p{M}\p{N}]+(?:[.,][\p{N}]+)*/gu;
+
+export function words(text: string): { text: string; start: number; end: number }[] {
+  return [...text.matchAll(WORD)].map((match) => ({
+    text: match[0].normalize("NFC").toLowerCase(),
+    start: match.index,
+    end: match.index + match[0].length,
+  }));
+}
+
+/**
+ * The passage as the reader is given it: the stored chunk without the `Title:` and `Section:` lines the chunker
+ * writes in front of it, which the original does not contain (as `passageBody` in the web app).
+ */
+export function passageBody(content: string): string {
+  if (!content.startsWith("Title: ")) return content;
+  let body = afterLine(content);
+  if (body.startsWith("Section: ")) body = afterLine(body);
+  return body;
+}
+
+function afterLine(value: string) {
+  const at = value.indexOf("\n");
+  return at === -1 ? "" : value.slice(at + 1);
+}
+
+/** A passage shorter than this many words matches too many places to have a truth. */
+export const MIN_PASSAGE_WORDS = 5;
+/** Share of the passage's words, by weight, the best window must hold to count as where the passage is. */
+const FOUND_SHARE = 0.6;
+/** The window is this much longer than the passage, room for a page footer and header between its halves. */
+const SLACK = 1.25;
+
+export type Truth =
+  | { found: false; reason: "too-short" | "not-in-text" }
+  | {
+      found: true;
+      units: number[];
+      /** Indexes into the original's words that are the passage's. */
+      words: Set<number>;
+      /** Share of the passage's words found, by weight. */
+      share: number;
+    };
+
+/**
+ * Where a passage is in an original: the window a quarter longer than the passage, over the original's words in reading
+ * order across its pages, whose words share most with the passage (as multisets, each word weighted by how few
+ * pages hold it); the earliest on a tie. A
+ * passage that runs from one page onto the next is one window over both. The passage's words are the window's
+ * words that the passage holds, so a page header or footer inside the window is not counted as the passage's.
+ */
+export function locateTruth(original: readonly Word[], passage: string): Truth {
+  const wanted = new Map<string, number>();
+  const passageWords = words(passage);
+  for (const word of passageWords) wanted.set(word.text, (wanted.get(word.text) ?? 0) + 1);
+  const size = passageWords.length;
+  if (size < MIN_PASSAGE_WORDS) return { found: false, reason: "too-short" };
+  if (!original.length) return { found: false, reason: "not-in-text" };
+  // A word on few pages says more about where the passage is than one on every page: a figure decides between two
+  // notes of a statement that share their wording, which a plain count would not.
+  const pagesOf = new Map<string, Set<number>>();
+  const units = new Set<number>();
+  for (const word of original) {
+    units.add(word.unit);
+    if (!wanted.has(word.text)) continue;
+    const seen = pagesOf.get(word.text) ?? new Set<number>();
+    seen.add(word.unit);
+    pagesOf.set(word.text, seen);
+  }
+  // A word the original's text never holds (an OCR misreading, a label the chunker wrote) cannot place the passage
+  // anywhere; it weighs as a word on every page, so it lowers the share without deciding where the passage is.
+  const weight = (text: string) =>
+    Math.log(1 + units.size / (pagesOf.get(text)?.size ?? units.size));
+  let total = 0;
+  for (const word of passageWords) total += weight(word.text);
+  const length = Math.ceil(size * SLACK);
+  const held = new Map<string, number>();
+  let overlap = 0;
+  let best = { overlap: 0, from: 0, to: 0 };
+  for (let end = 0; end < original.length; end += 1) {
+    const added = original[end]!.text;
+    const had = held.get(added) ?? 0;
+    if (had < (wanted.get(added) ?? 0)) overlap += weight(added);
+    held.set(added, had + 1);
+    const start = end - length + 1;
+    if (start > 0) {
+      const removed = original[start - 1]!.text;
+      const kept = (held.get(removed) ?? 0) - 1;
+      held.set(removed, kept);
+      if (kept < (wanted.get(removed) ?? 0)) overlap -= weight(removed);
+    }
+    if (overlap > best.overlap + 1e-9) best = { overlap, from: Math.max(0, start), to: end + 1 };
+  }
+  const share = best.overlap / total;
+  if (share < FOUND_SHARE) return { found: false, reason: "not-in-text" };
+  // The slack may have taken in words before or after the passage; drop each end's words the passage does not
+  // need, so a repeated word is counted where the passage has it.
+  const inWindow = new Map<string, number>();
+  for (let index = best.from; index < best.to; index += 1) {
+    const text = original[index]!.text;
+    inWindow.set(text, (inWindow.get(text) ?? 0) + 1);
+  }
+  const spare = (index: number) => {
+    const text = original[index]!.text;
+    const count = inWindow.get(text)!;
+    if (count <= (wanted.get(text) ?? 0)) return false;
+    inWindow.set(text, count - 1);
+    return true;
+  };
+  while (best.from < best.to && spare(best.from)) best.from += 1;
+  while (best.to > best.from && spare(best.to - 1)) best.to -= 1;
+  const found = new Set<number>();
+  const left = new Map(wanted);
+  for (let index = best.from; index < best.to; index += 1) {
+    const text = original[index]!.text;
+    const remaining = left.get(text) ?? 0;
+    if (remaining <= 0) continue;
+    left.set(text, remaining - 1);
+    found.add(index);
+  }
+  const placed = [...new Set([...found].map((index) => original[index]!.unit))].sort(
+    (a, b) => a - b,
+  );
+  return { found: true, units: placed, words: found, share };
+}
+
+/** Words of a PDF original inside a drawn region: those whose centre lies in it, as the reader's own marking does. */
+export function wordsInRegions(original: readonly Word[], regions: readonly Region[]): Set<number> {
+  const inside = new Set<number>();
+  original.forEach((word, index) => {
+    if (word.x === undefined || word.y === undefined) return;
+    if (
+      regions.some(
+        (region) =>
+          region.page === word.unit &&
+          word.x! >= region.left &&
+          word.x! <= region.right &&
+          word.y! >= region.top &&
+          word.y! <= region.bottom,
+      )
+    )
+      inside.add(index);
+  });
+  return inside;
+}
+
+/** Words of a text original that a painted character range touches. */
+export function wordsInRanges(
+  original: readonly Word[],
+  ranges: readonly (readonly [number, number])[],
+): Set<number> {
+  const inside = new Set<number>();
+  original.forEach((word, index) => {
+    if (word.start === undefined || word.end === undefined) return;
+    if (ranges.some(([start, end]) => start < word.end! && end > word.start!)) inside.add(index);
+  });
+  return inside;
+}
+
+export type Coverage = {
+  /** Drawn words that are the passage's, over drawn words; absent when nothing with words was drawn. */
+  precision?: number;
+  /** The passage's words that are drawn, over the passage's words; 0 when nothing was drawn. */
+  recall: number;
+};
+
+export function coverage(drawn: ReadonlySet<number>, truth: ReadonlySet<number>): Coverage {
+  let both = 0;
+  for (const index of drawn) if (truth.has(index)) both += 1;
+  return {
+    precision: drawn.size ? both / drawn.size : undefined,
+    recall: truth.size ? both / truth.size : 0,
+  };
+}
+
+export type Confidence = "exact" | "approximate" | "none";
+
+/** One measured citation, as committed in the results file. */
+export type Row = {
+  question: string;
+  rank: number;
+  citation: number;
+  documentId: string;
+  document: string;
+  mediaType: string;
+  format: string;
+  ordinal: number;
+  recordedPages: number[];
+  recordedBoxes: number;
+  /** What the rail said: `exact`, `approximate` or `none`. */
+  confidence: Confidence;
+  /** The rail's own words when it said none: not found, no text layer, or still searching at the timeout. */
+  railLabel: string;
+  drawnPages: number[];
+  truth: "found" | "too-short" | "not-in-text" | "no-original";
+  truthPages?: number[];
+  pageCorrect?: boolean;
+  precision?: number;
+  recall?: number;
+};
+
+type Stat = { mean?: number; n: number };
+
+const mean = (values: readonly number[]): Stat => ({
+  n: values.length,
+  mean: values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : undefined,
+});
+
+/**
+ * The headline numbers of one group of citations: the rail's shares, and, over the citations whose passage was
+ * found in the original's text, page accuracy (a region drawn on the passage's page), precision over the ones with
+ * something drawn, and recall over all of them (nothing drawn counts 0).
+ */
+export function summarize(rows: readonly Row[]) {
+  const share = (confidence: Confidence) =>
+    rows.length
+      ? rows.filter((row) => row.confidence === confidence).length / rows.length
+      : undefined;
+  const truth = rows.filter((row) => row.truth === "found");
+  return {
+    citations: rows.length,
+    passages: new Set(rows.map((row) => `${row.document}#${row.ordinal}`)).size,
+    exact: share("exact"),
+    approximate: share("approximate"),
+    none: share("none"),
+    drawn: rows.length
+      ? rows.filter((row) => row.drawnPages.length).length / rows.length
+      : undefined,
+    withTruth: truth.length,
+    pageAccuracy: mean(
+      truth.filter((row) => row.pageCorrect !== undefined).map((row) => (row.pageCorrect ? 1 : 0)),
+    ),
+    precision: mean(truth.flatMap((row) => (row.precision === undefined ? [] : [row.precision]))),
+    recall: mean(truth.map((row) => row.recall ?? 0)),
+  };
+}
