@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "./deployment-policy";
+import type { Locator, Page } from "@playwright/test";
 import {
   fulfillPdfRange,
   rangedBytes,
@@ -1634,4 +1635,131 @@ test("marks the question and its sentence inside a PDF's cited region, and fills
   await expect(rail.getByText("Exact match")).toBeVisible();
   await expect(rail.getByText("Outlined only")).toBeVisible();
   await expect(rail.getByText("Title match")).toBeVisible();
+});
+
+test("places a PDF passage recorded with its page and no region from the page's own text", async ({
+  page,
+}) => {
+  const title = "Leave handbook.pdf";
+  // The fixture draws "Employee handbook: leave policy" and "Requests need manager approval." on every page.
+  // The extraction kept the passages' pages but no box, as one read before boxes were kept for its pages.
+  const matches = [
+    {
+      content: `Title: ${title}\nRequests need manager approval.`,
+      provenanceJson: '{"page_no":5}',
+    },
+    {
+      content: `Title: ${title}\nCarry-over days expire in March.`,
+      provenanceJson: '{"page_no":7}',
+    },
+  ];
+  await page.route("**/api/search", (route) =>
+    route.fulfill({ json: matchedPassages(title, "application/pdf", matches) }),
+  );
+  await page.route("**/api/search/documents/*?*", (route) => {
+    const from = Number(new URL(route.request().url()).searchParams.get("from"));
+    const ordinal = from === 0 ? 0 : from + 1;
+    return route.fulfill({
+      json: {
+        documentId,
+        generation,
+        title,
+        mediaType: "application/pdf",
+        passages: [
+          { ordinal, content: matches[ordinal / 10]?.content ?? "", provenanceJson: "[]" },
+        ],
+        firstOrdinal: from,
+        totalChunks: 20,
+        hasMore: true,
+      },
+    });
+  });
+  const originalPdf = rangedHandbookPdf();
+  await page.route("**/api/search/documents/*/original?*", (route) =>
+    fulfillPdfRange(route, originalPdf),
+  );
+  await page.goto("/search");
+  await page.getByRole("textbox", { name: "Search documents" }).fill("manager approval");
+  await page.getByRole("main").getByRole("button", { name: "Search", exact: true }).click();
+  await page.getByRole("button", { name: `Open best match in ${title}` }).click();
+
+  const dialog = page.getByRole("dialog");
+  const box = dialog.locator('[data-slot="pdf-citation-box"]');
+  const mark = dialog.locator('[data-slot="pdf-citation-mark"]');
+  // Opened on the cited page, the passage is drawn where the page's text holds it, with the question marked.
+  await expect(dialog.getByRole("spinbutton", { name: "Page number" })).toHaveValue("5");
+  await expect(box).toHaveCount(1);
+  await expect(box).toBeInViewport();
+  await expect(mark).toHaveCount(1);
+  await expect(mark).toHaveAttribute("data-whole", "true");
+  const rail = dialog.getByRole("complementary");
+  // Found by its text rather than read from a recorded region, it is approximate; the second has not been read.
+  const entries = rail.getByRole("listitem");
+  await expect(entries.nth(0).getByText("Approximate")).toBeVisible();
+  await expect(entries.nth(1).getByText("Not viewed yet")).toBeVisible();
+  await uiCheck(page, "pdf-page-text", box);
+
+  // The second passage is not on its page 7, so nothing is drawn for it and it is not found.
+  await dialog.getByRole("button", { name: "Next passage" }).click();
+  await expect(dialog.getByRole("spinbutton", { name: "Page number" })).toHaveValue("7");
+  await expect(entries.nth(1).getByText("Not found")).toBeVisible();
+  await expect(entries.nth(0).getByText("Approximate")).toBeVisible();
+  await expect(box).toHaveCount(0);
+});
+
+/**
+ * With `UI_CHECK` naming a directory, the page as it is now, on a desktop and on a phone, for the pull request's
+ * screenshots; `shown` is scrolled into view on the phone first.
+ */
+async function uiCheck(page: Page, name: string, shown?: Locator) {
+  const directory = process.env.UI_CHECK;
+  if (!directory) return;
+  const desktop = page.viewportSize();
+  await page.screenshot({ path: `${directory}/${name}-desktop.png` });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await shown?.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: `${directory}/${name}-phone.png` });
+  if (desktop) await page.setViewportSize(desktop);
+}
+
+test("opens a scanned PDF at the page a passage without a region recorded, and says it could not be placed", async ({
+  page,
+}) => {
+  const title = "Báo cáo tài chính 2023.pdf";
+  const matches = [
+    { content: `Title: ${title}\n${passage.content}`, provenanceJson: '{"page_no":13}' },
+  ];
+  await page.route("**/api/search", (route) =>
+    route.fulfill({ json: matchedPassages(title, "application/pdf", matches) }),
+  );
+  await page.route("**/api/search/documents/*?*", (route) =>
+    route.fulfill({
+      json: {
+        documentId,
+        generation,
+        title,
+        mediaType: "application/pdf",
+        passages: [{ ordinal: 0, content: matches[0]!.content, provenanceJson: "[]" }],
+        firstOrdinal: 0,
+        totalChunks: 20,
+        hasMore: true,
+      },
+    }),
+  );
+  // A scan read by OCR has no text layer to find the passage in.
+  const originalPdf = scannedReportPdf(24, { text: false });
+  await page.route("**/api/search/documents/*/original?*", (route) =>
+    fulfillPdfRange(route, originalPdf),
+  );
+  await page.goto("/search");
+  await page.getByRole("textbox", { name: "Search documents" }).fill("nghỉ phép");
+  await page.getByRole("main").getByRole("button", { name: "Search", exact: true }).click();
+  await page.getByRole("button", { name: `Open best match in ${title}` }).click();
+
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.locator('[data-slot="pdf-page"][data-page="13"] canvas')).toBeInViewport();
+  await expect(dialog.getByRole("spinbutton", { name: "Page number" })).toHaveValue("13");
+  await expect(dialog.getByRole("complementary").getByText("Not found")).toBeVisible();
+  await expect(dialog.locator('[data-slot="pdf-citation-box"]')).toHaveCount(0);
+  await uiCheck(page, "pdf-page-scan");
 });

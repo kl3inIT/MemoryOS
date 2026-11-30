@@ -1,4 +1,11 @@
-import { markQuery, normalizeForMatch, sentenceAround, type QueryTerms } from "./preview-highlight";
+import type { PdfHighlight } from "./pdf-pages";
+import {
+  locatePassage,
+  markQuery,
+  normalizeForMatch,
+  sentenceAround,
+  type QueryTerms,
+} from "./preview-highlight";
 
 /**
  * The question's marks inside a cited region of a PDF page, found in the page's own text rather than drawn as
@@ -18,8 +25,8 @@ export type PlacedText = {
   eol: boolean;
 };
 
-/** A page's text, and the width of the page it was placed on. */
-export type PageText = { items: readonly PlacedText[]; width: number };
+/** A page's text, and the size of the page it was placed on, as displayed at scale 1. */
+export type PageText = { items: readonly PlacedText[]; width: number; height: number };
 
 /** A text item as pdf.js `getTextContent` reports it. */
 type TextItem = {
@@ -107,7 +114,43 @@ export function placeTextItems(
   return placed;
 }
 
-type Run = PlacedText & { from: number };
+/** A run of the joined text: where it starts in it, and which region or page it was read from. */
+type Run = PlacedText & { from: number; group: number };
+
+/**
+ * The runs read as one text, in order: a space where the page shows one between two runs, and a block start
+ * where the next run is in another region or page, far enough below the last to start another block, or on
+ * the next line of a table (`tabular` names the groups read as tables).
+ */
+function joinRuns(
+  items: readonly { item: PlacedText; group: number }[],
+  tabular: ReadonlySet<number> = new Set(),
+): { raw: string; runs: Run[]; breaks: number[] } {
+  const runs: Run[] = [];
+  const breaks: number[] = [];
+  let raw = "";
+  let previous: Run | undefined;
+  for (const { item, group } of items) {
+    if (previous) {
+      const newLine = previous.eol || Math.abs(item.top - previous.top) > previous.height / 2;
+      const gap = item.left - (previous.left + previous.width);
+      const spaced = /\s$/.test(previous.str) || /^\s/.test(item.str);
+      // A table's row is its own block, so the question's focus is the row that holds it, not the whole table.
+      if (
+        group !== previous.group ||
+        item.top - previous.top > previous.height * BLOCK_GAP ||
+        (newLine && tabular.has(group))
+      ) {
+        raw += " ";
+        breaks.push(raw.length);
+      } else if (!spaced && (newLine || gap > item.height * 0.15)) raw += " ";
+    }
+    previous = { ...item, from: raw.length, group };
+    runs.push(previous);
+    raw += item.str;
+  }
+  return { raw, runs, breaks };
+}
 
 /**
  * The question's marks and the sentences holding them inside `regions` (rendered pixels), with the page's text
@@ -135,32 +178,10 @@ export function markPdfRegions(
     );
     if (region >= 0) inside.push({ item, region });
   }
-  const tabular = tabularRegions(inside);
-  const runs: Run[] = [];
-  const breaks: number[] = [];
-  let raw = "";
-  let region = -1;
-  let previous: PlacedText | undefined;
-  for (const { item, region: at } of inside) {
-    if (previous) {
-      const newLine = previous.eol || Math.abs(item.top - previous.top) > previous.height / 2;
-      const gap = item.left - (previous.left + previous.width);
-      const spaced = /\s$/.test(previous.str) || /^\s/.test(item.str);
-      // A table's row is its own block, so the question's focus is the row that holds it, not the whole table.
-      if (
-        at !== region ||
-        item.top - previous.top > previous.height * BLOCK_GAP ||
-        (newLine && tabular.has(at))
-      ) {
-        raw += " ";
-        breaks.push(raw.length);
-      } else if (!spaced && (newLine || gap > item.height * 0.15)) raw += " ";
-    }
-    runs.push({ ...item, from: raw.length });
-    raw += item.str;
-    region = at;
-    previous = item;
-  }
+  const { raw, runs, breaks } = joinRuns(
+    inside.map(({ item, region }) => ({ item, group: region })),
+    tabularRegions(inside),
+  );
   if (!runs.length) return undefined;
   const document = normalizeForMatch(raw);
   const found = markQuery(document, terms);
@@ -197,6 +218,56 @@ export function markPdfPage(
   measure: MeasureText,
 ): PdfMarks | undefined {
   return markPdfRegions(text, WHOLE_PAGE, scale, terms, measure);
+}
+
+/**
+ * Where a passage whose provenance recorded its pages but no region is on those pages, found in their own text
+ * with the locator the text originals use: one region a line it covers, in the frame of the page as displayed,
+ * so the reader draws it as it draws a recorded region. The pages are read in order as one text, so a passage
+ * that runs over a page break is found as well. `undefined` when the pages hold no text, as a scan, or the
+ * passage is not in it; the reader reports a passage found here as approximate whatever the locator said,
+ * because it was matched in text rather than read from where the extraction found it.
+ */
+export function locatePdfPassage(
+  pages: readonly (PageText & { page: number })[],
+  passage: string,
+  section: string | undefined,
+  measure: MeasureText,
+): PdfHighlight[] | undefined {
+  const { raw, runs } = joinRuns(
+    pages.flatMap((text, group) => text.items.map((item) => ({ item, group }))),
+  );
+  if (!runs.length) return undefined;
+  const found = locatePassage(normalizeForMatch(raw), passage, section);
+  if (found.confidence === "none") return undefined;
+  const boxes = pages.flatMap((text, group) =>
+    spanRects(
+      runs.filter((run) => run.group === group),
+      found.start,
+      found.end,
+      1,
+      measure,
+      0,
+    ).flatMap((rect): PdfHighlight[] => {
+      const left = Math.max(0, rect.left);
+      const top = Math.max(0, rect.top);
+      const right = Math.min(text.width, rect.left + rect.width);
+      const bottom = Math.min(text.height, rect.top + rect.height);
+      if (right <= left || bottom <= top) return [];
+      return [
+        {
+          page: text.page,
+          left,
+          top,
+          right,
+          bottom,
+          origin: "TOPLEFT",
+          frame: { width: text.width, height: text.height },
+        },
+      ];
+    }),
+  );
+  return boxes.length ? boxes : undefined;
 }
 
 /**

@@ -2,6 +2,7 @@
 // It reads its fixture originals from disk, so it runs with Node's types; the app program has none of its own.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import type { ReactNode } from "react";
 import { cleanup, render, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { passageBody, passageSection } from "@/features/documents/passage";
@@ -34,6 +35,59 @@ vi.mock("@/components/assistant-ui/elements/code-renderers.aui", async (importOr
     </pre>
   ),
 }));
+
+/*
+ * jsdom runs neither pdf.js nor its worker. In their place a document of the fixture's pages, each holding the
+ * text items pdf.js reads from a text PDF: the reader asks it for pages and their text as it asks pdf.js.
+ */
+const pdf = vi.hoisted(() => ({ pages: [] as unknown[][] }));
+vi.mock("react-pdf", async () => {
+  const { useEffect } = await import("react");
+  const page = (pageNumber: number) => ({
+    view: [0, 0, 612, 792],
+    rotate: 0,
+    getViewport: ({ scale }: { scale: number }) => ({
+      transform: [scale, 0, 0, -scale, 0, 792 * scale],
+      width: 612 * scale,
+      height: 792 * scale,
+    }),
+    getTextContent: async () => ({
+      items: pdf.pages[pageNumber - 1] ?? [],
+      styles: { F1: { fontFamily: "serif", ascent: 0.8 } },
+    }),
+  });
+  return {
+    Document: ({
+      children,
+      onLoadSuccess,
+    }: {
+      children: ReactNode;
+      onLoadSuccess?: (document: object) => void;
+    }) => {
+      useEffect(() => {
+        onLoadSuccess?.({ numPages: pdf.pages.length, getPage: async (n: number) => page(n) });
+      }, [onLoadSuccess]);
+      return <>{children}</>;
+    },
+    Page: ({
+      pageNumber,
+      onLoadSuccess,
+      onRenderSuccess,
+    }: {
+      pageNumber: number;
+      onLoadSuccess?: (page: object) => void;
+      onRenderSuccess?: () => void;
+    }) => {
+      useEffect(() => {
+        onLoadSuccess?.(page(pageNumber));
+        onRenderSuccess?.();
+      }, [pageNumber, onLoadSuccess, onRenderSuccess]);
+      return null;
+    },
+    pdfjs: { version: "0", PDFDataRangeTransport: class {} },
+  };
+});
+vi.mock("@/features/preview/pdf-reader-worker", () => ({ useReaderWorker: () => undefined }));
 
 type Chunk = { ordinal: number; content: string; provenanceJson: string };
 type Citations = { texts: string[]; sections: (string | undefined)[]; provenance: string[][] };
@@ -220,4 +274,112 @@ describe("the passages of each fixture original are located where the reader dra
       });
     }
   }
+});
+
+/** The fixture's PDF passages as an extraction that kept their pages and no region records them. */
+function withoutRegions(provenance: string): string {
+  const strip = (value: unknown): unknown =>
+    Array.isArray(value)
+      ? value.map(strip)
+      : value && typeof value === "object"
+        ? Object.fromEntries(
+            Object.entries(value)
+              .filter(([key]) => key !== "bbox")
+              .map(([key, inner]) => [key, strip(inner)]),
+          )
+        : value;
+  return JSON.stringify(strip(JSON.parse(provenance)));
+}
+
+/** A text PDF's pages as pdf.js reads their items: one run a line, set in 11-point type down the page. */
+function textPdfPages(): unknown[][] {
+  const pages = JSON.parse(text(`${NAME}.pdf-text.json`)) as { page: number; lines: string[] }[];
+  return pages.map(({ lines }) =>
+    lines.map((line, index) => ({
+      str: line,
+      transform: [11, 0, 0, 11, 72, 740 - index * 18],
+      width: line.length * 5.5,
+      fontName: "F1",
+      hasEOL: true,
+    })),
+  );
+}
+
+/**
+ * Where the PDF reader placed each citation, given each passage's provenance as the dialog reads it. The reader draws
+ * only the citation being read, so each is opened in turn, and what the rail would say of it is read with whether
+ * anything was drawn for it.
+ */
+async function placedInPdfReader(cited: Citations) {
+  const found: { status: CitationConfidence; drawn: boolean }[] = [];
+  for (const [index, provenance] of cited.provenance.entries()) {
+    const place = readSourceLocation(provenance);
+    const onPlaced = vi.fn<(found: readonly CitationConfidence[]) => void>();
+    render(
+      <FilePreview
+        content={{ kind: "pdf", file: new Blob(["%PDF-"], { type: "application/pdf" }) }}
+        filename={`${NAME}.pdf`}
+        download="/original"
+        citations={{
+          texts: cited.texts,
+          sections: cited.sections,
+          pages: place.pages,
+          boxes: place.boxes,
+          active: index,
+          onPlaced,
+        }}
+      />,
+    );
+    await waitFor(() => expect(onPlaced.mock.lastCall?.[0][index]).toBeDefined(), {
+      timeout: 5000,
+    });
+    found.push({
+      status: onPlaced.mock.lastCall![0][index]!,
+      drawn: document.querySelector('[data-slot="pdf-citation-box"]') !== null,
+    });
+    cleanup();
+  }
+  return found;
+}
+
+describe("a text PDF whose passages record a page but no region", () => {
+  beforeEach(() => {
+    pdf.pages = textPdfPages();
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        observe() {}
+        disconnect() {}
+      },
+    );
+    // jsdom draws on no canvas; a mark is then shared among a run's characters by their count.
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  /** The least share of citations of each shape located in the pages' own text; each is approximate. */
+  const floor: Record<Shape, number> = { search: 1, section: 1, chat: 1 };
+  for (const shape of ["search", "section", "chat"] as const) {
+    it(`places them on their page from its text, cited as a ${shape} citation`, async () => {
+      const each = citations("pdf", shape);
+      const cited = { ...each, provenance: each.provenance.map((one) => one.map(withoutRegions)) };
+      const placed = await placedInPdfReader(cited);
+      const found = placed.map((one) => one.status);
+      const located = share(found, (one) => one === "approximate");
+      console.info(`pdf page only ${shape}: ${located.toFixed(2)} located`, JSON.stringify(found));
+      expect(found).toHaveLength(cited.texts.length);
+      expect(found.every((one) => one === "approximate" || one === "none")).toBe(true);
+      expect(located).toBeGreaterThanOrEqual(floor[shape]);
+      // A citation is drawn on its page, as a recorded region would be, exactly when it is reported placed.
+      for (const { status, drawn } of placed) expect(drawn).toBe(status === "approximate");
+    }, 30000);
+  }
+
+  it("reports a passage on a page without a text layer, a scan, as not placed and draws nothing", async () => {
+    pdf.pages = textPdfPages().map(() => []);
+    const each = citations("pdf", "search");
+    const cited = { ...each, provenance: each.provenance.map((one) => one.map(withoutRegions)) };
+    const placed = await placedInPdfReader(cited);
+    expect(placed).toEqual(cited.texts.map(() => ({ status: "none", drawn: false })));
+  }, 30000);
 });

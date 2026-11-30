@@ -21,6 +21,7 @@ import { HighlightLegend } from "./highlight-legend";
 import { measurePrinted, measureText } from "./measure-text";
 import { placedInkLines, placedWordSpans } from "./ink-outline";
 import {
+  locatePdfPassage,
   markPdfPage,
   markPdfRegions,
   placeTextItems,
@@ -67,8 +68,18 @@ const NO_LINES: readonly ScanLine[] = [];
 /** What the reader needs of a pdf.js page to place its text; react-pdf hands it over once the page loads. */
 type TextPage = {
   getTextContent: () => Promise<{ items: unknown[]; styles: Record<string, object> }>;
-  getViewport: (parameters: { scale: number }) => { transform: number[]; width: number };
+  getViewport: (parameters: { scale: number }) => {
+    transform: number[];
+    width: number;
+    height: number;
+  };
 };
+
+/** What the reader needs of a pdf.js document to read the text of a page it has not drawn. */
+type TextDocument = { getPage: (pageNumber: number) => Promise<TextPage> };
+
+/** No regions: shared, so a citation without any does not draw again on every render. */
+const NO_BOXES: readonly PdfHighlight[] = [];
 
 /**
  * Where a page's cited regions look for the question: not yet, while the page's text or the OCR's lines are read; in
@@ -136,11 +147,11 @@ function useOriginal(url: string | Blob, whole: boolean, onFailure: () => void) 
 export function PdfView({
   url,
   pages,
-  boxes,
+  boxes: recorded,
+  passage,
   terms,
   kind,
   lines = NO_LINES,
-  passage,
   linesPending = false,
   thumbnails = false,
   steps,
@@ -151,6 +162,14 @@ export function PdfView({
   url: string | Blob;
   pages: readonly number[];
   boxes: readonly PdfHighlight[];
+  /**
+   * The text of the citation being read and the heading it was read under. When it recorded its pages but no region
+   * (`boxes` empty), it is looked for in those pages' own text, and where it is found its lines are drawn as its
+   * regions and it is reported `approximate`; a page without text (a scan) gives `none`. An empty text is waited for
+   * while `pending`, and is otherwise a text that could not be read: the citation is then placed nowhere (`none`).
+   * The text also says what the words of its OCR lines are.
+   */
+  passage?: { text: string; section?: string; pending?: boolean };
   /**
    * The reader's question. Given one, a cited region is never filled whole: the sentences of it that hold the
    * question are lit with the question marked over them, and a region holding none of it is not drawn.
@@ -163,8 +182,6 @@ export function PdfView({
    * text layer does not hold it, or that has none, has the question marked in the lines that do.
    */
   lines?: readonly ScanLine[];
-  /** The text of the citation being read, which says what its lines' words are. */
-  passage?: string;
   /** Those lines are still being read, so a page without text of its own cannot tell yet. */
   linesPending?: boolean;
   /** A page rail beside the document, for a reader wide enough to hold one. */
@@ -201,13 +218,27 @@ export function PdfView({
   const [unopened, setUnopened] = useState(false);
   // The reader scrolled, typed or picked a page, so the cited page no longer goes first.
   const [moved, setMoved] = useState(false);
-  // The whole read mounts the document again, pages and canvas with it: what was counted and drawn starts over,
-  // so the observers and the opening scroll are set up on the new canvas.
+  // The text of each cited page, read once its page has loaded or, for a passage found in its pages' text, from the
+  // document: `null` when it could not be read. What was read, and what is being read, belongs to one opening of the
+  // original, which `textOpening` counts.
+  const [pageTexts, setPageTexts] = useState<Record<number, PageText | null>>({});
+  const loadedDocument = useRef<TextDocument>(undefined);
+  const loadedPages = useRef(new Map<number, TextPage>());
+  const readingText = useRef(new Set<number>());
+  const textOpening = useRef(0);
+  // The whole read mounts the document again, pages and canvas with it: what was counted, drawn and read starts over,
+  // so the observers and the opening scroll are set up on the new canvas, and a page's text that the failed read held
+  // up is read again from the new document.
   const readWhole = useCallback(() => {
     setWholeFile(true);
     setPageCount(undefined);
     setDrawn((known) => (known.size ? new Set() : known));
     setBroken((known) => (known.size ? new Set() : known));
+    textOpening.current += 1;
+    loadedDocument.current = undefined;
+    loadedPages.current = new Map();
+    readingText.current = new Set();
+    setPageTexts((known) => (Object.keys(known).length ? {} : known));
   }, []);
   const file = useOriginal(url, wholeFile, readWhole);
   const worker = useReaderWorker();
@@ -219,6 +250,78 @@ export function PdfView({
   const [firstCited = 1] = cited;
   const anchor = Math.min(firstCited, pageCount ?? firstCited);
   const currentPage = visiblePage ?? anchor;
+  const searching = Boolean(terms?.phrase.trim());
+  // A citation whose label says it holds none of the question is not searched for its words.
+  const sought = searching && wordsExpected(kind) ? terms : undefined;
+  const readText = useCallback((pageNumber: number, fromDocument = false) => {
+    if (readingText.current.has(pageNumber)) return;
+    const opening = textOpening.current;
+    const loaded = loadedPages.current.get(pageNumber);
+    const page = loaded
+      ? Promise.resolve(loaded)
+      : fromDocument
+        ? loadedDocument.current?.getPage(pageNumber)
+        : undefined;
+    if (!page) return;
+    readingText.current.add(pageNumber);
+    page
+      .then(async (read): Promise<PageText> => {
+        const viewport = read.getViewport({ scale: 1 });
+        const content = await read.getTextContent();
+        return {
+          items: placeTextItems(content.items, content.styles, viewport.transform),
+          width: viewport.width,
+          height: viewport.height,
+        };
+      })
+      .then(
+        (text) => {
+          // A text read from an opening that has since been replaced is stale: the new opening reads it again.
+          if (opening === textOpening.current)
+            setPageTexts((known) => ({ ...known, [pageNumber]: text }));
+        },
+        () => {
+          if (opening === textOpening.current)
+            setPageTexts((known) => ({ ...known, [pageNumber]: null }));
+        },
+      );
+  }, []);
+  // A citation that recorded its pages and no region is looked for in their text: still being read, not found
+  // (`null`), or the regions of the lines it was found in. Undefined for a citation drawn from its regions.
+  const fromText = !recorded.length && pages.length > 0 && passage !== undefined;
+  const pagesKey = pages.join(",");
+  useEffect(() => {
+    if (!fromText || !pageCount) return;
+    for (const page of pagesKey.split(",").map(Number)) if (page <= pageCount) readText(page, true);
+  }, [fromText, pageCount, pagesKey, readText]);
+  const passageText = passage?.text;
+  const passageSection = passage?.section;
+  const passagePending = passage?.pending ?? false;
+  const textPlace = useMemo((): "pending" | readonly PdfHighlight[] | null | undefined => {
+    if (!fromText) return undefined;
+    // A passage whose text is still on its way waits for it; one whose text could not be read is placed nowhere.
+    if (!passageText) return passagePending ? "pending" : null;
+    if (!pageCount) return "pending";
+    const read = pagesKey
+      .split(",")
+      .map(Number)
+      .filter((page) => page <= pageCount)
+      .map((page) => ({ page, text: pageTexts[page] }));
+    if (read.some(({ text }) => text === undefined)) return "pending";
+    return (
+      locatePdfPassage(
+        read.flatMap(({ page, text }) => (text ? [{ ...text, page }] : [])),
+        passageText,
+        passageSection,
+        measureText,
+      ) ?? null
+    );
+  }, [fromText, pageCount, passageText, passagePending, passageSection, pagesKey, pageTexts]);
+  const boxes = useMemo(
+    () =>
+      recorded.length ? recorded : textPlace && textPlace !== "pending" ? textPlace : NO_BOXES,
+    [recorded, textPlace],
+  );
   const figures = useRef(new Map<number, HTMLElement>());
   // A box with an outline is drawn around the ink of its lines once its page's canvas has been drawn and read.
   const [inked, setInked] = useState<Record<string, PlacedOutline[]>>({});
@@ -246,30 +349,6 @@ export function PdfView({
       if (Object.keys(found).length) setInked((current) => ({ ...current, ...found }));
     }, 0);
   };
-  // The text of each cited page, read once its page has loaded: `null` when it could not be read.
-  const searching = Boolean(terms?.phrase.trim());
-  // A citation whose label says it holds none of the question is not searched for its words.
-  const sought = searching && wordsExpected(kind) ? terms : undefined;
-  const [pageTexts, setPageTexts] = useState<Record<number, PageText | null>>({});
-  const loadedPages = useRef(new Map<number, TextPage>());
-  const readingText = useRef(new Set<number>());
-  const readText = useCallback((pageNumber: number) => {
-    const page = loadedPages.current.get(pageNumber);
-    if (!page || readingText.current.has(pageNumber)) return;
-    readingText.current.add(pageNumber);
-    const viewport = page.getViewport({ scale: 1 });
-    page.getTextContent().then(
-      (content) =>
-        setPageTexts((known) => ({
-          ...known,
-          [pageNumber]: {
-            items: placeTextItems(content.items, content.styles, viewport.transform),
-            width: viewport.width,
-          },
-        })),
-      () => setPageTexts((known) => ({ ...known, [pageNumber]: null })),
-    );
-  }, []);
   // Another cited passage may be on a page already loaded, whose text has not been read yet.
   useEffect(() => {
     if (!searching) return;
@@ -305,7 +384,10 @@ export function PdfView({
     }
     return found;
   }, [sought, boxes, pageViews, pageTexts, renderedWidth, linesPending]);
-  const questionLines = useMemo(() => lineMarks(lines, sought, passage), [lines, sought, passage]);
+  const questionLines = useMemo(
+    () => lineMarks(lines, sought, passageText),
+    [lines, sought, passageText],
+  );
   // Words of the question are located in the citation, on whichever of its pages: its other regions, which hold none,
   // are then not drawn.
   const holds = (box: PdfHighlight) => {
@@ -509,7 +591,7 @@ export function PdfView({
   const reading = regionPages.some(
     (page) => rendered.has(page) && !broken.has(page) && markings[page]?.kind === "pending",
   );
-  const found: CitationConfidence | undefined = unopened
+  const drew: CitationConfidence | undefined = unopened
     ? "none"
     : !pageCount
       ? undefined
@@ -526,6 +608,16 @@ export function PdfView({
                 : reading
                   ? undefined
                   : "unmatched";
+  // A citation found in its pages' text is placed only approximately: nothing recorded where it is. One still looked
+  // for is not told yet, and one not found, or on pages without text, was drawn nowhere.
+  const found: CitationConfidence | undefined =
+    textPlace === "pending" && !unopened
+      ? undefined
+      : textPlace === null
+        ? "none"
+        : textPlace && drew === "exact"
+          ? "approximate"
+          : drew;
   /** A cited region of a page, as it is drawn there; none when it cannot be placed on the page shown. */
   const placeRegion = (box: PdfHighlight, index: number, view: PdfPageView): PlacedRegion[] => {
     const rect = pdfBoxRect(box, view, renderedWidth);
@@ -573,7 +665,10 @@ export function PdfView({
         noData={loadingPages}
         error={wholeFile ? failed : loadingPages}
         onLoadError={wholeFile ? () => setUnopened(true) : readWhole}
-        onLoadSuccess={(document) => setPageCount(document.numPages)}
+        onLoadSuccess={(document) => {
+          loadedDocument.current = document;
+          setPageCount(document.numPages);
+        }}
         className="flex min-h-0 flex-1"
       >
         {thumbnails && pageCount ? (
@@ -641,7 +736,8 @@ export function PdfView({
                       darkens the overlap towards red until the page is unreadable. Painted together and
                       multiplied once, an overlap is the same yellow as a single region.
                     */}
-                    {show && view ? (
+                    {/* A page whose canvas could not be drawn shows no citation, as the rail says. */}
+                    {show && view && !broken.has(pageNumber) ? (
                       <PageCitations
                         regions={boxes
                           .filter((box) => box.page === pageNumber)

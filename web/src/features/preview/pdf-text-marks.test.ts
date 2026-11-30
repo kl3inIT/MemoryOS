@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { markPdfPage, markPdfRegions, placeTextItems, type Rect } from "./pdf-text-marks";
+import {
+  locatePdfPassage,
+  markPdfPage,
+  markPdfRegions,
+  placeTextItems,
+  type Rect,
+} from "./pdf-text-marks";
 
 // A Letter page as displayed at scale 1: y grows downwards from the top of the page.
 const VIEWPORT = [1, 0, 0, -1, 0, 792];
@@ -20,7 +26,7 @@ const items = [
   item("năm 12 ngày. Thời gian thử việc không tính.", 72, 666),
   item("Điều 5. Vắng mặt có lý do", 72, 600),
 ];
-const page = { items: placeTextItems(items, STYLES, VIEWPORT), width: 612 };
+const page = { items: placeTextItems(items, STYLES, VIEWPORT), width: 612, height: 792 };
 const byCharacters = (text: string) => text.length;
 const question = (phrase: string) => ({ phrase, words: phrase.split(" ") });
 /** The region a block's box covers on the page, at scale 1. */
@@ -115,6 +121,62 @@ describe("markPdfRegions", () => {
   });
 });
 
+describe("locatePdfPassage", () => {
+  it("draws a passage recorded with its page and no region over the lines that hold it", () => {
+    const found = locatePdfPassage(
+      [{ ...page, page: 4 }],
+      "Người lao động làm việc đủ 12 tháng được nghỉ phép\nnăm 12 ngày.",
+      undefined,
+      byCharacters,
+    );
+    // One region a line, in the displayed page's own frame; the second line only as far as the passage goes.
+    expect(found).toHaveLength(2);
+    expect(found?.[0]).toMatchObject({
+      page: 4,
+      left: 72,
+      top: 792 - 680 - 9.6,
+      origin: "TOPLEFT",
+      frame: { width: 612, height: 792 },
+    });
+    expect(found?.[0]?.right).toBeCloseTo(72 + 50 * 6);
+    expect(found?.[1]?.top).toBeCloseTo(792 - 666 - 9.6);
+    expect(found?.[1]?.right).toBeCloseTo(72 + 12 * 6);
+  });
+
+  it("follows a passage over a page break onto the next page", () => {
+    const next = {
+      items: placeTextItems([item("Thời gian nghỉ được trả lương.", 72, 740)], STYLES, VIEWPORT),
+      width: 612,
+      height: 792,
+    };
+    const found = locatePdfPassage(
+      [
+        { ...page, page: 2 },
+        { ...next, page: 3 },
+      ],
+      "Điều 5. Vắng mặt có lý do Thời gian nghỉ được trả lương.",
+      undefined,
+      byCharacters,
+    );
+    expect(found?.map((box) => box.page)).toEqual([2, 3]);
+  });
+
+  it("finds nothing for a passage not on the page, nor on a scan", () => {
+    const elsewhere = "Phụ cấp lưu trú được tính theo số đêm thực tế.";
+    expect(locatePdfPassage([{ ...page, page: 1 }], elsewhere, undefined, byCharacters)).toBe(
+      undefined,
+    );
+    expect(
+      locatePdfPassage(
+        [{ items: [], width: 612, height: 792, page: 1 }],
+        "Điều 4. Nghỉ phép năm",
+        undefined,
+        byCharacters,
+      ),
+    ).toBe(undefined);
+  });
+});
+
 describe("markPdfPage", () => {
   it("finds the question elsewhere on the page when the cited region holds no text", () => {
     // The recorded region lies on a figure; the page's own text still holds the question.
@@ -132,9 +194,9 @@ describe("markPdfPage", () => {
       focus: [],
       marks: [],
     });
-    expect(markPdfPage({ items: [], width: 612 }, 1, question("nghỉ phép"), byCharacters)).toBe(
-      undefined,
-    );
+    expect(
+      markPdfPage({ items: [], width: 612, height: 792 }, 1, question("nghỉ phép"), byCharacters),
+    ).toBe(undefined);
   });
 });
 
@@ -153,6 +215,7 @@ describe("a table's cited region", () => {
       VIEWPORT,
     ),
     width: 612,
+    height: 792,
   };
   const whole: Rect = { left: 60, top: 792 - 512, width: 480, height: 48 };
 

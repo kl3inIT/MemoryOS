@@ -118,7 +118,8 @@ export function DocumentPreviewDialog({
   }, [originalUrl, selection.title, selection.mediaType]);
 
   // A PDF citation is drawn from its recorded region, so its rail entry reports what the view drew of it: marked
-  // only once the original opened and the region was placed on its page, never for an original that failed.
+  // only once the original opened and the region was placed on its page, never for an original that failed. One that
+  // recorded its pages and no region is looked for in their text, and reports approximate where it was drawn.
   // A picture's is too, once the view has said whether the picture is the one the regions were measured
   // in; until the citation being read has a region to check, the others report what was recorded, or, with a
   // question, that they have not been read.
@@ -128,7 +129,9 @@ export function DocumentPreviewDialog({
         index === reading.activeMatchIndex ? read.get(index) : (read.get(index) ?? "unread"),
       )
     : kind === "pdf"
-      ? places.map((place, index) => (place.boxes.length ? placed[index] : "none"))
+      ? places.map((place, index) =>
+          place.boxes.length || place.pages.length ? placed[index] : "none",
+        )
       : kind === "image"
         ? places.map((place, index) =>
             !framed(place)
@@ -170,7 +173,7 @@ export function DocumentPreviewDialog({
   const located =
     listed ||
     (kind === "pdf"
-      ? cited.boxes.length > 0
+      ? cited.boxes.length > 0 || cited.pages.length > 0
       : kind === "image"
         ? places.some(framed)
         : SEARCHABLE.has(kind));
@@ -223,6 +226,7 @@ export function DocumentPreviewDialog({
                   place.row === undefined ? undefined : { sheet: place.sheet, row: place.row },
                 )}
                 texts={reading.citations}
+                pending={reading.pending}
                 sections={reading.sections}
                 terms={selection.terms}
                 kinds={kinds}
