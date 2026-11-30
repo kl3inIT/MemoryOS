@@ -10,7 +10,7 @@ import type { CitationConfidence } from "@/features/preview/file-preview";
 import { useAppTranslation } from "@/i18n/use-app-translation";
 import { useTranslation } from "react-i18next";
 import { citationOpening, useCitationCheck } from "./chat-citation-check";
-import type { OccurrenceEvidence } from "./chat-citation-evidence";
+import { useEvidenceConfirmed, type OccurrenceEvidence } from "./chat-citation-evidence";
 import type { ChatSource } from "./chat-evidence";
 
 /**
@@ -31,13 +31,14 @@ export function ChatDocumentEvidence({
 }) {
   const ui = useAppTranslation();
   const check = useCitationCheck(source);
-  if (check.state === "pending")
+  const confirmed = useEvidenceConfirmed(source, evidence);
+  if (check.state === "pending" || confirmed === "pending")
     return (
       <p role="status" className="py-12 text-center font-main-ui-body text-content-secondary">
         {ui("Đang tải nội dung tài liệu…")}
       </p>
     );
-  const opening = citationOpening(source, check, evidence);
+  const opening = citationOpening(source, check, evidence, confirmed === "confirmed");
   return (
     <>
       {opening.changed ? <DocumentChangedNote /> : null}

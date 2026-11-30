@@ -126,9 +126,10 @@ export function DocumentPreviewContent({
     const [placement] = placeCitations(body, [evidence]);
     if (!placement?.range || placement.confidence !== "exact") return undefined;
     const release = paintCitations([placement], 0);
-    revealRange(placement.range);
+    // Only in the evidence's own window: a reader who paged to another one stays where they paged to.
+    if (from === activeMatch?.from) revealRange(placement.range);
     return release;
-  }, [evidence, detail.data, from]);
+  }, [evidence, detail.data, from, activeMatch?.from]);
   // A passage holding none of the question says why it was found: the title holds it, or its meaning is close.
   const titled = Boolean(
     terms?.phrase.trim() && matchKind(normalizeForMatch(selection.title), terms) !== "none",

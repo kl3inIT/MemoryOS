@@ -53,6 +53,8 @@ export function citationOpening(
   source: ChatSource,
   check: Exclude<CitationCheck, { state: "pending" }>,
   evidence?: OccurrenceEvidence,
+  /** Every passage of the evidence is still the text it was found in (`useEvidenceConfirmed`). */
+  confirmed = false,
 ) {
   const changed = check.state === "DOCUMENT_CHANGED";
   if (check.state === "unavailable")
@@ -71,7 +73,7 @@ export function citationOpening(
       verified: false,
     };
   }
-  if (evidence?.state === "found" && !changed)
+  if (evidence?.state === "found" && !changed && confirmed)
     return {
       selection: evidenceSelection(source, evidence.segments),
       cited: undefined,

@@ -1,4 +1,5 @@
 import { useQueries } from "@tanstack/react-query";
+import { passageWindow } from "@/features/documents/document-reading";
 import { createContext, use } from "react";
 import type { DocumentSelection } from "@/features/documents/document-preview-dialog";
 import { previewKind } from "@/features/preview/preview-kind";
@@ -148,4 +149,36 @@ function pagesOnly(provenanceJson: string): string {
     return "[]";
   }
   return JSON.stringify([...pages].map((page) => ({ page_no: page })));
+}
+
+/**
+ * Whether the server still holds every passage of an occurrence's evidence as the check found it: each segment's
+ * window is read with its passage named, the same query the reader then reads. Evidence any of whose passages
+ * changed is not drawn, and the document opens from its start rather than at those passages.
+ */
+export function useEvidenceConfirmed(
+  source: ChatSource,
+  evidence: OccurrenceEvidence | undefined,
+): "pending" | "confirmed" | "unconfirmed" | "none" {
+  const segments = evidence?.state === "found" && source.documentId ? evidence.segments : [];
+  const windows = useQueries({
+    queries: segments.map((segment) =>
+      passageWindow(
+        {
+          variant: "chat",
+          documentId: source.documentId!,
+          generation: source.generation!,
+          cited: { ordinal: segment.ordinal, fingerprint: segment.fingerprint },
+        },
+        Math.max(0, segment.ordinal - 2),
+      ),
+    ),
+    combine: (results) =>
+      results.some((result) => result.isPending)
+        ? ("pending" as const)
+        : results.every((result) => result.data?.citation === "CITED")
+          ? ("confirmed" as const)
+          : ("unconfirmed" as const),
+  });
+  return segments.length ? windows : "none";
 }

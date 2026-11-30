@@ -11,7 +11,7 @@ import { useAppTranslation } from "@/i18n/use-app-translation";
 import { firstEvidenceView, type EvidenceView } from "@/features/documents/evidence-order";
 import { DocumentPreviewDialog } from "@/features/documents/document-preview-dialog";
 import { citationOpening, useCitationCheck } from "./chat-citation-check";
-import type { OccurrenceEvidence } from "./chat-citation-evidence";
+import { useEvidenceConfirmed, type OccurrenceEvidence } from "./chat-citation-evidence";
 import { ChatDocumentEvidence } from "./chat-document-evidence";
 import { ChatSourceHeader, ChatSourceRow } from "./chat-source-list";
 
@@ -379,8 +379,9 @@ function ChatCitationDialog({
   const { t } = useTranslation("reader");
   const ui = useAppTranslation();
   const check = useCitationCheck(source);
-  if (check.state === "pending") return null;
-  const opening = citationOpening(source, check, evidence);
+  const confirmed = useEvidenceConfirmed(source, evidence);
+  if (check.state === "pending" || confirmed === "pending") return null;
+  const opening = citationOpening(source, check, evidence, confirmed === "confirmed");
   return (
     <DocumentPreviewDialog
       key={`${check.state}:${opening.selection.generation}`}
