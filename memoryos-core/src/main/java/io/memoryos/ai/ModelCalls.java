@@ -9,8 +9,11 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import org.jspecify.annotations.Nullable;
+import org.springframework.ai.chat.model.ChatResponse;
+import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.beans.factory.ObjectProvider;
 
 /**
@@ -59,18 +62,40 @@ public final class ModelCalls {
     public <T> T generateObject(ModelBinding selected, String instructions, String input, Class<T> shape,
                                 Duration timeout, int maxOutputTokens, @Nullable Double temperature,
                                 Consumer<ModelAccounting> accounting) {
+        return generateObject(selected, instructions, input, shape, timeout, maxOutputTokens, temperature, false, accounting);
+    }
+
+    /** A single text inference, with provider/model sampling defaults and no second admitted call. */
+    public String generateTextOnce(ModelBinding selected, String instructions, String input, Duration timeout,
+                                   int maxOutputTokens, Consumer<ModelAccounting> accounting) {
+        return generateObject(selected, instructions, input, String.class, timeout, maxOutputTokens, null, true, accounting);
+    }
+
+    private <T> T generateObject(ModelBinding selected, String instructions, String input, Class<T> shape,
+                                 Duration timeout, int maxOutputTokens, @Nullable Double temperature,
+                                 boolean once, Consumer<ModelAccounting> accounting) {
         var context = contexts.getObject();
         var process = context.getProcessContext().getAgentProcess();
         var deadline = Instant.now().plus(timeout);
         ModelGuard admitted = null;
+        var firstFailure = new AtomicReference<RuntimeException>();
         try {
             var metadata = selected.service();
             // A task that reasons (ModelBinding.forTask) needs room for the reasoning as well as the answer.
             int output = selected.outputAtMost(selected.reasons() ? Math.max(maxOutputTokens, REASONING_OUTPUT_TOKENS) : maxOutputTokens);
             var guard = new ModelGuard(metadata.getChatModel(), process, metadata,
-                    new Budget(costCap, Integer.MAX_VALUE, tokenCap), attempts,
+                    new Budget(costCap, Integer.MAX_VALUE, tokenCap), once ? 1 : attempts,
                     () -> { if (!Instant.now().isBefore(deadline)) throw TurnFailure.DEADLINE.exception(); },
-                    selected.policy(), selected.contextWindow() - output, selected.finalRequest());
+                    selected.policy(), selected.contextWindow() - output, selected.finalRequest()) {
+                @Override public ChatResponse call(Prompt prompt) {
+                    try {
+                        return super.call(prompt);
+                    } catch (RuntimeException failure) {
+                        if (once) firstFailure.compareAndSet(null, failure);
+                        throw failure;
+                    }
+                }
+            };
             guard.outputLimit(output);
             admitted = guard;
             var runner = context.ai().withLlmService(selected.withModel(guard));
@@ -83,6 +108,11 @@ public final class ModelCalls {
             if (selected.structuredOutput() && shape != String.class)
                 llm = llm.withExtension(ModelBinding.OUTPUT_SCHEMA, OutputSchemas.strict(shape));
             return runner.withLlm(llm).createObject(List.of(new SystemMessage(instructions), new UserMessage(input)), shape);
+        } catch (RuntimeException failure) {
+            // Native data binding can retry after a provider rejection. The guard admits no second request,
+            // and the caller must see the original rejection rather than the subsequent admission failure.
+            if (firstFailure.get() != null) throw firstFailure.get();
+            throw failure;
         } finally {
             try { accounting.accept(admitted == null ? ModelAccounting.NONE : ModelAccounting.of(List.of(admitted), process, selected.service())); }
             finally { processes.delete(process); }

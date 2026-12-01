@@ -174,7 +174,7 @@ afterEach(() => {
 });
 
 describe("a saved Document citation", () => {
-  it("opens a confirmed citation from its start with nothing marked, until #1006 shows its evidence", async () => {
+  it("opens a confirmed citation from its start with nothing marked without verified evidence (#1006)", async () => {
     serve(unchanged);
     openPanel(documentSource());
 
@@ -366,8 +366,8 @@ describe("a saved conversation file citation", () => {
 });
 
 describe("the excerpt of a saved citation", () => {
-  // Until #1006, a Document citation's hover card and source row keep its title and details and quote nothing, so
-  // nothing is read to build an excerpt (#1011's rule, kept by #1005).
+  // Without an occurrence's verified evidence (#1006), a Document citation's hover card and source row keep its title
+  // and details and quote nothing, so nothing is read to build an excerpt (#1011's rule, kept by #1005).
   function excerpt(source: ChatSource) {
     return render(
       <QueryClientProvider client={client()}>

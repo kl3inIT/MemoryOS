@@ -42,6 +42,13 @@ export type DocumentSelection = {
     provenance?: readonly string[];
     /** How this passage answers the search: the whole question, some of its words, or its meaning only. */
     kind?: MatchKind;
+    /**
+     * A Chat citation's verified evidence (#1006): the passage it is in, with the fingerprint its text had, whose
+     * window is read with that passage named so its text is used only while the server confirms it.
+     */
+    cited?: CitedPassage;
+    /** Only this part of the passage body is the citation: offsets into the body as the chunk stores it. */
+    range?: { start: number; end: number };
   }>;
   activeMatchIndex: number;
   /** The question a search was asked with, marked inside the located passage or cited region of the original. */
@@ -66,6 +73,11 @@ type DocumentPreviewDialogProps = {
   citedPassage?: CitedPassage;
   /** A short line under the header about what is shown, such as a document that changed since the answer. */
   notice?: string;
+  /**
+   * The matches are a Chat citation's verified evidence (#1006): drawn only where they are placed exactly, never as a
+   * recorded region, and listed in the rail with their text where they are not.
+   */
+  exactOnly?: boolean;
 };
 
 /**
@@ -83,6 +95,7 @@ export function DocumentPreviewDialog({
   view,
   citedPassage,
   notice,
+  exactOnly = false,
 }: DocumentPreviewDialogProps) {
   const ui = useAppTranslation();
   const reading = useDocumentReading(selection, variant, fileId, citedPassage);
@@ -246,8 +259,9 @@ export function DocumentPreviewDialog({
                 reader={reader}
                 filename={selection.title}
                 mediaType={selection.mediaType}
-                pages={cited.pages}
-                boxes={cited.boxes}
+                pages={exactOnly && !reading.citations[reading.activeMatchIndex] ? [] : cited.pages}
+                boxes={exactOnly ? [] : cited.boxes}
+                exactOnly={exactOnly}
                 lines={lines}
                 linesPending={linesPending}
                 rows={places.map((place) =>

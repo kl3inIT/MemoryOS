@@ -395,6 +395,13 @@ export function TaskModels(catalog: Catalog) {
       ),
       ariaLabel: ui("Long conversation summary model"),
     },
+    CHAT_CITATION_CHECK: {
+      title: ui("Citation evidence"),
+      description: ui(
+        "Finds the sentence or row that supports each citation after an answer, so only that is highlighted.",
+      ),
+      ariaLabel: ui("Citation evidence model"),
+    },
     AGENT_BUILDER: {
       title: ui("Agent Builder"),
       description: ui(

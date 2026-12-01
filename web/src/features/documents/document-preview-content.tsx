@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   firstDrawn,
   paintCitations,
+  placeCitations,
   placementStatus,
   placeQuery,
   revealRange,
@@ -114,6 +115,21 @@ export function DocumentPreviewContent({
     }
     return release;
   }, [terms, meaning, detail.data, activeMatch, from]);
+  // #1006: a Chat citation's verified evidence is a sentence or row of its passage. The passage is selected only once
+  // the server confirmed its text, and only that sentence or row is marked, where it is found exactly in it.
+  const evidence = activeMatch?.range ? (reading.citations[activeMatchIndex] ?? "") : undefined;
+  useEffect(() => {
+    const root = contentRef.current;
+    if (!root || !detail.data || !evidence) return undefined;
+    const body = root.querySelector<HTMLElement>("[aria-current='true'] [data-passage-body]");
+    if (!body) return undefined;
+    const [placement] = placeCitations(body, [evidence]);
+    if (!placement?.range || placement.confidence !== "exact") return undefined;
+    const release = paintCitations([placement], 0);
+    // Only in the evidence's own window: a reader who paged to another one stays where they paged to.
+    if (from === activeMatch?.from) revealRange(placement.range);
+    return release;
+  }, [evidence, detail.data, from, activeMatch?.from]);
   // A passage holding none of the question says why it was found: the title holds it, or its meaning is close.
   const titled = Boolean(
     terms?.phrase.trim() && matchKind(normalizeForMatch(selection.title), terms) !== "none",
@@ -144,6 +160,7 @@ export function DocumentPreviewContent({
             {detail.data.passages.map((passage) => {
               const isMatch =
                 !!activeMatch &&
+                (evidence === undefined || evidence !== "") &&
                 passage.ordinal >= activeMatch.matchingOrdinal &&
                 passage.ordinal <= (activeMatch.matchingEndOrdinal ?? activeMatch.matchingOrdinal);
               return (
@@ -160,7 +177,10 @@ export function DocumentPreviewContent({
                   className={
                     isMatch
                       ? variant === "chat"
-                        ? "scroll-m-8 border-l-2 border-evidence-highlight-border bg-evidence-highlight-surface px-4 py-3"
+                        ? cn(
+                            "scroll-m-8 border-l-2 border-evidence-highlight-border px-4 py-3",
+                            evidence === undefined && "bg-evidence-highlight-surface",
+                          )
                         : cn(
                             "scroll-m-8 rounded-xl border border-evidence-highlight-border/60 p-4",
                             marked || asked

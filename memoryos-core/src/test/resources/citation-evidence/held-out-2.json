@@ -1,0 +1,503 @@
+{
+  "version": 1,
+  "about": "Second held-out set (#1006, 2026-12-01): synthetic answers labelled by the rules alone before any call. A comparison, calculation, total, difference, trend or conclusion the writer drew is NONE even when its inputs are stated; one the document states is SUPPORTED. Never tuned on.",
+  "cases": [
+    {
+      "id": "writer-compares-to-plan",
+      "categories": [
+        "writer-comparison",
+        "supported-fact"
+      ],
+      "answer": "Lợi nhuận sau thuế năm 2025 đạt 88 tỷ đồng [1], thấp hơn kế hoạch đề ra [1].",
+      "sources": [
+        {
+          "citationId": 1,
+          "title": "Báo cáo thường niên 2025.pdf",
+          "format": "pdf",
+          "matchingOrdinal": 0,
+          "passages": [
+            {
+              "ordinal": 0,
+              "section": "Kết quả kinh doanh",
+              "body": "Kế hoạch lợi nhuận sau thuế năm 2025 là 95 tỷ đồng. Lợi nhuận sau thuế thực hiện năm 2025 đạt 88 tỷ đồng."
+            }
+          ]
+        }
+      ],
+      "occurrences": [
+        {
+          "citationId": 1,
+          "expect": "SUPPORTED",
+          "support": [
+            [
+              "Lợi nhuận sau thuế thực hiện năm 2025 đạt 88 tỷ đồng."
+            ]
+          ],
+          "source": 1
+        },
+        {
+          "citationId": 1,
+          "expect": "NONE",
+          "support": [],
+          "note": "The comparison with the plan is the writer's; no segment states it."
+        }
+      ]
+    },
+    {
+      "id": "document-states-comparison",
+      "categories": [
+        "stated-comparison"
+      ],
+      "answer": "Doanh thu quý 3 năm 2025 đạt 64 tỷ đồng và vượt kế hoạch quý [1].",
+      "sources": [
+        {
+          "citationId": 1,
+          "title": "Báo cáo quý 3-2025.docx",
+          "format": "docx",
+          "matchingOrdinal": 0,
+          "passages": [
+            {
+              "ordinal": 0,
+              "section": "Tổng quan",
+              "body": "Doanh thu quý 3 năm 2025 đạt 64 tỷ đồng, vượt kế hoạch quý. Chi phí bán hàng tăng nhẹ so với quý 2."
+            }
+          ]
+        }
+      ],
+      "occurrences": [
+        {
+          "citationId": 1,
+          "expect": "SUPPORTED",
+          "support": [
+            [
+              "Doanh thu quý 3 năm 2025 đạt 64 tỷ đồng, vượt kế hoạch quý."
+            ]
+          ],
+          "source": 1
+        }
+      ]
+    },
+    {
+      "id": "writer-difference",
+      "categories": [
+        "writer-calculation"
+      ],
+      "answer": "Chi phí vận chuyển năm 2025 giảm 5 tỷ đồng so với năm 2024 [1].",
+      "sources": [
+        {
+          "citationId": 1,
+          "title": "Chi phí logistics.md",
+          "format": "markdown",
+          "matchingOrdinal": 0,
+          "passages": [
+            {
+              "ordinal": 0,
+              "section": "Chi phí",
+              "body": "Chi phí vận chuyển năm 2024 là 31 tỷ đồng.\nChi phí vận chuyển năm 2025 là 26 tỷ đồng."
+            }
+          ]
+        }
+      ],
+      "occurrences": [
+        {
+          "citationId": 1,
+          "expect": "NONE",
+          "support": [],
+          "note": "The difference is computed by the writer from two stated figures."
+        }
+      ]
+    },
+    {
+      "id": "document-states-difference",
+      "categories": [
+        "stated-calculation"
+      ],
+      "answer": "Cuối năm 2025 công ty có 412 nhân viên, nhiều hơn 37 người so với cuối năm 2024 [1].",
+      "sources": [
+        {
+          "citationId": 1,
+          "title": "Báo cáo nhân sự 2025.txt",
+          "format": "text",
+          "matchingOrdinal": 0,
+          "passages": [
+            {
+              "ordinal": 0,
+              "section": "",
+              "body": "Số nhân viên cuối năm 2025 là 412 người, tăng 37 người so với cuối năm 2024. Tỷ lệ nghỉ việc là 6%."
+            }
+          ]
+        }
+      ],
+      "occurrences": [
+        {
+          "citationId": 1,
+          "expect": "SUPPORTED",
+          "support": [
+            [
+              "Số nhân viên cuối năm 2025 là 412 người, tăng 37 người so với cuối năm 2024."
+            ]
+          ],
+          "source": 1
+        }
+      ]
+    },
+    {
+      "id": "writer-total",
+      "categories": [
+        "writer-total",
+        "near-identical-rows"
+      ],
+      "answer": "Tổng doanh thu năm 2025 của ba chi nhánh là 52 tỷ đồng [1].",
+      "sources": [
+        {
+          "citationId": 1,
+          "title": "Doanh thu chi nhánh.xlsx",
+          "format": "xlsx",
+          "matchingOrdinal": 0,
+          "passages": [
+            {
+              "ordinal": 0,
+              "section": "Doanh thu theo chi nhánh",
+              "body": "Row: Chi nhánh Bắc\nDoanh thu 2025: 18 tỷ đồng\n\nRow: Chi nhánh Trung\nDoanh thu 2025: 11 tỷ đồng\n\nRow: Chi nhánh Nam\nDoanh thu 2025: 23 tỷ đồng"
+            }
+          ]
+        }
+      ],
+      "occurrences": [
+        {
+          "citationId": 1,
+          "expect": "NONE",
+          "support": [],
+          "note": "The table has no total row; the sum is the writer's."
+        }
+      ]
+    },
+    {
+      "id": "document-states-total",
+      "categories": [
+        "stated-total",
+        "near-identical-rows"
+      ],
+      "answer": "Ba chi nhánh đạt tổng doanh thu 52 tỷ đồng trong năm 2025 [1].",
+      "sources": [
+        {
+          "citationId": 1,
+          "title": "Doanh thu chi nhánh có tổng.xlsx",
+          "format": "xlsx",
+          "matchingOrdinal": 0,
+          "passages": [
+            {
+              "ordinal": 0,
+              "section": "Doanh thu theo chi nhánh",
+              "body": "Row: Chi nhánh Bắc\nDoanh thu 2025: 18 tỷ đồng\n\nRow: Chi nhánh Trung\nDoanh thu 2025: 11 tỷ đồng\n\nRow: Chi nhánh Nam\nDoanh thu 2025: 23 tỷ đồng\n\nRow: Tổng cộng\nDoanh thu 2025: 52 tỷ đồng"
+            }
+          ]
+        }
+      ],
+      "occurrences": [
+        {
+          "citationId": 1,
+          "expect": "SUPPORTED",
+          "support": [
+            [
+              "Row: Tổng cộng\nDoanh thu 2025: 52 tỷ đồng"
+            ]
+          ],
+          "source": 1
+        }
+      ]
+    },
+    {
+      "id": "writer-trend",
+      "categories": [
+        "writer-trend"
+      ],
+      "answer": "Số đơn hàng tăng đều qua từng tháng của quý 1 năm 2025 [1].",
+      "sources": [
+        {
+          "citationId": 1,
+          "title": "Thống kê đơn hàng Q1.txt",
+          "format": "text",
+          "matchingOrdinal": 0,
+          "passages": [
+            {
+              "ordinal": 0,
+              "section": "",
+              "body": "Số đơn hàng tháng 1/2025 là 1.200. Số đơn hàng tháng 2/2025 là 1.350. Số đơn hàng tháng 3/2025 là 1.510."
+            }
+          ]
+        }
+      ],
+      "occurrences": [
+        {
+          "citationId": 1,
+          "expect": "NONE",
+          "support": [],
+          "note": "The trend is read by the writer from three monthly figures."
+        }
+      ]
+    },
+    {
+      "id": "document-states-trend",
+      "categories": [
+        "stated-trend"
+      ],
+      "answer": "Tỷ lệ khách hàng quay lại tăng liên tục trong ba quý đầu năm 2025 [1].",
+      "sources": [
+        {
+          "citationId": 1,
+          "title": "Khảo sát khách hàng 2025.pdf",
+          "format": "pdf",
+          "matchingOrdinal": 0,
+          "passages": [
+            {
+              "ordinal": 0,
+              "section": "Kết quả",
+              "body": "Tỷ lệ khách hàng quay lại tăng liên tục trong ba quý đầu năm 2025. Quý 3 đạt 41%."
+            }
+          ]
+        }
+      ],
+      "occurrences": [
+        {
+          "citationId": 1,
+          "expect": "SUPPORTED",
+          "support": [
+            [
+              "Tỷ lệ khách hàng quay lại tăng liên tục trong ba quý đầu năm 2025."
+            ]
+          ],
+          "source": 1
+        }
+      ]
+    },
+    {
+      "id": "fact-and-writer-conclusion",
+      "categories": [
+        "writer-conclusion"
+      ],
+      "answer": "Dự án kho lạnh hoàn thành ngày 15/09/2025, cho thấy đội ngũ quản lý tiến độ rất tốt [1].",
+      "sources": [
+        {
+          "citationId": 1,
+          "title": "Biên bản nghiệm thu.docx",
+          "format": "docx",
+          "matchingOrdinal": 0,
+          "passages": [
+            {
+              "ordinal": 0,
+              "section": "Nghiệm thu",
+              "body": "Dự án kho lạnh hoàn thành ngày 15/09/2025. Hội đồng nghiệm thu đồng ý đưa công trình vào sử dụng."
+            }
+          ]
+        }
+      ],
+      "occurrences": [
+        {
+          "citationId": 1,
+          "expect": "NONE",
+          "support": [],
+          "note": "One mark covers a stated fact and the writer's own judgement; the whole statement is not supported."
+        }
+      ]
+    },
+    {
+      "id": "list-of-supported-facts",
+      "categories": [
+        "supported-fact",
+        "list-items"
+      ],
+      "answer": "Chính sách bảo hành:\n- Thời gian bảo hành 24 tháng [1]\n- Được đổi sản phẩm mới trong 7 ngày đầu [1]",
+      "sources": [
+        {
+          "citationId": 1,
+          "title": "Chính sách bảo hành.md",
+          "format": "markdown",
+          "matchingOrdinal": 0,
+          "passages": [
+            {
+              "ordinal": 0,
+              "section": "Bảo hành",
+              "body": "Thời gian bảo hành là 24 tháng kể từ ngày mua.\nKhách hàng được đổi sản phẩm mới trong 7 ngày đầu nếu có lỗi do nhà sản xuất."
+            }
+          ]
+        }
+      ],
+      "occurrences": [
+        {
+          "citationId": 1,
+          "expect": "SUPPORTED",
+          "support": [
+            [
+              "Thời gian bảo hành là 24 tháng kể từ ngày mua."
+            ]
+          ],
+          "source": 1
+        },
+        {
+          "citationId": 1,
+          "expect": "SUPPORTED",
+          "support": [
+            [
+              "Khách hàng được đổi sản phẩm mới trong 7 ngày đầu nếu có lỗi do nhà sản xuất."
+            ]
+          ],
+          "source": 1
+        }
+      ]
+    },
+    {
+      "id": "writer-share",
+      "categories": [
+        "writer-calculation"
+      ],
+      "answer": "20% nhân viên của công ty làm việc tại văn phòng Đà Nẵng [1].",
+      "sources": [
+        {
+          "citationId": 1,
+          "title": "Cơ cấu nhân sự.txt",
+          "format": "text",
+          "matchingOrdinal": 0,
+          "passages": [
+            {
+              "ordinal": 0,
+              "section": "",
+              "body": "Công ty có 250 nhân viên. Trong đó 50 người làm việc tại văn phòng Đà Nẵng."
+            }
+          ]
+        }
+      ],
+      "occurrences": [
+        {
+          "citationId": 1,
+          "expect": "NONE",
+          "support": [],
+          "note": "The share is computed by the writer."
+        }
+      ]
+    },
+    {
+      "id": "wrong-number-supported-fact",
+      "categories": [
+        "wrong-number",
+        "supported-fact"
+      ],
+      "answer": "Định mức công tác phí trong nước là 300 nghìn đồng mỗi ngày [1].",
+      "sources": [
+        {
+          "citationId": 1,
+          "title": "Quy chế chi tiêu nội bộ 2025.pdf",
+          "format": "pdf",
+          "matchingOrdinal": 0,
+          "passages": [
+            {
+              "ordinal": 0,
+              "section": "",
+              "body": "QUY CHẾ CHI TIÊU NỘI BỘ\nBan hành kèm theo Quyết định số 12/QĐ ngày 02/01/2025."
+            }
+          ]
+        },
+        {
+          "citationId": 2,
+          "title": "Phụ lục định mức chi tiêu.pdf",
+          "format": "pdf",
+          "matchingOrdinal": 0,
+          "passages": [
+            {
+              "ordinal": 0,
+              "section": "Công tác phí",
+              "body": "Định mức công tác phí trong nước là 300 nghìn đồng mỗi ngày. Định mức tiền phòng nghỉ do thủ trưởng đơn vị quyết định."
+            }
+          ]
+        }
+      ],
+      "occurrences": [
+        {
+          "citationId": 1,
+          "expect": "MOVED",
+          "support": [
+            [
+              "Định mức công tác phí trong nước là 300 nghìn đồng mỗi ngày."
+            ]
+          ],
+          "source": 2
+        }
+      ]
+    },
+    {
+      "id": "writer-ranks-two-products",
+      "categories": [
+        "writer-comparison",
+        "supported-fact"
+      ],
+      "answer": "Năm 2025 sản phẩm A đạt doanh thu 40 tỷ đồng [1]. Sản phẩm B có doanh thu cao hơn sản phẩm A [1].",
+      "sources": [
+        {
+          "citationId": 1,
+          "title": "Doanh thu sản phẩm.docx",
+          "format": "docx",
+          "matchingOrdinal": 0,
+          "passages": [
+            {
+              "ordinal": 0,
+              "section": "Sản phẩm",
+              "body": "Doanh thu sản phẩm A năm 2025 là 40 tỷ đồng.\nDoanh thu sản phẩm B năm 2025 là 55 tỷ đồng."
+            }
+          ]
+        }
+      ],
+      "occurrences": [
+        {
+          "citationId": 1,
+          "expect": "SUPPORTED",
+          "support": [
+            [
+              "Doanh thu sản phẩm A năm 2025 là 40 tỷ đồng."
+            ]
+          ],
+          "source": 1
+        },
+        {
+          "citationId": 1,
+          "expect": "NONE",
+          "support": [],
+          "note": "The comparison of the two products is the writer's."
+        }
+      ]
+    },
+    {
+      "id": "document-states-conclusion",
+      "categories": [
+        "stated-conclusion"
+      ],
+      "answer": "Kiểm toán viên kết luận báo cáo tài chính năm 2025 phản ánh trung thực và hợp lý tình hình tài chính của công ty [1].",
+      "sources": [
+        {
+          "citationId": 1,
+          "title": "Báo cáo kiểm toán 2025.pdf",
+          "format": "scan",
+          "matchingOrdinal": 0,
+          "passages": [
+            {
+              "ordinal": 0,
+              "section": "Ý kiến kiểm toán",
+              "body": "Theo ý kiến của chúng tôi, báo cáo tài chính năm 2025 phản ánh trung thực và hợp lý tình hình tài chính của công ty. Báo cáo được lập ngày 20/03/2026."
+            }
+          ]
+        }
+      ],
+      "occurrences": [
+        {
+          "citationId": 1,
+          "expect": "SUPPORTED",
+          "support": [
+            [
+              "Theo ý kiến của chúng tôi, báo cáo tài chính năm 2025 phản ánh trung thực và hợp lý tình hình tài chính của công ty."
+            ]
+          ],
+          "source": 1
+        }
+      ]
+    }
+  ]
+}

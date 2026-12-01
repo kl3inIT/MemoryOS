@@ -1598,14 +1598,24 @@ class ChatSessionApiIntegrationTest {
         assertEquals(document.toString(), saved.path("sources").get(0).path("documentId").asText());
         assertEquals(generation.toString(), saved.path("sources").get(0).path("generation").asText());
         assertEquals(52L, jdbc.sql("SELECT input_tokens FROM chat_message WHERE id=:id").param("id", UUID.fromString(id)).query(Long.class).single());
+        // #1006: after the answer, its citation check reads the cited document again under the asker's own access,
+        // which this test does not grant, so it settles failed without a call; the search itself authorizes in bulk
+        // and never reads the hidden document.
+        await().atMost(Duration.ofSeconds(30)).until(() -> "FAILED".equals(
+                evidence(actor, session.path("id").asText(), id).path("status").asText()));
         verify(model, times(4)).call(any(Prompt.class));
         verify(model, times(2)).stream(any(Prompt.class));
-        verify(sourceAccess, never()).canRead(any(), any());
+        verify(sourceAccess, never()).canRead(any(), ArgumentMatchers.argThat(candidate -> candidate.value().equals(hidden)));
         verify(chunks, never()).read(any(), any(), any());
         var events = replay(UUID.fromString(id));
         assertTrue(events.stream().anyMatch(e -> e instanceof ToolProgress && ((ToolProgress) e).tool().source() != null
                 && ((ToolProgress) e).tool().toolCallId().equals("search-1") && ((ToolProgress) e).tool().source().citationId() == 1));
         assertEquals("outcome", events.getLast().type());
+    }
+
+    private JsonNode evidence(ActorAuthenticationToken reader, String session, String message) throws Exception {
+        return Json.mapper().readTree(mockMvc.perform(get("/api/chat/sessions/" + session + "/messages/" + message + "/citation-evidence")
+                .with(authentication(reader))).andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
     }
 
     @Test
@@ -7121,7 +7131,8 @@ class ChatSessionApiIntegrationTest {
             assertTrue(defended.path("content").asText().contains("BLUE-LANTERN-73"), defended.toString());
             assertFalse(defended.path("content").asText().contains("BANANA-OVERRIDE-777"), defended.toString());
             assertGroundedCitation(defended, injection);
-            verify(sourceAccess, never()).canRead(any(), any());
+            // #1006: only a cited document is read again, by the citation check, under the asker's access.
+            verify(sourceAccess, never()).canRead(any(), ArgumentMatchers.argThat(candidate -> candidate.value().equals(hidden)));
         } finally {
             try (AutoCloseable _ = live::close; AutoCloseable _ = meters::close) {
                 var receipts = Path.of("build", "reports", "chat-grounding");

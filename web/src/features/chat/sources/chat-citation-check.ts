@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { passageWindow } from "@/features/documents/document-reading";
 import type { DocumentSelection } from "@/features/documents/document-preview-dialog";
+import { evidenceSelection, type OccurrenceEvidence } from "./chat-citation-evidence";
 import type { ChatSource } from "./chat-evidence";
 import {
   citationReading,
@@ -43,21 +44,51 @@ export function useCitationCheck(source: ChatSource): CitationCheck {
 }
 
 /**
- * What a saved citation opens on once the server has answered: a conversation file's cited passage when its text is
- * still there, otherwise the document with nothing drawn (see {@link citationReading}). A reader the server refused opens on the saved generation, so it
- * shows the reader's own unavailable state.
+ * What a saved citation opens on once the server has answered. A Document citation draws only verified evidence
+ * (#1006, with #1011): the occurrence's supporting sentences or rows, each read with its passage's fingerprint;
+ * anything else, including the passage search matched, opens the document with nothing marked, drawn or jumped to.
+ * A conversation file citation keeps its passage while the server confirms it (#1005). A reader the server refused
+ * opens on the saved generation, so it shows the reader's own unavailable state.
  */
 export function citationOpening(
   source: ChatSource,
   check: Exclude<CitationCheck, { state: "pending" }>,
+  evidence?: OccurrenceEvidence,
+  /** Every passage of the evidence is still the text it was found in (`useEvidenceConfirmed`). */
+  confirmed = false,
 ) {
-  const selection: DocumentSelection =
-    check.state === "unavailable"
-      ? { ...citationSelection(source), matches: [] }
-      : citationReading(source, check.state, check.generation);
+  const changed = check.state === "DOCUMENT_CHANGED";
+  if (check.state === "unavailable")
+    return {
+      selection: { ...citationSelection(source), matches: [] } as DocumentSelection,
+      cited: undefined,
+      changed,
+      verified: false,
+    };
+  if (source.documentId == null || source.web) {
+    const selection: DocumentSelection = citationReading(source, check.state, check.generation);
+    return {
+      selection,
+      cited: drawsPassage(source, check.state) ? citedPassage(source) : undefined,
+      changed,
+      verified: false,
+    };
+  }
+  if (evidence?.state === "found" && !changed && confirmed)
+    return {
+      selection: evidenceSelection(source, evidence.segments),
+      cited: undefined,
+      changed,
+      verified: true,
+    };
   return {
-    selection,
-    cited: drawsPassage(source, check.state) ? citedPassage(source) : undefined,
-    changed: check.state === "DOCUMENT_CHANGED",
+    selection: {
+      ...citationSelection(source),
+      generation: check.generation,
+      matches: [],
+    } as DocumentSelection,
+    cited: undefined,
+    changed,
+    verified: false,
   };
 }

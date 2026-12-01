@@ -7,7 +7,7 @@ import {
 } from "@/lib/hey-api/@tanstack/react-query.gen";
 import type { ChatCitedDocument, SearchDocument } from "@/lib/hey-api/types.gen";
 import type { DocumentSelection } from "./document-preview-dialog";
-import { passageBody, passageSection } from "./passage";
+import { chunkBody, passageBody, passageSection } from "./passage";
 
 /** The passage a saved Chat citation names, and the fingerprint of its text when it was cited. */
 export type CitedPassage = { ordinal: number; fingerprint?: string };
@@ -61,6 +61,10 @@ export function passageWindow(
  */
 function citedText(data: PassageWindow | undefined, match: Match, cited?: CitedPassage) {
   if (!data || (cited && data.citation !== "CITED")) return "";
+  if (match.range) {
+    const passage = data.passages.find((candidate) => candidate.ordinal === match.matchingOrdinal);
+    return passage ? chunkBody(passage.content).slice(match.range.start, match.range.end) : "";
+  }
   const last = match.matchingEndOrdinal ?? match.matchingOrdinal;
   return data.passages
     .filter((passage) => passage.ordinal >= match.matchingOrdinal && passage.ordinal <= last)
@@ -97,21 +101,46 @@ export function useDocumentReading(
   const [activeMatchIndex, setActiveMatchIndex] = useState(selection.activeMatchIndex);
   const activeMatch = matches[activeMatchIndex] ?? matches[0];
   const [from, setFrom] = useState(activeMatch?.from ?? 0);
-  const detail = useQuery(passageWindow(reader, from));
+  // The window of a match that names its own passage is the same query as that match's, so it is read once.
+  const detail = useQuery(
+    passageWindow(
+      {
+        ...reader,
+        cited: (from === activeMatch?.from ? activeMatch.cited : undefined) ?? citedPassage,
+      },
+      from,
+    ),
+  );
   // Each match reads its own window; several matches usually share one and so read it once. The combined
   // list is structurally shared by react-query, which is what keeps the original from repainting and
-  // scrolling on every render.
-  const windows = [...new Set(matches.map((match) => match.from))];
+  // scrolling on every render. A match that names its own cited passage (verified evidence) reads its window
+  // with that passage named, so the server says whether it still holds the text.
+  const windowOf = (match: Match) =>
+    `${match.from}:${match.cited?.ordinal ?? ""}:${match.cited?.fingerprint ?? ""}`;
+  const windows = [...new Set(matches.map(windowOf))];
+  const opened = windows.map((key) => matches.find((match) => windowOf(match) === key)!);
   const cited = useQueries({
-    queries: windows.map((window) => passageWindow(reader, window)),
+    queries: opened.map((match) =>
+      passageWindow({ ...reader, cited: match.cited ?? citedPassage }, match.from),
+    ),
     combine: (results) => ({
       citations: matches.map((match) =>
-        citedText(results[windows.indexOf(match.from)]?.data, match, citedPassage),
+        citedText(
+          results[windows.indexOf(windowOf(match))]?.data,
+          match,
+          match.cited ?? citedPassage,
+        ),
       ),
       sections: matches.map((match) =>
-        citedSection(results[windows.indexOf(match.from)]?.data, match, citedPassage),
+        citedSection(
+          results[windows.indexOf(windowOf(match))]?.data,
+          match,
+          match.cited ?? citedPassage,
+        ),
       ),
-      pending: matches.map((match) => results[windows.indexOf(match.from)]?.isPending ?? false),
+      pending: matches.map(
+        (match) => results[windows.indexOf(windowOf(match))]?.isPending ?? false,
+      ),
     }),
   });
 

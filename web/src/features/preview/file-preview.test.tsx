@@ -635,3 +635,45 @@ it.each([
       Reflect.deleteProperty(HTMLElement.prototype, property);
   },
 );
+
+describe("verified evidence (#1006)", () => {
+  it("is drawn only where its text is placed exactly, and reported unplaced otherwise", async () => {
+    const registry = new Map<string, { ranges: Range[] }>();
+    vi.stubGlobal(
+      "Highlight",
+      class {
+        priority = 0;
+        ranges: Range[];
+        constructor(...ranges: Range[]) {
+          this.ranges = ranges;
+        }
+      },
+    );
+    vi.stubGlobal("CSS", { highlights: registry });
+    // The same row twice, under two headings: the locator would take the one under the heading the passage was read
+    // under, approximately, which verified evidence never draws.
+    const text = "Kế hoạch: Doanh thu 1.450\nThực hiện: Doanh thu 1.450\nLợi nhuận 182 tỷ đồng.";
+    const placed = vi.fn();
+    const preview = (texts: string[], sections: (string | undefined)[]) => (
+      <FilePreview
+        content={{ kind: "text", text, truncated: false, bytes: text.length }}
+        filename="ke-hoach.txt"
+        download="/api/files/1/content"
+        citations={{ texts, sections, exactOnly: true, onPlaced: placed }}
+      />
+    );
+    const view = render(preview(["Doanh thu 1.450"], ["Thực hiện"]));
+    await waitFor(() => expect(placed).toHaveBeenLastCalledWith(["none"]));
+    expect(registry.get("memoryos-citation-passage")?.ranges ?? []).toHaveLength(0);
+
+    view.rerender(preview(["Lợi nhuận 182 tỷ đồng."], [undefined]));
+    // The view swaps its plain text for the highlighted one, so the range is read once it settled on the new text.
+    await waitFor(() => {
+      expect(placed).toHaveBeenLastCalledWith(["exact"]);
+      expect(
+        registry.get("memoryos-citation-passage")?.ranges.map((range) => range.toString()),
+      ).toEqual(["Lợi nhuận 182 tỷ đồng."]);
+    });
+    vi.unstubAllGlobals();
+  });
+});

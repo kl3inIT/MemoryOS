@@ -131,7 +131,7 @@ export function ChatSharedPage({ sessionId }: { sessionId: string }) {
                 {ui("Tải lại hội thoại")}
               </Button>
             </div>
-            <SharedTranscript messages={shared.data} />
+            <SharedTranscript sessionId={sessionId} messages={shared.data} />
           </>
         )}
       </div>
@@ -153,7 +153,13 @@ function convertMessage(message: SharedMessage): ThreadMessageLike {
     },
   };
 }
-function SharedTranscript({ messages }: { messages: SharedMessage[] }) {
+function SharedTranscript({
+  sessionId,
+  messages,
+}: {
+  sessionId: string;
+  messages: SharedMessage[];
+}) {
   const ui = useAppTranslation();
 
   const runtime = useExternalStoreRuntime({
@@ -171,6 +177,7 @@ function SharedTranscript({ messages }: { messages: SharedMessage[] }) {
   return (
     <AssistantRuntimeProvider runtime={runtime}>
       <ChatThread
+        citationSession={{ sessionId, shared: true }}
         readOnly
         modelPicker={null}
         connection="ready"

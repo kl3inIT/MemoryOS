@@ -34,6 +34,7 @@ import io.memoryos.library.UserFileService;
 import io.memoryos.mcp.McpTurnService;
 import io.memoryos.retrieval.DocumentOriginalService;
 import io.memoryos.retrieval.DocumentSearchService;
+import io.memoryos.chat.session.persistence.JdbcChatCitationCheckRepository;
 import io.memoryos.retrieval.SearchTimings;
 import io.memoryos.usage.AiUsageLimitService;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -97,7 +98,8 @@ class ChatExecutionConfiguration {
                                     AiUsageLimitService spending, ObjectProvider<ModelCalls> calls, AuditTrail audit,
                                     MeterRegistry meters, ObservationRegistry observations, SystemOneClients systemOne,
                                     SystemOneConnectionService systemOneConnections,
-                                    ObjectProvider<ChatPersonaService> personas) {
+                                    ObjectProvider<ChatPersonaService> personas,
+                                    JdbcChatCitationCheckRepository citationChecks, DocumentSearchService search) {
         // MEM-195 Check 1 needs single model calls, which the API application provides; without them a turn that needs
         // the check is refused rather than answered unchecked.
         var modelCalls = calls.getIfAvailable();
@@ -106,8 +108,12 @@ class ChatExecutionConfiguration {
         // MEM-268: a quarter of the turn slots may compact at once, on the turns' virtual threads.
         var compactions = new ChatCompactions(persistence, models, model, spending, chatTaskExecutor,
                 limits.concurrency() / 4, meters, observations);
+        // #1006: a quarter of the turn slots may check citations at once, after their answers, on the same threads.
+        var checks = new ChatCitationChecks(citationChecks, persistence, models, modelCalls, search, spending,
+                chatTaskExecutor, limits.concurrency() / 4, meters);
         return new ChatTurnService(persistence, model, limits, chatTaskExecutor, streams, models, web, images, settings,
-                research, mcp, spending, guardrails, new ChatTurnMetrics(meters), compactions, personas.getIfAvailable());
+                research, mcp, spending, guardrails, new ChatTurnMetrics(meters), compactions, personas.getIfAvailable(),
+                checks);
     }
 
     @Bean
