@@ -1,4 +1,3 @@
-import { shownModelName } from "@/features/models/model-preview-name";
 import { useAppTranslation } from "@/i18n/use-app-translation";
 import { useChat } from "@ai-sdk/react";
 import { useAISDKRuntime } from "@assistant-ui/ai-sdk";
@@ -333,9 +332,7 @@ function useNames(agent: Persona, choices: AgentChoices): BuilderCardContext["na
             ? (named(servers, id) ?? named(agent.mcpServers, id))
             : (() => {
                 const model = models?.find((candidate) => candidate.id === id);
-                return model
-                  ? shownModelName(model.displayName || model.modelName, model.modelName)
-                  : undefined;
+                return model ? model.displayName || model.modelName : undefined;
               })()) ?? ui("Không còn khả dụng");
   }, [sources, documentSets, servers, models, agent, ui]);
 }

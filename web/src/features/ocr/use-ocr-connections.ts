@@ -1,4 +1,3 @@
-import { shownModelName } from "@/features/models/model-preview-name";
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   listChatProvidersOptions,
@@ -56,7 +55,7 @@ export function useVisionModels(enabled: boolean) {
       .filter((model) => model.settings.capabilities.vision)
       .map((model) => ({
         id: model.id,
-        name: shownModelName(model.displayName, model.modelName),
+        name: model.displayName,
         providerName: provider.name,
         dataBoundary: provider.dataBoundary,
       })),

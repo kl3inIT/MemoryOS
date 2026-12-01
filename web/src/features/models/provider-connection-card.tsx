@@ -53,7 +53,6 @@ import {
   type ManagedProvider,
 } from "./model-catalog";
 import { ModelLogo } from "./model-logo";
-import { shownModelName } from "./model-preview-name";
 import { useProviderTest } from "./provider-test";
 
 /** Brand marks are display only; the adapter type still selects the protocol. */
@@ -341,13 +340,13 @@ function ProviderModelsTable({
               <span className="flex flex-wrap items-center gap-2">
                 <ModelLogo modelName={model.modelName} />
                 <span className="font-main-ui-action text-content-primary">
-                  {shownModelName(model.displayName, model.modelName)}
+                  {model.displayName}
                 </span>
                 {model.id === defaultModelId && <Badge variant="secondary">{ui("Default")}</Badge>}
                 {!model.visible && <StatusBadge tone="neutral">{ui("Hidden")}</StatusBadge>}
               </span>
               <span className="flex flex-wrap items-center gap-2 font-secondary-body text-content-muted">
-                <span className="break-all">{shownModelName(model.modelName)}</span>
+                <span className="break-all">{model.modelName}</span>
                 <Capabilities capabilities={model.settings.capabilities} />
               </span>
             </TableCell>

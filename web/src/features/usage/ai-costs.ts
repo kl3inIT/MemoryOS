@@ -1,5 +1,4 @@
 import { appText, type AppCopy } from "@/i18n/app-text";
-import { shownModelName } from "@/features/models/model-preview-name";
 import { uiLocale } from "@/i18n/format";
 import type { AiCostDay, AiCostRow, ListAiCostBreakdownData } from "@/lib/hey-api/types.gen";
 
@@ -123,7 +122,7 @@ export function rowLabel(dimension: Dimension, row: AiCostRow): AppCopy | string
   if (dimension === "FLOW")
     return row.key in flowLabels ? appText(flowLabels[row.key as Flow]) : row.label;
   if (dimension === "ACTOR" && row.key === "SYSTEM") return appText("System work");
-  return dimension === "MODEL" ? shownModelName(row.label) : row.label;
+  return row.label;
 }
 
 const boundarySeries = ["EXTERNAL", "INTERNAL", "NONE"] as const;
