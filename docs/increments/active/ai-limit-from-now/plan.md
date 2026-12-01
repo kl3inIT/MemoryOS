@@ -29,7 +29,9 @@ One pull request, one commit per concern. [Design](design.md).
   by the machine for low memory before its tests ran; the full gate is left to the pull request's CI.
 - Web: every step of `pnpm check` run directly with node (the pnpm shim fails on this machine): the regenerated client,
   the Playwright image pin, the i18n audit, knip, oxlint, oxfmt, `tsc -b`, the whole Vitest suite (231 files, 1573
-  tests) and `vite build` with an unchanged route tree.
+  tests) and `vite build` with an unchanged route tree. The bundle budget step was missed in that run: CI found the
+  initial load at 332,187 of 332,000 gzip bytes, and moving the new copy to Vietnamese source keys (English loads on
+  demand) and dropping an unused limits string brought it to 331,981 without changing the budget.
 
 ## Open
 
