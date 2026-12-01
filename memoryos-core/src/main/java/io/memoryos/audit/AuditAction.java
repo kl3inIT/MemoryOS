@@ -107,6 +107,8 @@ public enum AuditAction {
     AI_LIMIT_CREATE("ai_limit.create", AuditEventClass.API_ACTIVITY, "scope", "group", "after"),
     AI_LIMIT_UPDATE("ai_limit.update", AuditEventClass.API_ACTIVITY, "scope", "group", "before", "after"),
     AI_LIMIT_DELETE("ai_limit.delete", AuditEventClass.API_ACTIVITY, "scope", "group", "before"),
+    /** A manager started a limit's count again from now at 0; the period set aside and what had been used in it. */
+    AI_LIMIT_RECALCULATE("ai_limit.recalculate", AuditEventClass.API_ACTIVITY, "scope", "group", "before", "after"),
 
     // Reading other people's questions (MEM-125); Onyx records nothing here.
     CHAT_HISTORY_READ("chat_history.read", AuditEventClass.API_ACTIVITY, "person", "email", "messages"),
