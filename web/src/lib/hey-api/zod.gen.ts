@@ -1541,7 +1541,7 @@ export const zAiUsageLimitRequest = z.object({
 });
 
 /**
- * A cap on AI spending. A model without a price adds tokens but no cost, so only a token budget binds it
+ * A cap on AI spending, counted from when it was set in periods of periodDays whole UTC days. A model without a price adds tokens but no cost, so only a token budget binds it
  */
 export const zAiUsageLimit = z.object({
     id: z.uuid(),
@@ -1557,7 +1557,9 @@ export const zAiUsageLimit = z.object({
     periodDays: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
     enabled: z.boolean(),
     tokensUsed: z.coerce.bigint().min(BigInt('-9223372036854775808'), { error: 'Invalid value: Expected int64 to be >= -9223372036854775808' }).max(BigInt('9223372036854775807'), { error: 'Invalid value: Expected int64 to be <= 9223372036854775807' }),
-    costUsed: z.number()
+    costUsed: z.number(),
+    periodStart: z.iso.datetime(),
+    resetsAt: z.iso.datetime()
 });
 
 export const zReplaceUserGroupsRequest = z.object({
@@ -4432,7 +4434,7 @@ export const zAiCostDetail = z.object({
 });
 
 /**
- * The budget that binds the caller, and what they have spent against it
+ * The budget that binds the caller, and what they have spent against it in its current period
  */
 export const zAiUsageStanding = z.object({
     scope: z.enum([
@@ -4446,6 +4448,7 @@ export const zAiUsageStanding = z.object({
     costBudgetUsd: z.number().optional(),
     costUsed: z.number(),
     periodDays: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+    periodStart: z.iso.datetime(),
     resetsAt: z.iso.datetime()
 });
 
@@ -7369,6 +7372,15 @@ export const zCreateAiUsageLimitBody = zAiUsageLimitRequest;
  * Created
  */
 export const zCreateAiUsageLimitResponse = zAiUsageLimit;
+
+export const zRecalculateAiUsageLimitPath = z.object({
+    limitId: z.uuid()
+});
+
+/**
+ * Counting again from now
+ */
+export const zRecalculateAiUsageLimitResponse = zAiUsageLimit;
 
 /**
  * The current member's voice settings
