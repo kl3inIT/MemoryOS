@@ -246,9 +246,9 @@ it("marks a change in the line it changed, with what was heard there and the way
 });
 
 /**
- * jsdom loads and plays no media, so the audio element is driven by hand: `play` and `pause` move it, and the test
- * moves its clock and reports the time updates the browser would. Animation frames never fire, so the end is
- * caught on the time update, the browser's own fallback when a tab is hidden.
+ * jsdom loads and plays no media, so the audio element is driven by hand: `play` and `pause` move it and fire their
+ * events as a browser does, and the test moves its clock and reports the time updates the browser would. Animation
+ * frames never fire, so the end is caught on the time update, the browser's own fallback when a tab is hidden.
  */
 function fakeAudio(play: (audio: HTMLMediaElement) => Promise<void> = () => Promise.resolve()) {
   const state = new WeakMap<HTMLMediaElement, { time: number; paused: boolean }>();
@@ -278,12 +278,16 @@ function fakeAudio(play: (audio: HTMLMediaElement) => Promise<void> = () => Prom
     this: HTMLMediaElement,
   ) {
     played.push(this);
-    of(this).paused = false;
+    if (of(this).paused) {
+      of(this).paused = false;
+      this.dispatchEvent(new Event("play"));
+    }
     return play(this);
   });
   const pause = vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(function (
     this: HTMLMediaElement,
   ) {
+    if (of(this).paused) return;
     of(this).paused = true;
     this.dispatchEvent(new Event("pause"));
   });
@@ -393,4 +397,231 @@ it("says so when a line's recording cannot be played", async () => {
 
   expect(await screen.findByText("Không phát được đoạn ghi âm của câu này.")).toBeInTheDocument();
   expect(button).toHaveAttribute("aria-pressed", "false");
+});
+
+const MINUTE: MeetingDetail["recordings"] = [
+  { id: "recording-1", track: "MIC", startMs: 0, endMs: 60_000 },
+];
+
+function playerBar() {
+  return screen.getByRole("group", { name: "Nghe lại cuộc họp" });
+}
+
+it("floats one player over a meeting that kept audio, and none over one that kept none", () => {
+  const list = show(meeting(4, [], RECORDED));
+  // The lines end below the player, whose height jsdom reports as every element's, so it never covers the last.
+  expect(list.firstElementChild).toHaveStyle({ paddingBottom: `${LAID_OUT.offsetHeight + 8}px` });
+
+  const bar = playerBar();
+  expect(within(bar).getByRole("button", { name: "Phát" })).toHaveAttribute(
+    "aria-keyshortcuts",
+    "Space",
+  );
+  expect(within(bar).getByRole("button", { name: "Lùi 10 giây" })).toBeVisible();
+  expect(within(bar).getByRole("button", { name: "Tới 10 giây" })).toBeVisible();
+  expect(within(bar).getByRole("button", { name: "Tốc độ phát 1×" })).toBeVisible();
+  expect(within(bar).getByText("00:00 / 00:15")).toBeVisible();
+  expect(within(bar).getByRole("slider", { name: "Vị trí phát" })).toHaveAttribute(
+    "aria-valuetext",
+    "00:00 / 00:15",
+  );
+
+  cleanup();
+  const silent = show(meeting(4));
+  expect(screen.queryByRole("group", { name: "Nghe lại cuộc họp" })).toBeNull();
+  expect(silent.firstElementChild).not.toHaveStyle({ paddingBottom: "608px" });
+});
+
+it("plays the meeting from the bar, marks the line being heard, and pauses", async () => {
+  const user = userEvent.setup();
+  const audio = fakeAudio();
+  const list = show(meeting(4, [], RECORDED));
+  const bar = playerBar();
+
+  await user.click(within(bar).getByRole("button", { name: "Phát" }));
+  expect(audio.played).toHaveLength(1);
+  expect(audio.played[0]?.src).toMatch(/\/api\/meetings\/meeting-1\/recordings\/recording-1$/);
+
+  audio.reach(10.5);
+  expect(lineOf(list, "line-2").firstElementChild).toHaveAttribute("data-playing", "true");
+  expect(lineOf(list, "line-1").firstElementChild).not.toHaveAttribute("data-playing");
+  expect(within(bar).getByText("00:10 / 00:15")).toBeVisible();
+
+  await user.click(within(bar).getByRole("button", { name: "Tạm dừng" }));
+  expect(audio.played[0]?.paused).toBe(true);
+  expect(lineOf(list, "line-2").firstElementChild).not.toHaveAttribute("data-playing");
+});
+
+it("is one player with the lines: a line plays alone, and the bar plays on from its end", async () => {
+  const user = userEvent.setup();
+  const audio = fakeAudio();
+  const list = show(meeting(4, [], RECORDED));
+  const bar = playerBar();
+
+  await user.click(
+    within(lineOf(list, "line-1")).getByRole("button", { name: "Nghe câu lúc 00:05" }),
+  );
+  expect(within(bar).getByRole("button", { name: "Tạm dừng" })).toBeVisible();
+  audio.reach(9);
+  expect(within(bar).getByRole("button", { name: "Phát" })).toBeVisible();
+  expect(within(bar).getByText("00:09 / 00:15")).toBeVisible();
+
+  await user.click(within(bar).getByRole("button", { name: "Phát" }));
+  expect(audio.played).toHaveLength(2);
+  expect(audio.played[1]).toBe(audio.played[0]);
+  expect(audio.played[1]?.currentTime).toBe(9);
+
+  // Past the line's end the meeting plays on, and the next line is the one heard.
+  audio.reach(10.5);
+  const next = within(lineOf(list, "line-2")).getByRole("button", { name: "Nghe câu lúc 00:10" });
+  expect(next).toHaveAttribute("aria-pressed", "true");
+  await user.click(next);
+  expect(audio.played[1]?.paused).toBe(true);
+  expect(within(bar).getByRole("button", { name: "Phát" })).toBeVisible();
+});
+
+it("moves the player to a line's time without playing it", async () => {
+  const user = userEvent.setup();
+  const audio = fakeAudio();
+  const list = show(meeting(4, [], RECORDED));
+  const bar = playerBar();
+
+  await user.click(within(lineOf(list, "line-2")).getByRole("button", { name: "Tua đến 00:10" }));
+  expect(within(bar).getByText("00:10 / 00:15")).toBeVisible();
+  expect(audio.played).toHaveLength(0);
+
+  await user.click(within(bar).getByRole("button", { name: "Phát" }));
+  expect(audio.played[0]?.currentTime).toBe(10);
+});
+
+it("seeks with the seek bar and changes the speed from its menu", async () => {
+  const user = userEvent.setup();
+  const audio = fakeAudio();
+  show(meeting(12, [], MINUTE));
+  const bar = playerBar();
+
+  const seek = within(bar).getByRole("slider", { name: "Vị trí phát" });
+  act(() => seek.focus());
+  await user.keyboard("{ArrowRight}");
+  // The arrow moves the seek bar by its own step, not the page's five seconds.
+  expect(within(bar).getByText("00:01 / 01:00")).toBeVisible();
+
+  await user.click(within(bar).getByRole("button", { name: "Phát" }));
+  expect(audio.played[0]?.currentTime).toBe(1);
+
+  await user.click(within(bar).getByRole("button", { name: "Tốc độ phát 1×" }));
+  await user.click(screen.getByRole("menuitemradio", { name: "1.5×" }));
+  expect(within(bar).getByRole("button", { name: "Tốc độ phát 1.5×" })).toBeVisible();
+  expect(audio.played[0]?.playbackRate).toBe(1.5);
+});
+
+it("answers its shortcuts anywhere on the page outside a field", () => {
+  const audio = fakeAudio();
+  show(meeting(12, [], MINUTE));
+  const bar = playerBar();
+  const press = (key: string) => fireEvent.keyDown(document.body, { key });
+
+  press(" ");
+  expect(audio.played).toHaveLength(1);
+  const playing = audio.played[0];
+  press("ArrowRight");
+  expect(playing?.currentTime).toBe(5);
+  press("l");
+  expect(playing?.currentTime).toBe(15);
+  press("j");
+  expect(playing?.currentTime).toBe(5);
+  press("ArrowLeft");
+  expect(playing?.currentTime).toBe(0);
+  press("]");
+  expect(within(bar).getByRole("button", { name: "Tốc độ phát 1.25×" })).toBeVisible();
+  press("[");
+  press("[");
+  expect(within(bar).getByRole("button", { name: "Tốc độ phát 0.75×" })).toBeVisible();
+  press(" ");
+  expect(playing?.paused).toBe(true);
+});
+
+it("leaves the keys to a field and to a button that takes them", () => {
+  const audio = fakeAudio();
+  const list = show(meeting(12, [], MINUTE));
+  const search = screen.getByRole("textbox", { name: "Tìm trong transcript" });
+
+  for (const key of [" ", "j", "l", "ArrowRight", "]"]) fireEvent.keyDown(search, { key });
+  fireEvent.keyDown(
+    within(lineOf(list, "line-1")).getByRole("button", { name: "Nghe câu lúc 00:05" }),
+    {
+      key: " ",
+    },
+  );
+
+  expect(audio.played).toHaveLength(0);
+  expect(within(playerBar()).getByRole("button", { name: "Tốc độ phát 1×" })).toBeVisible();
+  expect(within(playerBar()).getByText("00:00 / 01:00")).toBeVisible();
+});
+
+it("slides away while the reader scrolls back up and returns when they scroll down, or stop while it plays", () => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  // The page is taller than its window, so the wheel moves it.
+  Object.defineProperty(document.documentElement, "scrollHeight", {
+    configurable: true,
+    value: 5_000,
+  });
+  try {
+    fakeAudio();
+    show(meeting(12, [], MINUTE));
+    const bar = playerBar();
+    const wheel = (deltaY: number) => fireEvent.wheel(document.body, { deltaY });
+
+    wheel(-120);
+    expect(bar).toHaveAttribute("data-hidden", "true");
+    expect(bar).toHaveAttribute("inert");
+    act(() => vi.advanceTimersByTime(1_000));
+    expect(bar).toHaveAttribute("data-hidden", "true");
+    wheel(120);
+    expect(bar).not.toHaveAttribute("data-hidden");
+    expect(bar).not.toHaveAttribute("inert");
+
+    fireEvent.click(within(bar).getByRole("button", { name: "Phát" }));
+    wheel(-120);
+    expect(bar).toHaveAttribute("data-hidden", "true");
+    act(() => vi.advanceTimersByTime(1_000));
+    expect(bar).not.toHaveAttribute("data-hidden");
+  } finally {
+    Reflect.deleteProperty(document.documentElement, "scrollHeight");
+    vi.useRealTimers();
+  }
+});
+
+it("brings the line being heard into view, unless the reader has just moved the page", () => {
+  Object.defineProperty(document.documentElement, "scrollHeight", {
+    configurable: true,
+    value: 5_000,
+  });
+  // The virtualizer scrolls the page itself to reach a line it has not rendered or placed.
+  const scrolled = vi.fn();
+  Object.defineProperty(document.documentElement, "scrollTo", {
+    configurable: true,
+    value: scrolled,
+  });
+  try {
+    const audio = fakeAudio();
+    const list = show(meeting(12, [], MINUTE));
+    const below = { top: 2_000, bottom: 2_040 } as DOMRect;
+    lineOf(list, "line-2").getBoundingClientRect = () => below;
+    lineOf(list, "line-3").getBoundingClientRect = () => below;
+    scrolled.mockClear();
+
+    fireEvent.click(within(playerBar()).getByRole("button", { name: "Phát" }));
+    audio.reach(10.5);
+    expect(scrolled).toHaveBeenCalled();
+
+    scrolled.mockClear();
+    fireEvent.wheel(document.body, { deltaY: 120 });
+    audio.reach(15.5);
+    expect(lineOf(list, "line-3").firstElementChild).toHaveAttribute("data-playing", "true");
+    expect(scrolled).not.toHaveBeenCalled();
+  } finally {
+    Reflect.deleteProperty(document.documentElement, "scrollHeight");
+    Reflect.deleteProperty(document.documentElement, "scrollTo");
+  }
 });
