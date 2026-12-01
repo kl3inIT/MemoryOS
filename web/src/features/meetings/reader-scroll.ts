@@ -1,6 +1,11 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+
 /** Keys that move a page up, and the ones that move it down. */
 const UP_KEYS = new Set(["ArrowUp", "PageUp", "Home"]);
 const DOWN_KEYS = new Set(["ArrowDown", "PageDown", "End"]);
+
+/** How long after the reader's last move the page still counts as being scrolled. */
+const SETTLE_MS = 1_000;
 
 /** One move of the reader: which way, and whether it was the scrollbar dragged. */
 export type ReaderMove = { direction: "up" | "down"; dragged: boolean };
@@ -89,4 +94,31 @@ export function watchReaderScroll(scroller: HTMLElement, onMove: (move: ReaderMo
     window.removeEventListener("pointerdown", onPointerDown);
     window.removeEventListener("pointerup", onPointerUp);
   };
+}
+
+/**
+ * How the reader is moving the page: whether the last move went back up, whether they are still moving it, and when
+ * they last did. `forward` forgets a move up, as when the reader asks the player for something.
+ */
+export function useReaderScroll(scroller: HTMLElement | undefined) {
+  const [back, setBack] = useState(false);
+  const [moving, setMoving] = useState(false);
+  const movedAt = useRef(Number.NEGATIVE_INFINITY);
+  useEffect(() => {
+    if (!scroller) return;
+    let settle: ReturnType<typeof setTimeout> | undefined;
+    const stop = watchReaderScroll(scroller, ({ direction }) => {
+      movedAt.current = performance.now();
+      setBack(direction === "up");
+      setMoving(true);
+      clearTimeout(settle);
+      settle = setTimeout(() => setMoving(false), SETTLE_MS);
+    });
+    return () => {
+      stop();
+      clearTimeout(settle);
+    };
+  }, [scroller]);
+  const forward = useCallback(() => setBack(false), []);
+  return { back, moving, movedAt, forward };
 }

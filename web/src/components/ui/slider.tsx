@@ -10,6 +10,7 @@ function Slider({
   min = 0,
   max = 100,
   "aria-label": ariaLabel,
+  "aria-valuetext": ariaValueText,
   ...props
 }: React.ComponentProps<typeof SliderPrimitive.Root>) {
   const _values = React.useMemo(
@@ -43,8 +44,10 @@ function Slider({
         <SliderPrimitive.Thumb
           data-slot="slider-thumb"
           key={index}
-          // Radix names the slider on its thumb, which is the element with role="slider".
+          // Radix names the slider on its thumb, which is the element with role="slider"; the thumb also says
+          // what its value means when the number alone does not (a time, not milliseconds).
           aria-label={ariaLabel}
+          aria-valuetext={ariaValueText}
           className="relative block size-4 shrink-0 rounded-full border border-border-strong bg-surface-raised shadow-sm transition-[color,box-shadow] outline-none select-none group-data-disabled/slider:pointer-events-none group-data-disabled/slider:border-border-subtle group-data-disabled/slider:bg-surface-sunken after:absolute after:-inset-2 hover:ring-3 hover:ring-focus-ring/20 focus-visible:ring-3 focus-visible:ring-focus-ring/30 active:ring-3 active:ring-focus-ring/30"
         />
       ))}

@@ -53,7 +53,9 @@ import { matches } from "./transcript-search";
 import { AppliedCorrection } from "./applied-correction";
 import { MarkLegend, Said } from "./transcript-text";
 import { scrollerOf, useFollowEnd } from "./use-follow-end";
-import { useLinePlayer } from "./use-line-player";
+import { MeetingPlayerBar } from "./meeting-player-bar";
+import { recordingOf, useMeetingPlayer, usePlayerValue } from "./meeting-player";
+import { useReaderScroll } from "./reader-scroll";
 import { WordCorrection } from "./word-correction";
 
 /** A line of one or two sentences; rows are measured once rendered, so this only seeds the scrollbar. */
@@ -64,6 +66,12 @@ const OVERSCAN = 8;
 const READING_EDGE = 8;
 /** Frames a jump waits for its line to render before giving up. */
 const REVEAL_FRAMES = 10;
+/** The line being heard is brought into view only once the reader has left the page alone this long. */
+const FOLLOW_PLAYBACK_AFTER_MS = 4_000;
+/** Lines before the last one started that may still be being said, on the other track. */
+const OVERLAP_LOOKBACK = 8;
+/** The room between the last line and the player floating over it. */
+const PLAYER_GAP = 8;
 
 /** A dialog or a confirmation open over the page. */
 const OPEN_DIALOG = '[role="dialog"], [role="alertdialog"]';
@@ -76,6 +84,35 @@ function typing(target: EventTarget | null) {
     target instanceof HTMLElement &&
     (target.isContentEditable || target.matches("input, textarea, select"))
   );
+}
+
+/**
+ * The line being heard at a moment of the meeting: of the lines started by then, the latest one still being said,
+ * or else the last one started, so the mark stays put through a silence. `order` is sorted by start.
+ */
+function lineAt(order: Utterance[], at: number) {
+  let low = 0;
+  let high = order.length;
+  while (low < high) {
+    const middle = (low + high) >>> 1;
+    if ((order[middle]?.startMs ?? Infinity) <= at) low = middle + 1;
+    else high = middle;
+  }
+  for (let index = low - 1; index >= Math.max(0, low - OVERLAP_LOOKBACK); index -= 1) {
+    const line = order[index];
+    if (line && at < line.endMs) return line.id;
+  }
+  return order[low - 1]?.id;
+}
+
+/** Whether a line lies wholly in the window of the page, below what is pinned at its top and above the player. */
+function inView(line: HTMLElement, scroller: HTMLElement, top: number, bottom: number) {
+  const view =
+    scroller === document.documentElement
+      ? { top: 0, bottom: window.innerHeight }
+      : scroller.getBoundingClientRect();
+  const box = line.getBoundingClientRect();
+  return box.top >= view.top + top && box.bottom <= view.bottom - bottom;
 }
 
 /** A request to bring one line into view, and where in the window; `seq` repeats a request for the same line. */
@@ -129,7 +166,19 @@ export function Transcript({
     (snapshot) => livePreviews(snapshot.previews).length > 0,
   );
   const starred = useMemo(() => new Set(meeting.starred), [meeting.starred]);
-  const player = useLinePlayer(meeting);
+  const player = useMeetingPlayer(meeting);
+  const audible = meeting.recordings.length > 0;
+  // The lines in the order they were said, across both tracks, to find the one being heard.
+  const order = useMemo(
+    () => [...meeting.utterances].sort((first, second) => first.startMs - second.startMs),
+    [meeting.utterances],
+  );
+  const playing = usePlayerValue(player, (snapshot) => snapshot.playing);
+  const solo = usePlayerValue(player, (snapshot) => snapshot.solo);
+  const asked = usePlayerValue(player, (snapshot) => snapshot.asked);
+  const heard = usePlayerValue(player, (snapshot) =>
+    snapshot.playing ? (snapshot.solo ?? lineAt(order, snapshot.at)) : undefined,
+  );
   const shown = useMemo(
     () =>
       starredOnly
@@ -255,6 +304,26 @@ export function Transcript({
     reveal(index, target.block);
   }, [target, shown, starredOnly, reveal]);
 
+  // The player floats over the foot of the lines: scrolling back up puts it out of the way and scrolling down brings
+  // it back, but while it plays it comes back as soon as the reader stops, and whatever is asked of it shows it.
+  const reader = useReaderScroll(page?.scroller);
+  const { forward } = reader;
+  useEffect(() => forward(), [asked, forward]);
+  const barHidden = reader.back && (!playing || reader.moving);
+  const [barHeight, setBarHeight] = useState(0);
+  const barSpace = audible ? barHeight + PLAYER_GAP : 0;
+  // The line being heard is kept in view while the meeting plays, unless the reader has just moved the page: then
+  // they are reading something else and are left there.
+  useEffect(() => {
+    if (!heard || solo || !page) return;
+    if (performance.now() - reader.movedAt.current < FOLLOW_PLAYBACK_AFTER_MS) return;
+    const index = shown.findIndex((utterance) => utterance.id === heard);
+    if (index < 0) return;
+    const line = document.getElementById(heard);
+    if (line && inView(line, page.scroller, pinned, barSpace)) return;
+    reveal(index, "center");
+  }, [heard, solo, page, shown, pinned, barSpace, reveal, reader.movedAt]);
+
   function jump(step: number) {
     if (total === 0) return;
     const next = (((at + step) % total) + total) % total;
@@ -326,8 +395,13 @@ export function Transcript({
       {/* The lines and what floats over them share one box, so nothing floats over the tools above. */}
       <div className="min-w-0">
         <div role="region" aria-label={ui("Transcript")}>
-          {/* Finished lines and the sentences still being said grow together, and the page follows both. */}
-          <div ref={grows} className="scroll-mb-6">
+          {/* Finished lines and the sentences still being said grow together, and the page follows both. They end
+              below the player floating over them, so it never covers the last line. */}
+          <div
+            ref={grows}
+            className="scroll-mb-6"
+            style={barSpace > 0 ? { paddingBottom: barSpace } : undefined}
+          >
             <ol ref={list} className="relative" style={{ height: rows.getTotalSize() }}>
               {rows.getVirtualItems().map((item) => {
                 const utterance = shown[item.index];
@@ -363,13 +437,17 @@ export function Transcript({
                       starred={starred.has(utterance.id)}
                       onStar={onStar}
                       audio={
-                        meeting.recordings.length === 0
-                          ? undefined
-                          : {
-                              playable: player.playable(utterance),
-                              playing: player.playing === utterance.id,
-                              onPlay: () => void player.toggle(utterance),
+                        audible
+                          ? {
+                              playable: recordingOf(meeting.recordings, utterance) !== undefined,
+                              playing: heard === utterance.id,
+                              onPlay: () =>
+                                heard === utterance.id
+                                  ? player.pause()
+                                  : player.playLine(utterance),
+                              onSeek: () => player.seek(utterance.startMs),
                             }
+                          : undefined
                       }
                     />
                   </li>
@@ -379,13 +457,20 @@ export function Transcript({
             {recorder && <LivePreviews meeting={meeting} recorder={recorder} />}
           </div>
         </div>
-        {/* The way back to what is being said stays at the foot of the window, over the lines. */}
-        <div className="pointer-events-none sticky bottom-4 z-10 flex h-0 items-end justify-end gap-2 *:pointer-events-auto">
+        {/* The way back to what is being said and the player stay at the foot of the window, over the lines. */}
+        <div className="pointer-events-none sticky bottom-4 z-10 flex h-0 flex-col justify-end gap-2">
           {away && (
-            <Button size="sm" prominence="secondary" onClick={resume}>
-              <ArrowDown data-icon="inline-start" aria-hidden="true" />
-              {ui("Mới nhất")}
-            </Button>
+            <div className="flex justify-end">
+              <span className="pointer-events-auto">
+                <Button size="sm" prominence="secondary" onClick={resume}>
+                  <ArrowDown data-icon="inline-start" aria-hidden="true" />
+                  {ui("Mới nhất")}
+                </Button>
+              </span>
+            </div>
+          )}
+          {audible && (
+            <MeetingPlayerBar player={player} hidden={barHidden} onHeight={setBarHeight} />
           )}
         </div>
       </div>
@@ -549,10 +634,11 @@ function TranscriptLine({
   meeting: MeetingDetail;
   utterance: Utterance;
   /**
-   * Playing the line from the audio the meeting keeps; absent when it keeps none, so no room is set aside for a
-   * button. A line no recording covers keeps the room empty, so every line's words start in the same place.
+   * Playing the line from the audio the meeting keeps, and moving the player to it from its time; absent when the
+   * meeting keeps none, so no room is set aside for a button. A line no recording covers keeps the room empty, so
+   * every line's words start in the same place.
    */
-  audio?: { playable: boolean; playing: boolean; onPlay: () => void };
+  audio?: { playable: boolean; playing: boolean; onPlay: () => void; onSeek: () => void };
   /** The changes in force on this line. */
   fixes: MeetingCorrection[] | undefined;
   /** The line before this one was said by the same voice. */
@@ -668,14 +754,28 @@ function TranscriptLine({
           />
         </p>
       </div>
-      <span
-        className={cn(
-          "py-1 font-mono text-xs text-content-muted tabular-nums",
-          continued && hoverReveal,
-        )}
-      >
-        {formatClock(utterance.startMs)}
-      </span>
+      {audio ? (
+        <button
+          type="button"
+          className={cn(
+            "rounded py-1 font-mono text-xs text-content-muted tabular-nums hover:text-content-primary hover:underline focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:outline-none",
+            continued && hoverReveal,
+          )}
+          aria-label={ui("Tua đến {{time}}", { time })}
+          onClick={audio.onSeek}
+        >
+          {time}
+        </button>
+      ) : (
+        <span
+          className={cn(
+            "py-1 font-mono text-xs text-content-muted tabular-nums",
+            continued && hoverReveal,
+          )}
+        >
+          {time}
+        </span>
+      )}
       {/* A line inside a turn has no name of its own to click, so the owner changes its speaker from here. */}
       {meeting.owned && continued && (
         <span className={cn("-my-0.5 flex", hoverReveal)}>
