@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import com.zaxxer.hikari.HikariDataSource;
 import io.memoryos.StatementCounter;
 import io.memoryos.TestDatabase;
+import io.memoryos.meeting.persistence.MeetingAudioRepository;
 import io.memoryos.meeting.persistence.MeetingRepository;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -61,7 +62,7 @@ class MeetingRepositoryTest {
         assertTrue(meetings.claimMinutes(Duration.ofMinutes(10), MAX).isEmpty());
     }
 
-    @Test void aRecordingWhoseLastLeaseLapsedFailsEndsTheMeetingAndIsHeldForRetirement() {
+    @Test void aRecordingWhoseLastLeaseLapsedFailsEndsTheMeetingAndKeepsItsUpload() {
         UUID abandoned = meeting(), live = meeting();
         UUID upload = UUID.randomUUID();
         meetings.reserveAudio(tenant, abandoned, upload, "hop.m4a", "audio/mp4", 1024, null);
@@ -74,8 +75,8 @@ class MeetingRepositoryTest {
                 .param("max", MAX).param("id", live).update();
 
         assertEquals(1, meetings.failAbandonedAudio(MAX));
-        assertEquals(List.of(new MeetingRepository.HeldRecording(tenant, abandoned, upload)), meetings.heldRecordings(10),
-                "the given-up recording still holds its bytes until the sweep retires them");
+        assertEquals(upload, meetings.audioUpload(tenant, abandoned).orElseThrow(),
+                "a recording given up on is kept until the meeting is deleted");
 
         var failed = meetings.find(tenant, owner, abandoned).orElseThrow();
         assertEquals(Meeting.AudioStatus.FAILED, failed.audioStatus());
@@ -88,23 +89,25 @@ class MeetingRepositoryTest {
         assertEquals(0, meetings.failAbandonedAudio(MAX));
     }
 
-    @Test void onlyFinishedRecordingsAreHeldAndForgettingOneLeavesANewerUploadAlone() {
-        UUID done = meeting(), waiting = meeting();
+    @Test void aTranscribedRecordingIsKeptAsTheRecordingOfTheLinesItCarried() {
+        var audio = new MeetingAudioRepository(jdbc);
+        UUID done = meeting(), waiting = meeting(), retiredBefore = meeting();
         UUID doneUpload = UUID.randomUUID();
         meetings.reserveAudio(tenant, done, doneUpload, "hop.m4a", "audio/mp4", 1024, null);
         assertTrue(meetings.queueAudio(tenant, done, "raw/hop.m4a"));
         var claim = meetings.claimAudio(Duration.ofMinutes(10), MAX).orElseThrow();
-        assertTrue(meetings.writeAudio(tenant, done, claim.attempts(), "SONIOX", "stt-async-v5", true, List.of()));
+        assertTrue(meetings.writeAudio(tenant, done, claim.attempts(), "SONIOX", "stt-async-v5", true, List.of(
+                new Meeting.Utterance(UUID.randomUUID(), Meeting.Track.MIC, "1", 1_000, 4_000, "Chốt ngân sách.", 0.9),
+                new Meeting.Utterance(UUID.randomUUID(), Meeting.Track.MIC, "2", 4_500, 8_250, "Em gửi KPI.", 0.9))));
         meetings.reserveAudio(tenant, waiting, UUID.randomUUID(), "cho.m4a", "audio/mp4", 1024, null);
+        // Transcribed before recordings were kept: the sweep had already forgotten its bytes.
+        jdbc.sql("UPDATE meeting SET audio_status = 'DONE', status = 'ENDED', ended_at = now() WHERE id = :id")
+                .param("id", retiredBefore).update();
 
-        assertEquals(List.of(new MeetingRepository.HeldRecording(tenant, done, doneUpload)), meetings.heldRecordings(10),
-                "a recording still waiting or running is not the sweep's");
-
-        meetings.forgetAudio(tenant, done, UUID.randomUUID());
-        assertEquals(1, meetings.heldRecordings(10).size(), "another upload's retirement forgets nothing");
-        meetings.forgetAudio(tenant, done, doneUpload);
-        assertTrue(meetings.heldRecordings(10).isEmpty());
-        assertTrue(meetings.audioUpload(tenant, done).isEmpty());
+        assertEquals(new MeetingAudioRepository.Upload(doneUpload, "raw/hop.m4a", "audio/mp4", 1024, 8_250),
+                audio.upload(tenant, done).orElseThrow(), "the bytes stay, and cover the lines they carried");
+        assertTrue(audio.upload(tenant, waiting).isEmpty(), "a recording not yet transcribed has no lines to play");
+        assertTrue(audio.upload(tenant, retiredBefore).isEmpty());
     }
 
     @Test void aTranscribedRecordingItsMinutesAndItsSharesAreWrittenInAFixedNumberOfStatements() {
