@@ -72,6 +72,7 @@ function meetingOf(overrides: Partial<MeetingDetail>): MeetingDetail {
     readers: [],
     starred: [],
     bookmarks: [],
+    recordings: [],
     ...overrides,
   } as MeetingDetail;
 }
@@ -400,7 +401,11 @@ test("a meeting being recorded keeps its newest sentence on screen", async ({ pa
   await page.getByRole("button", { name: "Ghi cuộc họp mới" }).first().click({ timeout: 30_000 });
   const dialog = page.getByRole("dialog", { name: "Ghi cuộc họp mới" });
   await dialog.getByRole("radio", { name: "Họp trực tiếp" }).click();
-  await dialog.getByLabel("Tôi đã thông báo cho mọi người rằng buổi họp được ghi lại.").check();
+  await dialog
+    .getByLabel(
+      "Tôi đã thông báo cho mọi người rằng buổi họp được ghi âm và bản ghi âm sẽ được lưu.",
+    )
+    .check();
   await dialog.getByRole("button", { name: "Bắt đầu ghi" }).click();
   await expect(page.getByRole("timer")).toBeVisible();
 

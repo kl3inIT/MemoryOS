@@ -114,6 +114,7 @@ async function mockMeetings(page: Page) {
         readers: [],
         starred: [],
         bookmarks: [],
+        recordings: [],
       };
       await route.fulfill({ status: 201, json: meeting });
       return;
@@ -647,7 +648,9 @@ test("a member uploads a recording and watches it being transcribed", async ({ p
   await expect(dialog.getByText("Tối đa 500 MB")).toBeVisible();
   // A recording made elsewhere still needs the statement that everyone in it knew.
   await expect(dialog.getByRole("button", { name: "Tải lên và nhận dạng" })).toBeDisabled();
-  await dialog.getByLabel("Những người trong bản ghi đã biết buổi họp được ghi lại.").click();
+  await dialog
+    .getByLabel("Những người trong bản ghi đã biết buổi họp được ghi âm và bản ghi âm sẽ được lưu.")
+    .click();
   await page.screenshot({ path: "../output/playwright/meetings-upload-1440.png" });
 
   await dialog.getByRole("button", { name: "Tải lên và nhận dạng" }).click();
@@ -694,7 +697,11 @@ test("a member turns the microphone off while the meeting tab keeps recording", 
   await page.getByRole("button", { name: "Ghi cuộc họp mới" }).click();
   const dialog = page.getByRole("dialog", { name: "Ghi cuộc họp mới" });
   await dialog.getByRole("radio", { name: "Họp online" }).click();
-  await dialog.getByLabel("Tôi đã thông báo cho mọi người rằng buổi họp được ghi lại.").check();
+  await dialog
+    .getByLabel(
+      "Tôi đã thông báo cho mọi người rằng buổi họp được ghi âm và bản ghi âm sẽ được lưu.",
+    )
+    .check();
   await dialog.getByRole("button", { name: "Bắt đầu ghi" }).click();
 
   const mute = page.getByRole("button", { name: "Tắt mic" });
@@ -767,7 +774,11 @@ for (const width of [1440, 390]) {
     ).toBeVisible();
     await dialog.getByText("Họp trực tiếp", { exact: true }).click();
     await expect(dialog.getByRole("button", { name: "Bắt đầu ghi" })).toBeDisabled();
-    await dialog.getByLabel("Tôi đã thông báo cho mọi người rằng buổi họp được ghi lại.").check();
+    await dialog
+      .getByLabel(
+        "Tôi đã thông báo cho mọi người rằng buổi họp được ghi âm và bản ghi âm sẽ được lưu.",
+      )
+      .check();
     expect(
       await dialog.evaluate((element) => {
         const bounds = element.getBoundingClientRect();
