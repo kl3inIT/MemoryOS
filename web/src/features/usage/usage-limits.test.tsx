@@ -95,9 +95,9 @@ describe("spending limits", () => {
     const tenant = (await screen.findByText("The whole organization")).closest("tr")!;
     await userEvent.click(within(tenant).getByRole("button", { name: "Recalculate from now" }));
     const dialog = await screen.findByRole("alertdialog");
-    expect(dialog).toHaveTextContent("The change is recorded in the audit log.");
+    expect(dialog).toHaveTextContent("the change is recorded in the audit log");
     expect(sent).toHaveLength(0);
-    await userEvent.click(within(dialog).getByRole("button", { name: "Recalculate" }));
+    await userEvent.click(within(dialog).getByRole("button", { name: "Recalculate from now" }));
     await waitFor(() => expect(sent).toEqual([tenantLimit.id]));
   });
 

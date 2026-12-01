@@ -164,7 +164,7 @@ export function UsageLimits() {
                     {/* The count runs from the period's start and goes back to 0 at its end. */}
                     <span className="block font-secondary-body text-content-muted tabular-nums">
                       {ui(
-                        appText("Since {{start}} · resets {{end}}", {
+                        appText("Từ {{start}} · đặt lại {{end}}", {
                           start: formatUiMoment(limit.periodStart),
                           end: formatUiMoment(limit.resetsAt),
                         }),
@@ -193,7 +193,7 @@ export function UsageLimits() {
                   <TableCell className="px-4 py-3">
                     <span className="flex items-center gap-1">
                       <IconButton
-                        aria-label={ui("Recalculate from now")}
+                        aria-label={ui("Tính lại từ bây giờ")}
                         prominence="tertiary"
                         onClick={() => setRecounting(limit)}
                       >
@@ -219,12 +219,10 @@ export function UsageLimits() {
       <ConfirmDialog
         open={recounting !== undefined}
         onOpenChange={(open) => !open && setRecounting(undefined)}
-        title={ui("Recalculate from now?")}
-        description={ui(
-          "This limit counts again from now, starting at 0. What was used before no longer counts against it. The change is recorded in the audit log.",
-        )}
-        confirmLabel={ui("Recalculate")}
-        pendingLabel={ui("Recalculating…")}
+        title={ui("Tính lại từ bây giờ")}
+        description={ui("Số đã dùng về 0 và thay đổi được ghi vào nhật ký audit.")}
+        confirmLabel={ui("Tính lại từ bây giờ")}
+        pendingLabel={ui("Đang lưu…")}
         confirmTone="default"
         errorMessage={actionErrorText}
         onConfirm={async () => {

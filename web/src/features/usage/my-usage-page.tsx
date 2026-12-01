@@ -104,14 +104,11 @@ function Budget({ standing }: { standing: AiUsageStanding }) {
                   }),
                 )
               : ui(
-                  appText(
-                    "Counted since {{start}}, over {{days}} days. It frees again on {{when}}.",
-                    {
-                      start: formatUiMoment(standing.periodStart),
-                      days: standing.periodDays,
-                      when: formatUiMoment(standing.resetsAt),
-                    },
-                  ),
+                  appText("Tính từ {{start}}, trong {{days}} ngày. Mở lại vào {{when}}.", {
+                    start: formatUiMoment(standing.periodStart),
+                    days: standing.periodDays,
+                    when: formatUiMoment(standing.resetsAt),
+                  }),
                 )}
           </p>
         </div>
