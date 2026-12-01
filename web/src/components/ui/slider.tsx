@@ -31,9 +31,12 @@ function Slider({
       )}
       {...props}
     >
+      {/* On the dark theme the subtle surface (#26262b) is nearly the shade of a floating bar or a menu (#262626), so
+          the unplayed track vanished there; the strong border keeps it at 3:1 or more on the overlay, base and raised
+          surfaces. The light theme keeps its quiet track. */}
       <SliderPrimitive.Track
         data-slot="slider-track"
-        className="relative grow overflow-hidden rounded-full bg-surface-subtle data-horizontal:h-1 data-horizontal:w-full data-vertical:h-full data-vertical:w-1"
+        className="relative grow overflow-hidden rounded-full bg-surface-subtle dark:bg-border-strong data-horizontal:h-1 data-horizontal:w-full data-vertical:h-full data-vertical:w-1"
       >
         <SliderPrimitive.Range
           data-slot="slider-range"
