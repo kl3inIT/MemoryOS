@@ -39,8 +39,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * A meeting made from a recording the owner uploaded instead of one MemoryOS heard. The file goes to object storage
- * through the same reservation the rest of the product uses, a leased job streams it to the speech provider in the
- * container it arrived in, and the next pass retires the recording once it has been transcribed or given up on.
+ * through the same reservation the rest of the product uses, and a leased job streams it to the speech provider in the
+ * container it arrived in. The recording is kept, so its lines can be played, until the owner deletes the meeting.
  */
 @Service
 public class MeetingRecordingService {
@@ -48,9 +48,7 @@ public class MeetingRecordingService {
     static final int MAX_ATTEMPTS = 3;
     /** Longer than any provider call: a five-hour recording can take many minutes to come back. */
     static final Duration LEASE = Duration.ofMinutes(60);
-    /** Recordings retired per pass; a backlog drains over the following passes. */
-    static final int RETIRE_BATCH = 20;
-    /** What retiring an upload that an earlier pass already retired answers. */
+    /** What retiring an upload that an earlier delete already retired answers. */
     private static final Set<String> RETIRED = Set.of("OBJECT_UPLOAD_CONFLICT", "OBJECT_UPLOAD_NOT_FOUND");
     /** Containers every supported provider reads; the media type is what the presigned upload pins. */
     private static final Set<String> MEDIA_TYPES = Set.of("audio/mpeg", "audio/mp3", "audio/mp4", "audio/m4a",
@@ -64,17 +62,19 @@ public class MeetingRecordingService {
     private final ObjectStorage storage;
     private final BatchTranscriptionService transcription;
     private final MeetingService service;
+    private final MeetingAudioService audio;
     private final TransactionTemplate tx;
 
     public MeetingRecordingService(IamAuthorization authorization, MeetingRepository meetings,
             ObjectUploadService uploads, ObjectStorage storage, BatchTranscriptionService transcription,
-            MeetingService service, PlatformTransactionManager transactions) {
+            MeetingService service, MeetingAudioService audio, PlatformTransactionManager transactions) {
         this.authorization = authorization;
         this.meetings = meetings;
         this.uploads = uploads;
         this.storage = storage;
         this.transcription = transcription;
         this.service = service;
+        this.audio = audio;
         this.tx = new TransactionTemplate(transactions);
     }
 
@@ -127,31 +127,14 @@ public class MeetingRecordingService {
         return service.get(actor, id);
     }
 
-    /**
-     * Retires the recordings that are done with, then transcribes the oldest one waiting. Returns whether one was
-     * claimed.
-     */
+    /** Transcribes the oldest recording waiting. Returns whether one was claimed. */
     public boolean transcribeNext() {
-        retireHeld();
         return LeasedJob.runNext(LOG, "meeting.recording", new LeasedJob.Steps<>(
                 () -> Objects.requireNonNull(tx.execute(ignored -> meetings.failAbandonedAudio(MAX_ATTEMPTS))),
                 () -> Objects.requireNonNull(tx.execute(ignored -> meetings.claimAudio(LEASE, MAX_ATTEMPTS))),
                 this::transcribe,
                 (claim, failure) -> tx.executeWithoutResult(ignored -> meetings.failAudio(claim.tenant(), claim.id(),
                         claim.attempts(), MAX_ATTEMPTS, reason(failure)))));
-    }
-
-    /**
-     * Retires the bytes of every recording that has been transcribed or given up on. This is the one path that does:
-     * a transcript, a failed last attempt and a lapsed last lease all commit first and leave the upload on the meeting
-     * row, so a process that stops before the bytes go leaves the row for the next pass rather than an adopted upload
-     * that nothing would ever retire. Returns how many were retired.
-     */
-    public int retireHeld() {
-        int retired = 0;
-        for (var held : meetings.heldRecordings(RETIRE_BATCH))
-            if (retire(held.tenant(), held.id(), held.uploadId())) retired++;
-        return retired;
     }
 
     private void transcribe(MeetingRepository.AudioClaim claim) {
@@ -180,8 +163,8 @@ public class MeetingRecordingService {
             if (written) meetings.queueMinutes(claim.tenant(), claim.id());
             return written;
         }));
-        // The bytes go with the next pass's sweep. Another replica that took the recording over after this lease
-        // lapsed owns the outcome.
+        // The recording stays with the meeting. Another replica that took it over after this lease lapsed owns the
+        // outcome.
         if (!stored) LOG.atWarn().addKeyValue("event", "meeting.recording.lease_lost")
                 .log("Meeting recording lease lapsed before its transcript was stored");
     }
@@ -233,31 +216,31 @@ public class MeetingRecordingService {
     }
 
     /**
-     * Retires one recording's bytes, then forgets them on the meeting. An upload that is already retired is only
-     * forgotten. Returns whether the meeting no longer holds it; any other failure leaves it for the next sweep.
+     * Retires one recording's bytes. An upload an earlier delete already retired has nothing left to retire. Returns
+     * whether the bytes are gone.
      */
-    private boolean retire(UUID tenant, UUID meeting, UUID uploadId) {
+    private boolean retire(UUID tenant, UUID uploadId) {
         try {
             uploads.retireAdopted(new TenantId(tenant), new ObjectUploadId(uploadId));
         } catch (ObjectUploadException gone) {
-            // Retired by an earlier pass that stopped before forgetting it: nothing is left to retire.
+            // Retired by an earlier delete that stopped before the meeting went.
             if (!RETIRED.contains(gone.code())) return failedToRetire("error_code", gone.code());
         } catch (RuntimeException failure) {
             return failedToRetire("error_type", failure.getClass().getName());
         }
-        tx.executeWithoutResult(ignored -> meetings.forgetAudio(tenant, meeting, uploadId));
         return true;
     }
 
     private static boolean failedToRetire(String field, String value) {
         LOG.atWarn().addKeyValue("event", "meeting.recording.retire_failed").addKeyValue(field, value)
-                .log("Meeting recording not retired; the next pass tries again");
+                .log("Meeting recording not retired; deleting the meeting again finishes it");
         return false;
     }
 
     /**
-     * Deletes a meeting and the recording it still holds; the bytes never outlive the meeting. They are retired first:
-     * once the row is gone nothing points at them, while a meeting whose delete did not happen can be deleted again.
+     * Deletes a meeting with all the audio it keeps; the bytes never outlive the meeting. They go first: once the row
+     * is gone nothing points at them, while a meeting whose delete did not happen can be deleted again. The live
+     * audio's last pieces are deleted with the row locked, so a socket still recording cannot leave one behind.
      */
     public void delete(ActorId actor, UUID id) {
         UUID tenant = tenant(actor);
@@ -266,9 +249,14 @@ public class MeetingRecordingService {
         boolean adopted = meeting.audio().status() != Meeting.AudioStatus.NONE
                 && meeting.audio().status() != Meeting.AudioStatus.WAITING;
         // A reservation the browser never filled was not adopted; the abandoned-upload cleanup owns it.
-        // Refused rather than half done: once the row is gone, nothing would point the sweep at the bytes.
-        if (adopted && upload != null && !retire(tenant, id, upload)) throw MeetingException.conflict();
-        service.delete(actor, id);
+        // Refused rather than half done: once the row is gone, nothing would point at the bytes.
+        if (adopted && upload != null && !retire(tenant, upload)) throw MeetingException.conflict();
+        audio.release(tenant, id);
+        tx.executeWithoutResult(ignored -> {
+            meetings.lock(tenant, actor.value(), id).orElseThrow(MeetingException::notFound);
+            audio.releaseLocked(tenant, id);
+            service.delete(actor, id);
+        });
     }
 
     private static String reason(RuntimeException failure) {

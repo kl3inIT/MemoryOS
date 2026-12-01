@@ -17489,6 +17489,74 @@ paths:
       security:
       - bearerAuth: []
       - browserSession: []
+  /api/meetings/{meetingId}/recordings/{recordingId}:
+    get:
+      tags:
+      - Meetings
+      summary: "Read the audio a meeting keeps for one track, to play a line of its\
+        \ transcript"
+      operationId: readMeetingRecording
+      parameters:
+      - name: meetingId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: recordingId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: Range
+        in: header
+        description: "One byte range, for example bytes=0-65535"
+        required: false
+        schema:
+          type:
+          - string
+          - "null"
+      responses:
+        "200":
+          description: "The recording, under the media type it was kept as"
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        "206":
+          description: Requested byte range of the recording
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        "404":
+          description: Meeting or recording not available
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ApiProblem"
+        "416":
+          description: Requested byte range starts beyond the recording
+        "400":
+          description: Invalid meeting request
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ApiProblem"
+        "403":
+          description: "Chat access, Tenant membership or CSRF requirement not met"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ApiProblem"
+        "401":
+          description: Authentication required
+      security:
+      - bearerAuth: []
+      - browserSession: []
   /api/meetings/transcribers:
     get:
       tags:
@@ -28382,6 +28450,32 @@ components:
       - provider
       - sizeBytes
       - status
+    MeetingRecording:
+      type: object
+      description: "Audio the meeting keeps for one track, from startMs to endMs\
+        \ of the meeting: one live socket's, or the uploaded recording's. A line\
+        \ can be played when a recording of its track covers it; its bytes are read\
+        \ from /api/meetings/{meetingId}/recordings/{id}, where time 0 is startMs."
+      properties:
+        id:
+          type: string
+          format: uuid
+        track:
+          type: string
+          enum:
+          - MIC
+          - TAB
+        startMs:
+          type: integer
+          format: int64
+        endMs:
+          type: integer
+          format: int64
+      required:
+      - endMs
+      - id
+      - startMs
+      - track
     MeetingBookmark:
       type: object
       description: A moment the caller marked while the meeting was running. Only
@@ -28487,6 +28581,12 @@ components:
           type: boolean
           description: Whether a correction pass is running on this meeting right
             now
+        recordings:
+          type: array
+          description: "The audio the meeting keeps, per track; a line no recording\
+            \ covers has none"
+          items:
+            $ref: "#/components/schemas/MeetingRecording"
       required:
       - audio
       - bookmarks
@@ -28503,6 +28603,7 @@ components:
       - participants
       - provider
       - readers
+      - recordings
       - revision
       - speakers
       - starred

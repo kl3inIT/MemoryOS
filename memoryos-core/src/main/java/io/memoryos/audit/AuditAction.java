@@ -112,6 +112,12 @@ public enum AuditAction {
     CHAT_HISTORY_READ("chat_history.read", AuditEventClass.API_ACTIVITY, "person", "email", "messages"),
     CHAT_HISTORY_EXPORT("chat_history.export", AuditEventClass.API_ACTIVITY, "from", "to", "rows"),
 
+    /**
+     * Listening to a meeting's kept audio, by its owner or a reader it is shared with: the recording and its track,
+     * at most once per person and recording every ten minutes, since one play reads the file in several ranges.
+     */
+    MEETING_AUDIO_READ("meeting_audio.read", AuditEventClass.API_ACTIVITY, "recording", "track"),
+
     // The audit stream's own reads that leave the system, and refused authority.
     AUDIT_EXPORT("audit.export", AuditEventClass.API_ACTIVITY, "from", "to", "rows"),
     PERMISSION_DENIED("permission.denied", AuditEventClass.API_ACTIVITY, "capability", "scope");

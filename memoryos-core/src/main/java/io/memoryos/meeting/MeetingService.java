@@ -52,11 +52,14 @@ public class MeetingService {
     private final IamAuthorization authorization;
     private final MeetingRepository meetings;
     private final LiveTranscriptionService live;
+    private final MeetingAudioService audio;
 
-    public MeetingService(IamAuthorization authorization, MeetingRepository meetings, LiveTranscriptionService live) {
+    public MeetingService(IamAuthorization authorization, MeetingRepository meetings, LiveTranscriptionService live,
+            MeetingAudioService audio) {
         this.authorization = authorization;
         this.meetings = meetings;
         this.live = live;
+        this.audio = audio;
     }
 
     /** Receives a track's live events; implementations must be quick and thread-safe. */
@@ -504,7 +507,8 @@ public class MeetingService {
 
     /**
      * Opens one track. {@code offsetMs} is the recording time of the first sample, so a browser that reconnects
-     * continues the meeting's clock. Utterances are stored as the provider commits them.
+     * continues the meeting's clock. Utterances are stored as the provider commits them, and the audio itself is kept
+     * on the same clock, so each line can be played.
      */
     public TrackSession openTrack(ActorId actor, UUID id, Meeting.Track track, long offsetMs, TrackListener listener) {
         UUID tenant = tenant(actor);
@@ -543,6 +547,7 @@ public class MeetingService {
         });
         meetings.recordProvider(tenant, id, opened.provider(), opened.model(), opened.diarizes());
         var stream = opened.stream();
+        var kept = audio.record(tenant, id, track, offsetMs);
         var bytes = new AtomicLong();
         long budget = (MAX_TRACK.toMillis() - offsetMs) * BYTES_PER_SECOND / 1000;
         return new TrackSession() {
@@ -550,6 +555,7 @@ public class MeetingService {
             public void append(byte[] pcm) {
                 if (bytes.addAndGet(pcm.length) > budget) throw MeetingException.tooLong();
                 stream.append(pcm);
+                kept.append(pcm);
             }
 
             @Override
@@ -559,7 +565,13 @@ public class MeetingService {
 
             @Override
             public void close() {
-                stream.close();
+                // The audio is stored first: the socket often closes on the thread that finished the provider stream,
+                // and closing that stream interrupts it, which would cut the database and object storage writes short.
+                try {
+                    kept.close();
+                } finally {
+                    stream.close();
+                }
             }
         };
     }
@@ -662,7 +674,8 @@ public class MeetingService {
                 new Meeting.Audio(row.audioStatus(), row.audioFailure(), row.audioFilename(), row.audioSizeBytes(),
                         row.audioProvider()),
                 row.owned(), row.owned() ? meetings.readers(tenant, id) : List.of(),
-                meetings.starred(tenant, id, actor), meetings.bookmarks(tenant, id, actor), row.correcting());
+                meetings.starred(tenant, id, actor), meetings.bookmarks(tenant, id, actor), row.correcting(),
+                audio.recordings(tenant, id));
     }
 
     /** The Tenant the actor is writing in; correction runs need it to bill the model call. */
