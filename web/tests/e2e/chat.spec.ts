@@ -368,6 +368,33 @@ test("grounds prose citations in message sources, opens the cited document unmar
       },
     });
   });
+  // #1006: the answer's citation check found the cited sentence, which is all a citation may draw.
+  await page.route("**/messages/*/citation-evidence", (route) =>
+    route.fulfill({
+      json: {
+        status: "CHECKED",
+        occurrences: [
+          {
+            index: 0,
+            citationId: 1,
+            outcome: "SUPPORTED",
+            sourceCitationId: 1,
+            segments: [
+              {
+                ordinal: 3,
+                fingerprint: fixtureFingerprints[3],
+                start: 0,
+                end: "Annual leave is 17 days.".length,
+                kind: "SENTENCE",
+              },
+            ],
+          },
+          // "[99]" names no source; the server numbers it too and leaves it unchecked.
+          { index: 1, citationId: 99, outcome: "UNCHECKED", sourceCitationId: null, segments: [] },
+        ],
+      },
+    }),
+  );
   await page.goto(`/chat/${session.id}`);
   await page.getByRole("textbox", { name: "Câu hỏi", exact: true }).fill("How much annual leave?");
   await page.getByRole("button", { name: "Gửi câu hỏi" }).click();
@@ -376,18 +403,18 @@ test("grounds prose citations in message sources, opens the cited document unmar
   const citation = page.getByRole("button", { name: "Mở nguồn 1: Employee handbook" });
   await expect(citation).toHaveCount(1);
   await expect(page.locator("code").filter({ hasText: "[1]" })).toHaveCount(2);
-  // The hover card names the document and its details only: no excerpt, so no passage is read for it (#1011).
   await citation.focus();
-  const hoverCard = page.locator("[data-radix-popper-content-wrapper]");
-  await expect(hoverCard).toContainText("Nguồn 1 · PDF · Google Drive");
-  await expect(hoverCard).not.toContainText("Annual leave is 17 days.");
-  await expect(hoverCard).not.toContainText("Trang 1");
+  // The card quotes the occurrence's verified evidence (#1006), read once with its passage named.
+  const card = page.locator("[data-radix-popper-content-wrapper]");
+  await expect(card.getByText("Employee handbook")).toBeVisible();
+  await expect(card.getByText("Annual leave is 17 days.", { exact: true })).toBeVisible();
   await citation.press("Escape");
-  await expect(hoverCard).toBeHidden();
+  await expect(card).toBeHidden();
   await page.getByRole("textbox", { name: "Câu hỏi", exact: true }).focus();
   await citation.focus();
-  await expect(hoverCard).toContainText("Employee handbook");
-  expect(documentReads).toHaveLength(0);
+  await expect(card.getByText("Annual leave is 17 days.", { exact: true })).toBeVisible();
+  expect(documentReads).toHaveLength(1);
+  expect(documentReads[0]?.searchParams.get("ordinal")).toBe("3");
   const originalPdf = rangedHandbookPdf();
   const originalReads: { url: URL; range?: string }[] = [];
   await page.route(`**/api/chat/documents/${fixtureSource.documentId}/original?*`, (route) => {
@@ -417,10 +444,11 @@ test("grounds prose citations in message sources, opens the cited document unmar
     "data-rendered",
     "true",
   );
-  // The server confirmed the passage, yet nothing is drawn until #1006 shows its evidence.
-  await expect
-    .poll(() => documentReads.some((url) => url.searchParams.get("ordinal") === "3"))
-    .toBe(true);
+  // The verified sentence is looked for in the page's own text and is not there: it is quoted beside the original,
+  // and no recorded region is drawn in its place (#1006).
+  await expect(panel.locator('[data-slot="evidence-quote"]')).toContainText(
+    "Annual leave is 17 days.",
+  );
   await expect(panel.locator('[data-slot="pdf-citation-box"]')).toHaveCount(0);
   expect(new Set(originalReads.map(({ url }) => url.searchParams.get("generation")))).toEqual(
     new Set([fixtureSource.generation]),
@@ -441,19 +469,18 @@ test("grounds prose citations in message sources, opens the cited document unmar
   await expect(lastPage).toHaveAttribute("data-rendered", "true");
   await expect(lastPage.locator("canvas")).toBeVisible();
   await expect(panel.getByRole("spinbutton", { name: "Số trang" })).toHaveValue("12");
-  // No cited passage to go back to.
-  await expect(panel.getByRole("button", { name: "Về đoạn trích dẫn" })).toHaveCount(0);
-  // The passages open at the document's start with none of them marked.
+  await panel.getByRole("button", { name: "Về đoạn trích dẫn" }).click();
+  await expect(panel.getByRole("spinbutton", { name: "Số trang" })).toHaveValue("1");
   await panel.getByRole("tab", { name: "Đoạn trích" }).click();
-  await expect(panel.getByRole("article").first()).toContainText("Handbook context 0.");
+  await expect(page.getByRole("article", { name: "Đoạn được chọn" })).toHaveCount(1);
+  await panel.getByRole("button", { name: "Phần trước" }).click();
   await expect(panel.getByRole("article").first()).toBeInViewport();
-  await expect(page.getByRole("article", { name: "Đoạn được chọn" })).toHaveCount(0);
-  await expect(panel.locator("article[aria-current]")).toHaveCount(0);
-  await expect(panel.getByRole("button", { name: "Phần trước" })).toBeDisabled();
   await expect
     .poll(() => panel.locator("[aria-busy]").evaluate((element) => element.scrollTop))
     .toBe(0);
-  await expect(panel.getByRole("button", { name: "Về đoạn trích dẫn" })).toHaveCount(0);
+  await panel.getByRole("button", { name: "Về đoạn trích dẫn" }).click();
+  await expect(panel.getByRole("button", { name: "Về đoạn trích dẫn" })).toBeHidden();
+  await expect(page.getByRole("article", { name: "Đoạn được chọn" })).toHaveCount(1);
   await page.getByRole("textbox", { name: "Câu hỏi", exact: true }).focus();
   await page.keyboard.press("Escape");
   await expect(panel).toBeHidden();
@@ -485,7 +512,13 @@ test("grounds prose citations in message sources, opens the cited document unmar
     reads
       .filter((url) => url.searchParams.has("ordinal"))
       .map((url) => [url.searchParams.get("ordinal"), url.searchParams.get("from")]);
-  expect(checks(documentReads.slice(0, readsBeforeReload))).toEqual([["3", "1"]]);
+  // This occurrence has verified evidence (#1006), drawn only from a window the server answers `CITED`: the hover
+  // card, the opening and the return to the evidence after paging away each read that window once.
+  expect(checks(documentReads.slice(0, readsBeforeReload))).toEqual([
+    ["3", "1"],
+    ["3", "1"],
+    ["3", "1"],
+  ]);
   expect(checks(documentReads.slice(readsBeforeReload))).toEqual([["3", "1"]]);
   for (const url of documentReads) {
     expect(url.searchParams.get("generation")).toBe(fixtureSource.generation);
@@ -995,7 +1028,10 @@ for (const mobile of [false, true]) {
       : page.getByRole("complementary", { name: "Nguồn" });
     await expect(panel).toBeVisible();
     await expect(panel.getByRole("button", { name: /^Đọc nguồn/ })).toHaveCount(2);
-    // The list shows titles and details only: no excerpt (#1011).
+    // Without an occurrence's verified evidence a Document citation's row shows its title and details, no excerpt.
+    await expect(
+      panel.getByRole("button", { name: "Đọc nguồn 2: Employee handbook" }),
+    ).toContainText("PDF · Google Drive");
     await expect(panel).not.toContainText("Submit requests to your manager.");
     await panel.getByRole("button", { name: "Đọc nguồn 2: Employee handbook" }).click();
     await expect(
@@ -1014,7 +1050,8 @@ for (const mobile of [false, true]) {
       "true",
     );
     await panel.getByRole("tab", { name: "Đoạn trích" }).click();
-    await expect(panel.getByRole("article")).toContainText("Employees receive 17 days.");
+    // Opened from the list, not from an occurrence with verified evidence: nothing is marked (#1006, #1011).
+    await expect(panel.getByText("Employees receive 17 days.")).toBeVisible();
     await expect(panel.getByRole("article", { name: "Đoạn được chọn" })).toHaveCount(0);
     // Sources step in place, each on its own tab.
     await expect(panel.getByText("Nguồn 1 / 2")).toBeVisible();

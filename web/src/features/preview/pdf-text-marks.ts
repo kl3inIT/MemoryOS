@@ -226,20 +226,23 @@ export function markPdfPage(
  * so the reader draws it as it draws a recorded region. The pages are read in order as one text, so a passage
  * that runs over a page break is found as well. `undefined` when the pages hold no text, as a scan, or the
  * passage is not in it; the reader reports a passage found here as approximate whatever the locator said,
- * because it was matched in text rather than read from where the extraction found it.
+ * because it was matched in text rather than read from where the extraction found it. With `exact`, only a passage
+ * whose text the pages hold once is placed (#1006).
  */
 export function locatePdfPassage(
   pages: readonly (PageText & { page: number })[],
   passage: string,
   section: string | undefined,
   measure: MeasureText,
+  exact = false,
 ): PdfHighlight[] | undefined {
   const { raw, runs } = joinRuns(
     pages.flatMap((text, group) => text.items.map((item) => ({ item, group }))),
   );
   if (!runs.length) return undefined;
   const found = locatePassage(normalizeForMatch(raw), passage, section);
-  if (found.confidence === "none") return undefined;
+  // Asked for an exact place, a passage found only near its heading or by its ends is placed nowhere.
+  if (found.confidence === "none" || (exact && found.confidence !== "exact")) return undefined;
   const boxes = pages.flatMap((text, group) =>
     spanRects(
       runs.filter((run) => run.group === group),

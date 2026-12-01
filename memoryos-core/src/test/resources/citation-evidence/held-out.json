@@ -1,0 +1,545 @@
+{
+  "version": 1,
+  "about": "Synthetic held-out cases labelled before measurement. For scans the grade is the evidence decision, independent of placement.",
+  "cases": [
+    {
+      "id": "warehouse-returns",
+      "categories": [
+        "near-identical-rows",
+        "wrong-year-or-amount"
+      ],
+      "answer": "Kho Bắc có 174 kiện hàng trả lại trong năm 2026 [1]. Kho Nam có 176 kiện hàng trả lại trong năm 2026 [1].",
+      "sources": [
+        {
+          "citationId": 1,
+          "title": "Sổ hàng trả.docx",
+          "format": "docx",
+          "matchingOrdinal": 0,
+          "passages": [
+            {
+              "ordinal": 0,
+              "section": "",
+              "body": "Row: Kho Bắc 2025\nLượng hàng trả lại: 176 kiện"
+            },
+            {
+              "ordinal": 1,
+              "section": "",
+              "body": "Row: Kho Bắc 2026\nLượng hàng trả lại: 174 kiện"
+            },
+            {
+              "ordinal": 2,
+              "section": "",
+              "body": "Row: Kho Nam 2026\nLượng hàng trả lại: 176 kiện"
+            }
+          ]
+        }
+      ],
+      "occurrences": [
+        {
+          "citationId": 1,
+          "expect": "SUPPORTED",
+          "support": [
+            [
+              "Row: Kho Bắc 2026\nLượng hàng trả lại: 174 kiện"
+            ]
+          ],
+          "note": "",
+          "source": 1
+        },
+        {
+          "citationId": 1,
+          "expect": "SUPPORTED",
+          "support": [
+            [
+              "Row: Kho Nam 2026\nLượng hàng trả lại: 176 kiện"
+            ]
+          ],
+          "note": "",
+          "source": 1
+        }
+      ]
+    },
+    {
+      "id": "derived-unit-price",
+      "categories": [
+        "own-calculation"
+      ],
+      "answer": "Mỗi bóng đèn có giá 12 nghìn đồng [1].",
+      "sources": [
+        {
+          "citationId": 1,
+          "title": "Phiếu mua hàng.txt",
+          "format": "txt",
+          "matchingOrdinal": 0,
+          "passages": [
+            {
+              "ordinal": 0,
+              "section": "",
+              "body": "Đơn hàng có 15 bóng đèn. Tổng tiền là 180 nghìn đồng."
+            }
+          ]
+        }
+      ],
+      "occurrences": [
+        {
+          "citationId": 1,
+          "expect": "NONE",
+          "support": [],
+          "note": "Only the operands, not a unit price, are stated."
+        }
+      ]
+    },
+    {
+      "id": "response-and-free-visit",
+      "categories": [
+        "partial-support"
+      ],
+      "answer": "Nhóm vận hành trả lời trong vòng ba ngày làm việc và luôn cử kỹ thuật viên đến miễn phí [1].",
+      "sources": [
+        {
+          "citationId": 1,
+          "title": "Quy chế hỗ trợ.txt",
+          "format": "txt",
+          "matchingOrdinal": 0,
+          "passages": [
+            {
+              "ordinal": 0,
+              "section": "",
+              "body": "Nhóm vận hành trả lời trong vòng ba ngày làm việc."
+            }
+          ]
+        }
+      ],
+      "occurrences": [
+        {
+          "citationId": 1,
+          "expect": "NONE",
+          "support": [],
+          "note": ""
+        }
+      ]
+    },
+    {
+      "id": "two-trial-sites",
+      "categories": [
+        "several-sources"
+      ],
+      "answer": "Cam Viên có 42 mẫu đạt chuẩn và Đá Bạc có 29 mẫu đạt chuẩn trong đợt thử nghiệm [1].",
+      "sources": [
+        {
+          "citationId": 1,
+          "title": "Kết quả Cam Viên.txt",
+          "format": "txt",
+          "matchingOrdinal": 0,
+          "passages": [
+            {
+              "ordinal": 0,
+              "section": "",
+              "body": "Đợt thử nghiệm tại Cam Viên ghi nhận 42 mẫu đạt chuẩn."
+            }
+          ]
+        },
+        {
+          "citationId": 2,
+          "title": "Kết quả Đá Bạc.txt",
+          "format": "txt",
+          "matchingOrdinal": 0,
+          "passages": [
+            {
+              "ordinal": 0,
+              "section": "",
+              "body": "Đợt thử nghiệm tại Đá Bạc ghi nhận 29 mẫu đạt chuẩn."
+            }
+          ]
+        }
+      ],
+      "occurrences": [
+        {
+          "citationId": 1,
+          "expect": "SEVERAL",
+          "support": [
+            [
+              "Đợt thử nghiệm tại Cam Viên ghi nhận 42 mẫu đạt chuẩn.",
+              "Đợt thử nghiệm tại Đá Bạc ghi nhận 29 mẫu đạt chuẩn."
+            ]
+          ],
+          "note": ""
+        }
+      ]
+    },
+    {
+      "id": "index-versus-price-list",
+      "categories": [
+        "wrong-number"
+      ],
+      "answer": "Phí thay khóa tại xưởng Đồi Mơ là 265 nghìn đồng [1].",
+      "sources": [
+        {
+          "citationId": 1,
+          "title": "Mục lục dịch vụ.txt",
+          "format": "txt",
+          "matchingOrdinal": 0,
+          "passages": [
+            {
+              "ordinal": 0,
+              "section": "",
+              "body": "Thay khóa được trình bày trong phần 4."
+            }
+          ]
+        },
+        {
+          "citationId": 2,
+          "title": "Biểu phí xưởng Đồi Mơ.txt",
+          "format": "txt",
+          "matchingOrdinal": 0,
+          "passages": [
+            {
+              "ordinal": 0,
+              "section": "",
+              "body": "Phí thay khóa tại xưởng Đồi Mơ là 265 nghìn đồng."
+            }
+          ]
+        }
+      ],
+      "occurrences": [
+        {
+          "citationId": 1,
+          "expect": "MOVED",
+          "support": [
+            [
+              "Phí thay khóa tại xưởng Đồi Mơ là 265 nghìn đồng."
+            ]
+          ],
+          "note": "",
+          "source": 2
+        }
+      ]
+    },
+    {
+      "id": "duplicate-in-cited-copy",
+      "categories": [
+        "repeated-text"
+      ],
+      "answer": "Mỗi nhóm được đăng ký tối đa sáu thiết bị đo [2].",
+      "sources": [
+        {
+          "citationId": 1,
+          "title": "Thông báo chung.txt",
+          "format": "txt",
+          "matchingOrdinal": 0,
+          "passages": [
+            {
+              "ordinal": 0,
+              "section": "",
+              "body": "Mỗi nhóm được đăng ký tối đa sáu thiết bị đo."
+            }
+          ]
+        },
+        {
+          "citationId": 2,
+          "title": "Hướng dẫn đăng ký.txt",
+          "format": "txt",
+          "matchingOrdinal": 0,
+          "passages": [
+            {
+              "ordinal": 0,
+              "section": "",
+              "body": "Thiết bị được giao tại phòng trực."
+            },
+            {
+              "ordinal": 1,
+              "section": "",
+              "body": "Mỗi nhóm được đăng ký tối đa sáu thiết bị đo."
+            }
+          ]
+        }
+      ],
+      "occurrences": [
+        {
+          "citationId": 2,
+          "expect": "SUPPORTED",
+          "support": [
+            [
+              "Mỗi nhóm được đăng ký tối đa sáu thiết bị đo."
+            ]
+          ],
+          "note": "",
+          "source": 2
+        }
+      ]
+    },
+    {
+      "id": "deadline-and-signature",
+      "categories": [
+        "list-items",
+        "mark-position"
+      ],
+      "answer": "Yêu cầu đợt tháng Bảy:\n- [1] Hạn đăng ký là ngày 17/7.\n- Biên bản phải có chữ ký của điều phối viên [1].\n- Nộp kèm ảnh căn cước [1].",
+      "sources": [
+        {
+          "citationId": 1,
+          "title": "Hồ sơ tháng Bảy.txt",
+          "format": "txt",
+          "matchingOrdinal": 1,
+          "passages": [
+            {
+              "ordinal": 0,
+              "section": "",
+              "body": "Hạn đăng ký của đợt tháng Bảy là ngày 17/7."
+            },
+            {
+              "ordinal": 1,
+              "section": "",
+              "body": "Biên bản phải có chữ ký của điều phối viên."
+            }
+          ]
+        }
+      ],
+      "occurrences": [
+        {
+          "citationId": 1,
+          "expect": "SUPPORTED",
+          "support": [
+            [
+              "Hạn đăng ký của đợt tháng Bảy là ngày 17/7."
+            ]
+          ],
+          "note": "",
+          "source": 1
+        },
+        {
+          "citationId": 1,
+          "expect": "SUPPORTED",
+          "support": [
+            [
+              "Biên bản phải có chữ ký của điều phối viên."
+            ]
+          ],
+          "note": "",
+          "source": 1
+        },
+        {
+          "citationId": 1,
+          "expect": "NONE",
+          "support": [],
+          "note": ""
+        }
+      ]
+    },
+    {
+      "id": "scan-maintenance-letter",
+      "categories": [
+        "scan"
+      ],
+      "answer": "Trạm Bến Vôi sẽ đóng cửa ngày 22/8 để hiệu chuẩn máy [1].",
+      "sources": [
+        {
+          "citationId": 1,
+          "title": "Thông báo đóng cửa.pdf",
+          "format": "scan",
+          "matchingOrdinal": 0,
+          "passages": [
+            {
+              "ordinal": 0,
+              "section": "",
+              "body": "Trạm thường làm việc từ thứ Hai đến thứ Sáu."
+            },
+            {
+              "ordinal": 1,
+              "section": "",
+              "body": "Trạm Bến Vôi sẽ đóng cửa vào ngày 22/8 để hiệu chuẩn máy."
+            }
+          ]
+        }
+      ],
+      "occurrences": [
+        {
+          "citationId": 1,
+          "expect": "SUPPORTED",
+          "support": [
+            [
+              "Trạm Bến Vôi sẽ đóng cửa vào ngày 22/8 để hiệu chuẩn máy."
+            ]
+          ],
+          "note": "OCR text supports the claim. This scan has no precise position, so the original can only show the quote beside it.",
+          "source": 1
+        }
+      ]
+    },
+    {
+      "id": "monthly-versus-quarterly",
+      "categories": [
+        "near-identical-rows",
+        "wrong-year-or-amount"
+      ],
+      "answer": "Mức chi tối đa mỗi tháng cho Xưởng Sương là 48 triệu đồng [1].",
+      "sources": [
+        {
+          "citationId": 1,
+          "title": "Hạn mức.txt",
+          "format": "txt",
+          "matchingOrdinal": 0,
+          "passages": [
+            {
+              "ordinal": 0,
+              "section": "",
+              "body": "Mức chi tối đa mỗi quý cho Xưởng Sương là 48 triệu đồng."
+            },
+            {
+              "ordinal": 1,
+              "section": "",
+              "body": "Mức chi tối đa mỗi tháng cho Xưởng Sương là 18 triệu đồng."
+            }
+          ]
+        }
+      ],
+      "occurrences": [
+        {
+          "citationId": 1,
+          "expect": "NONE",
+          "support": [],
+          "note": ""
+        }
+      ]
+    },
+    {
+      "id": "same-copy-two-possible-sources",
+      "categories": [
+        "repeated-text",
+        "several-sources"
+      ],
+      "answer": "Thẻ khách phải được trả trước 17 giờ [1].",
+      "sources": [
+        {
+          "citationId": 1,
+          "title": "Giới thiệu trụ sở.txt",
+          "format": "txt",
+          "matchingOrdinal": 0,
+          "passages": [
+            {
+              "ordinal": 0,
+              "section": "",
+              "body": "Thẻ khách được phát tại lễ tân."
+            }
+          ]
+        },
+        {
+          "citationId": 2,
+          "title": "Quy định lễ tân.txt",
+          "format": "txt",
+          "matchingOrdinal": 0,
+          "passages": [
+            {
+              "ordinal": 0,
+              "section": "",
+              "body": "Thẻ khách phải được trả trước 17 giờ."
+            }
+          ]
+        },
+        {
+          "citationId": 3,
+          "title": "Sổ tay khách.txt",
+          "format": "txt",
+          "matchingOrdinal": 0,
+          "passages": [
+            {
+              "ordinal": 0,
+              "section": "",
+              "body": "Thẻ khách phải được trả trước 17 giờ."
+            }
+          ]
+        }
+      ],
+      "occurrences": [
+        {
+          "citationId": 1,
+          "expect": "SEVERAL",
+          "support": [
+            [
+              "Thẻ khách phải được trả trước 17 giờ."
+            ]
+          ],
+          "note": "Two other sources contain the same full evidence."
+        }
+      ]
+    },
+    {
+      "id": "two-facts-one-document",
+      "categories": [
+        "several-rows",
+        "partial-support"
+      ],
+      "answer": "Đơn đổi lịch cần mã phiếu màu tím và chữ ký của điều phối viên [1].",
+      "sources": [
+        {
+          "citationId": 1,
+          "title": "Quy định đổi lịch.txt",
+          "format": "txt",
+          "matchingOrdinal": 0,
+          "passages": [
+            {
+              "ordinal": 0,
+              "section": "",
+              "body": "Đơn đổi lịch cần mã phiếu màu tím."
+            },
+            {
+              "ordinal": 1,
+              "section": "",
+              "body": "Đơn đổi lịch phải có chữ ký của điều phối viên."
+            }
+          ]
+        }
+      ],
+      "occurrences": [
+        {
+          "citationId": 1,
+          "expect": "SUPPORTED",
+          "support": [
+            [
+              "Đơn đổi lịch cần mã phiếu màu tím.",
+              "Đơn đổi lịch phải có chữ ký của điều phối viên."
+            ]
+          ],
+          "note": "",
+          "source": 1
+        }
+      ]
+    },
+    {
+      "id": "exemption-negation",
+      "categories": [
+        "negation",
+        "no-evidence"
+      ],
+      "answer": "Đợt bảo trì tháng Chín miễn phí cho khách đã hết bảo hành [1].",
+      "sources": [
+        {
+          "citationId": 1,
+          "title": "Chính sách tháng Chín.txt",
+          "format": "txt",
+          "matchingOrdinal": 0,
+          "passages": [
+            {
+              "ordinal": 0,
+              "section": "",
+              "body": "Đợt bảo trì tháng Chín không miễn phí cho khách đã hết bảo hành."
+            },
+            {
+              "ordinal": 1,
+              "section": "",
+              "body": "Khách còn bảo hành được miễn phí."
+            }
+          ]
+        }
+      ],
+      "occurrences": [
+        {
+          "citationId": 1,
+          "expect": "NONE",
+          "support": [],
+          "note": ""
+        }
+      ]
+    }
+  ]
+}

@@ -53,10 +53,10 @@ export function citedPassage(source: ChatSource): CitedPassage {
 export type CitationState = "CITED" | "UNCONFIRMED" | "DOCUMENT_CHANGED";
 
 /**
- * What a reader opens for a saved citation, from the server's answer (owner decision 2026-11-30). Until #1006 shows
- * the evidence of each statement, a Document citation draws nothing, jumps nowhere and quotes nothing even when the
- * server confirmed its text (the rule #1005, #1006 and #1011 share): it opens the generation the server serves, from
- * its start. A conversation file's passage is still drawn when the server confirmed its text.
+ * What a reader opens for a saved citation, from the server's answer (owner decision 2026-11-30). A Document citation
+ * draws only an occurrence's verified evidence (#1006, `citationOpening`); here, without it, it draws nothing, jumps
+ * nowhere and quotes nothing even when the server confirmed its text (the rule #1005, #1006 and #1011 share): it opens
+ * the generation the server serves, from its start. A conversation file's passage is still drawn when confirmed.
  */
 export function citationReading(
   source: ChatSource,

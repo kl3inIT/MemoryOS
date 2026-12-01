@@ -1,0 +1,27 @@
+{
+  "model" : "claude-subscription/claude-opus-5-5",
+  "runs" : 1,
+  "cases" : 39,
+  "occurrencesPerRun" : 85,
+  "today" : {
+    "ONLY_SUPPORT" : 3,
+    "TOO_MUCH" : 28,
+    "UNSUPPORTED" : 54
+  },
+  "run1" : {
+    "ONLY_SUPPORT" : 63,
+    "TOO_MUCH" : 3,
+    "NO_HIGHLIGHT" : 19,
+    "calls_ok" : 39,
+    "moved_right" : 5,
+    "outcome_MOVED_as_MOVED" : 5,
+    "outcome_SUPPORTED_as_SUPPORTED" : 61,
+    "outcome_NONE_as_NONE" : 15,
+    "outcome_SEVERAL_as_SEVERAL" : 3,
+    "missed" : 1,
+    "outcome_SUPPORTED_as_NONE" : 1,
+    "mean_ms" : 1575,
+    "mean_input_tokens" : 1481,
+    "mean_output_tokens" : 98
+  }
+}

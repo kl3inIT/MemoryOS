@@ -1,8 +1,10 @@
 package io.memoryos.api.chat;
 
 import io.memoryos.api.security.CurrentActor;
+import io.memoryos.api.chat.contract.ChatCitationEvidenceResponse;
 import io.memoryos.api.chat.contract.ChatFeedbackRequest;
 import io.memoryos.api.chat.contract.ChatMessageResponse;
+import io.memoryos.chat.ChatCitationEvidenceService;
 import io.memoryos.chat.ChatCollaborationService;
 import io.memoryos.chat.ChatCollaborationService.Feedback;
 import io.memoryos.chat.ChatCollaborationService.Sharing;
@@ -32,7 +34,10 @@ import org.springframework.web.bind.annotation.*;
 @SecurityRequirement(name = "bearerAuth")
 class ChatCollaborationController {
     private final ChatCollaborationService collaboration;
-    ChatCollaborationController(ChatCollaborationService collaboration) { this.collaboration = collaboration; }
+    private final ChatCitationEvidenceService evidence;
+    ChatCollaborationController(ChatCollaborationService collaboration, ChatCitationEvidenceService evidence) {
+        this.collaboration = collaboration; this.evidence = evidence;
+    }
     @GetMapping("/sessions/{sessionId}/sharing")
     @Operation(operationId = "getChatSharing", summary = "Read the owner's sharing settings")
     @ApiResponse(responseCode = "200", description = "Successful chat operation", useReturnTypeSchema = true)
@@ -57,6 +62,13 @@ class ChatCollaborationController {
     List<ChatMessageResponse> history(@CurrentActor IdentityContext identity, @PathVariable UUID sessionId,
             @RequestParam(required = false) @Nullable UUID after, @RequestParam(defaultValue = "50") int limit) {
         return collaboration.sharedHistory(identity.actorId(), sessionId, after, limit).stream().map(ChatMessageResponse::from).toList();
+    }
+    @GetMapping("/shared/{sessionId}/messages/{messageId}/citation-evidence")
+    @Operation(operationId = "readSharedChatCitationEvidence", summary = "Read which passages support each citation of an answer in a shared conversation")
+    @ApiResponse(responseCode = "200", description = "The answer's citation check; CHECKING is read again until it settles", useReturnTypeSchema = true)
+    ChatCitationEvidenceResponse sharedCitationEvidence(@CurrentActor IdentityContext identity, @PathVariable UUID sessionId,
+            @PathVariable UUID messageId) {
+        return ChatCitationEvidenceResponse.from(evidence.readShared(identity.actorId(), sessionId, messageId));
     }
     @GetMapping("/sessions/{sessionId}/feedback")
     @Operation(operationId = "getChatFeedback", summary = "Read the actor's ratings for saved outputs")

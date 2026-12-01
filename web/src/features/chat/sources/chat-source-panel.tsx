@@ -11,6 +11,7 @@ import { useAppTranslation } from "@/i18n/use-app-translation";
 import { firstEvidenceView, type EvidenceView } from "@/features/documents/evidence-order";
 import { DocumentPreviewDialog } from "@/features/documents/document-preview-dialog";
 import { citationOpening, useCitationCheck } from "./chat-citation-check";
+import { useEvidenceConfirmed, type OccurrenceEvidence } from "./chat-citation-evidence";
 import { ChatDocumentEvidence } from "./chat-document-evidence";
 import { ChatSourceHeader, ChatSourceRow } from "./chat-source-list";
 
@@ -31,6 +32,8 @@ export function ChatSourcePanel({
   sources,
   artifact,
   citationId,
+  evidence,
+  written,
   roomy,
   onSelect,
   onClose,
@@ -40,6 +43,10 @@ export function ChatSourcePanel({
   sources: ChatSource[];
   artifact?: ChatArtifact;
   citationId?: number;
+  /** The opened occurrence's evidence; absent when the source was opened from the list or the arrows (#1006). */
+  evidence?: OccurrenceEvidence;
+  /** The number the answer wrote, when the occurrence's evidence is in this other source. */
+  written?: number;
   /** The conversation is wide enough to keep the panel beside it. */
   roomy: boolean;
   onSelect: (citationId?: number) => void;
@@ -181,6 +188,8 @@ export function ChatSourcePanel({
         selected={selected}
         view={view}
         expanded={expanded}
+        evidence={evidence}
+        written={written}
         expandRef={expandRef}
         titleRef={titleRef}
         onSelect={onSelect}
@@ -240,6 +249,8 @@ function SourcePanelBody({
   selected,
   view,
   expanded,
+  evidence,
+  written,
   expandRef,
   titleRef,
   onSelect,
@@ -251,6 +262,8 @@ function SourcePanelBody({
   selected?: ChatSource;
   view?: EvidenceView;
   expanded: boolean;
+  evidence?: OccurrenceEvidence;
+  written?: number;
   expandRef: RefObject<HTMLButtonElement | null>;
   titleRef: RefObject<HTMLHeadingElement | null>;
   onSelect: (citationId?: number) => void;
@@ -258,6 +271,7 @@ function SourcePanelBody({
   onCollapse: () => void;
 }) {
   const { t } = useTranslation("reader");
+  const ui = useAppTranslation();
   const documentCitation = isDocumentCitation(selected);
   const original = documentCitation && selected?.documentId ? selected : undefined;
   return (
@@ -278,6 +292,11 @@ function SourcePanelBody({
       ) : selected ? (
         <>
           <ChatSourceHeader source={selected}>
+            {written !== undefined ? (
+              <p className="mt-2 text-xs leading-5 text-content-muted">
+                {ui("Câu trả lời ghi là nguồn {{number}}", { number: written })}
+              </p>
+            ) : null}
             {/* The tabs name their own view; the passage hint would be false on the original tab. */}
             {original ? null : (
               <p className="mt-3 text-xs leading-5 text-content-muted">{t("fileCitation")}</p>
@@ -297,15 +316,18 @@ function SourcePanelBody({
             <p className="px-5 py-4 text-sm leading-6 text-content-muted">{t("expandedView")}</p>
           ) : (
             <ChatDocumentEvidence
-              key={`${selected.documentId}:${selected.generation}:${selected.citationId}`}
+              key={`${selected.documentId}:${selected.generation}:${selected.citationId}:${evidenceKey(evidence)}`}
               source={selected}
+              evidence={evidence}
               view={view}
               onViewChange={onViewChange}
             />
           )}
           {expanded ? (
             <ChatCitationDialog
+              key={evidenceKey(evidence)}
               source={selected}
+              evidence={evidence}
               view={view}
               returnFocusRef={expandRef}
               fallbackFocusRef={titleRef}
@@ -328,24 +350,36 @@ function SourcePanelBody({
   );
 }
 
+/** A reader shows one occurrence's evidence at a time: a new result, or another occurrence, opens it afresh. */
+function evidenceKey(evidence?: OccurrenceEvidence) {
+  if (evidence?.state !== "found") return evidence?.state ?? "source";
+  return `${evidence.sourceCitationId}:${evidence.segments
+    .map((segment) => `${segment.ordinal}.${segment.start}.${segment.end}`)
+    .join(",")}`;
+}
+
 /** The expanded reader of a saved citation, opened on what the server answered of it, as the panel is. */
 function ChatCitationDialog({
   source,
+  evidence,
   view,
   returnFocusRef,
   fallbackFocusRef,
   onClose,
 }: {
   source: ChatSource;
+  evidence?: OccurrenceEvidence;
   view?: EvidenceView;
   returnFocusRef: RefObject<HTMLElement | null>;
   fallbackFocusRef: RefObject<HTMLElement | null>;
   onClose: () => void;
 }) {
   const { t } = useTranslation("reader");
+  const ui = useAppTranslation();
   const check = useCitationCheck(source);
-  if (check.state === "pending") return null;
-  const opening = citationOpening(source, check);
+  const confirmed = useEvidenceConfirmed(source, evidence);
+  if (check.state === "pending" || confirmed === "pending") return null;
+  const opening = citationOpening(source, check, evidence, confirmed === "confirmed");
   return (
     <DocumentPreviewDialog
       key={`${check.state}:${opening.selection.generation}`}
@@ -353,7 +387,14 @@ function ChatCitationDialog({
       fileId={source.fileId ?? undefined}
       selection={opening.selection}
       citedPassage={opening.cited}
-      notice={opening.changed ? t("documentChanged") : undefined}
+      exactOnly={opening.verified}
+      notice={
+        opening.changed
+          ? t("documentChanged")
+          : evidence?.state === "checking"
+            ? ui("Đang tìm bằng chứng…")
+            : undefined
+      }
       view={view}
       returnFocusRef={returnFocusRef}
       fallbackFocusRef={fallbackFocusRef}

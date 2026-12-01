@@ -25,6 +25,7 @@ import io.memoryos.ai.ModelBinding;
 import io.memoryos.ai.ModelRequestPolicy;
 import io.memoryos.chat.execution.ChatTurnSetup;
 import io.memoryos.chat.persona.persistence.JdbcAgentRepository;
+import io.memoryos.chat.session.persistence.JdbcChatCitationCheckRepository;
 import io.memoryos.chat.session.persistence.JdbcChatRepository;
 import io.memoryos.chat.session.persistence.JdbcChatSummaryRepository;
 import io.memoryos.chat.session.persistence.JdbcChatSearchRepository;
@@ -801,6 +802,88 @@ class ChatPersistenceIntegrationTest {
     void close() {
         try { if (jpa != null) jpa.close(); }
         finally { if (dataSource != null) dataSource.close(); }
+    }
+
+    /**
+     * #1006 on PostgreSQL: an answer's citation check is written running before the answer and settled once. Two
+     * replicas, or a check that outlived its deadline, cannot overwrite a settled row or start it again; a check lost
+     * with its process reads as failed past its deadline; the owner and a reader of the shared conversation read it per
+     * occurrence; deleting the answer deletes it.
+     */
+    @Test
+    void aCitationCheckIsSettledOnceAndReadPerOccurrence() {
+        var session = sessions.create(owner, "Evidence check");
+        var pair = turns.reserve(owner, session.id(), session.rootMessageId(), UUID.randomUUID(), "Doanh thu?", Duration.ofMinutes(2), 32000);
+        var fingerprint = "f".repeat(64);
+        var source = ChatSource.document(1, UUID.randomUUID(), UUID.randomUUID(), "Báo cáo", 0, 2, 1,
+                List.of(new ChatSource.Provenance(1, "[]", fingerprint)));
+        var replica = new JdbcChatCitationCheckRepository(jdbc);
+        var otherReplica = new JdbcChatCitationCheckRepository(jdbc);
+        var tenantId = new TenantId(tenant);
+        assertTrue(replica.begin(tenantId, pair.assistantMessageId(), Duration.ofMinutes(3)), "Reserved before the answer is saved");
+        turns.finishAndRead(session.id(), pair.assistantMessageId(), ChatMessage.Status.COMPLETED,
+                "Doanh thu đạt 120 tỷ đồng [1]. Lợi nhuận tăng 30% [1].", null, "model", 10L, 4L, null, List.of(source));
+        assertTrue(replica.begin(tenantId, pair.assistantMessageId(), Duration.ofMinutes(3)), "A retried save finds it still running");
+        var answer = replica.answer(session.id(), pair.assistantMessageId()).orElseThrow();
+        assertEquals(List.of(source), answer.sources());
+
+        var tenants = TestDatabase.transactionalProxy(new JpaTenantAccessResolver(
+                        new JpaTenantRepository(jpa.entityManager()), new IamLockRepository(jdbc)),
+                TenantAccessResolver.class, jpa.transactionManager());
+        var evidence = service(new ChatCitationEvidenceService(tenants, authorization, new JdbcChatRepository(jdbc), replica),
+                ChatCitationEvidenceService.class);
+        assertEquals(ChatCitationEvidence.CHECKING, evidence.read(owner, session.id(), pair.assistantMessageId()));
+
+        var occurrences = List.of(
+                new ChatCitationEvidence.Occurrence(0, 1, ChatCitationEvidence.Outcome.SUPPORTED, 1,
+                        List.of(new ChatCitationEvidence.Segment(1, fingerprint, 0, 27, ChatCitationEvidence.Kind.SENTENCE))),
+                new ChatCitationEvidence.Occurrence(1, 1, ChatCitationEvidence.Outcome.NONE, 1, List.of()));
+        assertTrue(replica.settle(pair.assistantMessageId(), occurrences, UUID.randomUUID()));
+        // A second replica, or the same check finishing late, changes nothing once it is settled.
+        assertFalse(otherReplica.settle(pair.assistantMessageId(), List.of(), null));
+        assertFalse(otherReplica.fail(pair.assistantMessageId(), "MODEL"));
+        assertFalse(otherReplica.begin(tenantId, pair.assistantMessageId(), Duration.ofMinutes(3)), "A settled check is never restarted");
+        assertEquals(0, otherReplica.failAll(List.of(pair.assistantMessageId()), "INTERRUPTED"));
+        var read = evidence.read(owner, session.id(), pair.assistantMessageId());
+        assertEquals(new ChatCitationEvidence(ChatCitationEvidence.Status.CHECKED, occurrences), read);
+        assertThrows(ChatException.class, () -> evidence.read(other, session.id(), pair.assistantMessageId()));
+        assertThrows(ChatException.class, () -> evidence.read(owner, session.id(), pair.userMessageId()), "A question is not an answer");
+        assertThrows(ChatException.class, () -> evidence.read(owner, session.id(), UUID.randomUUID()));
+
+        // The shared conversation's reader reads it while it is shared.
+        assertThrows(ChatException.class, () -> evidence.readShared(other, session.id(), pair.assistantMessageId()));
+        jdbc.sql("INSERT INTO chat_sharing(tenant_id, session_id, enabled) VALUES (:tenant, :session, TRUE)")
+                .param("tenant", tenant).param("session", session.id()).update();
+        assertEquals(read, evidence.readShared(other, session.id(), pair.assistantMessageId()));
+
+        // A check lost with its process: still running until its deadline, then failed, and a late write is refused.
+        var lost = turns.reserve(owner, session.id(), pair.assistantMessageId(), UUID.randomUUID(), "Lợi nhuận?", Duration.ofMinutes(2), 32000);
+        assertTrue(replica.begin(tenantId, lost.assistantMessageId(), Duration.ofSeconds(60)));
+        turns.finishAndRead(session.id(), lost.assistantMessageId(), ChatMessage.Status.COMPLETED, "Lợi nhuận [1].", null,
+                "model", 1L, 1L, null, List.of(source));
+        assertEquals(ChatCitationEvidence.Status.CHECKING, evidence.read(owner, session.id(), lost.assistantMessageId()).status());
+        jdbc.sql("UPDATE chat_citation_check SET deadline_at = CURRENT_TIMESTAMP - interval '1 second' WHERE message_id = :id")
+                .param("id", lost.assistantMessageId()).update();
+        assertEquals(ChatCitationEvidence.FAILED, evidence.read(owner, session.id(), lost.assistantMessageId()));
+        assertFalse(otherReplica.settle(lost.assistantMessageId(), occurrences, null), "An expired check cannot become CHECKED");
+        assertEquals(ChatCitationEvidence.FAILED, evidence.read(owner, session.id(), lost.assistantMessageId()));
+        // An orderly shutdown settles what this process still runs.
+        assertEquals(1, otherReplica.failAll(List.of(lost.assistantMessageId(), pair.assistantMessageId()), "INTERRUPTED"));
+        assertEquals("INTERRUPTED", jdbc.sql("SELECT reason FROM chat_citation_check WHERE message_id = :id")
+                .param("id", lost.assistantMessageId()).query(String.class).single());
+
+        // A stopped answer is not one a check reads.
+        var stopped = turns.reserve(owner, session.id(), lost.assistantMessageId(), UUID.randomUUID(), "Tiếp?", Duration.ofMinutes(2), 32000);
+        turns.finishAndRead(session.id(), stopped.assistantMessageId(), ChatMessage.Status.CANCELED, "Doanh [1]", null,
+                "model", 1L, 1L, null, List.of(source));
+        assertTrue(replica.answer(session.id(), stopped.assistantMessageId()).isEmpty());
+        assertEquals(ChatCitationEvidence.NOT_CHECKED, evidence.read(owner, session.id(), stopped.assistantMessageId()));
+
+        // The database refuses a settled row without its result or reason, and the check goes with its answer.
+        assertThrows(DataAccessException.class, () -> jdbc.sql("UPDATE chat_citation_check SET result = NULL WHERE message_id = :id")
+                .param("id", pair.assistantMessageId()).update());
+        jdbc.sql("DELETE FROM chat_session WHERE id = :id").param("id", session.id()).update();
+        assertEquals(0L, jdbc.sql("SELECT count(*) FROM chat_citation_check").query(Long.class).single());
     }
 
     @Test

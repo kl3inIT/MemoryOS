@@ -311,7 +311,11 @@ function seedMcp(value: Session) {
 }
 
 /** One saved answer of a {@link seedSaved} conversation: what it said and the sources it cited. */
-type SavedVersion = { content: string; sources: ChatMessage["sources"] };
+type SavedVersion = {
+  content: string;
+  sources: ChatMessage["sources"];
+  activity?: ChatMessage["activity"];
+};
 
 /**
  * A conversation saved before the browser opened it: one question and its answer, as the API reads them back. More
@@ -358,6 +362,7 @@ function seedSaved(value: Session, question: string, versions: SavedVersion[]) {
       role: "ASSISTANT",
       content: version.content,
       sources: version.sources,
+      activity: version.activity ?? base.activity,
     };
     value.allMessages.set(assistant.id, assistant);
     if (index === versions.length - 1) value.messages.push(assistant);

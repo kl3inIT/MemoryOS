@@ -1,6 +1,8 @@
 import { FileText, TextQuote } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import type { PdfHighlight } from "@/features/preview/pdf-pages";
+import type { CitationConfidence } from "@/features/preview/file-preview";
+import type { SheetCitation } from "@/features/preview/sheet-citations";
 import { LazyOriginalView } from "@/features/preview/lazy-original-view";
 import { warmOriginal } from "@/features/preview/warm-original";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -21,6 +23,14 @@ export type OriginalEvidence = {
   pending?: readonly boolean[];
   /** The heading trail each citation was read under, which tells two identical passages apart. */
   sections: readonly (string | undefined)[];
+  /** The sheet and row recorded for each citation; workbooks only. */
+  rows?: readonly (SheetCitation | undefined)[];
+  /** Draw a citation only where it is placed exactly (Chat's verified evidence, #1006). */
+  exactOnly?: boolean;
+  /** Where each citation ended up in the original, once it is drawn or could not be. */
+  onPlaced?: (confidence: readonly CitationConfidence[]) => void;
+  /** Shown above the original, such as evidence that could not be placed in it. */
+  before?: ReactNode;
   /** Opened with no citation on purpose (a Chat document citation, #1011): no way back to a cited page. */
   uncited?: boolean;
 };
@@ -91,6 +101,7 @@ export function EvidenceViewSwitch({
         {children}
       </TabsContent>
       <TabsContent value="original" className={panel}>
+        {original.before}
         <LazyOriginalView
           reader={original.reader}
           filename={original.filename}
@@ -100,6 +111,9 @@ export function EvidenceViewSwitch({
           texts={original.citations}
           pending={original.pending}
           sections={original.sections}
+          rows={original.rows}
+          exactOnly={original.exactOnly}
+          onPlaced={original.onPlaced}
           uncited={original.uncited}
         />
       </TabsContent>

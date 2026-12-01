@@ -104,6 +104,7 @@ dependencies {
     // In-process Streamable HTTP MCP servers for client tests.
     testImplementation(libs.tomcat.embed.core)
     testImplementation(libs.embabel.platform)
+    testImplementation(libs.embabel.byok)
     testImplementation(libs.spring.ai.model.tool)
     testImplementation(libs.testcontainers.junit.jupiter)
     testImplementation(libs.testcontainers.postgresql)
