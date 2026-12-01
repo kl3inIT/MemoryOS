@@ -17,7 +17,6 @@ import { useAppTranslation } from "@/i18n/use-app-translation";
 import { DataBoundaryTag } from "./data-boundary";
 import type { ManagedModel, ManagedProvider } from "./model-catalog";
 import { ModelLogo } from "./model-logo";
-import { shownModelName } from "./model-preview-name";
 import { ReasoningLevel } from "./reasoning-level";
 
 export type ModelPickerOption = {
@@ -57,16 +56,11 @@ export function ModelPicker({
   const ui = useAppTranslation();
   const choices = options.map((option): ModelOption => ({
     id: option.model.id,
-    name: shownModelName(option.model.displayName, option.model.modelName),
+    name: option.model.displayName,
     description: option.note
-      ? ui(
-          appText("{{model}} · {{note}}", {
-            model: shownModelName(option.model.modelName),
-            note: option.note,
-          }),
-        )
+      ? ui(appText("{{model}} · {{note}}", { model: option.model.modelName, note: option.note }))
       : option.model.modelName !== option.model.displayName
-        ? shownModelName(option.model.modelName)
+        ? option.model.modelName
         : undefined,
     icon: <ModelLogo modelName={option.model.modelName} />,
     disabled: option.disabled,
