@@ -1,3 +1,4 @@
+import { shownModelName } from "@/features/models/model-preview-name";
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plug } from "lucide-react";
 import {
@@ -93,8 +94,9 @@ export function SystemOneTask({
       .filter((model) => tenantCandidate(model, provider, adapters.data ?? []))
       .map((model): ModelOption => ({
         id: model.id,
-        name: model.displayName,
-        description: model.modelName !== model.displayName ? model.modelName : undefined,
+        name: shownModelName(model.displayName, model.modelName),
+        description:
+          model.modelName !== model.displayName ? shownModelName(model.modelName) : undefined,
         icon: <ModelLogo modelName={model.modelName} />,
         keywords: [model.modelName, provider.name],
       }));

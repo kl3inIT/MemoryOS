@@ -15,6 +15,7 @@ import { useAppTranslation } from "@/i18n/use-app-translation";
 import { getChatHistoryTranscriptOptions } from "@/lib/hey-api/@tanstack/react-query.gen";
 import type { ChatHistoryEntry, ChatHistoryMessage } from "@/lib/hey-api/types.gen";
 import { cn } from "@/lib/utils";
+import { shownModelName } from "@/features/models/model-preview-name";
 import { askerName } from "./chat-history";
 
 /**
@@ -91,7 +92,7 @@ function Turn({ message }: { message: ChatHistoryMessage }) {
       <p className="flex items-center gap-2 font-secondary-action text-content-muted">
         {asked ? ui("Question") : ui("Answer")}
         {message.modelName ? (
-          <span className="font-secondary-body">{message.modelName}</span>
+          <span className="font-secondary-body">{shownModelName(message.modelName)}</span>
         ) : null}
         {message.positive === true ? (
           <ThumbsUp

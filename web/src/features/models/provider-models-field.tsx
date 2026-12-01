@@ -1,4 +1,5 @@
 import { ModelLogo } from "./model-logo";
+import { shownModelName } from "./model-preview-name";
 import { Braces, Brain, Eye, RefreshCw, Search, Wrench } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -283,8 +284,8 @@ function ModelName({ model }: { model: ReportedModel }) {
   return (
     <span className="flex min-w-0 items-center gap-2">
       <ModelLogo modelName={model.modelName} className="size-4 shrink-0" />
-      <span className="truncate" title={model.modelName}>
-        {model.modelName}
+      <span className="truncate" title={shownModelName(model.modelName)}>
+        {shownModelName(model.modelName)}
       </span>
       <span className="flex shrink-0 items-center gap-1 text-content-muted">
         {capabilities.map(

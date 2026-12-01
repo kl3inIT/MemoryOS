@@ -16,6 +16,7 @@ import { SettingRow, SettingRows } from "@/components/composites/setting-row";
 import { Switch } from "@/components/ui/switch";
 import { REASONING_EFFORTS } from "@/features/chat/chat-models";
 import { ModelLogo } from "@/features/models/model-logo";
+import { shownModelName } from "@/features/models/model-preview-name";
 import { agentTools, type Persona } from "@/features/chat/chat-personas-api";
 import { AgentAvatarStudio } from "./agent-avatar-studio";
 import { AgentDocumentPicker } from "./agent-document-picker";
@@ -391,7 +392,10 @@ export function ModelSection({ form, choices, editable }: SectionProps) {
                       ? [
                           {
                             id: model.id,
-                            name: model.displayName || model.modelName || ui("Model"),
+                            name: shownModelName(
+                              model.displayName || model.modelName || ui("Model"),
+                              model.modelName,
+                            ),
                             keywords: [model.modelName ?? "", model.providerName ?? ""],
                             icon: <ModelLogo modelName={model.modelName ?? ""} />,
                             efforts: model.capabilities?.reasoning ? efforts : undefined,

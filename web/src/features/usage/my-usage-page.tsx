@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/table";
 import { Progress } from "@/components/ui/progress";
 import { ModelLogo } from "@/features/models/model-logo";
+import { shownModelName } from "@/features/models/model-preview-name";
 import { DailyChart } from "./daily-chart";
 import { ShareBar } from "./ai-costs-page";
 import { appText, type AppCopy } from "@/i18n/app-text";
@@ -289,7 +290,7 @@ function ModelUsageTable({
             <TableCell>
               <span className="flex min-w-0 items-center gap-2">
                 <ModelLogo modelName={row.label} />
-                <span className="min-w-0 break-all">{row.label}</span>
+                <span className="min-w-0 break-all">{shownModelName(row.label)}</span>
               </span>
               {price(models, row.label, ui)}
             </TableCell>

@@ -2,6 +2,7 @@ import { useAppTranslation } from "@/i18n/use-app-translation";
 import { useQuery } from "@tanstack/react-query";
 import { listAvailableChatModelsOptions } from "@/lib/hey-api/@tanstack/react-query.gen";
 import { ModelLogo } from "@/features/models/model-logo";
+import { shownModelName } from "@/features/models/model-preview-name";
 
 /**
  * The levels a member may pin on a conversation. Onyx also offers {@code xhigh}, which only OpenAI and Anthropic
@@ -60,7 +61,10 @@ export function useChatModels(sessionId?: string) {
             provider: model.providerName ?? "",
             option: {
               id: model.id,
-              name: model.displayName || model.modelName || ui("Model"),
+              name: shownModelName(
+                model.displayName || model.modelName || ui("Model"),
+                model.modelName,
+              ),
               keywords: [model.modelName ?? "", model.providerName ?? ""],
               icon: <ModelLogo modelName={model.modelName ?? ""} />,
               // Only a reasoning model offers levels, and the request carries none for any other model.

@@ -1,3 +1,4 @@
+import { shownModelName } from "@/features/models/model-preview-name";
 import type { ReactNode } from "react";
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Cpu } from "lucide-react";
@@ -127,7 +128,7 @@ export function NativeSearchSection() {
             const editable = model.id !== undefined && model.revision !== undefined;
             const adapter = (provider.adapterType ?? "").toUpperCase();
             const mark = hasProviderMark(adapter) ? adapter : undefined;
-            const name = model.displayName || model.modelName;
+            const name = shownModelName(model.displayName || model.modelName, model.modelName);
             return (
               <ProviderCard
                 key={model.id}

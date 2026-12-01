@@ -1,3 +1,4 @@
+import { shownModelName } from "./model-preview-name";
 import type { ChatReportedModel } from "@/lib/hey-api/types.gen";
 import type { QueryClient } from "@tanstack/react-query";
 import { appText, type AppCopy } from "@/i18n/app-text";
@@ -127,8 +128,8 @@ export function tenantCandidate(
 export function modelLabel(model: ManagedModel, provider: ManagedProvider) {
   const name =
     model.displayName === model.modelName
-      ? model.displayName
-      : `${model.displayName} (${model.modelName})`;
+      ? shownModelName(model.displayName)
+      : `${shownModelName(model.displayName, model.modelName)} (${shownModelName(model.modelName)})`;
   return `${name} — ${provider.name}`;
 }
 
