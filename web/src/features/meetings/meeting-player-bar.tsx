@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Pause, Play, RotateCcw, RotateCw } from "lucide-react";
+import { FastForward, Pause, Play, Rewind } from "lucide-react";
 import { TooltipIconButton } from "@/components/composites/tooltip-icon-button";
 import {
   DropdownMenu,
@@ -10,7 +10,6 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Kbd } from "@/components/ui/kbd";
 import { Slider } from "@/components/ui/slider";
-import { usePointerOpenedTrigger } from "@/hooks/use-pointer-opened-trigger";
 import { useAppTranslation } from "@/i18n/use-app-translation";
 import { cn } from "@/lib/utils";
 import { PLAYBACK_RATES, usePlayerValue, type MeetingPlayer } from "./meeting-player";
@@ -66,7 +65,6 @@ export function MeetingPlayerBar({
   // Where the seek bar is being dragged; the audio is sought once it is let go.
   const [scrub, setScrub] = useState<number>();
   const shown = Math.min(scrub ?? at, end);
-  const speed = usePointerOpenedTrigger();
   const bar = useRef<HTMLDivElement>(null);
 
   useLayoutEffect(() => {
@@ -144,7 +142,7 @@ export function MeetingPlayerBar({
           }
           onClick={() => player.skip(-LONG_SKIP_MS)}
         >
-          <RotateCcw />
+          <Rewind />
         </TooltipIconButton>
         <TooltipIconButton
           size="sm"
@@ -172,27 +170,8 @@ export function MeetingPlayerBar({
           }
           onClick={() => player.skip(LONG_SKIP_MS)}
         >
-          <RotateCw />
+          <FastForward />
         </TooltipIconButton>
-        <span className="font-secondary-body whitespace-nowrap text-content-secondary tabular-nums">
-          {clock}
-        </span>
-        {/* On a phone the seek bar takes a row of its own under the buttons. */}
-        <Slider
-          className="order-last min-w-24 basis-full sm:order-none sm:flex-1 sm:basis-0"
-          min={0}
-          max={Math.max(end, SEEK_STEP_MS)}
-          step={SEEK_STEP_MS}
-          value={[shown]}
-          disabled={end === 0}
-          aria-label={ui("Vị trí phát")}
-          aria-valuetext={clock}
-          onValueChange={([next]) => setScrub(next)}
-          onValueCommit={([next]) => {
-            setScrub(undefined);
-            if (next !== undefined) player.seek(next);
-          }}
-        />
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <TooltipIconButton
@@ -209,13 +188,12 @@ export function MeetingPlayerBar({
                   ]}
                 />
               }
-              {...speed.trigger}
             >
               {rateLabel(rate)}
             </TooltipIconButton>
           </DropdownMenuTrigger>
           {/* The menu is named by the button that opens it. */}
-          <DropdownMenuContent align="end" side="top" {...speed.content}>
+          <DropdownMenuContent align="start" side="top">
             <DropdownMenuRadioGroup
               value={String(rate)}
               onValueChange={(next) => player.setRate(Number(next))}
@@ -228,6 +206,25 @@ export function MeetingPlayerBar({
             </DropdownMenuRadioGroup>
           </DropdownMenuContent>
         </DropdownMenu>
+        <span className="font-secondary-body whitespace-nowrap text-content-secondary tabular-nums">
+          {clock}
+        </span>
+        {/* Last, so on a phone the seek bar takes a row of its own under the buttons. */}
+        <Slider
+          className="min-w-24 basis-full sm:flex-1 sm:basis-0"
+          min={0}
+          max={Math.max(end, SEEK_STEP_MS)}
+          step={SEEK_STEP_MS}
+          value={[shown]}
+          disabled={end === 0}
+          aria-label={ui("Vị trí phát")}
+          aria-valuetext={clock}
+          onValueChange={([next]) => setScrub(next)}
+          onValueCommit={([next]) => {
+            setScrub(undefined);
+            if (next !== undefined) player.seek(next);
+          }}
+        />
       </div>
     </div>
   );
