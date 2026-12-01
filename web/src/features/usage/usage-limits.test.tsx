@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import {
   handleListAiUsageLimits,
   handleListGroups,
+  handleRecalculateAiUsageLimit,
   handleUpdateAiUsageLimit,
 } from "@/lib/hey-api/msw.gen";
 import type { AiUsageLimit } from "@/lib/hey-api/types.gen";
@@ -21,6 +22,8 @@ const tenantLimit: AiUsageLimit = {
   enabled: true,
   tokensUsed: 45_000,
   costUsed: 0,
+  periodStart: "2026-11-20T09:30:00Z",
+  resetsAt: "2026-12-20T00:00:00Z",
 };
 
 const groupLimit: AiUsageLimit = {
@@ -53,6 +56,8 @@ describe("spending limits", () => {
     const tenant = (await screen.findByText("The whole organization")).closest("tr")!;
     expect(within(tenant).getByText("45,000 / 90,000 token")).toBeVisible();
     expect(within(tenant).getByText("30 days")).toBeVisible();
+    // The row says since when the count runs and when it goes back to 0.
+    expect(within(tenant).getByText(/^Since .+ · resets .+$/)).toBeVisible();
     const group = screen.getByText("Pháp chế").closest("tr")!;
     expect(within(group).getByText("$12.50 of $40.00")).toBeVisible();
   });
@@ -76,6 +81,24 @@ describe("spending limits", () => {
     await waitFor(() => expect(sent).toHaveLength(1));
     expect(sent[0]?.limitId).toBe(tenantLimit.id);
     expect(sent[0]?.body).toMatchObject({ enabled: false, tokenBudget: 90_000, periodDays: 30 });
+  });
+
+  it("recalculating a limit from now asks first, then restarts its count", async () => {
+    const sent: string[] = [];
+    server.use(
+      handleRecalculateAiUsageLimit(({ params }) => {
+        sent.push(params.limitId);
+        return HttpResponse.json({ ...tenantLimit, tokensUsed: 0 });
+      }),
+    );
+    mount([tenantLimit, groupLimit]);
+    const tenant = (await screen.findByText("The whole organization")).closest("tr")!;
+    await userEvent.click(within(tenant).getByRole("button", { name: "Recalculate from now" }));
+    const dialog = await screen.findByRole("alertdialog");
+    expect(dialog).toHaveTextContent("The change is recorded in the audit log.");
+    expect(sent).toHaveLength(0);
+    await userEvent.click(within(dialog).getByRole("button", { name: "Recalculate" }));
+    await waitFor(() => expect(sent).toEqual([tenantLimit.id]));
   });
 
   it("says so when a change to a limit is refused", async () => {

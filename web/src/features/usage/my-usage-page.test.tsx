@@ -122,11 +122,16 @@ describe("personal usage", () => {
       tokensUsed: 900,
       costUsed: 0,
       periodDays: 30,
+      periodStart: "2026-09-01T09:30:00Z",
       resetsAt: "2026-10-01T00:00:00Z",
     });
     const budget = await screen.findByRole("region", { name: "Spending limit" });
     expect(budget).toHaveTextContent("Each person");
     expect(budget).toHaveTextContent("900 / 1,000 token");
+    // Since when the budget counts and the moment it frees, not only the day.
+    expect(budget).toHaveTextContent(
+      /Counted since .+, over 30 days\. It frees again on .+\d{1,2}:\d{2}/,
+    );
   });
 
   it("says nothing about a budget when the organization sets no limit", async () => {
