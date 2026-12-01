@@ -7342,7 +7342,8 @@ paths:
       tags:
       - AI costs
       summary: "Changes a limit's budgets, period or switch; who it applies to is\
-        \ fixed. Requires model management"
+        \ fixed. A new budget keeps the current period and what was used; a new period\
+        \ or switching back on counts again from now at 0. Requires model management"
       operationId: updateAiUsageLimit
       parameters:
       - name: X-MemoryOS-CSRF
@@ -15822,6 +15823,58 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AiUsageLimit"
+      security:
+      - bearerAuth: []
+      - browserSession: []
+  /api/ai-costs/limits/{limitId}/recalculate:
+    post:
+      tags:
+      - AI costs
+      summary: "Starts a limit's count again from now at 0, and records it in the\
+        \ audit stream; requires model management"
+      operationId: recalculateAiUsageLimit
+      parameters:
+      - name: X-MemoryOS-CSRF
+        in: header
+        description: Same-origin non-simple request guard for browser-session mutations.
+        required: true
+        schema:
+          type: string
+          enum:
+          - "1"
+      - name: limitId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: Counting again from now
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AiUsageLimit"
+        "404":
+          description: No such limit in the caller's Tenant
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ApiProblem"
+        "400":
+          description: Invalid budget or period
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ApiProblem"
+        "403":
+          description: Model management requirement not met
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ApiProblem"
+        "401":
+          description: Authentication required
       security:
       - bearerAuth: []
       - browserSession: []
@@ -27360,8 +27413,9 @@ components:
       - scope
     AiUsageLimit:
       type: object
-      description: "A cap on AI spending. A model without a price adds tokens but\
-        \ no cost, so only a token budget binds it"
+      description: "A cap on AI spending, counted from when it was set in periods\
+        \ of periodDays whole UTC days. A model without a price adds tokens but no\
+        \ cost, so only a token budget binds it"
       properties:
         id:
           type: string
@@ -27390,15 +27444,27 @@ components:
         tokensUsed:
           type: integer
           format: int64
-          description: "Spent against this limit in its own window; for a per-person\
+          description: "Spent against this limit in its current period; for a per-person\
             \ limit, the busiest person's spend"
         costUsed:
           type: number
+        periodStart:
+          type: string
+          format: date-time
+          description: "When the current period's count started: the moment the limit\
+            \ was set or counted again from, or the UTC midnight a later period began"
+        resetsAt:
+          type: string
+          format: date-time
+          description: When the current period ends and the count starts again at
+            0
       required:
       - costUsed
       - enabled
       - id
       - periodDays
+      - periodStart
+      - resetsAt
       - scope
       - tokensUsed
     ReplaceUserGroupsRequest:
@@ -34792,7 +34858,7 @@ components:
     AiUsageStanding:
       type: object
       description: "The budget that binds the caller, and what they have spent against\
-        \ it"
+        \ it in its current period"
       properties:
         scope:
           type: string
@@ -34815,12 +34881,19 @@ components:
         periodDays:
           type: integer
           format: int32
+        periodStart:
+          type: string
+          format: date-time
+          description: When the current period's count started
         resetsAt:
           type: string
           format: date-time
+          description: When the current period ends and the count starts again at
+            0
       required:
       - costUsed
       - periodDays
+      - periodStart
       - resetsAt
       - scope
       - tokensUsed

@@ -18,7 +18,7 @@ import { ModelLogo } from "@/features/models/model-logo";
 import { DailyChart } from "./daily-chart";
 import { ShareBar } from "./ai-costs-page";
 import { appText, type AppCopy } from "@/i18n/app-text";
-import { formatUiDate, formatUiDay, formatUiMoment, uiLocale } from "@/i18n/format";
+import { formatUiDate, formatUiMoment, uiLocale } from "@/i18n/format";
 import { useAppTranslation } from "@/i18n/use-app-translation";
 import {
   getMyAiCostsOptions,
@@ -104,9 +104,10 @@ function Budget({ standing }: { standing: AiUsageStanding }) {
                   }),
                 )
               : ui(
-                  appText("Counted over {{days}} days. It frees again on {{when}}.", {
+                  appText("Tính từ {{start}}, trong {{days}} ngày. Mở lại vào {{when}}.", {
+                    start: formatUiMoment(standing.periodStart),
                     days: standing.periodDays,
-                    when: formatUiDay(standing.resetsAt),
+                    when: formatUiMoment(standing.resetsAt),
                   }),
                 )}
           </p>

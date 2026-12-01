@@ -2,6 +2,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
+import { ASSISTANTS_SHOWN } from "@/lib/assistants-shown";
 import type { GroupCapability, GroupSummary } from "@/lib/hey-api/types.gen";
 import { GroupPermissionsSection } from "./group-permissions-section";
 
@@ -121,6 +122,23 @@ const registry: GroupCapability[] = [
   },
 ];
 
+const agentCapabilities: GroupCapability[] = [
+  {
+    id: "AGENTS_CREATE",
+    label: "Create agents",
+    description: "Create and edit their own agents.",
+    editable: true,
+    implies: [],
+  },
+  {
+    id: "AGENTS_MANAGE",
+    label: "Manage agents",
+    description: "Administer every agent.",
+    editable: true,
+    implies: ["AGENTS_CREATE"],
+  },
+];
+
 function renderPermissions({
   selected,
   systemKey = null,
@@ -180,47 +198,64 @@ describe("GroupPermissionsSection", () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
-  it("lets an administrator switch only Create agents on the Basic group", async () => {
-    const user = userEvent.setup();
-    const createAgents: GroupCapability = {
-      id: "AGENTS_CREATE",
-      label: "Create agents",
-      description: "Create and edit their own agents.",
-      editable: true,
-      implies: [],
-    };
-    const { onChange } = renderPermissions({
-      selected: ["SYSTEM_BASIC", "AGENTS_CREATE"],
-      systemKey: "BASIC",
-      capabilities: [...registry, createAgents],
-    });
-    expect(screen.getAllByRole("switch")).toHaveLength(2);
-    expect(screen.getByRole("switch", { name: "Basic access" })).toBeDisabled();
-    const create = screen.getByRole("switch", { name: "Create agents" });
-    expect(create).toBeChecked();
-    await user.click(create);
-    expect(onChange).toHaveBeenLastCalledWith(new Set(["SYSTEM_BASIC"]));
-    expect(screen.queryByRole("switch", { name: "Manage Sources" })).not.toBeInTheDocument();
-  });
+  it.skipIf(ASSISTANTS_SHOWN)(
+    "keeps the hidden agent grants when another grant changes",
+    async () => {
+      const user = userEvent.setup();
+      const { onChange } = renderPermissions({
+        selected: ["AGENTS_CREATE", "AGENTS_MANAGE"],
+        capabilities: [...registry, ...agentCapabilities],
+      });
+      expect(screen.queryByRole("switch", { name: "Create agents" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("switch", { name: "Manage agents" })).not.toBeInTheDocument();
+      await user.click(screen.getByRole("switch", { name: "Manage models" }));
+      expect(onChange).toHaveBeenLastCalledWith(
+        new Set(["AGENTS_CREATE", "AGENTS_MANAGE", "MODELS_MANAGE"]),
+      );
+    },
+  );
 
-  it("keeps Create agents read-only on the Basic group without permission to edit", () => {
+  it.skipIf(ASSISTANTS_SHOWN)("shows only Basic access on the Basic group", () => {
     renderPermissions({
       selected: ["SYSTEM_BASIC", "AGENTS_CREATE"],
       systemKey: "BASIC",
-      editable: false,
-      capabilities: [
-        ...registry,
-        {
-          id: "AGENTS_CREATE",
-          label: "Create agents",
-          description: "",
-          editable: true,
-          implies: [],
-        },
-      ],
+      capabilities: [...registry, ...agentCapabilities],
     });
-    expect(screen.getByRole("switch", { name: "Create agents" })).toBeDisabled();
+    expect(screen.getAllByRole("switch")).toHaveLength(1);
+    expect(screen.getByRole("switch", { name: "Basic access" })).toBeChecked();
   });
+
+  it.runIf(ASSISTANTS_SHOWN)(
+    "lets an administrator switch only Create agents on the Basic group",
+    async () => {
+      const user = userEvent.setup();
+      const { onChange } = renderPermissions({
+        selected: ["SYSTEM_BASIC", "AGENTS_CREATE"],
+        systemKey: "BASIC",
+        capabilities: [...registry, ...agentCapabilities],
+      });
+      expect(screen.getAllByRole("switch")).toHaveLength(2);
+      expect(screen.getByRole("switch", { name: "Basic access" })).toBeDisabled();
+      const create = screen.getByRole("switch", { name: "Create agents" });
+      expect(create).toBeChecked();
+      await user.click(create);
+      expect(onChange).toHaveBeenLastCalledWith(new Set(["SYSTEM_BASIC"]));
+      expect(screen.queryByRole("switch", { name: "Manage Sources" })).not.toBeInTheDocument();
+    },
+  );
+
+  it.runIf(ASSISTANTS_SHOWN)(
+    "keeps Create agents read-only on the Basic group without permission to edit",
+    () => {
+      renderPermissions({
+        selected: ["SYSTEM_BASIC", "AGENTS_CREATE"],
+        systemKey: "BASIC",
+        editable: false,
+        capabilities: [...registry, ...agentCapabilities],
+      });
+      expect(screen.getByRole("switch", { name: "Create agents" })).toBeDisabled();
+    },
+  );
 
   it("does not invent ON grants from the system group identity", () => {
     renderPermissions({ selected: [], systemKey: "ADMIN" });

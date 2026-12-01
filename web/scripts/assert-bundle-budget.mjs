@@ -12,7 +12,9 @@ import { gzipSync } from "node:zlib";
 // setup route to the initial load by design, which used up the growth margin; the margin is restored, not widened.
 // 323.3 KiB with radix-ui 1.8.1, which assistant-ui 0.15.29 requires (MEM-275): the older Radix measured 322.8 KiB, so
 // the upgrade alone adds 0.5 KiB, and keeping 1.6.7 would ship a second Radix in the chat chunk instead.
-// 324.2 KiB (just over 332,000 bytes) with the meeting player (PR #1026): ordinary growth since MEM-275 used up the
+// 324.3 KiB (332,067 bytes) with the administration's assistants hidden: the redirects of `/admin/agents` and of the
+// addresses below it live in the route table every page loads, and main measured 331,998 bytes, so they add 69.
+// With the meeting player (PR #1026) the load sits at the limit again: ordinary growth since MEM-275 used up the
 // margin, and the player adds no eager import (the English catalog loads lazily; the entry's list of chunk file names
 // grows by one, and the hashes in it change with any edit, which moves the gzip size by tens of bytes); the margin is
 // restored, not widened.

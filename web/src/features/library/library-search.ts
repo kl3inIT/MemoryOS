@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ASSISTANTS_SHOWN } from "@/lib/assistants-shown";
 import { LIBRARY_CATEGORIES, LIBRARY_PAGE_SIZE, LIBRARY_PAGE_SIZES } from "./library";
 import type { LibraryView } from "./library-views";
 
@@ -42,7 +43,12 @@ export const librarySearchSchema = z.object({
     .default("NEWEST")
     .catch("NEWEST"),
   starred: z.boolean().default(false).catch(false),
-  kind: z.enum(ENTRY_KIND_CHIPS).optional().catch(undefined),
+  // With the assistants hidden, an old link narrowed to their files opens the view unnarrowed.
+  kind: z
+    .enum(ENTRY_KIND_CHIPS)
+    .refine((kind) => ASSISTANTS_SHOWN || kind !== "AGENT_FILE")
+    .optional()
+    .catch(undefined),
   sourceId: z.string().uuid().optional().catch(undefined),
   sourceStatus: z
     .enum(["NOT_STARTED", "INDEXING", "ACTIVE", "PAUSED", "FAILED"])

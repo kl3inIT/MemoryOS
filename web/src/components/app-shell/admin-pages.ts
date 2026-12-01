@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { appText, type AppText } from "@/i18n/app-text";
 import type { AdminAuthority } from "@/features/identity/application-session-context";
+import { ASSISTANTS_SHOWN } from "@/lib/assistants-shown";
 
 export type AdminPage =
   | "chatHistory"
@@ -57,7 +58,10 @@ export type AdminPageEntry = {
 /** Sidebar sections, in the order the sidebar shows them. */
 export const adminGroups: readonly { id: AdminGroup; label: AppText }[] = [
   { id: "configuration", label: appText("Configuration") },
-  { id: "agents", label: appText("Trợ lý và công cụ") },
+  {
+    id: "agents",
+    label: ASSISTANTS_SHOWN ? appText("Trợ lý và công cụ") : appText("Công cụ"),
+  },
   { id: "knowledge", label: appText("Documents & Knowledge") },
   { id: "tenant", label: appText("Tổ chức") },
   { id: "monitoring", label: appText("Monitoring") },
@@ -102,7 +106,7 @@ export const adminPages: readonly AdminPageEntry[] = [
     title: appText("Quản lý trợ lý"),
     icon: Bot,
     group: "agents",
-    visible: (authority) => authority.canManageAgents,
+    visible: (authority) => ASSISTANTS_SHOWN && authority.canManageAgents,
   },
   {
     id: "mcp",

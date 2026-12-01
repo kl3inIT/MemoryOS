@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { ASSISTANTS_SHOWN } from "../../src/lib/assistants-shown";
 
-/** The gallery and editor are off while the web app hides its assistants; the administration page stays. */
+/** The gallery, the editor and the administration page are off while the web app hides its assistants. */
 const ASSISTANTS_HIDDEN = "the web app hides its assistants";
 
 const me = "e62a621f-41d2-4853-aa76-b600dafd8e34";
@@ -883,6 +883,7 @@ test("manages prompt shortcuts inline and inserts them from /", async ({ page })
 });
 
 test("features agents and creates labels from administration", async ({ page }) => {
+  test.skip(!ASSISTANTS_SHOWN, ASSISTANTS_HIDDEN);
   const pinned = sampleAgents().map((item) => ({ ...item, pinned: true }));
   const state = await mockAgents(page, ["AGENTS_CREATE", "AGENTS_MANAGE"], pinned);
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -906,6 +907,26 @@ test("features agents and creates labels from administration", async ({ page }) 
   await expect(labelName).toHaveValue("");
   await expect(page.getByRole("button", { name: "Đổi tên nhãn Nhân sự" })).toBeVisible();
 });
+
+for (const path of ["/admin/agents", "/admin/agents/nhan"]) {
+  test(`leads ${path} to the administration without reading an agent`, async ({ page }) => {
+    test.skip(ASSISTANTS_SHOWN, "the web app shows its assistants");
+    await mockAgents(page, ["AGENTS_CREATE", "AGENTS_MANAGE", "MCP_MANAGE"], sampleAgents());
+    const read: string[] = [];
+    page.on("request", (request) => {
+      const { pathname } = new URL(request.url());
+      if (/^\/api\/chat\/(personas|persona-labels|prompt-shortcuts)/.test(pathname))
+        read.push(pathname);
+    });
+    await page.goto(path);
+    await expect(page).toHaveURL(/\/admin\/mcp$/);
+    const navigation = page.getByRole("navigation", { name: "Điều hướng quản trị" });
+    const tools = navigation.getByRole("group", { name: "Công cụ", exact: true });
+    await expect(tools.getByRole("link")).toHaveText(["Ứng dụng MCP", "MemoryOS MCP"]);
+    await expect(page.getByText("Tất cả trợ lý")).toHaveCount(0);
+    expect(read).toEqual([]);
+  });
+}
 
 test("sends a starter prompt from the agent's detail view into a new topic", async ({ page }) => {
   test.skip(!ASSISTANTS_SHOWN, ASSISTANTS_HIDDEN);

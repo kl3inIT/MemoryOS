@@ -1,6 +1,13 @@
 // English for the Vietnamese source keys. Natural source keys are static UI copy, never document text, filenames or API identifiers.
 // Natural source keys are static UI copy, never document text, filenames or API identifiers.
 export const vietnameseUi: Record<string, string> = {
+  // AI limits count from when they are set
+  "Từ {{start}} · đặt lại {{end}}": "Since {{start}} · resets {{end}}",
+  "Tính lại từ bây giờ": "Recalculate from now",
+  "Số đã dùng về 0 và thay đổi được ghi vào nhật ký audit.":
+    "The count restarts at 0 and the change is recorded in the audit log.",
+  "Tính từ {{start}}, trong {{days}} ngày. Mở lại vào {{when}}.":
+    "Counted since {{start}}, over {{days}} days. It frees again on {{when}}.",
   // #1006 verified citation evidence
   "Câu trả lời ghi là nguồn {{number}}": "The answer cites source {{number}}",
   "Đang tìm bằng chứng…": "Finding the evidence…",
@@ -1556,6 +1563,8 @@ export const vietnameseUi: Record<string, string> = {
   "Nguồn đã chọn": "Selected Sources",
   "Chưa chọn nguồn nào. Tìm và chọn nguồn ở ô phía trên.":
     "No Sources selected. Search and select Sources above.",
+  "Bộ tài liệu gom các nguồn có liên quan thành một nhóm. Dùng bộ tài liệu làm bộ lọc khi tìm kiếm để giới hạn phạm vi tìm. Bộ tài liệu không cấp thêm quyền đọc nguồn hay tài liệu.":
+    "Document Sets group related Sources into a single bundle. Use them as a Search filter to limit where a search looks. A Document Set never grants access to a Source or document.",
   "Bộ tài liệu gom các nguồn có liên quan thành một nhóm. Dùng bộ tài liệu làm bộ lọc khi tìm kiếm hoặc gắn vào trợ lý để giới hạn phạm vi tìm. Bộ tài liệu không cấp thêm quyền đọc nguồn hay tài liệu.":
     "Document Sets group related Sources into a single bundle. Use them as a Search filter or attach them to agents to limit where they look. A Document Set never grants access to a Source or document.",
   "Bộ tài liệu hiện có": "Existing Document Sets",

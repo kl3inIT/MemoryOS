@@ -19,6 +19,7 @@ import { ClampedList } from "@/components/ui/clamped-list";
 import { IconButton } from "@/components/ui/icon-button";
 import { PageHeader, SettingsLayout } from "@/components/composites/settings-layout";
 import { TablePagination } from "@/components/ui/table-pagination";
+import { ASSISTANTS_SHOWN } from "@/lib/assistants-shown";
 import { actionErrorText } from "@/lib/action-errors";
 import {
   documentSetOf,
@@ -111,9 +112,13 @@ export function DocumentSetsPage() {
         <PageHeader title={ui("Bộ tài liệu")} icon={<Library />} iconSize="lg" />
       </div>
       <p className="max-w-3xl font-main-ui-body text-content-secondary">
-        {ui(
-          "Bộ tài liệu gom các nguồn có liên quan thành một nhóm. Dùng bộ tài liệu làm bộ lọc khi tìm kiếm hoặc gắn vào trợ lý để giới hạn phạm vi tìm. Bộ tài liệu không cấp thêm quyền đọc nguồn hay tài liệu.",
-        )}
+        {ASSISTANTS_SHOWN
+          ? ui(
+              "Bộ tài liệu gom các nguồn có liên quan thành một nhóm. Dùng bộ tài liệu làm bộ lọc khi tìm kiếm hoặc gắn vào trợ lý để giới hạn phạm vi tìm. Bộ tài liệu không cấp thêm quyền đọc nguồn hay tài liệu.",
+            )
+          : ui(
+              "Bộ tài liệu gom các nguồn có liên quan thành một nhóm. Dùng bộ tài liệu làm bộ lọc khi tìm kiếm để giới hạn phạm vi tìm. Bộ tài liệu không cấp thêm quyền đọc nguồn hay tài liệu.",
+            )}
       </p>
       <div>
         {canCreate ? (

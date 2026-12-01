@@ -8,13 +8,13 @@ import io.memoryos.iam.IamCapability;
 import io.memoryos.shared.ActorId;
 import io.memoryos.shared.TenantId;
 import io.memoryos.usage.persistence.AiUsageLimitRepository;
-import io.memoryos.usage.persistence.AiUsageLimitRepository.DaySpend;
+import io.memoryos.usage.persistence.AiUsageLimitRepository.Spend;
+import io.memoryos.usage.persistence.AiUsageLimitRepository.Stored;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
-import java.time.LocalDate;
-import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -23,16 +23,17 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * What a Tenant, a Group and a person may spend on AI, and the check a chat turn runs before its provider is called
- * (MEM-123). The check reads spend that has settled: turns still running are invisible to it, as in Onyx, so turns
- * started at the same moment can overshoot the cap together. The next turn is refused.
+ * What a Tenant, a Group and a person may spend on AI (MEM-123), and the check a chat turn runs before its provider is
+ * called. A limit counts the spend settled since it was set, in periods of {@code period_days} whole UTC days that
+ * start again at 0 when they end ({@link AiUsagePeriod}, owner decision 2026-12-01). The check reads spend that has
+ * settled: turns still running are invisible to it, as in Onyx, so turns started at the same moment can overshoot the
+ * cap together. The next turn is refused.
  */
 @Service
 public class AiUsageLimitService {
@@ -59,15 +60,15 @@ public class AiUsageLimitService {
 
     private record Cached(boolean any, long readAt) {}
 
-    /** The limit a turn would exceed: which budget bound it, and when that budget frees again. */
+    /** The limit a turn would exceed: which budget bound it, and when its period ends and the count starts again. */
     public record Breach(AiUsageLimitScope scope, @Nullable String groupName, Budget budget, Instant resetsAt) {
         public enum Budget { TOKENS, COST }
     }
 
-    /** What a person has spent against the limit that binds them, for their own usage page. */
+    /** What a person has spent against the limit that binds them in its current period, for their own usage page. */
     public record Standing(AiUsageLimitScope scope, @Nullable String groupName, @Nullable Long tokenBudget,
                            long tokensUsed, @Nullable BigDecimal costBudgetUsd, BigDecimal costUsed,
-                           int periodDays, Instant resetsAt) {}
+                           int periodDays, Instant periodStart, Instant resetsAt) {}
 
     /**
      * The check a chat turn runs. Returns the binding limit when the turn must be refused, and nothing when the turn
@@ -102,7 +103,7 @@ public class AiUsageLimitService {
             case GROUP -> breach.groupName() == null ? "your Group" : "the Group " + breach.groupName();
             case PERSON -> "you";
         };
-        return "The AI budget for " + whose + " is spent. It frees again on "
+        return "The AI budget for " + whose + " is spent. It resets on "
                 + DateTimeFormatter.ISO_INSTANT.format(breach.resetsAt()) + ".";
     }
 
@@ -129,137 +130,170 @@ public class AiUsageLimitService {
         configured.remove(tenant);
     }
 
-    private record Weighed(AiUsageLimit limit, long tokens, BigDecimal cost, @Nullable Breach breach, double share,
-                           Instant resetsAt) {
+    private record Weighed(AiUsageLimit limit, AiUsagePeriod period, Spend spend, @Nullable Breach breach,
+                           double share) {
         Standing standing() {
-            return new Standing(limit.scope(), limit.groupName(), limit.tokenBudget(), tokens, limit.costBudgetUsd(),
-                    cost, limit.periodDays(), resetsAt);
+            return new Standing(limit.scope(), limit.groupName(), limit.tokenBudget(), spend.tokens(),
+                    limit.costBudgetUsd(), spend.cost(), limit.periodDays(), period.start(), period.end());
         }
     }
 
     /**
-     * Every limit that applies to this person, with what has been spent against it. A Group limit applies only to the
-     * Groups the person belongs to, and the tightest of them binds. Onyx lets a person escape a strict Group's cap
-     * when any other Group of theirs is under budget; MemoryOS does not, because a person's spend already counts in
-     * every Group they belong to.
+     * Every limit that applies to this person, with what has been spent against it in its current period. A Group
+     * limit applies only to the Groups the person belongs to, and the tightest of them binds. Onyx lets a person
+     * escape a strict Group's cap when any other Group of theirs is under budget; MemoryOS does not, because a
+     * person's spend already counts in every Group they belong to.
      */
     private List<Weighed> weigh(UUID tenant, UUID actor) {
-        List<AiUsageLimit> configuredLimits = limits.enabled(tenant);
+        List<Stored> configuredLimits = limits.enabled(tenant);
         if (configuredLimits.isEmpty()) return List.of();
-        List<UUID> groups = configuredLimits.stream().anyMatch(limit -> limit.scope() == AiUsageLimitScope.GROUP)
+        List<UUID> groups = configuredLimits.stream().anyMatch(stored -> stored.limit().scope() == AiUsageLimitScope.GROUP)
                 ? limits.groupsOf(tenant, actor) : List.of();
+        Instant now = now();
         List<Weighed> weighed = new ArrayList<>();
-        for (AiUsageLimit limit : configuredLimits) {
+        for (Stored stored : configuredLimits) {
+            AiUsageLimit limit = stored.limit();
             UUID subject = switch (limit.scope()) {
                 case TENANT -> null;
                 case PERSON -> actor;
                 case GROUP -> limit.groupId();
             };
             if (limit.scope() == AiUsageLimitScope.GROUP && !groups.contains(limit.groupId())) continue;
-            LocalDate today = LocalDate.now(clock.withZone(ZoneOffset.UTC));
-            LocalDate from = today.minusDays(limit.periodDays() - 1L);
-            List<DaySpend> spend = limits.spend(tenant, from, limit.scope(), subject);
-            long tokens = spend.stream().mapToLong(DaySpend::tokens).sum();
-            BigDecimal cost = spend.stream().map(DaySpend::cost).reduce(BigDecimal.ZERO, BigDecimal::add);
-            weighed.add(measure(limit, spend, tokens, cost, today));
+            AiUsagePeriod period = AiUsagePeriod.of(stored.anchoredAt(), limit.periodDays(), now);
+            Spend spend = limits.spend(tenant, period.fromDay(), limit.scope(), subject, baselineOf(stored, period));
+            weighed.add(measure(limit, period, spend));
         }
         return weighed;
     }
 
-    private Weighed measure(AiUsageLimit limit, List<DaySpend> spend, long tokens, BigDecimal cost, LocalDate today) {
-        boolean overTokens = limit.tokenBudget() != null && tokens >= limit.tokenBudget();
-        boolean overCost = limit.costBudgetUsd() != null && cost.compareTo(limit.costBudgetUsd()) >= 0;
-        Instant resetsAt = overTokens
-                ? freesAt(spend, today, limit, day -> BigDecimal.valueOf(day.tokens()), BigDecimal.valueOf(limit.tokenBudget()))
-                : overCost ? freesAt(spend, today, limit, DaySpend::cost, limit.costBudgetUsd()) : nextDay(today);
+    private static Weighed measure(AiUsageLimit limit, AiUsagePeriod period, Spend spend) {
+        boolean overTokens = limit.tokenBudget() != null && spend.tokens() >= limit.tokenBudget();
+        boolean overCost = limit.costBudgetUsd() != null && spend.cost().compareTo(limit.costBudgetUsd()) >= 0;
+        // Nothing frees before the period ends: the count only grows until then, and then it starts again at 0.
         Breach breach = overTokens || overCost
-                ? new Breach(limit.scope(), limit.groupName(), overTokens ? Breach.Budget.TOKENS : Breach.Budget.COST, resetsAt)
+                ? new Breach(limit.scope(), limit.groupName(), overTokens ? Breach.Budget.TOKENS : Breach.Budget.COST,
+                        period.end())
                 : null;
-        return new Weighed(limit, tokens, cost, breach, share(limit, tokens, cost), resetsAt);
+        return new Weighed(limit, period, spend, breach, share(limit, spend));
     }
 
-    private static double share(AiUsageLimit limit, long tokens, BigDecimal cost) {
-        double byTokens = limit.tokenBudget() == null ? 0 : (double) tokens / limit.tokenBudget();
+    private static double share(AiUsageLimit limit, Spend spend) {
+        double byTokens = limit.tokenBudget() == null ? 0 : (double) spend.tokens() / limit.tokenBudget();
         double byCost = limit.costBudgetUsd() == null || limit.costBudgetUsd().signum() == 0 ? 0
-                : cost.doubleValue() / limit.costBudgetUsd().doubleValue();
+                : spend.cost().doubleValue() / limit.costBudgetUsd().doubleValue();
         return Math.max(byTokens, byCost);
     }
 
-    /**
-     * When the trailing window has dropped enough for the next turn to be admitted: the boundary at which the oldest
-     * days leave the window and what remains is under budget. Waiting until then cannot immediately trip again.
-     */
-    private static Instant freesAt(List<DaySpend> spend, LocalDate today, AiUsageLimit limit,
-                                   Function<DaySpend, BigDecimal> measure, BigDecimal budget) {
-        BigDecimal remaining = spend.stream().map(measure).reduce(BigDecimal.ZERO, BigDecimal::add);
-        for (DaySpend day : spend) {
-            remaining = remaining.subtract(measure.apply(day));
-            // The window keeps period_days days, so this day leaves it the morning after the last day that includes it.
-            LocalDate leaves = day.day().plusDays(limit.periodDays());
-            if (remaining.compareTo(budget) < 0) return leaves.atStartOfDay(ZoneOffset.UTC).toInstant();
-        }
-        return nextDay(today);
+    /** The anchor's day is counted from the anchor on only in the period that started there. */
+    private static @Nullable UUID baselineOf(Stored stored, AiUsagePeriod period) {
+        return period.startsAtAnchor() ? stored.limit().id() : null;
     }
 
-    private static Instant nextDay(LocalDate today) {
-        return today.plusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant();
+    /** The database keeps microseconds, so an anchor is taken at that precision and reads back unchanged. */
+    private Instant now() {
+        return clock.instant().truncatedTo(ChronoUnit.MICROS);
     }
 
     // Administration. Every limit is a model manager's decision about spending, and every change is recorded.
 
-    /** A limit with what has been spent against it in its own window, so the screen shows both on one row. */
-    public record Configured(AiUsageLimit limit, long tokensUsed, BigDecimal costUsed) {}
+    /**
+     * A limit with what has been spent against it in its current period and when that period started and ends, so
+     * the screen shows all of it on one row.
+     */
+    public record Configured(AiUsageLimit limit, long tokensUsed, BigDecimal costUsed, Instant periodStart,
+                             Instant resetsAt) {}
 
     @Transactional(readOnly = true)
     public List<Configured> list(ActorId manager) {
         UUID tenant = manage(manager).value();
-        LocalDate today = LocalDate.now(clock.withZone(ZoneOffset.UTC));
-        return limits.list(tenant).stream().map(limit -> {
-            LocalDate from = today.minusDays(limit.periodDays() - 1L);
-            // A per-person budget has no single total; the busiest person is the one closest to it.
-            if (limit.scope() == AiUsageLimitScope.PERSON) {
-                var busiest = limits.busiestPerson(tenant, from);
-                return new Configured(limit, busiest.tokens(), busiest.cost());
-            }
-            List<DaySpend> spend = limits.spend(tenant, from, limit.scope(), limit.groupId());
-            return new Configured(limit, spend.stream().mapToLong(DaySpend::tokens).sum(),
-                    spend.stream().map(DaySpend::cost).reduce(BigDecimal.ZERO, BigDecimal::add));
-        }).toList();
+        Instant now = now();
+        return limits.list(tenant).stream().map(stored -> configured(tenant, stored, now)).toList();
     }
 
+    private Configured configured(UUID tenant, Stored stored, Instant now) {
+        AiUsageLimit limit = stored.limit();
+        AiUsagePeriod period = AiUsagePeriod.of(stored.anchoredAt(), limit.periodDays(), now);
+        // A per-person budget has no single total; the busiest person is the one closest to it.
+        Spend spend = limit.scope() == AiUsageLimitScope.PERSON
+                ? limits.busiestPerson(tenant, period.fromDay(), baselineOf(stored, period))
+                : limits.spend(tenant, period.fromDay(), limit.scope(), limit.groupId(), baselineOf(stored, period));
+        return new Configured(limit, spend.tokens(), spend.cost(), period.start(), period.end());
+    }
+
+    /** A new limit counts from now. */
     @Transactional
-    public AiUsageLimit create(ActorId manager, AiUsageLimit limit) {
+    public Configured create(ActorId manager, AiUsageLimit limit) {
         TenantId tenant = manage(manager);
         AiUsageLimit created = new AiUsageLimit(UUID.randomUUID(), limit.scope(), limit.groupId(), limit.groupName(),
                 limit.tokenBudget(), limit.costBudgetUsd(), limit.periodDays(), limit.enabled());
-        limits.insert(tenant.value(), created);
+        Instant now = now();
+        limits.insert(tenant.value(), created, now);
         forget(tenant.value());
-        audit.record(record(AuditAction.AI_LIMIT_CREATE, tenant, manager, created).detail("after", budget(created)).build());
-        return limits.find(tenant.value(), created.id()).orElseThrow();
+        audit.record(record(AuditAction.AI_LIMIT_CREATE, tenant, manager, created)
+                .detail("after", budget(created, now)).build());
+        return reread(tenant, created.id(), now);
     }
 
+    /**
+     * A new budget keeps the current period and what has been used in it. A new period length, or switching a
+     * disabled limit back on, starts the count again from now at 0: the old count was measured against another
+     * period, or against nothing while the limit was off.
+     */
     @Transactional
-    public AiUsageLimit update(ActorId manager, UUID id, AiUsageLimit changes) {
+    public Configured update(ActorId manager, UUID id, AiUsageLimit changes) {
         TenantId tenant = manage(manager);
-        AiUsageLimit before = limits.find(tenant.value(), id).orElseThrow(AiCostException::limitNotFound);
-        if (changes.scope() != before.scope() || !Objects.equals(changes.groupId(), before.groupId()))
+        Stored before = limits.find(tenant.value(), id).orElseThrow(AiCostException::limitNotFound);
+        AiUsageLimit previous = before.limit();
+        if (changes.scope() != previous.scope() || !Objects.equals(changes.groupId(), previous.groupId()))
             throw AiCostException.invalid("A limit keeps who it applies to; remove it and set a new one instead.");
-        AiUsageLimit after = new AiUsageLimit(id, before.scope(), before.groupId(), before.groupName(),
+        AiUsageLimit after = new AiUsageLimit(id, previous.scope(), previous.groupId(), previous.groupName(),
                 changes.tokenBudget(), changes.costBudgetUsd(), changes.periodDays(), changes.enabled());
         limits.update(tenant.value(), after);
+        Instant now = now();
+        Instant anchoredAt = before.anchoredAt();
+        if (after.periodDays() != previous.periodDays() || after.enabled() && !previous.enabled()) {
+            anchoredAt = now;
+            limits.anchor(tenant.value(), id, anchoredAt);
+        }
         forget(tenant.value());
         audit.record(record(AuditAction.AI_LIMIT_UPDATE, tenant, manager, after)
-                .detail("before", budget(before)).detail("after", budget(after)).build());
-        return limits.find(tenant.value(), id).orElseThrow();
+                .detail("before", budget(previous, before.anchoredAt())).detail("after", budget(after, anchoredAt))
+                .build());
+        return reread(tenant, id, now);
+    }
+
+    /**
+     * Starts a limit's count again from now at 0, whatever its period, and records what was set aside: a manager's
+     * deliberate decision, so it is evidence where a refused turn is not.
+     */
+    @Transactional
+    public Configured recalculate(ActorId manager, UUID id) {
+        TenantId tenant = manage(manager);
+        Stored before = limits.find(tenant.value(), id).orElseThrow(AiCostException::limitNotFound);
+        Instant now = now();
+        Configured discarded = configured(tenant.value(), before, now);
+        limits.anchor(tenant.value(), id, now);
+        Map<String, Object> was = new LinkedHashMap<>();
+        was.put("periodStart", discarded.periodStart().toString());
+        was.put("tokensUsed", discarded.tokensUsed());
+        was.put("costUsed", discarded.costUsed());
+        audit.record(record(AuditAction.AI_LIMIT_RECALCULATE, tenant, manager, before.limit())
+                .detail("before", was).detail("after", Map.of("periodStart", now.toString())).build());
+        return reread(tenant, id, now);
     }
 
     @Transactional
     public void delete(ActorId manager, UUID id) {
         TenantId tenant = manage(manager);
-        AiUsageLimit before = limits.find(tenant.value(), id).orElseThrow(AiCostException::limitNotFound);
+        Stored before = limits.find(tenant.value(), id).orElseThrow(AiCostException::limitNotFound);
         limits.delete(tenant.value(), id);
         forget(tenant.value());
-        audit.record(record(AuditAction.AI_LIMIT_DELETE, tenant, manager, before).detail("before", budget(before)).build());
+        audit.record(record(AuditAction.AI_LIMIT_DELETE, tenant, manager, before.limit())
+                .detail("before", budget(before.limit(), before.anchoredAt())).build());
+    }
+
+    private Configured reread(TenantId tenant, UUID id, Instant now) {
+        return configured(tenant.value(), limits.find(tenant.value(), id).orElseThrow(), now);
     }
 
     private AuditRecord.Builder record(AuditAction action, TenantId tenant, ActorId manager, AiUsageLimit limit) {
@@ -268,12 +302,13 @@ public class AiUsageLimitService {
                 .detail("scope", limit.scope().name()).detail("group", limit.groupName());
     }
 
-    private static Map<String, Object> budget(AiUsageLimit limit) {
+    private static Map<String, Object> budget(AiUsageLimit limit, Instant anchoredAt) {
         Map<String, Object> fields = new LinkedHashMap<>();
         fields.put("tokenBudget", limit.tokenBudget());
         fields.put("costBudgetUsd", limit.costBudgetUsd());
         fields.put("periodDays", limit.periodDays());
         fields.put("enabled", limit.enabled());
+        fields.put("anchoredAt", anchoredAt.toString());
         return fields;
     }
 

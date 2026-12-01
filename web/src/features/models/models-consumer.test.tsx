@@ -5,10 +5,12 @@ import type { ReactNode } from "react";
 import type * as RouterModule from "@tanstack/react-router";
 import { ApiError } from "@/lib/api";
 import { createMemoryOsQueryClient } from "@/lib/query-client";
+import { ASSISTANTS_SHOWN } from "@/lib/assistants-shown";
 import { getCurrentIdentityQueryKey } from "@/lib/hey-api/@tanstack/react-query.gen";
 import { ApplicationSessionBoundary } from "@/features/identity/application-session-boundary";
 import type { CurrentIdentity } from "@/lib/hey-api/types.gen";
 import { ModelEditor } from "./model-editor";
+import { TaskModels } from "./model-defaults";
 import { ModelsPage } from "./models-page";
 import { ProviderEditor } from "./provider-editor";
 import type { InstalledAdapter, ManagedModel, ManagedProvider } from "./model-catalog";
@@ -621,6 +623,33 @@ describe("model manager authority", () => {
     expect(client.getMutationCache().getAll()).toHaveLength(0);
     // No render of the revoked session asks for the catalog again.
     expect(deniedReads).toEqual([]);
+    client.clear();
+  });
+
+  it.skipIf(ASSISTANTS_SHOWN)("lists the task models without the Agent Builder's", async () => {
+    const naming = { modelConfigurationId: null, available: true, revision: 1 };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (request: Request) => {
+        const path = new URL(request.url).pathname;
+        if (path === "/api/chat/model-default")
+          return Response.json({ modelConfigurationId: null, revision: 1 });
+        if (path === "/api/chat/model-flows")
+          return Response.json([
+            { ...naming, flow: "CHAT_NAMING" },
+            { ...naming, flow: "AGENT_BUILDER" },
+          ]);
+        throw new Error(`Unexpected synthetic route: ${path}`);
+      }),
+    );
+    const client = createMemoryOsQueryClient();
+    render(
+      <QueryClientProvider client={client}>
+        <TaskModels models={[]} providers={[]} adapters={[]} />
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByText("Conversation naming")).toBeInTheDocument();
+    expect(screen.queryByText("Agent Builder")).not.toBeInTheDocument();
     client.clear();
   });
 
