@@ -71,7 +71,9 @@ steps) and the transcript re-renders only when the line heard changes.
   px-3 py-2 shadow-lg`, a dark pill in the dark theme and a light one in the light theme, as the selection bar is, and
   its arrival and leaving (`animate-in fade-in slide-in-from-bottom-4`, `animate-out fade-out slide-out-to-bottom-4`).
   Controls are the registry's `TooltipIconButton` (the play button round, as the line buttons), `Slider`, `DropdownMenu`
-  with radio items and `Kbd` in the tooltips. On a phone the seek bar wraps to a row of its own.
+  with radio items and `Kbd` in the tooltips, in this order: back 10 s (`Rewind`), play, forward 10 s
+  (`FastForward`), the speed, the clock and the seek bar. The seek bar comes last, so on a phone it wraps to a row of
+  its own.
 - **Place.** In the sticky foot of the transcript column that already holds *Mới nhất*, so it is centred on the
   transcript, not the page, and *Mới nhất* stands above it on the right. The lines end with padding equal to the bar's
   measured height plus 8 px, so the last line is never under it.
@@ -95,10 +97,14 @@ steps) and the transcript re-renders only when the line heard changes.
 
 ## Initial load
 
-The English catalog is loaded lazily and the player lives in the meetings route, so what reaches the initial load is
-the entry's preload list for that route (the shared chunks it now also needs: the slider, an icon, a hook) and the
-stylesheet. Reusing the selection bar's motion instead of new transform classes keeps the stylesheet smaller than on
-main; measured locally, the entry grows by 28 bytes gzip.
+The initial load has no margin left on main (CI prints *324.2 KiB gzip of 324.2 KiB budget*), and the budget is not
+raised for growth like this. The English catalog loads lazily and the player lives in the meetings route, but Vite
+keeps one list of every chunk's file name in the entry, so each chunk the meetings route newly shares lengthens it.
+The bar therefore uses skip icons only the meetings route uses (`Rewind`, `FastForward`, bundled into its chunk), lets
+its menu return focus the standard Radix way instead of importing the library's `usePointerOpenedTrigger`, and needs
+no responsive order class; it still adds the slider's chunks to that list. Measured
+locally against a build of main: 15 bytes gzip smaller. Loading the bar lazily was measured too and is larger (39 bytes
+over main), since its own chunk joins the list.
 
 ## Not changed
 
