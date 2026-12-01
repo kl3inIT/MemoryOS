@@ -20,12 +20,18 @@ public final class Meeting {
     /** Where an uploaded recording is: never uploaded, reserved, queued, running, transcribed or given up on. */
     public enum AudioStatus { NONE, WAITING, PENDING, RUNNING, DONE, FAILED }
 
-    /** An uploaded recording, as the owner watches it being transcribed. Audio is deleted once it is done. */
+    /** An uploaded recording, as the owner watches it being transcribed. It is kept until the meeting is deleted. */
     public record Audio(AudioStatus status, @Nullable String failure, @Nullable String filename,
                         long sizeBytes, @Nullable String provider) {}
 
     /** The audio source of an utterance. */
     public enum Track { MIC, TAB }
+
+    /**
+     * Kept audio of one track from {@code startMs} to {@code endMs} of the meeting: one live socket's, or the uploaded
+     * recording's. A line can be played when a recording of its track covers it.
+     */
+    public record Recording(UUID id, Track track, long startMs, long endMs) {}
 
     /** Where a meeting's generated minutes are: never asked for, queued, running, written or given up on. */
     public enum MinutesStatus { NONE, PENDING, RUNNING, READY, FAILED }
@@ -80,7 +86,7 @@ public final class Meeting {
                          Instant createdAt, @Nullable Instant endedAt, long revision, List<Speaker> speakers,
                          List<Utterance> utterances, Minutes minutes, Audio audio, boolean owned,
                          List<Reader> readers, List<UUID> starred, List<Bookmark> bookmarks,
-                         boolean correcting) {
+                         boolean correcting, List<Recording> recordings) {
 
         public Detail(UUID id, String title, Kind kind, @Nullable String language, List<String> participants,
                 List<String> terms, String notes, Status status, @Nullable String provider, boolean diarized,
@@ -88,7 +94,8 @@ public final class Meeting {
                 List<Utterance> utterances, Minutes minutes, Audio audio, boolean owned, List<Reader> readers,
                 List<UUID> starred, List<Bookmark> bookmarks) {
             this(id, title, kind, language, participants, terms, notes, status, provider, diarized, createdAt,
-                    endedAt, revision, speakers, utterances, minutes, audio, owned, readers, starred, bookmarks, false);
+                    endedAt, revision, speakers, utterances, minutes, audio, owned, readers, starred, bookmarks, false,
+                    List.of());
         }
 
         /** A meeting read for a document rather than for a person carries nobody's marks. */
@@ -98,7 +105,7 @@ public final class Meeting {
                 List<Utterance> utterances, Minutes minutes, Audio audio, boolean owned, List<Reader> readers) {
             this(id, title, kind, language, participants, terms, notes, status, provider, diarized, createdAt,
                     endedAt, revision, speakers, utterances, minutes, audio, owned, readers, List.of(), List.of(),
-                    false);
+                    false, List.of());
         }
     }
 

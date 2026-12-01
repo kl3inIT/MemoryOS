@@ -10,7 +10,16 @@ import {
 import { createPortal } from "react-dom";
 import { useMutation } from "@tanstack/react-query";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { ArrowDown, ChevronDown, ChevronUp, FileDown, Star, UserRound } from "lucide-react";
+import {
+  ArrowDown,
+  ChevronDown,
+  ChevronUp,
+  FileDown,
+  Play,
+  Square,
+  Star,
+  UserRound,
+} from "lucide-react";
 import { hoverReveal } from "@/components/composites/hover-reveal";
 import { Button } from "@/components/ui/button";
 import {
@@ -44,6 +53,7 @@ import { matches } from "./transcript-search";
 import { AppliedCorrection } from "./applied-correction";
 import { MarkLegend, Said } from "./transcript-text";
 import { scrollerOf, useFollowEnd } from "./use-follow-end";
+import { useLinePlayer } from "./use-line-player";
 import { WordCorrection } from "./word-correction";
 
 /** A line of one or two sentences; rows are measured once rendered, so this only seeds the scrollbar. */
@@ -119,6 +129,7 @@ export function Transcript({
     (snapshot) => livePreviews(snapshot.previews).length > 0,
   );
   const starred = useMemo(() => new Set(meeting.starred), [meeting.starred]);
+  const player = useLinePlayer(meeting);
   const shown = useMemo(
     () =>
       starredOnly
@@ -351,6 +362,15 @@ export function Transcript({
                       fixes={fixes.get(utterance.id)}
                       starred={starred.has(utterance.id)}
                       onStar={onStar}
+                      audio={
+                        meeting.recordings.length === 0
+                          ? undefined
+                          : {
+                              playable: player.playable(utterance),
+                              playing: player.playing === utterance.id,
+                              onPlay: () => void player.toggle(utterance),
+                            }
+                      }
                     />
                   </li>
                 );
@@ -524,9 +544,15 @@ function TranscriptLine({
   fixes,
   starred,
   onStar,
+  audio,
 }: {
   meeting: MeetingDetail;
   utterance: Utterance;
+  /**
+   * Playing the line from the audio the meeting keeps; absent when it keeps none, so no room is set aside for a
+   * button. A line no recording covers keeps the room empty, so every line's words start in the same place.
+   */
+  audio?: { playable: boolean; playing: boolean; onPlay: () => void };
   /** The changes in force on this line. */
   fixes: MeetingCorrection[] | undefined;
   /** The line before this one was said by the same voice. */
@@ -540,15 +566,46 @@ function TranscriptLine({
   onStar: (utteranceId: string, starred: boolean) => void;
 }) {
   const ui = useAppTranslation();
+  const time = formatClock(utterance.startMs);
   return (
     // A turn opens with its voice's badge in the margin and the name over what was said; the lines that follow sit
-    // under the same name. When each line was said is kept at the right, out of the way of the words.
+    // under the same name. When each line was said is kept at the right, out of the way of the words. The line being
+    // played reads as the one being heard: a light blue ground and a blue rule down its left edge.
     <div
+      data-playing={audio?.playing || undefined}
       className={cn(
-        "group flex items-start gap-3 rounded-lg px-2 hover:bg-surface-base",
+        "group flex items-start gap-3 rounded-lg px-2",
+        // The rule is always there and transparent, so the line being played does not shift its words.
+        audio && "border-l-2 border-transparent",
+        audio?.playing
+          ? "border-status-info-strong bg-status-info-surface"
+          : "hover:bg-surface-base",
         !continued && "mt-4",
       )}
     >
+      {audio && (
+        <span
+          className={cn(
+            "-my-0.5 flex w-7 shrink-0",
+            // Quiet until the line is pointed at, as the mockup draws it; always clear on a touch screen.
+            !audio.playing &&
+              "opacity-40 transition-opacity duration-150 group-focus-within:opacity-100 group-hover:opacity-100 no-hover:opacity-100",
+          )}
+        >
+          {audio.playable && (
+            <IconButton
+              size="sm"
+              shape="round"
+              prominence="secondary"
+              aria-pressed={audio.playing}
+              aria-label={ui("Nghe câu lúc {{time}}", { time })}
+              onClick={audio.onPlay}
+            >
+              {audio.playing ? <Square aria-hidden="true" /> : <Play aria-hidden="true" />}
+            </IconButton>
+          )}
+        </span>
+      )}
       <span className="flex w-6 shrink-0 py-0.5">
         {!continued && (
           <SpeakerBadge meeting={meeting} track={utterance.track} label={utterance.speaker} />

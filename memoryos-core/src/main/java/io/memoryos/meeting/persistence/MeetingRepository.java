@@ -69,9 +69,6 @@ public class MeetingRepository {
                              String filename, String mediaType, long sizeBytes, @Nullable String provider)
             implements LeasedJob.Claim {}
 
-    /** A meeting whose recording is transcribed or given up on, with the upload whose bytes it still holds. */
-    public record HeldRecording(UUID tenant, UUID id, UUID uploadId) {}
-
     public void insert(UUID tenant, UUID id, UUID owner, Meeting.Draft draft) {
         jdbc.sql("""
                 INSERT INTO meeting(tenant_id, id, owner_actor_id, title, kind, language, participants, terms)
@@ -643,14 +640,15 @@ public class MeetingRepository {
     }
 
     /**
-     * Stores a transcribed recording as one meeting's utterances and ends the meeting. False means another replica
-     * took it over after this lease lapsed, so this run's segments are dropped.
+     * Stores a transcribed recording as one meeting's utterances and ends the meeting; the recording stays, so its
+     * lines can be played. False means another replica took it over after this lease lapsed, so this run's segments
+     * are dropped.
      */
     public boolean writeAudio(UUID tenant, UUID meeting, int attempt, String provider, String model, boolean diarized,
                               List<Meeting.Utterance> utterances) {
         boolean owned = jdbc.sql("""
                 UPDATE meeting SET audio_status = 'DONE', audio_lease_until = NULL, audio_failure = NULL,
-                       audio_key = NULL, status = 'ENDED', ended_at = CURRENT_TIMESTAMP, provider = :provider,
+                       status = 'ENDED', ended_at = CURRENT_TIMESTAMP, provider = :provider,
                        model = :model, diarized = :diarized, updated_at = CURRENT_TIMESTAMP, revision = revision + 1
                 WHERE tenant_id = :tenant AND id = :meeting AND audio_status = 'RUNNING' AND audio_attempts = :attempt
                 """).param("tenant", tenant).param("meeting", meeting).param("attempt", attempt)
@@ -663,7 +661,7 @@ public class MeetingRepository {
 
     /**
      * Fails the recordings whose last permitted attempt ran out of lease without finishing and ends their meetings, as
-     * a failed last attempt would. Their bytes are retired by {@link #heldRecordings}' sweep, as every finished one is.
+     * a failed last attempt would. The recording is kept until the meeting is deleted.
      */
     public int failAbandonedAudio(int maxAttempts) {
         return jdbc.sql("""
@@ -672,21 +670,6 @@ public class MeetingRepository {
                        updated_at = CURRENT_TIMESTAMP, revision = revision + 1
                 WHERE audio_status = 'RUNNING' AND audio_lease_until < now() AND audio_attempts >= :max
                 """).param("max", maxAttempts).update();
-    }
-
-    /**
-     * Meetings whose recording is done with — transcribed or given up on — but still hold its upload. The meeting row
-     * is the durable marker: its upload is forgotten only after the bytes are retired, so a process that stops between
-     * the two leaves the row here for the next sweep instead of an adopted upload nobody retires.
-     */
-    public List<HeldRecording> heldRecordings(int limit) {
-        return jdbc.sql("""
-                SELECT tenant_id, id, audio_upload_id FROM meeting
-                WHERE audio_upload_id IS NOT NULL AND audio_status IN ('DONE', 'FAILED')
-                ORDER BY updated_at, id LIMIT :limit
-                """).param("limit", limit)
-                .query((r, ignored) -> new HeldRecording(r.getObject("tenant_id", UUID.class),
-                        r.getObject("id", UUID.class), r.getObject("audio_upload_id", UUID.class))).list();
     }
 
     /** Records a failed run; the recording waits for another attempt until the attempts run out. */
@@ -702,22 +685,11 @@ public class MeetingRepository {
                 .param("failure", failure).update();
     }
 
-    /** The recording still held for a meeting, so its bytes can be retired when they are no longer needed. */
+    /** The recording a meeting holds, so its bytes can be retired when the meeting is deleted. */
     public Optional<UUID> audioUpload(UUID tenant, UUID meeting) {
         return jdbc.sql("SELECT audio_upload_id FROM meeting WHERE tenant_id = :tenant AND id = :meeting")
                 .param("tenant", tenant).param("meeting", meeting)
                 .query((r, ignored) -> r.getObject("audio_upload_id", UUID.class)).optional();
-    }
-
-    /**
-     * Forgets the recording once its bytes have been retired; the transcript stays. Only that upload is forgotten, so
-     * the sweep can never drop an upload it did not retire, whatever changed on the row since it read it.
-     */
-    public void forgetAudio(UUID tenant, UUID meeting, UUID upload) {
-        jdbc.sql("""
-                UPDATE meeting SET audio_upload_id = NULL, audio_key = NULL
-                WHERE tenant_id = :tenant AND id = :meeting AND audio_upload_id = :upload
-                """).param("tenant", tenant).param("meeting", meeting).param("upload", upload).update();
     }
 
     /** The lines this reader starred, so a meeting five people read collects five sets of marks. */

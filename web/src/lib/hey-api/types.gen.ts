@@ -2049,6 +2049,16 @@ export type MeetingAudio = {
 };
 
 /**
+ * Audio the meeting keeps for one track, from startMs to endMs of the meeting: one live socket's, or the uploaded recording's. A line can be played when a recording of its track covers it; its bytes are read from /api/meetings/{meetingId}/recordings/{id}, where time 0 is startMs.
+ */
+export type MeetingRecording = {
+    id: string;
+    track: 'MIC' | 'TAB';
+    startMs: number;
+    endMs: number;
+};
+
+/**
  * A moment the caller marked while the meeting was running. Only they see it.
  */
 export type MeetingBookmark = {
@@ -2098,6 +2108,10 @@ export type MeetingDetail = {
      * Whether a correction pass is running on this meeting right now
      */
     correcting: boolean;
+    /**
+     * The audio the meeting keeps, per track; a line no recording covers has none
+     */
+    recordings: Array<MeetingRecording>;
 };
 
 /**
@@ -16907,6 +16921,60 @@ export type ExportMeetingTranscriptResponses = {
 };
 
 export type ExportMeetingTranscriptResponse = ExportMeetingTranscriptResponses[keyof ExportMeetingTranscriptResponses];
+
+export type ReadMeetingRecordingData = {
+    body?: never;
+    headers?: {
+        /**
+         * One byte range, for example bytes=0-65535
+         */
+        Range?: string | null;
+    };
+    path: {
+        meetingId: string;
+        recordingId: string;
+    };
+    query?: never;
+    url: '/api/meetings/{meetingId}/recordings/{recordingId}';
+};
+
+export type ReadMeetingRecordingErrors = {
+    /**
+     * Invalid meeting request
+     */
+    400: ApiProblem;
+    /**
+     * Authentication required
+     */
+    401: unknown;
+    /**
+     * Chat access, Tenant membership or CSRF requirement not met
+     */
+    403: ApiProblem;
+    /**
+     * Meeting or recording not available
+     */
+    404: ApiProblem;
+    /**
+     * Requested byte range starts beyond the recording
+     */
+    416: unknown;
+};
+
+export type ReadMeetingRecordingError = ReadMeetingRecordingErrors[keyof ReadMeetingRecordingErrors];
+
+export type ReadMeetingRecordingResponses = {
+    /**
+     * The recording, under the media type it was kept as
+     */
+    200: Blob | File;
+    /**
+     * Requested byte range of the recording
+     */
+    206: Blob | File;
+};
+
+export type ReadMeetingRecordingResponse = ReadMeetingRecordingResponses[keyof ReadMeetingRecordingResponses];
 
 export type ListMeetingTranscribersData = {
     body?: never;

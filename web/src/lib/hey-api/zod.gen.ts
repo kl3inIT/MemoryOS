@@ -1927,6 +1927,16 @@ export const zMeetingAudio = z.object({
 });
 
 /**
+ * Audio the meeting keeps for one track, from startMs to endMs of the meeting: one live socket's, or the uploaded recording's. A line can be played when a recording of its track covers it; its bytes are read from /api/meetings/{meetingId}/recordings/{id}, where time 0 is startMs.
+ */
+export const zMeetingRecording = z.object({
+    id: z.uuid(),
+    track: z.enum(['MIC', 'TAB']),
+    startMs: z.coerce.bigint().min(BigInt('-9223372036854775808'), { error: 'Invalid value: Expected int64 to be >= -9223372036854775808' }).max(BigInt('9223372036854775807'), { error: 'Invalid value: Expected int64 to be <= 9223372036854775807' }),
+    endMs: z.coerce.bigint().min(BigInt('-9223372036854775808'), { error: 'Invalid value: Expected int64 to be >= -9223372036854775808' }).max(BigInt('9223372036854775807'), { error: 'Invalid value: Expected int64 to be <= 9223372036854775807' })
+});
+
+/**
  * A moment the caller marked while the meeting was running. Only they see it.
  */
 export const zMeetingBookmark = z.object({
@@ -1982,7 +1992,8 @@ export const zMeetingDetail = z.object({
     readers: z.array(zMeetingReader),
     starred: z.array(z.uuid()),
     bookmarks: z.array(zMeetingBookmark),
-    correcting: z.boolean()
+    correcting: z.boolean(),
+    recordings: z.array(zMeetingRecording)
 });
 
 /**
@@ -7784,6 +7795,20 @@ export const zExportMeetingTranscriptQuery = z.object({
  * The transcript
  */
 export const zExportMeetingTranscriptResponse = z.string();
+
+export const zReadMeetingRecordingHeaders = z.object({
+    Range: z.string().nullish()
+});
+
+export const zReadMeetingRecordingPath = z.object({
+    meetingId: z.uuid(),
+    recordingId: z.uuid()
+});
+
+/**
+ * The recording, under the media type it was kept as
+ */
+export const zReadMeetingRecordingResponse = z.string();
 
 /**
  * Transcribers

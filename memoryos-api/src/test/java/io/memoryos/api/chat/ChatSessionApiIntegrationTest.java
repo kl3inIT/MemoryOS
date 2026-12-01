@@ -118,6 +118,7 @@ import java.security.MessageDigest;
 import io.memoryos.objectstorage.ContentSha256;
 import io.memoryos.objectstorage.ObjectKey;
 import io.memoryos.objectstorage.ObjectMetadata;
+import io.memoryos.objectstorage.ObjectRangeContent;
 import java.util.Map;
 import java.util.ArrayList;
 import java.util.Set;
@@ -4043,6 +4044,7 @@ class ChatSessionApiIntegrationTest {
     @Test
     void meetingsAreOwnerPrivateAndStoreUtterancesFromATicketedTrackSocket() throws Exception {
         grantModelManagement();
+        keepObjects();
         var server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
         server.createContext("/v1/models", exchange -> {
             byte[] body = "{\"data\":[]}".getBytes(UTF_8);
@@ -4121,6 +4123,24 @@ class ChatSessionApiIntegrationTest {
             assertEquals(CloseStatus.NORMAL.getCode(), closed.get(10, TimeUnit.SECONDS).getCode());
             assertThrows(ExecutionException.class, () -> client.execute(new AbstractWebSocketHandler() {}, headers,
                     URI.create(stream + ticket)).get(10, TimeUnit.SECONDS), "a spent ticket is refused");
+            // What the socket received is kept on the meeting clock, so the line it said can be played.
+            var kept = new AtomicReference<String>();
+            await().atMost(Duration.ofSeconds(10)).untilAsserted(() -> {
+                var read = Json.mapper().readTree(mockMvc.perform(get("/api/meetings/" + id)
+                        .with(authentication(actor))).andExpect(status().isOk()).andReturn().getResponse()
+                        .getContentAsString());
+                assertEquals(1, read.path("recordings").size(), "the socket's audio is stored once it closes");
+                kept.set(read.path("recordings").get(0).toString());
+            });
+            var recording = Json.mapper().readTree(kept.get());
+            assertEquals("MIC", recording.path("track").asText());
+            assertEquals(60_000, recording.path("startMs").asLong(), "time 0 of the file is the socket's offset");
+            assertEquals(62_000, recording.path("endMs").asLong());
+            byte[] ogg = mockMvc.perform(get("/api/meetings/" + id + "/recordings/" + recording.path("id").asText())
+                            .with(authentication(actor)).header("Range", "bytes=0-3"))
+                    .andExpect(status().isPartialContent()).andExpect(header().string("Content-Type", "audio/ogg"))
+                    .andReturn().getResponse().getContentAsByteArray();
+            assertEquals("OggS", new String(ogg, UTF_8));
 
             mockMvc.perform(put("/api/meetings/" + id + "/speakers/MIC/1").with(authentication(actor)).with(csrf())
                     .header("X-MemoryOS-CSRF", "1").contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"Anh Thanh\"}"))
@@ -4960,7 +4980,7 @@ class ChatSessionApiIntegrationTest {
     }
 
     @Test
-    void uploadingARecordingTranscribesItAndThenDeletesTheAudio() throws Exception {
+    void uploadingARecordingTranscribesItAndKeepsItSoItsLinesCanBePlayedByItsReaders() throws Exception {
         grantModelManagement();
         byte[] audio = "fake-mp3-bytes".getBytes(UTF_8);
         String checksum = "a".repeat(64);
@@ -5058,14 +5078,60 @@ class ChatSessionApiIntegrationTest {
                     "a transcribed recording queues its minutes like a live meeting");
             assertTrue(sent.get().contains("verbose_json"), "the recording asks for timed segments");
             assertTrue(sent.get().contains("giao-ban.mp3"), "and is sent under its own name");
-            // The bytes are retired by the recording job's next pass, which sweeps every finished recording that still
-            // holds its upload, so the meeting reads ENDED for a moment while they are still referenced.
-            await().atMost(Duration.ofSeconds(10)).untilAsserted(() -> assertEquals(0, jdbc.sql("""
+
+            // The recording stays with the meeting, covering the lines it carried from its start.
+            assertEquals(1, read.path("recordings").size());
+            var recording = read.path("recordings").get(0);
+            assertEquals("MIC", recording.path("track").asText());
+            assertEquals(0, recording.path("startMs").asLong());
+            assertEquals(8_000, recording.path("endMs").asLong());
+            assertEquals(1, jdbc.sql("""
                     SELECT count(*) FROM meeting
                     WHERE tenant_id = :tenant AND id = CAST(:id AS uuid)
-                      AND (audio_upload_id IS NOT NULL OR audio_key IS NOT NULL)
+                      AND audio_upload_id IS NOT NULL AND audio_key IS NOT NULL
                     """).param("tenant", TENANT).param("id", meeting).query(Integer.class).single(),
-                    "the recording is forgotten once its transcript is stored"));
+                    "the transcribed recording is kept");
+            when(fileStorage.openRange(any(), ArgumentMatchers.anyLong(), ArgumentMatchers.anyLong()))
+                    .thenAnswer(call -> range(audio, call.getArgument(1), call.getArgument(2)));
+            String bytes = "/api/meetings/" + meeting + "/recordings/" + recording.path("id").asText();
+            mockMvc.perform(get(bytes).with(authentication(actor)).header("Range", "bytes=5-7"))
+                    .andExpect(status().isPartialContent())
+                    .andExpect(header().string("Content-Range", "bytes 5-7/" + audio.length))
+                    .andExpect(header().string("Accept-Ranges", "bytes"))
+                    .andExpect(header().string("Content-Type", "audio/mpeg"))
+                    .andExpect(header().string("Cache-Control", "no-cache, no-store, max-age=0, must-revalidate"))
+                    .andExpect(header().string("X-Content-Type-Options", "nosniff"))
+                    .andExpect(content().string("mp3"));
+            mockMvc.perform(get(bytes).with(authentication(actor))).andExpect(status().isOk())
+                    .andExpect(header().longValue("Content-Length", audio.length))
+                    .andExpect(content().bytes(audio));
+            mockMvc.perform(get(bytes).with(authentication(actor)).header("Range", "bytes=" + audio.length + "-"))
+                    .andExpect(status().isRequestedRangeNotSatisfiable())
+                    .andExpect(header().string("Content-Range", "bytes */" + audio.length));
+            // Only who reads the meeting hears it: another member until it is shared with them.
+            mockMvc.perform(get(bytes).with(authentication(other)).header("Range", "bytes=0-"))
+                    .andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("MEETING_NOT_FOUND"));
+            mockMvc.perform(get("/api/meetings/" + meeting + "/recordings/" + UUID.randomUUID())
+                    .with(authentication(actor))).andExpect(status().isNotFound());
+            mockMvc.perform(put("/api/meetings/" + meeting + "/shares").with(authentication(actor)).with(csrf())
+                    .header("X-MemoryOS-CSRF", "1").contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"members\":[\"" + other.getPrincipal().actorId().value() + "\"],\"groups\":[]}"))
+                    .andExpect(status().isOk());
+            mockMvc.perform(get(bytes).with(authentication(other)).header("Range", "bytes=0-3"))
+                    .andExpect(status().isPartialContent()).andExpect(content().string("fake"));
+            // One listening each, however many ranges it took.
+            assertEquals(2L, jdbc.sql("""
+                    SELECT count(*) FROM audit_event
+                    WHERE tenant_id = :tenant AND action = 'meeting_audio.read' AND resource_id = :meeting
+                    """).param("tenant", TENANT).param("meeting", meeting).query(Long.class).single());
+
+            UUID upload = jdbc.sql("SELECT audio_upload_id FROM meeting WHERE tenant_id = :tenant AND id = CAST(:id AS uuid)")
+                    .param("tenant", TENANT).param("id", meeting).query(UUID.class).single();
+            mockMvc.perform(delete("/api/meetings/" + meeting).with(authentication(actor)).with(csrf())
+                    .header("X-MemoryOS-CSRF", "1")).andExpect(status().isNoContent());
+            assertEquals("DISCARDED", jdbc.sql("SELECT status FROM object_uploads WHERE tenant_id = :tenant AND id = :id")
+                    .param("tenant", TENANT).param("id", upload).query(String.class).single(),
+                    "the recording goes with its meeting, to the upload cleanup that deletes its bytes");
         } finally {
             server.stop(0);
             jdbc.sql("DELETE FROM meeting WHERE tenant_id=:tenant").param("tenant", TENANT).update();
@@ -7176,6 +7242,37 @@ class ChatSessionApiIntegrationTest {
             expectedCited |= expectedDocument.toString().equals(source.path("documentId").asText());
         }
         assertTrue(expectedCited, "The answer must cite the source containing its fact: " + answer);
+    }
+
+    /** Object storage is a mock in this suite: keep what is written, describe it back and read it by range. */
+    private void keepObjects() {
+        var stored = new ConcurrentHashMap<String, byte[]>();
+        var types = new ConcurrentHashMap<String, String>();
+        doAnswer(call -> {
+            String key = call.<ObjectKey>getArgument(0).value();
+            stored.put(key, call.getArgument(1));
+            types.put(key, call.getArgument(2));
+            return null;
+        }).when(fileStorage).write(any(), any(), any());
+        when(fileStorage.inspect(any())).thenAnswer(call -> {
+            byte[] bytes = stored.get(call.<ObjectKey>getArgument(0).value());
+            return new ObjectMetadata(bytes.length, types.get(call.<ObjectKey>getArgument(0).value()), new ContentSha256(
+                    HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes))));
+        });
+        when(fileStorage.openRange(any(), ArgumentMatchers.anyLong(), ArgumentMatchers.anyLong())).thenAnswer(call ->
+                range(stored.get(call.<ObjectKey>getArgument(0).value()), call.getArgument(1), call.getArgument(2)));
+    }
+
+    private static ObjectRangeContent range(byte[] bytes, long first, long last) {
+        long end = Math.min(last, bytes.length - 1L);
+        var slice = new ByteArrayInputStream(Arrays.copyOfRange(bytes, (int) first, (int) end + 1));
+        return new ObjectRangeContent() {
+            @Override public long first() { return first; }
+            @Override public long last() { return end; }
+            @Override public long totalBytes() { return bytes.length; }
+            @Override public InputStream inputStream() { return slice; }
+            @Override public void close() {}
+        };
     }
 
     private ActorAuthenticationToken actor() {

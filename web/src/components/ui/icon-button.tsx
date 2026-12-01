@@ -12,7 +12,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils";
 
 const iconButtonSizes = cva(
-  "group/icon-button inline-flex shrink-0 items-center justify-center rounded-lg bg-clip-padding p-0 select-none active:not-aria-[haspopup]:translate-y-px [&_svg]:pointer-events-none [&_svg]:shrink-0",
+  "group/icon-button inline-flex shrink-0 items-center justify-center bg-clip-padding p-0 select-none active:not-aria-[haspopup]:translate-y-px [&_svg]:pointer-events-none [&_svg]:shrink-0",
   {
     variants: {
       size: {
@@ -20,9 +20,15 @@ const iconButtonSizes = cva(
         md: "size-[var(--control-height-md)] [&_svg:not([class*='size-'])]:size-[var(--control-icon-md)]",
         lg: "size-[var(--control-height-lg)] [&_svg:not([class*='size-'])]:size-[var(--control-icon-lg)]",
       },
+      // A round button plays a stretch of audio, as a media player draws it; every other action is square.
+      shape: {
+        square: "rounded-lg",
+        round: "rounded-full",
+      },
     },
     defaultVariants: {
       size: "md",
+      shape: "square",
     },
   },
 );
@@ -48,6 +54,7 @@ function IconButton({
   tone = "default",
   prominence = "tertiary",
   size = "md",
+  shape = "square",
   asChild = false,
   pending = false,
   disabled = false,
@@ -82,7 +89,11 @@ function IconButton({
       aria-busy={pending || undefined}
       aria-disabled={asChild && blocked ? true : undefined}
       disabled={asChild ? undefined : blocked}
-      className={cn(actionVariants({ tone, prominence }), iconButtonSizes({ size }), className)}
+      className={cn(
+        actionVariants({ tone, prominence }),
+        iconButtonSizes({ size, shape }),
+        className,
+      )}
     >
       {pending && !asChild ? <Spinner aria-hidden="true" /> : renderedChildren}
     </Comp>

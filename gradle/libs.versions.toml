@@ -17,6 +17,8 @@ aws-sdk = "2.57.7"
 docling-java = "0.7.1"
 poi = "6.0.0"
 commons-csv = "1.14.1"
+# Meetings keep their live audio as Ogg Opus, encoded on the server in pure Java (no native library).
+concentus = "1.0.2"
 commons-compress = "1.28.0"
 spring-ai = "2.0.2"
 embabel = "1.5.4"
@@ -135,6 +137,7 @@ tika-parser-mail = { module = "org.apache.tika:tika-parser-mail-module", version
 tika-parser-miscoffice = { module = "org.apache.tika:tika-parser-miscoffice-module", version.ref = "tika" }
 poi-ooxml = { module = "org.apache.poi:poi-ooxml", version.ref = "poi" }
 commons-csv = { module = "org.apache.commons:commons-csv", version.ref = "commons-csv" }
+concentus = { module = "io.github.jaredmdobson:concentus", version.ref = "concentus" }
 commons-compress = { module = "org.apache.commons:commons-compress", version.ref = "commons-compress" }
 
 [plugins]
