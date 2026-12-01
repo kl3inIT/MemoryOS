@@ -202,6 +202,8 @@ export const vietnameseUi: Record<string, string> = {
   "Câu đã gắn sao ({{count}})": "Starred lines ({{count}})",
   "Chưa gắn sao câu nào.": "No lines are starred yet.",
   "Gắn sao câu lúc {{time}}": "Star the line at {{time}}",
+  "Nghe câu lúc {{time}}": "Play the line at {{time}}",
+  "Không phát được đoạn ghi âm của câu này.": "This line's recording could not be played.",
   "Chưa lưu được ghi chú. Phần bạn viết vẫn còn ở đây.":
     "The notes could not be saved. What you wrote is still here.",
   "Đánh dấu": "Mark this moment",
@@ -287,8 +289,8 @@ export const vietnameseUi: Record<string, string> = {
   "Bắt đầu ghi": "Start recording",
   "Bật mic": "Unmute",
   "Bỏ tên": "Remove name",
-  "Buổi họp hôm nay được ghi lại thành văn bản trên MemoryOS để làm biên bản. Nếu ai không đồng ý, xin báo ngay.":
-    "Today's meeting is being transcribed in MemoryOS for the minutes. If you do not agree, please say so now.",
+  "Buổi họp hôm nay được ghi âm trên MemoryOS để làm biên bản, và bản ghi âm sẽ được lưu lại. Nếu ai không đồng ý, xin báo ngay.":
+    "Today's meeting is being recorded in MemoryOS for the minutes, and the recording will be kept. If you do not agree, please say so now.",
   "Câu thông báo": "Notice text",
   "Chỉ mình bạn": "Only you",
   "Chia sẻ với {{count}} người và nhóm": "Shared with {{count}} people and Groups",
@@ -356,8 +358,8 @@ export const vietnameseUi: Record<string, string> = {
   "{{name}} · {{size}}": "{{name}} · {{size}}",
   "Chưa chọn file nào": "No file chosen",
   "Đang nhận dạng": "Transcribing",
-  "Những người trong bản ghi đã biết buổi họp được ghi lại.":
-    "Everyone in the recording knew the meeting was being recorded.",
+  "Những người trong bản ghi đã biết buổi họp được ghi âm và bản ghi âm sẽ được lưu.":
+    "Everyone in the recording knew the meeting was being recorded and that the recording will be kept.",
   "Chưa có kết nối nhận dạng giọng nói nào đọc được file. Hãy nhờ quản trị viên cấu hình.":
     "No speech connection here can read a file. Ask an administrator to configure one.",
   "Bản ghi tải lên": "Uploaded recording",
@@ -424,11 +426,11 @@ export const vietnameseUi: Record<string, string> = {
   "Tiếng Việt xen tiếng Anh": "Vietnamese mixed with English",
   "Tiếp tục": "Resume",
   "Tiếp tục ghi": "Resume recording",
-  "Tôi đã thông báo cho mọi người rằng buổi họp được ghi lại.":
-    "I have told everyone that this meeting is being recorded.",
+  "Tôi đã thông báo cho mọi người rằng buổi họp được ghi âm và bản ghi âm sẽ được lưu.":
+    "I have told everyone that this meeting is being recorded and that the recording will be kept.",
   Transcript: "Transcript",
-  "Transcript, biên bản, tên người nói và ghi chú của cuộc họp này sẽ bị xóa vĩnh viễn.":
-    "This meeting's transcript, minutes, speaker names and notes will be permanently deleted.",
+  "Bản ghi âm, transcript, biên bản, tên người nói và ghi chú của cuộc họp này sẽ bị xóa vĩnh viễn.":
+    "This meeting's recording, transcript, minutes, speaker names and notes will be permanently deleted.",
   "Trình duyệt không cho dùng micro. Hãy cho phép micro rồi thử lại.":
     "The browser blocked the microphone. Allow the microphone and try again.",
   "Trình duyệt này chưa ghi được. Hãy dùng Chrome hoặc Edge trên máy tính, hoặc Chrome trên điện thoại.":

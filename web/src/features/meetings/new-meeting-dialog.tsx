@@ -82,7 +82,7 @@ function NewMeetingForm({ onClose }: { onClose: () => void }) {
   const support = useMemo(() => captureSupport(), []);
   const [copied, setCopied] = useState(false);
   const notice = ui(
-    "Buổi họp hôm nay được ghi lại thành văn bản trên MemoryOS để làm biên bản. Nếu ai không đồng ý, xin báo ngay.",
+    "Buổi họp hôm nay được ghi âm trên MemoryOS để làm biên bản, và bản ghi âm sẽ được lưu lại. Nếu ai không đồng ý, xin báo ngay.",
   );
   const audience: MeetingAudience = { people: [], groups: [] };
   const form = useAppForm({
@@ -269,7 +269,9 @@ function NewMeetingForm({ onClose }: { onClose: () => void }) {
             <form.AppField name="consent">
               {(field) => (
                 <field.CheckboxField
-                  label={ui("Tôi đã thông báo cho mọi người rằng buổi họp được ghi lại.")}
+                  label={ui(
+                    "Tôi đã thông báo cho mọi người rằng buổi họp được ghi âm và bản ghi âm sẽ được lưu.",
+                  )}
                 >
                   <Button size="sm" prominence="secondary" onClick={() => void copyNotice()}>
                     <Copy data-icon="inline-start" aria-hidden="true" />
