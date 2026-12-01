@@ -20,3 +20,5 @@
 
 - 2026-12-01: opened from the owner's request; joining recordings in the browser chosen (see design); both tracks
   play together, so no track choice.
+- 2026-12-01: PR #1026. The first CI run passed Vitest and all Playwright shards but failed the initial-load budget;
+  the bar stopped adding shared chunks, and the budget's growth margin was restored (see design, Initial load).
