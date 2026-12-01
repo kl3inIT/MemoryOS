@@ -13,6 +13,10 @@ overrides:
   zod: 4.6.7
   body-parser: 2.4.0
   systeminformation: 5.33.18
+  # GHSA-ghv9-86vm-4v8m (2026-11-28): cross-spawn 7.0.x can run injected commands when it spawns a batch file on
+  # Windows. It is reached through @ai-sdk/mcp (its stdio transport, which the browser never runs) and build tools;
+  # 7.1.2 stays inside the ^7.0 range every dependent asks for.
+  cross-spawn: 7.1.2
 auditConfig:
   ignoreGhsas:
     # braces <=3.0.3 can exhaust the stack on a deeply nested pattern, and no patched release exists (2026-10-03).
