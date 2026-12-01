@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
+import { ASSISTANTS_SHOWN } from "@/lib/assistants-shown";
 import {
   getChatModelDefaultOptions,
   listChatModelFlowsOptions,
@@ -423,6 +424,8 @@ export function TaskModels(catalog: Catalog) {
   return flows.data.flatMap((flow) => {
     const task = flow.flow;
     if (task === "CHAT_GUARDRAIL") return [];
+    // Only the assistants' editor runs the Agent Builder; its stored model stays while they are hidden.
+    if (task === "AGENT_BUILDER" && !ASSISTANTS_SHOWN) return [];
     return [
       <SelectionEditor
         key={flow.flow}

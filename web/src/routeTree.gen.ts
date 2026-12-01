@@ -56,6 +56,7 @@ import { Route as AuthenticatedSettingsUsageRouteImport } from './routes/_authen
 import { Route as AuthenticatedSharedSessionIdRouteImport } from './routes/_authenticated.shared.$sessionId'
 import { Route as AuthenticatedChatChatSessionIdRouteImport } from './routes/_authenticated._chat.chat.$sessionId'
 import { Route as AuthenticatedChatProjectsProjectIdRouteImport } from './routes/_authenticated._chat.projects.$projectId'
+import { Route as AuthenticatedAdminAgentsSplatRouteImport } from './routes/_authenticated.admin.agents_.$'
 import { Route as AuthenticatedAdminDocumentSetsIndexRouteImport } from './routes/_authenticated.admin.document-sets.index'
 import { Route as AuthenticatedAdminDocumentSetsDocumentSetIdRouteImport } from './routes/_authenticated.admin.document-sets.$documentSetId'
 import { Route as AuthenticatedAdminDocumentSetsNewRouteImport } from './routes/_authenticated.admin.document-sets.new'
@@ -336,6 +337,12 @@ const AuthenticatedChatProjectsProjectIdRoute =
     path: '/projects/$projectId',
     getParentRoute: () => AuthenticatedChatRoute,
   } as any)
+const AuthenticatedAdminAgentsSplatRoute =
+  AuthenticatedAdminAgentsSplatRouteImport.update({
+    id: '/agents_/$',
+    path: '/agents/$',
+    getParentRoute: () => AuthenticatedAdminRoute,
+  } as any)
 const AuthenticatedAdminDocumentSetsIndexRoute =
   AuthenticatedAdminDocumentSetsIndexRouteImport.update({
     id: '/document-sets/',
@@ -491,6 +498,7 @@ export interface FileRoutesByFullPath {
   '/settings/': typeof AuthenticatedSettingsIndexRoute
   '/chat/$sessionId': typeof AuthenticatedChatChatSessionIdRoute
   '/projects/$projectId': typeof AuthenticatedChatProjectsProjectIdRoute
+  '/admin/agents/$': typeof AuthenticatedAdminAgentsSplatRoute
   '/admin/document-sets/$documentSetId': typeof AuthenticatedAdminDocumentSetsDocumentSetIdRoute
   '/admin/document-sets/new': typeof AuthenticatedAdminDocumentSetsNewRoute
   '/admin/groups/$groupId': typeof AuthenticatedAdminGroupsGroupIdRoute
@@ -552,6 +560,7 @@ export interface FileRoutesByTo {
   '/settings': typeof AuthenticatedSettingsIndexRoute
   '/chat/$sessionId': typeof AuthenticatedChatChatSessionIdRoute
   '/projects/$projectId': typeof AuthenticatedChatProjectsProjectIdRoute
+  '/admin/agents/$': typeof AuthenticatedAdminAgentsSplatRoute
   '/admin/document-sets/$documentSetId': typeof AuthenticatedAdminDocumentSetsDocumentSetIdRoute
   '/admin/document-sets/new': typeof AuthenticatedAdminDocumentSetsNewRoute
   '/admin/groups/$groupId': typeof AuthenticatedAdminGroupsGroupIdRoute
@@ -619,6 +628,7 @@ export interface FileRoutesById {
   '/_authenticated/settings/': typeof AuthenticatedSettingsIndexRoute
   '/_authenticated/_chat/chat/$sessionId': typeof AuthenticatedChatChatSessionIdRoute
   '/_authenticated/_chat/projects/$projectId': typeof AuthenticatedChatProjectsProjectIdRoute
+  '/_authenticated/admin/agents_/$': typeof AuthenticatedAdminAgentsSplatRoute
   '/_authenticated/admin/document-sets/$documentSetId': typeof AuthenticatedAdminDocumentSetsDocumentSetIdRoute
   '/_authenticated/admin/document-sets/new': typeof AuthenticatedAdminDocumentSetsNewRoute
   '/_authenticated/admin/groups/$groupId': typeof AuthenticatedAdminGroupsGroupIdRoute
@@ -686,6 +696,7 @@ export interface FileRouteTypes {
     | '/settings/'
     | '/chat/$sessionId'
     | '/projects/$projectId'
+    | '/admin/agents/$'
     | '/admin/document-sets/$documentSetId'
     | '/admin/document-sets/new'
     | '/admin/groups/$groupId'
@@ -747,6 +758,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/chat/$sessionId'
     | '/projects/$projectId'
+    | '/admin/agents/$'
     | '/admin/document-sets/$documentSetId'
     | '/admin/document-sets/new'
     | '/admin/groups/$groupId'
@@ -813,6 +825,7 @@ export interface FileRouteTypes {
     | '/_authenticated/settings/'
     | '/_authenticated/_chat/chat/$sessionId'
     | '/_authenticated/_chat/projects/$projectId'
+    | '/_authenticated/admin/agents_/$'
     | '/_authenticated/admin/document-sets/$documentSetId'
     | '/_authenticated/admin/document-sets/new'
     | '/_authenticated/admin/groups/$groupId'
@@ -1171,6 +1184,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedChatProjectsProjectIdRouteImport
       parentRoute: typeof AuthenticatedChatRoute
     }
+    '/_authenticated/admin/agents_/$': {
+      id: '/_authenticated/admin/agents_/$'
+      path: '/agents/$'
+      fullPath: '/admin/agents/$'
+      preLoaderRoute: typeof AuthenticatedAdminAgentsSplatRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
+    }
     '/_authenticated/admin/document-sets/': {
       id: '/_authenticated/admin/document-sets/'
       path: '/document-sets'
@@ -1402,6 +1422,7 @@ interface AuthenticatedAdminRouteChildren {
   AuthenticatedAdminVoiceRoute: typeof AuthenticatedAdminVoiceRoute
   AuthenticatedAdminWebSearchRoute: typeof AuthenticatedAdminWebSearchRoute
   AuthenticatedAdminIndexRoute: typeof AuthenticatedAdminIndexRoute
+  AuthenticatedAdminAgentsSplatRoute: typeof AuthenticatedAdminAgentsSplatRoute
   AuthenticatedAdminDocumentSetsDocumentSetIdRoute: typeof AuthenticatedAdminDocumentSetsDocumentSetIdRoute
   AuthenticatedAdminDocumentSetsNewRoute: typeof AuthenticatedAdminDocumentSetsNewRoute
   AuthenticatedAdminSourcesSourceIdRoute: typeof AuthenticatedAdminSourcesSourceIdRoute
@@ -1432,6 +1453,7 @@ const AuthenticatedAdminRouteChildren: AuthenticatedAdminRouteChildren = {
   AuthenticatedAdminVoiceRoute: AuthenticatedAdminVoiceRoute,
   AuthenticatedAdminWebSearchRoute: AuthenticatedAdminWebSearchRoute,
   AuthenticatedAdminIndexRoute: AuthenticatedAdminIndexRoute,
+  AuthenticatedAdminAgentsSplatRoute: AuthenticatedAdminAgentsSplatRoute,
   AuthenticatedAdminDocumentSetsDocumentSetIdRoute:
     AuthenticatedAdminDocumentSetsDocumentSetIdRoute,
   AuthenticatedAdminDocumentSetsNewRoute:

@@ -1545,6 +1545,8 @@ export const vietnameseUi: Record<string, string> = {
   "Nguồn đã chọn": "Selected Sources",
   "Chưa chọn nguồn nào. Tìm và chọn nguồn ở ô phía trên.":
     "No Sources selected. Search and select Sources above.",
+  "Bộ tài liệu gom các nguồn có liên quan thành một nhóm. Dùng bộ tài liệu làm bộ lọc khi tìm kiếm để giới hạn phạm vi tìm. Bộ tài liệu không cấp thêm quyền đọc nguồn hay tài liệu.":
+    "Document Sets group related Sources into a single bundle. Use them as a Search filter to limit where a search looks. A Document Set never grants access to a Source or document.",
   "Bộ tài liệu gom các nguồn có liên quan thành một nhóm. Dùng bộ tài liệu làm bộ lọc khi tìm kiếm hoặc gắn vào trợ lý để giới hạn phạm vi tìm. Bộ tài liệu không cấp thêm quyền đọc nguồn hay tài liệu.":
     "Document Sets group related Sources into a single bundle. Use them as a Search filter or attach them to agents to limit where they look. A Document Set never grants access to a Source or document.",
   "Bộ tài liệu hiện có": "Existing Document Sets",

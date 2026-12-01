@@ -12,7 +12,9 @@ import { gzipSync } from "node:zlib";
 // setup route to the initial load by design, which used up the growth margin; the margin is restored, not widened.
 // 323.3 KiB with radix-ui 1.8.1, which assistant-ui 0.15.29 requires (MEM-275): the older Radix measured 322.8 KiB, so
 // the upgrade alone adds 0.5 KiB, and keeping 1.6.7 would ship a second Radix in the chat chunk instead.
-const INITIAL_GZIP_BUDGET_BYTES = 332_000;
+// 324.3 KiB (332,067 bytes) with the administration's assistants hidden: the redirects of `/admin/agents` and of the
+// addresses below it live in the route table every page loads, and main measured 331,998 bytes, so they add 69.
+const INITIAL_GZIP_BUDGET_BYTES = 332_100;
 
 const dist = join(import.meta.dirname, "..", "dist");
 const html = readFileSync(join(dist, "index.html"), "utf8");
