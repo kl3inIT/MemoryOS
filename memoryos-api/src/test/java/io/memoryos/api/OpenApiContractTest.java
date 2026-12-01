@@ -172,6 +172,7 @@ class OpenApiContractTest {
             "/api/ai-costs/mine",
             "/api/ai-costs/limits",
             "/api/ai-costs/limits/{limitId}",
+            "/api/ai-costs/limits/{limitId}/recalculate",
             "/api/ai-costs/limits/mine",
             "/api/ai-costs/reports",
             "/api/audit/events",

@@ -1985,6 +1985,8 @@ class ChatSessionApiIntegrationTest {
         String body = "{\"scope\":\"PERSON\",\"tokenBudget\":1000,\"periodDays\":7,\"enabled\":true}";
         mockMvc.perform(post("/api/ai-costs/limits").contentType(MediaType.APPLICATION_JSON).content(body)
                 .with(authentication(actor)).with(csrf()).header("X-MemoryOS-CSRF", "1")).andExpect(status().isForbidden());
+        mockMvc.perform(post("/api/ai-costs/limits/" + UUID.randomUUID() + "/recalculate")
+                .with(authentication(actor)).with(csrf()).header("X-MemoryOS-CSRF", "1")).andExpect(status().isForbidden());
         grantModelManagement();
         String limitId = Json.mapper().readTree(mockMvc.perform(post("/api/ai-costs/limits")
                         .contentType(MediaType.APPLICATION_JSON).content(body)
@@ -2028,6 +2030,17 @@ class ChatSessionApiIntegrationTest {
                 .andExpect(jsonPath("$.code").value("AI_USAGE_LIMIT_EXCEEDED"))
                 .andExpect(jsonPath("$.scope").value("PERSON"))
                 .andExpect(jsonPath("$.resetsAt").exists());
+
+        // Recalculating from now starts the count again at 0, frees the person at once and is evidence.
+        mockMvc.perform(post("/api/ai-costs/limits/" + limitId + "/recalculate")
+                        .with(authentication(actor)).with(csrf()).header("X-MemoryOS-CSRF", "1"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.tokensUsed").value(0))
+                .andExpect(jsonPath("$.periodStart").exists()).andExpect(jsonPath("$.resetsAt").exists());
+        assertEquals(1L, jdbc.sql("SELECT COUNT(*) FROM audit_event WHERE tenant_id=:tenant AND action='ai_limit.recalculate'")
+                .param("tenant", TENANT).query(Long.class).single());
+        mockMvc.perform(get("/api/ai-costs/limits/mine").with(authentication(actor)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.standing.tokensUsed").value(0))
+                .andExpect(jsonPath("$.standing.periodStart").exists());
 
         mockMvc.perform(delete("/api/ai-costs/limits/" + limitId)
                 .with(authentication(actor)).with(csrf()).header("X-MemoryOS-CSRF", "1")).andExpect(status().isNoContent());

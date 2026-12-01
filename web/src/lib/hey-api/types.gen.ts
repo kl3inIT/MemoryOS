@@ -1649,7 +1649,7 @@ export type AiUsageLimitRequest = {
 };
 
 /**
- * A cap on AI spending. A model without a price adds tokens but no cost, so only a token budget binds it
+ * A cap on AI spending, counted from when it was set in periods of periodDays whole UTC days. A model without a price adds tokens but no cost, so only a token budget binds it
  */
 export type AiUsageLimit = {
     id: string;
@@ -1661,10 +1661,18 @@ export type AiUsageLimit = {
     periodDays: number;
     enabled: boolean;
     /**
-     * Spent against this limit in its own window; for a per-person limit, the busiest person's spend
+     * Spent against this limit in its current period; for a per-person limit, the busiest person's spend
      */
     tokensUsed: number;
     costUsed: number;
+    /**
+     * When the current period's count started: the moment the limit was set or counted again from, or the UTC midnight a later period began
+     */
+    periodStart: string;
+    /**
+     * When the current period ends and the count starts again at 0
+     */
+    resetsAt: string;
 };
 
 export type ReplaceUserGroupsRequest = {
@@ -4534,7 +4542,7 @@ export type AiCostRow = {
 };
 
 /**
- * The budget that binds the caller, and what they have spent against it
+ * The budget that binds the caller, and what they have spent against it in its current period
  */
 export type AiUsageStanding = {
     scope: 'TENANT' | 'GROUP' | 'PERSON';
@@ -4544,6 +4552,13 @@ export type AiUsageStanding = {
     costBudgetUsd?: number;
     costUsed: number;
     periodDays: number;
+    /**
+     * When the current period's count started
+     */
+    periodStart: string;
+    /**
+     * When the current period ends and the count starts again at 0
+     */
     resetsAt: string;
 };
 
@@ -15785,6 +15800,45 @@ export type CreateAiUsageLimitResponses = {
 };
 
 export type CreateAiUsageLimitResponse = CreateAiUsageLimitResponses[keyof CreateAiUsageLimitResponses];
+
+export type RecalculateAiUsageLimitData = {
+    body?: never;
+    path: {
+        limitId: string;
+    };
+    query?: never;
+    url: '/api/ai-costs/limits/{limitId}/recalculate';
+};
+
+export type RecalculateAiUsageLimitErrors = {
+    /**
+     * Invalid budget or period
+     */
+    400: ApiProblem;
+    /**
+     * Authentication required
+     */
+    401: unknown;
+    /**
+     * Model management requirement not met
+     */
+    403: ApiProblem;
+    /**
+     * No such limit in the caller's Tenant
+     */
+    404: ApiProblem;
+};
+
+export type RecalculateAiUsageLimitError = RecalculateAiUsageLimitErrors[keyof RecalculateAiUsageLimitErrors];
+
+export type RecalculateAiUsageLimitResponses = {
+    /**
+     * Counting again from now
+     */
+    200: AiUsageLimit;
+};
+
+export type RecalculateAiUsageLimitResponse = RecalculateAiUsageLimitResponses[keyof RecalculateAiUsageLimitResponses];
 
 export type GetChatVoiceSettingsData = {
     body?: never;

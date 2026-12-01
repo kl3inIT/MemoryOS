@@ -1,6 +1,6 @@
 # AI usage and costs
 
-The `usage` capability records every AI call MemoryOS makes into a daily ledger and reports it to model managers as "AI costs" (vi: "Chi phí AI"). Delivered by [MEM-98](../increments/completed/mem-98-ai-costs/design.md); usage reports ([MEM-139](../increments/completed/mem-139-usage-report/design.md)) build on it; limits (MEM-123) and per-call external-data records (MEM-134) will.
+The `usage` capability records every AI call MemoryOS makes into a daily ledger and reports it to model managers as "AI costs" (vi: "Chi phí AI"). Delivered by [MEM-98](../increments/completed/mem-98-ai-costs/design.md); usage reports ([MEM-139](../increments/completed/mem-139-usage-report/design.md)) and limits ([MEM-123](../increments/completed/mem-123-ai-usage-limits/design.md)) build on it; per-call external-data records (MEM-134) will.
 
 ## Ledger
 
@@ -60,9 +60,20 @@ Every endpoint except `/mine` requires `MODELS_MANAGE` (implied by `SYSTEM_ADMIN
 not a budget for one named person. A service account ([identity](identity.md#account-classification-and-group-authority))
 is not a person: `PERSON` never binds it and it is not the "busiest person", while its spend counts in `TENANT`
 and in its Groups' budgets, is its own line in costs by actor, and it is left out of the people of the AI costs
-totals and of the seats and active people of a usage report. A row sets a token budget, an estimated cost budget, or both, over a trailing
-window of `period_days` whole UTC days, and can be kept but switched off.
+totals and of the seats and active people of a usage report. A row sets a token budget, an estimated cost budget, or
+both, over a period of `period_days` whole UTC days, and can be kept but switched off.
 
+- **When the count starts.** A limit counts only the spend settled from the moment it was set, its anchor
+  (`anchored_at`, V208), and never what was spent before ([design](../increments/active/ai-limit-from-now/design.md)).
+  Its periods are runs of `period_days` whole UTC days from the anchor's day, that day being the first: the first
+  period starts at the anchor itself, every later one at UTC midnight, where the daily ledger splits. When a period
+  ends, what was used goes back to 0 and the next period starts at that boundary. Because the ledger is a daily
+  rollup, anchoring a limit copies what each actor has already spent that UTC day into `ai_usage_limit_baseline`,
+  which is subtracted while the first period runs.
+- **What starts the count again.** Changing a token or cost budget, or switching a limit off, keeps the anchor, the
+  period and what was used, so raising a budget lifts a refusal at once. Creating a limit, changing `period_days`,
+  switching a disabled limit back on and *Recalculate from now* anchor it at now with 0 used. V208 re-anchored every
+  limit that existed at deployment.
 - **What counts.** Input and output tokens, and known cost, from rows that carry an actor. System work has no actor,
   so indexing a Source never fills anyone's budget. Cache reads are excluded from the token budget, as in Onyx.
 - **What an unpriced model does.** It adds tokens and one `unknown_cost_calls`, never a cost, so a cost budget does
@@ -75,18 +86,21 @@ window of `period_days` whole UTC days, and can be kept but switched off.
 - **Groups.** A Group limit binds every member of that Group, and a person in two capped Groups is bound by the
   tighter one. Onyx instead lets any Group under budget unblock the person.
 - **A refused turn.** `429` with `Retry-After`, and a body naming the scope, the Group where there is one, and
-  `resetsAt`: the instant the trailing window drops under the budget. Refusals are not written to the audit
+  `resetsAt`: the end of the current period, when the count starts again at 0. Refusals are not written to the audit
   stream; at chat volume they would drown it.
-- **Changes are evidence.** Creating, changing and removing a limit is recorded through
-  [audit](audit.md) as `ai_limit.create`, `ai_limit.update` and `ai_limit.delete`.
+- **Changes are evidence.** Creating, changing, recalculating and removing a limit is recorded through
+  [audit](audit.md) as `ai_limit.create`, `ai_limit.update`, `ai_limit.recalculate` and `ai_limit.delete`. Create and
+  update carry the anchor beside the budgets; recalculate carries the period set aside (its start and what had been
+  used in it, for `PERSON` the busiest person's) and the new period's start.
 
 | Method and path | Contract |
 | --- | --- |
-| `GET /api/ai-costs/limits` | The Tenant's limits with what has been spent against each in its own window; a per-person limit reports the busiest person. Requires `MODELS_MANAGE` |
-| `POST /api/ai-costs/limits` | Sets one limit; at least one budget, 1–366 days. Requires `MODELS_MANAGE` |
-| `PUT /api/ai-costs/limits/{limitId}` | Changes the budgets, the period or the switch; who a limit applies to is fixed |
+| `GET /api/ai-costs/limits` | The Tenant's limits with what has been spent against each in its current period, `periodStart` and `resetsAt` (the period's end); a per-person limit reports the busiest person. Requires `MODELS_MANAGE` |
+| `POST /api/ai-costs/limits` | Sets one limit, counting from now; at least one budget, 1–366 days. Requires `MODELS_MANAGE` |
+| `PUT /api/ai-costs/limits/{limitId}` | Changes the budgets, the period or the switch, by the rules above; who a limit applies to is fixed |
+| `POST /api/ai-costs/limits/{limitId}/recalculate` | Anchors the limit at now with 0 used and answers it; `404` when it is not in the caller's Tenant. Requires `MODELS_MANAGE` |
 | `DELETE /api/ai-costs/limits/{limitId}` | Removes it |
-| `GET /api/ai-costs/limits/mine` | `MyAiUsageStanding`: `standing`, the budget that binds the caller and what they have spent against it, absent when none binds; always a JSON body (an empty 200 reads as an empty object in the browser client, which the usage page took for a budget); any member |
+| `GET /api/ai-costs/limits/mine` | `MyAiUsageStanding`: `standing`, the budget that binds the caller, what they have spent against it in its current period, `periodStart` and `resetsAt`, absent when none binds; always a JSON body (an empty 200 reads as an empty object in the browser client, which the usage page took for a budget); any member |
 
 ## Usage reports
 
