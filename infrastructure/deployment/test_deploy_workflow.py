@@ -614,44 +614,29 @@ else:
         self.assertFalse(any("pg_restore" in call for call in self.docker_calls()))
         self.assertEqual((self.tx / "database.dump").read_bytes(), self.backup)
 
-    def test_a_finished_release_goes_back_after_its_migration_through_its_own_record(self):
-        # The runbook's "Going back after a migration": once a migrated release was finished, a new
-        # deployment of the older release cannot capture a runtime whose writers are stopped for the
-        # restore ("No running api to capture"). The transaction's own record of the runtime it
-        # replaced is what puts it back, after the operator reserves that transaction again.
-        result = self.operate("finish")
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertFalse(self.pending.exists())
-        self.assertEqual((self.state / "current.env").read_bytes(), (self.tx / "candidate.env").read_bytes())
-        migrated = "1|123|t\n2|456|t\n"
-        self.schema.write_text(migrated)
-
-        # Without a reservation nothing is touched.
-        result = self.operate("rollback")
-        self.assertEqual(result.returncode, 2, result.stderr)
-        self.assertIn("No runtime mutation was reserved", result.stdout)
+    def test_a_reserved_release_goes_back_after_its_migration_once_its_dump_is_restored(self):
+        # The runbook's "Going back after a migration", before finish: the reservation still names this
+        # transaction. A redeployment of the older release cannot do this once the writers are stopped,
+        # because it captures the running api ("No running api to capture").
+        self.schema.write_text("1|123|t\n2|456|t\n")
         calls = len(self.docker_calls())
 
-        # Step 1: reserve the transaction that is the accepted runtime.
-        self.pending.write_text(self.release + "\n")
-        # Step 2: the writers stop and the changed history stops the rollback before any image is restored.
+        # The writers stop, and the migrated history stops the rollback before any image is restored.
         result = self.operate("rollback")
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("Schema changed: writers stopped", result.stderr)
-        step_two = self.docker_calls()[calls:]
-        self.assertTrue(any("stop" in call and "worker" in call for call in step_two))
-        self.assertTrue(any("stop" in call and "api" in call for call in step_two))
-        self.assertFalse(any("up" in call for call in step_two))
+        stopped = self.docker_calls()[calls:]
+        self.assertTrue(any("stop" in call and "worker" in call for call in stopped))
+        self.assertTrue(any("stop" in call and "api" in call for call in stopped))
+        self.assertFalse(any("up" in call for call in stopped))
         self.assertEqual(self.pending.read_text().strip(), self.release)
 
-        # Steps 3-4 happen in PostgreSQL: the dump puts the history back to what was captured before.
+        # The restore happens in PostgreSQL; here it puts the history back to what was captured before.
         self.schema.write_bytes((self.tx / "schema.before").read_bytes())
-        # Step 5: the previous runtime starts from its own Compose files and is recorded as accepted.
         self.set_runtime(target="previous")
         result = self.operate("rollback")
         self.assertEqual(result.returncode, 0, result.stderr)
         up = [call for call in self.docker_calls() if call[0] == "compose" and "up" in call]
-        self.assertTrue(up)
         self.assertIn(str(self.root / "previous.yaml"), up[-1])
         result = self.operate("finish")
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -659,7 +644,6 @@ else:
         self.assertEqual((self.state / "current.env").read_bytes(), (self.tx / "previous.env").read_bytes())
         self.assertEqual((self.tx / "result").read_text().split(), [self.release, "previous"])
         self.assertFalse(any("pg_restore" in arg for call in self.docker_calls() for arg in call))
-
 
 class VerifiedTreeReuseTest(unittest.TestCase):
     TEST_JOBS = {"infrastructure", "frontend-check", "frontend"}

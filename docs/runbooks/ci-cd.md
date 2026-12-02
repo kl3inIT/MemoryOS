@@ -372,26 +372,13 @@ When the pending transaction's candidate or already-restored previous runtime is
 
 Every deployment leaves its own backup in its transaction directory, `/apps/memoryos/deployments/<release>/`: `database.dump` (the `memoryos` database, taken with the api and worker stopped, just before Flyway ran), `keycloak.dump` when the release rolls Keycloak out, their `pg_restore --list` catalogues and `backup.sha256`. The nightly off-host archive is the second copy ([Off-host backup](#provisioning-a-server)).
 
-Going back uses the transaction's own record of the runtime it replaced (`previous.env`, `previous.compose`, `previous.base.env`), not a new deployment of the older release: a deployment captures the running api, worker and web as its rollback target, and refuses with `No running api to capture` once they are stopped for the restore. `prune-release-images.sh` keeps the images of the release accepted before the current one for this reason. In a privileged Bash session on the application node, with the release identifier `<release>` of the deployment to undo:
+Neither path below re-deploys the older release: a deployment captures the running api, worker and web as its rollback target and refuses with `No running api to capture` once they are stopped for a restore. Never write `deployments/pending` by hand: it is the deployment lock's reservation, and only `deploy.sh` may take or release it. In a privileged Bash session on the application node, with the release identifier `<release>` of the deployment to undo and `tx=/apps/memoryos/deployments/<release>`:
 
-```sh
-tx=/apps/memoryos/deployments/<release>
-script="$tx/source/infrastructure/deployment/deploy.sh"
-```
+**Before `finish`, while the deployment is still reserved.** This is the existing `rollback` path, run with the transaction's own script (`bash "$tx/source/infrastructure/deployment/deploy.sh" <mode> '<release>' production`):
 
-1. **Reserve the transaction.** While the deployment is still reserved, `deployments/pending` already names `<release>`; go on. Once it was finished, reserve it again, and only for the release that is running now:
-
-   ```sh
-   test ! -e /apps/memoryos/deployments/pending
-   cmp /apps/memoryos/deployments/current.env "$tx/candidate.env"   # <release> is the accepted runtime
-   test -f "$tx/writers-changing" && test ! -e "$tx/first-deployment"
-   printf '%s\n' '<release>' > /apps/memoryos/deployments/pending
-   ```
-
-   No deployment can start while `pending` exists, which is what the restore needs.
-2. **Stop the writers.** `bash "$script" rollback '<release>' production` stops the candidate's worker and api, compares the Flyway history with `schema.before`, and stops with `Schema changed: writers stopped` without restoring anything.
-3. **Check the dump:** `sha256sum --check "$tx/backup.sha256"`.
-4. **Recreate the database from it**, as the platform role the deployment dumped with. `--create` drops the migrated database and creates it again from the dump with its owner and grants, so a table the migration added does not survive beside the restored history:
+1. `rollback` stops the candidate's worker and api, compares the Flyway history with `schema.before` and, because the release migrated, stops with `Schema changed: writers stopped`, restoring nothing.
+2. Check the dump: `sha256sum --check "$tx/backup.sha256"`.
+3. Recreate the database from it as the platform role the deployment dumped with. `--create` drops the migrated database and creates it again from the dump with its owner and grants, so a table the migration added does not survive beside the restored history. It fails while anything is still connected to `memoryos`; stop that and run it again. Restore `keycloak.dump` the same way (with `memoryos-keycloak` stopped) only when the newer Keycloak migrated its schema and the older one refuses to start.
 
    ```sh
    docker exec -i memoryos-postgres sh -c \
@@ -399,15 +386,23 @@ script="$tx/source/infrastructure/deployment/deploy.sh"
      < "$tx/database.dump"
    ```
 
-   It fails while anything is still connected to `memoryos`; stop it and run it again. Restore `keycloak.dump` the same way (with `memoryos-keycloak` stopped) only when the newer Keycloak migrated its schema and the older one refuses to start.
-5. **Put the previous runtime back.** Run `bash "$script" rollback '<release>' production` again: the history now equals `schema.before`, so it starts the previous images from their own Compose files and checks their health and revision. Then `bash "$script" finish '<release>' production` records the previous runtime as accepted and releases the reservation.
-6. **Reconcile what the dump does not hold.** Search, queues and stored files are not in it. The worker rebuilds the search index from PostgreSQL; files uploaded after the dump stay in the object store without a row, and their uploaders upload them again. Record the restore and its data-loss window in Linear.
+4. `rollback` again: the history now equals `schema.before`, so it starts the previous images from the transaction's record and checks their health and revision. Then `finish` records the previous runtime as accepted and releases the reservation.
 
-`DeploymentContractTest.test_a_finished_release_goes_back_after_its_migration_through_its_own_record` in `infrastructure/deployment/test_deploy_workflow.py` runs steps 1, 2, 5 and the finish against the deployment script with Docker and PostgreSQL stubbed. The `pg_restore` itself was written from the deployment script and the [restore drill](../../infrastructure/backup/restore-drill.sh) and has not been rehearsed on a copy of production; rehearse it on a throwaway PostgreSQL before relying on it under pressure.
+**After `finish`, past a migration.** This is an operator-led recovery ([Failure and recovery](#failure-and-recovery), step 4). Nothing automates it, no test covers it, and it has not been rehearsed on a copy of production; a guarded `deploy.sh` mode for it, under the same lock, is [#1032](https://github.com/kl3inIT/MemoryOS/issues/1032).
+
+1. Stop the worker and the api with the accepted record, using the [operator Compose commands](#deploy-and-accept) (`... stop --timeout 180 worker` and then `... stop --timeout 45 api`).
+2. Check and restore `$tx/database.dump` as in steps 2 and 3 above.
+3. Start the runtime the transaction replaced from its retained record: the same Compose commands with the files listed in `$tx/previous.compose` and `--env-file "$tx/previous.base.env" --env-file "$tx/previous.env"`, `up -d --no-deps --force-recreate --wait` for the services that record names.
+4. Verify that every started container is healthy, carries the revision `MEMORYOS_RELEASE` in `$tx/previous.env` names, and that the Flyway history equals `$tx/schema.before`.
+5. The accepted record (`deployments/current.*`) still names the undone release, and the next deployment refuses while it differs from the running one. Reconcile it to `$tx/previous.*` only under the deployment lock (`flock --nonblock /apps/memoryos/deployments/lock`). Record the decision, who made it and the data-loss window in Linear.
+
+In both paths, search, queues and stored files are not in the dump. The worker rebuilds the search index from PostgreSQL. Files uploaded after the dump stay in the object store without a row, and their uploaders upload them again.
+
+`DeploymentContractTest.test_a_reserved_release_goes_back_after_its_migration_once_its_dump_is_restored` in `infrastructure/deployment/test_deploy_workflow.py` runs the deployment script through the reserved path (steps 1 and 4, with the restore simulated), with Docker and PostgreSQL stubbed. The `pg_restore` itself and the whole after-`finish` path are untested and have not been rehearsed on a copy of production; rehearse the restore on a throwaway PostgreSQL before relying on it under pressure.
 
 Post-merge deployment, interruption duration, migration duration and recovery evidence belong in MEM-70. Do not open a documentation-only PR to record those results. See the [delivery verification matrix](../tests/delivery.md) for the distinction between checked-in automation and live acceptance.
 
 ## Model serving
 
-MemoryOS runs no self-hosted chat model. Managed serving from MEM-77 (vLLM, gateway, provisioning, drain/rotation/serving-rollback, native metrics) was removed on 2026-09-19 because no qualified environment exists: the shared host had about 2.8 GB available memory against the 5.47 GB pre-start floor. Chat uses providers configured in the model catalog. When a qualified environment exists, restore the design and source from commit `965d4a66` under a new increment; see [MEM-77 design](../increments/completed/mem-77-provider-backend/design.md).
+MemoryOS runs no self-hosted chat model. Managed serving from MEM-77 (vLLM, gateway, provisioning, drain/rotation/serving-rollback, native metrics) was removed on 2026-09-19 because no qualified environment exists: the host it would have shared had less free memory than the serving stack needs to start. Chat uses providers configured in the model catalog. When a qualified environment exists, restore the design and source from commit `965d4a66` under a new increment; see [MEM-77 design](../increments/completed/mem-77-provider-backend/design.md).
 
