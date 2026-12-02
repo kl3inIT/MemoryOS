@@ -1,7 +1,7 @@
 name: memoryos
 
-# Search on production. The same pinned OpenSearch as staging, with native TLS and the security
-# bootstrap, but no Dashboards: production publishes no inspection surface, so nothing here needs a
+# Search on production. Pinned OpenSearch with native TLS and the security bootstrap, and no
+# Dashboards: production publishes no inspection surface, so nothing here needs a
 # public origin or an OIDC client. Reach the cluster through an SSH tunnel when one has to look.
 #
 # This is a single data node, so MEMORYOS_SEARCH_REPLICAS must be 0 in Infisical production. The

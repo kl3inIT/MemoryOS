@@ -1,13 +1,14 @@
 name: Deploy production
 
-# Production is never promoted automatically: an operator selects the CI run whose release is
-# already running on staging. There is no PRODUCTION_AUTO_DEPLOY variable by design.
+# Production is never promoted automatically: an operator selects a successful main CI run whose
+# release passed CI and the pre-deployment checks in docs/runbooks/ci-cd.md. There is no
+# PRODUCTION_AUTO_DEPLOY variable by design.
 
 "on":
   workflow_dispatch:
     inputs:
       ci_run_id:
-        description: Successful main CI run containing the verified release; select one already accepted on staging
+        description: Successful main CI run containing the verified release; select one that passed the runbook's pre-deployment checks
         required: true
         type: string
       recovery_release:

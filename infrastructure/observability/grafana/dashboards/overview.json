@@ -1,13 +1,12 @@
 {
-  "uid": "memoryos-staging",
+  "uid": "memoryos-overview",
   "title": "MemoryOS overview",
   "schemaVersion": 39,
   "version": 3,
   "editable": false,
   "timezone": "browser",
   "tags": [
-    "memoryos",
-    "staging"
+    "memoryos"
   ],
   "time": {
     "from": "now-1h",

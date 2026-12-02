@@ -1,4 +1,4 @@
-"""What both environments run belongs to the base file; an overlay carries only its own environment."""
+"""What every environment runs belongs to the base file; an overlay carries only its own environment."""
 
 from pathlib import Path
 import re
@@ -8,7 +8,6 @@ import unittest
 ROOT = Path(__file__).resolve().parents[2]
 DEPLOYMENT = ROOT / "infrastructure/deployment"
 BASE = (DEPLOYMENT / "compose.base.yaml").read_text(encoding="utf-8")
-STAGING = (DEPLOYMENT / "compose.staging.yaml").read_text(encoding="utf-8")
 PRODUCTION = (DEPLOYMENT / "compose.production.yaml").read_text(encoding="utf-8")
 REDIS_ENTRYPOINT = (ROOT / "infrastructure/redis/start-redis.sh").read_text(encoding="utf-8")
 
@@ -53,14 +52,14 @@ class SignalForwardingTest(unittest.TestCase):
         # user (SETUID) cannot be signalled without KILL: tini logged "Unexpected error when forwarding
         # signal: 'Operation not permitted'" and the Worker died mid-extraction on every stop.
         found = 0
-        for name in ("compose.base.yaml", "compose.staging.yaml", "compose.production.yaml"):
+        for name in ("compose.base.yaml", "compose.production.yaml"):
             text = (DEPLOYMENT / name).read_text(encoding="utf-8")
             for block in re.findall(r"cap_add:\n((?:\s+- [A-Z_]+\n)+)", text):
                 capabilities = re.findall(r"- ([A-Z_]+)", block)
                 if "SETUID" in capabilities:
                     found += 1
                     self.assertIn("KILL", capabilities, name)
-        self.assertGreaterEqual(found, 4)
+        self.assertGreaterEqual(found, 2)
 
 
 class WorkerMemoryTest(unittest.TestCase):
@@ -121,48 +120,52 @@ class WorkerAotCacheTest(unittest.TestCase):
 
 
 class ComposeLayeringTest(unittest.TestCase):
-    def test_the_runtime_both_environments_share_is_defined_once(self):
+    def test_the_runtime_is_defined_once_in_the_base(self):
         for service in ("redis", "interpreter", "api", "worker", "web", "postgres", "minio"):
             self.assertTrue(defines(BASE, service), service)
-            self.assertFalse(defines(STAGING, service), service)
             self.assertFalse(defines(PRODUCTION, service), service)
 
-    def test_staging_keeps_only_what_staging_runs(self):
+    def test_one_environment_is_deployed(self):
+        # Staging was retired (#1028): production is the only server overlay, and it runs none of
+        # the inspection tools staging ran.
+        servers = sorted(path.name for path in DEPLOYMENT.glob("compose.*.yaml")
+                         if path.name not in ("compose.base.yaml", "compose.development.yaml",
+                                              "compose.landing.yaml", "compose.local-tools.yaml",
+                                              "compose.serving.yaml")
+                         and not path.name.startswith("compose.search."))
+        self.assertEqual(["compose.production.yaml"], servers)
+        self.assertEqual(["production.env.example", "serving.env.example"],
+                         sorted(path.name for path in DEPLOYMENT.glob("*.env.example")))
         for inspection in ("mailpit", "pgweb", "redisinsight", "promptfoo"):
-            self.assertTrue(defines(STAGING, inspection), inspection)
             self.assertNotIn(inspection, BASE, inspection)
             self.assertNotIn(inspection, PRODUCTION, inspection)
 
     def test_production_joins_no_shared_network(self):
-        # shared-infra is external and exists only where MemoryOS shares a host with other services.
+        # shared-infra is external and existed only where MemoryOS shared a host with other services.
         # Leaving it in the base would make every production rollout fail on a missing network.
         self.assertNotIn("shared-infra", BASE)
         self.assertNotIn("shared-infra", PRODUCTION)
-        self.assertIn("shared-infra", STAGING)
         # No host answers to the names the Keycloak once shared with OrgMemory was reached by.
         for name in ("orgmemory-keycloak", "shared-keycloak"):
             self.assertNotIn(name, BASE)
             self.assertNotIn(name, PRODUCTION)
-            self.assertNotIn(name, STAGING)
 
     def test_a_keycloak_hostname_is_stated_rather_than_inherited(self):
-        # The old default pointed at the staging realm, so forgetting the value on another host
-        # silently authenticated against staging instead of failing.
+        # The old default pointed at another environment's realm, so forgetting the value on a host
+        # silently authenticated against that realm instead of failing.
         self.assertIn("KC_HOSTNAME: ${MEMORYOS_KEYCLOAK_HOSTNAME:?Set MEMORYOS_KEYCLOAK_HOSTNAME}", BASE)
         self.assertNotIn("MEMORYOS_KEYCLOAK_HOSTNAME:-", BASE)
 
     def test_production_search_publishes_nothing_to_inspect(self):
-        staging_search = (DEPLOYMENT / "compose.search.staging.yaml").read_text(encoding="utf-8")
         production_search = (DEPLOYMENT / "compose.search.production.yaml").read_text(encoding="utf-8")
-        self.assertIn("opensearch-dashboards", staging_search)
         self.assertNotIn("opensearch-dashboards", production_search)
         self.assertNotIn("shared-infra", production_search)
         # One data node cannot allocate a replica, and the health check waits for a green cluster.
         self.assertIn("MEMORYOS_SEARCH_REPLICAS must be 0", production_search)
 
     def test_both_deployables_trust_the_redis_authority_under_the_production_profile(self):
-        # Compose enables Redis TLS for every environment, but the trust material lived only in the
-        # staging profile: production alone would enable TLS and trust nothing but the system store.
+        # Compose enables Redis TLS for every environment, but the trust material once lived only in
+        # another profile: production alone would enable TLS and trust nothing but the system store.
         for module in ("memoryos-api", "memoryos-worker"):
             profile = (ROOT / module / "src/main/resources/application-production.yaml").read_text(encoding="utf-8")
             self.assertIn("bundle: memoryos-redis", profile, module)
@@ -171,14 +174,13 @@ class ComposeLayeringTest(unittest.TestCase):
     def test_no_nested_interpolation_because_compose_versions_disagree_about_it(self):
         # ${A:-${B:?...}} reads naturally but the Compose version on the CI runner evaluates the inner
         # expression even when A is set, so a fallback to an old variable name fails the build there.
-        for name, text in (("base", BASE), ("staging", STAGING), ("production", PRODUCTION)):
+        for name, text in (("base", BASE), ("production", PRODUCTION)):
             self.assertNotRegex(text, r"\$\{[A-Z_]+:[-?][^}]*\$\{", name)
 
     def test_the_redis_entry_point_does_not_assume_an_inspector(self):
         self.assertIn('if [ -f "$MEMORYOS_REDIS_INSPECTOR_PASSWORD_FILE" ]; then', REDIS_ENTRYPOINT)
         self.assertIn('if [ -n "$INSPECTOR_HASH" ]; then', REDIS_ENTRYPOINT)
-        # Staging mounts the inspector password; the base and production do not.
-        self.assertIn("redis_inspector_password", STAGING)
+        # Neither the base nor production mounts the inspector password.
         self.assertNotIn("redis_inspector_password", BASE)
         self.assertNotIn("redis_inspector_password", PRODUCTION)
 
@@ -204,7 +206,7 @@ class ComposeLayeringTest(unittest.TestCase):
         memoryos-internal and memoryos-telemetry are both internal networks: no route off the host
         and no public DNS. The api must fetch its identity provider's discovery document by the
         issuer's public name and reach the chat model; the worker must reach the embedding
-        provider and every Source. Staging has shared-infra for this; production needs its own.
+        provider and every Source. Production shares no network for this, so it needs its own.
         """
         production = (DEPLOYMENT / "compose.production.yaml").read_text(encoding="utf-8")
         for service in ("api", "worker"):
