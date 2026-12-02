@@ -317,6 +317,8 @@ Open pgweb at `http://127.0.0.1:18026` and Redis Insight at `http://127.0.0.1:18
 
 ## MEM-28 Organization-only schema cutover
 
+> Historical procedure, kept as written: it describes the cutover as carried out on the staging environment retired in [#1028](https://github.com/kl3inIT/MemoryOS/issues/1028).
+
 V4 drops the historical Workspace tables and columns. The SQL is intentionally a direct clean cutover, but the deployment remains destructive and is not backward compatible with the prior API image.
 
 Before the first V4 staging deployment:
@@ -332,6 +334,8 @@ Before the first V4 staging deployment:
 Only after the restored-copy rehearsal passes may the same image migrate staging. Keep the verified archive and prior image until post-cutover approval. Rollback after V4 means stopping writers, restoring the pre-cutover dump, and restarting the prior image; do not run the prior binary against the V4 schema.
 
 ## MEM-24 Tenant schema cutover
+
+> Historical procedure, kept as written: it describes the cutover as carried out on the staging environment retired in [#1028](https://github.com/kl3inIT/MemoryOS/issues/1028).
 
 V6 renames the active Organization schema to Tenant, preserves all business UUIDs, and adds the checked unique `tenants.deployment_slot = 1` invariant. This is a maintenance-window clean cutover; no compatibility views or dual runtime exist.
 

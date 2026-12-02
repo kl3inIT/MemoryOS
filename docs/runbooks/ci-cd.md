@@ -50,7 +50,7 @@ Configure `CI Gate` as the sole required CI status check for `main` in GitHub br
 
 ## Provisioning a server
 
-A deployment assumes a host that already looks like this. Nothing here is created by CD, and a missing piece fails the deployment rather than repairing itself. The steps below were carried out on the production application node (Ubuntu 24.04, 12 vCPU, 31 GiB).
+A deployment assumes a host that already looks like this. Nothing here is created by CD, and a missing piece fails the deployment rather than repairing itself. The steps below were carried out on the production application node (Ubuntu 24.04).
 
 **Container runtime.** Docker Engine and the Compose plugin from Docker's own repository, not the distribution's `docker.io`, which ships no Compose plugin. Also `jq`, `flock`, `tar` and `coreutils`: the deployment script calls the first three directly. The production node runs Docker 29.8.1 and Compose v5.5.1; record the version when it changes, because CI validates Compose files with the version on the GitHub runner and nothing ties the two together. They have already disagreed once, over nested variable defaults.
 
@@ -269,8 +269,9 @@ Production is deployed only by hand, from a release main CI has published. There
 - the run is a `push` on `main` that concluded `success`, with both `CI Gate` and `Publish verified release` green (the workflow refuses anything else, but read it first so a refusal is not the first sign);
 - its pull requests were reviewed and their CI, including the main-only backend shards and production-build browser fixtures, is green;
 - the migrations it adds, if any, are listed and read: a migration is the one change a plain `rollback` cannot undo ([Going back after a migration](#going-back-after-a-migration));
-- the last nightly off-host backup succeeded (`/apps/memoryos/backups/last-success` on the application node is from the last night), so a restore does not depend on the deployment's own dump alone;
 - no deployment is reserved: `/apps/memoryos/deployments/pending` does not exist.
+
+Requiring a recent off-host backup before a release is a proposal awaiting the owner's decision ([#1028](https://github.com/kl3inIT/MemoryOS/issues/1028)), not a check.
 
 ```sh
 gh workflow run deploy-production.yml --ref main -f ci_run_id=<successful-main-CI-run-id>
@@ -316,7 +317,7 @@ Do not run a second deployment outside this workflow/reservation protocol. Retai
 Operating constraints:
 
 - **Socket.** The service runs as root with `/var/run/docker.sock` mounted. A caller of its API runs code in containers it creates, and a compromised service controls the host's Docker daemon. It therefore joins only `memoryos-internal` with no host port, and executors run with `--network none`. Do not add a port, proxy route or network.
-- **Capacity.** Each executor is a separate host container limited to 1 GiB memory and 30 s CPU, outside Compose resource settings. The service runs at most `MAX_CONCURRENT_EXECUTIONS` executions at once (4 by default, overridable with `MEMORYOS_INTERPRETER_MAX_CONCURRENT_EXECUTIONS`) and answers further requests with HTTP 429, so executors use at most about 4 GiB of host memory together.
+- **Capacity.** Each executor is a separate host container with its own memory and CPU limits, set by the interpreter outside Compose resource settings. The service runs at most `MAX_CONCURRENT_EXECUTIONS` executions at once (4 by default, overridable with `MEMORYOS_INTERPRETER_MAX_CONCURRENT_EXECUTIONS`) and answers further requests with HTTP 429, so the executors' memory together stays within that count times one executor's limit.
 - **API key.** The interpreter requires `X-Api-Key` on every `/v1` route, and the api sends the same key. With no key configured the service refuses to start, unless `ALLOW_UNAUTHENTICATED=true` is set, which only local runs and CI do. Both read one host file, `/apps/memoryos/secrets/interpreter/api-key.txt`, mounted as the Compose secret `interpreter_api_key`.
   - Create the file before the first deployment that mounts it: `install -d -m 0700 /apps/memoryos/secrets/interpreter && (umask 077; openssl rand -hex 32 > /apps/memoryos/secrets/interpreter/api-key.txt)`.
   - Compose file secrets keep the host owner and mode, so both containers read the 0600 key through `DAC_OVERRIDE` (root with every other capability dropped). The first rollout on 2026-09-16 lacked it on the interpreter, which failed startup with `PermissionError`.
@@ -371,24 +372,38 @@ When the pending transaction's candidate or already-restored previous runtime is
 
 Every deployment leaves its own backup in its transaction directory, `/apps/memoryos/deployments/<release>/`: `database.dump` (the `memoryos` database, taken with the api and worker stopped, just before Flyway ran), `keycloak.dump` when the release rolls Keycloak out, their `pg_restore --list` catalogues and `backup.sha256`. The nightly off-host archive is the second copy ([Off-host backup](#provisioning-a-server)).
 
-In a privileged Bash session on the application node, with the release identifier `<release>` of the deployment to undo:
+Going back uses the transaction's own record of the runtime it replaced (`previous.env`, `previous.compose`, `previous.base.env`), not a new deployment of the older release: a deployment captures the running api, worker and web as its rollback target, and refuses with `No running api to capture` once they are stopped for the restore. `prune-release-images.sh` keeps the images of the release accepted before the current one for this reason. In a privileged Bash session on the application node, with the release identifier `<release>` of the deployment to undo:
 
-1. Stop the writers and confirm the schema changed. While the deployment is still reserved, the transaction's own `rollback` does both and stops with `Schema changed: writers stopped`. For a release already finished, stop them by hand: `docker stop --time 180 $(docker ps -q --filter label=com.docker.compose.service=worker)` (every worker replica), then `docker stop --time 45 memoryos-api`.
-2. Check the dump: `sha256sum --check /apps/memoryos/deployments/<release>/backup.sha256`.
-3. Recreate the database from it, as the platform role the deployment dumped with. `--create` drops the migrated database and creates it again from the dump with its owner and grants, so a table the migration added does not survive beside the restored history:
+```sh
+tx=/apps/memoryos/deployments/<release>
+script="$tx/source/infrastructure/deployment/deploy.sh"
+```
+
+1. **Reserve the transaction.** While the deployment is still reserved, `deployments/pending` already names `<release>`; go on. Once it was finished, reserve it again, and only for the release that is running now:
 
    ```sh
-   tx=/apps/memoryos/deployments/<release>
+   test ! -e /apps/memoryos/deployments/pending
+   cmp /apps/memoryos/deployments/current.env "$tx/candidate.env"   # <release> is the accepted runtime
+   test -f "$tx/writers-changing" && test ! -e "$tx/first-deployment"
+   printf '%s\n' '<release>' > /apps/memoryos/deployments/pending
+   ```
+
+   No deployment can start while `pending` exists, which is what the restore needs.
+2. **Stop the writers.** `bash "$script" rollback '<release>' production` stops the candidate's worker and api, compares the Flyway history with `schema.before`, and stops with `Schema changed: writers stopped` without restoring anything.
+3. **Check the dump:** `sha256sum --check "$tx/backup.sha256"`.
+4. **Recreate the database from it**, as the platform role the deployment dumped with. `--create` drops the migrated database and creates it again from the dump with its owner and grants, so a table the migration added does not survive beside the restored history:
+
+   ```sh
    docker exec -i memoryos-postgres sh -c \
      'exec pg_restore -U "$POSTGRES_USER" -d postgres --clean --create --exit-on-error' \
      < "$tx/database.dump"
    ```
 
    It fails while anything is still connected to `memoryos`; stop it and run it again. Restore `keycloak.dump` the same way (with `memoryos-keycloak` stopped) only when the newer Keycloak migrated its schema and the older one refuses to start.
-4. While the deployment is still reserved, run its `rollback` again: the schema now equals `schema.before`, so it restores the previous images and checks their health; then run `finish`. For a release already finished, deploy the previous release again through [Deploy production](../../.github/workflows/deploy-production.yml) with its CI run ID; its migration check passes against the restored schema.
-5. Search, queues and stored files are not in the dump. The worker rebuilds the search index from PostgreSQL; files uploaded after the dump stay in the object store without a row, and their uploaders upload them again. Record the restore and its data-loss window in Linear.
+5. **Put the previous runtime back.** Run `bash "$script" rollback '<release>' production` again: the history now equals `schema.before`, so it starts the previous images from their own Compose files and checks their health and revision. Then `bash "$script" finish '<release>' production` records the previous runtime as accepted and releases the reservation.
+6. **Reconcile what the dump does not hold.** Search, queues and stored files are not in it. The worker rebuilds the search index from PostgreSQL; files uploaded after the dump stay in the object store without a row, and their uploaders upload them again. Record the restore and its data-loss window in Linear.
 
-The restore steps were written from the deployment script and the [restore drill](../../infrastructure/backup/restore-drill.sh), not rehearsed on a copy of production; rehearse them on a throwaway PostgreSQL before relying on them under pressure.
+`DeploymentContractTest.test_a_finished_release_goes_back_after_its_migration_through_its_own_record` in `infrastructure/deployment/test_deploy_workflow.py` runs steps 1, 2, 5 and the finish against the deployment script with Docker and PostgreSQL stubbed. The `pg_restore` itself was written from the deployment script and the [restore drill](../../infrastructure/backup/restore-drill.sh) and has not been rehearsed on a copy of production; rehearse it on a throwaway PostgreSQL before relying on it under pressure.
 
 Post-merge deployment, interruption duration, migration duration and recovery evidence belong in MEM-70. Do not open a documentation-only PR to record those results. See the [delivery verification matrix](../tests/delivery.md) for the distinction between checked-in automation and live acceptance.
 

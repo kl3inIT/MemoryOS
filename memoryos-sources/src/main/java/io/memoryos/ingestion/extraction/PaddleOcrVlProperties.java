@@ -30,7 +30,7 @@ public record PaddleOcrVlProperties(Duration timeout, int maxPages, String revis
         timeout = timeout == null ? Duration.ofMinutes(30) : timeout;
         maxPages = maxPages == 0 ? 200 : maxPages;
         maxConcurrentRequests = maxConcurrentRequests == null ? 2 : maxConcurrentRequests;
-        // Not measured on the serving node yet: a quarter of the layout's default, which production's
+        // Not measured on the serving node yet: a quarter of the layout's default, which staging's
         // paddleocr_vl.lines.completed then confirms or moves.
         linesTimeout = linesTimeout == null ? Duration.ofMinutes(10) : linesTimeout;
         revision = revision == null || revision.isBlank() ? DEFAULT_REVISION : revision.strip();
