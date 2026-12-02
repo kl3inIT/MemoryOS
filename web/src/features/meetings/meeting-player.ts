@@ -39,8 +39,6 @@ export type PlayerSnapshot = {
   rate: number;
   /** The line played on its own, from its start to its end; absent while the meeting plays on. */
   solo: string | undefined;
-  /** Counts what the listener asked for, so the bar comes back into view on each request. */
-  asked: number;
 };
 
 /** What failed to play: one line, or the meeting. */
@@ -64,7 +62,6 @@ export class MeetingPlayer {
     end: 0,
     rate: 1,
     solo: undefined,
-    asked: 0,
   };
   private readonly listeners = new Set<() => void>();
   private meetingId: string | undefined;
@@ -124,7 +121,7 @@ export class MeetingPlayer {
   /** Plays the meeting from where the clock stands, or from the start once it has reached the end. */
   play() {
     if (this.recordings.length === 0) return;
-    this.ask();
+    this.invalidate();
     if (this.at >= this.snapshot.end) this.at = 0;
     this.alone = undefined;
     this.publish({ playing: true, solo: undefined, at: this.stepped() });
@@ -132,7 +129,7 @@ export class MeetingPlayer {
   }
 
   pause() {
-    this.ask();
+    this.invalidate();
     this.halt();
   }
 
@@ -144,7 +141,7 @@ export class MeetingPlayer {
   /** Plays one line from its start to its end, then stops there. */
   playLine(line: Utterance) {
     if (!recordingOf(this.recordings, line)) return;
-    this.ask();
+    this.invalidate();
     this.halt();
     this.alone = { track: line.track, endMs: line.endMs };
     this.at = line.startMs;
@@ -155,7 +152,7 @@ export class MeetingPlayer {
 
   /** Moves the clock; a line played alone becomes the meeting played on from there. */
   seek(ms: number) {
-    this.ask();
+    this.invalidate();
     this.at = Math.min(Math.max(ms, 0), this.snapshot.end);
     this.ranOut.clear();
     this.alone = undefined;
@@ -169,7 +166,7 @@ export class MeetingPlayer {
   }
 
   setRate(rate: number) {
-    this.ask();
+    this.invalidate();
     this.publish({ rate });
     for (const audio of this.elements.values()) {
       audio.defaultPlaybackRate = rate;
@@ -190,9 +187,9 @@ export class MeetingPlayer {
     for (const id of [...this.elements.keys()]) this.release(id);
   }
 
-  private ask() {
+  /** A new request invalidates a play still opening. */
+  private invalidate() {
     this.turn += 1;
-    this.publish({ asked: this.snapshot.asked + 1 });
   }
 
   /** Stops every element, and the clock where it stands or at `stop`. */
@@ -375,7 +372,7 @@ export class MeetingPlayer {
 
   private fail() {
     const failure: PlaybackFailure = this.alone ? "line" : "meeting";
-    this.ask();
+    this.invalidate();
     this.halt();
     // The next play opens the recordings again.
     for (const id of [...this.elements.keys()]) this.release(id);

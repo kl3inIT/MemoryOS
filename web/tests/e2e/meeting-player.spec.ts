@@ -156,8 +156,7 @@ test("the whole meeting plays from a floating bar, across a recording's end and 
   const asked = await mockMeeting(page);
   await page.goto(`/meetings/${MEETING_ID}`);
   await page.getByRole("tab", { name: "Transcript" }).click({ timeout: 30_000 });
-  // Hidden, the bar leaves the accessibility tree, so it is found by its name rather than its role.
-  const bar = page.locator('[role="group"][aria-label="Nghe lại cuộc họp"]');
+  const bar = page.getByRole("group", { name: "Nghe lại cuộc họp" });
   await expect(bar).toBeVisible();
   await expect(bar.getByText("00:00 / 00:40")).toBeVisible();
   await expectNoSeriousA11yViolations(page, '[aria-label="Nghe lại cuộc họp"]');
@@ -187,15 +186,15 @@ test("the whole meeting plays from a floating bar, across a recording's end and 
   await page.keyboard.press("j");
   await expect(bar.getByText(/ \/ 00:40$/)).not.toHaveText(before ?? "");
 
-  // Scrolling back up slides the bar out of the way; scrolling down brings it back.
+  // The bar stays at the foot of the window however the page is scrolled.
   await page.mouse.move(700, 450);
   await page.mouse.wheel(0, 2_000);
   await page.mouse.wheel(0, -300);
-  await expect(bar).toHaveAttribute("data-hidden", "true");
+  await expect(bar).toBeVisible();
   await page.waitForTimeout(300);
-  await page.screenshot({ path: "../output/playwright/meeting-player-hidden-1440.png" });
+  await page.screenshot({ path: "../output/playwright/meeting-player-scrolled-1440.png" });
   await page.mouse.wheel(0, 300);
-  await expect(bar).not.toHaveAttribute("data-hidden");
+  await expect(bar).toBeVisible();
 
   // At the end of the transcript the last line stays clear of the bar.
   await page.mouse.wheel(0, 5_000);
@@ -207,6 +206,59 @@ test("the whole meeting plays from a floating bar, across a recording's end and 
   expect(lineBox && barBox && lineBox.y + lineBox.height).toBeLessThanOrEqual(barBox?.y ?? 0);
   await page.screenshot({ path: "../output/playwright/meeting-player-end-1440.png" });
 });
+
+/** The WCAG contrast ratio of two opaque `rgb()` colours as `getComputedStyle` reports them. */
+function contrast(first: string, second: string) {
+  const luminance = (colour: string) => {
+    const [red = 0, green = 0, blue = 0] = (colour.match(/\d+(\.\d+)?/g) ?? []).map((part) => {
+      const channel = Number(part) / 255;
+      return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+  };
+  const [lighter, darker] = [luminance(first), luminance(second)].sort((a, b) => b - a);
+  return ((lighter ?? 0) + 0.05) / ((darker ?? 0) + 0.05);
+}
+
+for (const scheme of ["light", "dark"] as const) {
+  test(`the seek bar's unplayed track shows on the bar in the ${scheme} theme`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await mockMeeting(page);
+    await page.goto(`/meetings/${MEETING_ID}`);
+    await page.getByRole("tab", { name: "Transcript" }).click({ timeout: 30_000 });
+    const bar = page.locator('[role="group"][aria-label="Nghe lại cuộc họp"]');
+    await expect(bar).toBeVisible();
+    // Partway in, so the bar shows the part heard and the part still to come.
+    await page.getByRole("button", { name: "Tua đến 00:16" }).click();
+    await expect(bar.getByText("00:16 / 00:40")).toBeVisible();
+
+    const colours = await bar.evaluate((element) => {
+      const track = element.querySelector('[data-slot="slider-track"]');
+      const probe = document.createElement("span");
+      probe.style.backgroundColor = "var(--surface-subtle)";
+      document.body.append(probe);
+      const subtle = getComputedStyle(probe).backgroundColor;
+      probe.remove();
+      return {
+        bar: getComputedStyle(element).backgroundColor,
+        track: track ? getComputedStyle(track).backgroundColor : "",
+        subtle,
+      };
+    });
+    if (scheme === "dark") {
+      // A non-text part of a control reaches 3:1 against what is behind it (WCAG 1.4.11).
+      expect(contrast(colours.track, colours.bar)).toBeGreaterThanOrEqual(3);
+    } else {
+      // The light theme keeps its quiet track.
+      expect(colours.track).toBe(colours.subtle);
+    }
+    await page.waitForTimeout(300);
+    await bar.screenshot({ path: `../output/playwright/meeting-player-seek-${scheme}.png` });
+  });
+}
 
 test("on a phone the bar keeps every control, with the seek bar on a row of its own", async ({
   page,

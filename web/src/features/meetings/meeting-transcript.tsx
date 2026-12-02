@@ -115,6 +115,33 @@ function inView(line: HTMLElement, scroller: HTMLElement, top: number, bottom: n
   return box.top >= view.top + top && box.bottom <= view.bottom - bottom;
 }
 
+/**
+ * Where a box stands across the window, for something fixed to the foot of the window to line up with it. The box is
+ * measured again when it or the page it scrolls in changes width, as when the navigation or the meeting's panel opens
+ * or closes: a column no wider than its limit moves sideways without changing width.
+ */
+function useAcross() {
+  const [element, setElement] = useState<HTMLElement | null>(null);
+  const [across, setAcross] = useState<{ left: number; width: number }>();
+  useLayoutEffect(() => {
+    if (!element) return;
+    const measure = () => {
+      const { left, width } = element.getBoundingClientRect();
+      setAcross((was) => (was?.left === left && was.width === width ? was : { left, width }));
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    observer.observe(scrollerOf(element));
+    window.addEventListener("resize", measure);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, [element]);
+  return [setElement, across] as const;
+}
+
 /** A request to bring one line into view, and where in the window; `seq` repeats a request for the same line. */
 export type TranscriptTarget = { utteranceId: string; block: "start" | "center"; seq: number };
 
@@ -173,9 +200,7 @@ export function Transcript({
     () => [...meeting.utterances].sort((first, second) => first.startMs - second.startMs),
     [meeting.utterances],
   );
-  const playing = usePlayerValue(player, (snapshot) => snapshot.playing);
   const solo = usePlayerValue(player, (snapshot) => snapshot.solo);
-  const asked = usePlayerValue(player, (snapshot) => snapshot.asked);
   const heard = usePlayerValue(player, (snapshot) =>
     snapshot.playing ? (snapshot.solo ?? lineAt(order, snapshot.at)) : undefined,
   );
@@ -304,12 +329,10 @@ export function Transcript({
     reveal(index, target.block);
   }, [target, shown, starredOnly, reveal]);
 
-  // The player floats over the foot of the lines: scrolling back up puts it out of the way and scrolling down brings
-  // it back, but while it plays it comes back as soon as the reader stops, and whatever is asked of it shows it.
+  // The player stays at the foot of the window however the page is scrolled; when the reader last moved it still
+  // decides whether the line being heard is brought into view.
   const reader = useReaderScroll(page?.scroller);
-  const { forward } = reader;
-  useEffect(() => forward(), [asked, forward]);
-  const barHidden = reader.back && (!playing || reader.moving);
+  const [setColumn, across] = useAcross();
   const [barHeight, setBarHeight] = useState(0);
   const barSpace = audible ? barHeight + PLAYER_GAP : 0;
   // The line being heard is kept in view while the meeting plays, unless the reader has just moved the page: then
@@ -392,8 +415,8 @@ export function Transcript({
         fixed={corrections.length}
         action={undoAll}
       />
-      {/* The lines and what floats over them share one box, so nothing floats over the tools above. */}
-      <div className="min-w-0">
+      {/* What floats over the lines lines up with their box, so it keeps the column's width and centre. */}
+      <div ref={setColumn} className="min-w-0">
         <div role="region" aria-label={ui("Transcript")}>
           {/* Finished lines and the sentences still being said grow together, and the page follows both. They end
               below the player floating over them, so it never covers the last line. */}
@@ -457,8 +480,13 @@ export function Transcript({
             {recorder && <LivePreviews meeting={meeting} recorder={recorder} />}
           </div>
         </div>
-        {/* The way back to what is being said and the player stay at the foot of the window, over the lines. */}
-        <div className="pointer-events-none sticky bottom-4 z-10 flex h-0 flex-col justify-end gap-2">
+        {/* The way back to what is being said and the player stay at the foot of the window, over the lines, however
+            few there are: a short transcript does not leave them halfway up the page under its last line. */}
+        <div
+          className="pointer-events-none fixed bottom-4 z-10 flex flex-col gap-2"
+          style={across}
+          hidden={!across}
+        >
           {away && (
             <div className="flex justify-end">
               <span className="pointer-events-auto">
@@ -469,9 +497,7 @@ export function Transcript({
               </span>
             </div>
           )}
-          {audible && (
-            <MeetingPlayerBar player={player} hidden={barHidden} onHeight={setBarHeight} />
-          )}
+          {audible && <MeetingPlayerBar player={player} onHeight={setBarHeight} />}
         </div>
       </div>
     </div>
