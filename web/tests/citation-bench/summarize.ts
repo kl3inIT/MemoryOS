@@ -1,7 +1,7 @@
 /*
  * Recomputes a run's summary from its rows, for a scoring change that needs no new run:
  * `node tests/citation-bench/summarize.ts ../tools/rag-benchmark/results/citation-locating-<date>-<label>`.
- * The `.json` keeps everything else it records (the run, the staging it ran on, its errors).
+ * The `.json` keeps everything else it records (the run, the deployment it ran on, its errors).
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { summaryOf, type Row } from "./score.ts";

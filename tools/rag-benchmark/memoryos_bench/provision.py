@@ -199,7 +199,7 @@ def ensure_members(
     membership: dict[str, set[str]] = {}
     names: dict[str, str] = {}
     # Every Group's members, one call per Group: a role's memberships outside the benchmark are what
-    # would let it read documents the questions do not expect. Fine for a staging Tenant.
+    # would let it read documents the questions do not expect. Fine for a Tenant that holds demo data only.
     for group in _pages(api, "/api/groups"):
         if group.get("systemKey"):
             continue

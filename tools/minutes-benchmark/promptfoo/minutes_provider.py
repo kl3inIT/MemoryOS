@@ -22,8 +22,8 @@ sys.path.insert(0, str(TOOLS))
 
 from memoryos_bench.api import Api, ApiError  # noqa: E402
 from memoryos_bench.auth import RoleSession, TokenStore  # noqa: E402
+from memoryos_bench import origin  # noqa: E402
 
-ORIGIN = os.environ.get("MEMORYOS_ORIGIN", "https://memoryos.72-62-193-33.nip.io")
 HOME = Path(os.environ.get("MEMORYOS_BENCH_HOME", Path.home() / ".memoryos-bench"))
 ROLE = "minutes"
 # The worker writes long meetings in a few minutes; a model that is busy or locked by 9Router takes longer.
@@ -40,7 +40,7 @@ def _api() -> Api:
     with _lock:
         if _session is None:
             _session = RoleSession(TokenStore(HOME / "tokens.json"), ROLE)
-        return Api(ORIGIN, _session)
+        return Api(origin(), _session)
 
 
 def minutes(detail: dict) -> dict:

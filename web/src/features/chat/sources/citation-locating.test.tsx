@@ -15,7 +15,7 @@ import { i18n } from "@/i18n/index";
 
 /*
  * Every passage of a few small originals, run through the locator the reader paints citations with, so a change
- * that stops citations being found in an original fails here rather than on staging. The originals are synthetic
+ * that stops citations being found in an original fails here rather than in production. The originals are synthetic
  * (`citation-fixtures/`); their passages are the chunker's own output for their extraction, committed in
  * `chunks.json` and kept current by `CitationFixtureChunksTest` in memoryos-core, which says how to regenerate it.
  *

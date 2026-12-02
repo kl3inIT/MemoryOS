@@ -2,7 +2,12 @@
 
 Measures what a retrieval or Chat change did: whether the reply answers correctly from the documents it cites,
 declines when the corpus cannot answer, keeps to the right period and company, and never reaches a document the
-asking role may not read. It runs on [promptfoo](https://www.promptfoo.dev/) on staging over a corpus of its own.
+asking role may not read. It runs on [promptfoo](https://www.promptfoo.dev/) over a corpus of its own.
+
+> Staging, where every recorded run and the `memoryos-promptfoo` container ran, was retired on 2026-12-02
+> ([#1028](https://github.com/kl3inIT/MemoryOS/issues/1028)). The tools take the deployment under test from
+> `MEMORYOS_ORIGIN` and `MEMORYOS_ISSUER` (or `--origin` and `--issuer`), with no default; a new run needs a host for
+> promptfoo first. The paths and container commands below are those of the recorded runs.
 
 The whole process (environment and tools, corpus, question authoring, runs, every metric with an example,
 uncertainty, step ablation, limitations) is in [METHOD.md](METHOD.md). Design and delivery: [MEM-230](../../docs/increments/active/mem-230-rag-bench-promptfoo/design.md). The current
@@ -54,7 +59,7 @@ python promptfoo/build_config.py --mode grounded --out promptfoo/grounded.yaml
 python promptfoo/build_config.py --mode grounded --only cross-039 --out promptfoo/smoke.yaml
 ```
 
-On staging the workspace is `/apps/memoryos/promptfoo/bench`, mounted in the `memoryos-promptfoo` container at
+On the recorded runs' host the workspace was `/apps/memoryos/promptfoo/bench`, mounted in the `memoryos-promptfoo` container at
 `/workspace/bench`. The judge is `cx/gpt-6-luna` through 9Router, its key read from the viewer's secret:
 
 ```bash
