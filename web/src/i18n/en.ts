@@ -174,6 +174,7 @@ export const en = {
       "This item has changed. Reload its latest version before trying again. Your draft is preserved.",
     notFound: "This item is no longer available.",
     unavailable: "The service is temporarily unavailable. Try again later.",
+    meetingDeleteUnavailable: "The meeting could not be deleted just now. Try again.",
     voiceProviderUnavailable:
       "The voice provider could not be reached or rejected the key. Check the address, key and model, then try again.",
     systemOneUnavailable:

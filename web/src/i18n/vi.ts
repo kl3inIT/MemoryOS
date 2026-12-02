@@ -172,6 +172,7 @@ export const vi = {
       "Mục này đã thay đổi. Hãy tải lại phiên bản mới nhất trước khi thử lại. Bản nháp được giữ nguyên.",
     notFound: "Mục này không còn khả dụng.",
     unavailable: "Dịch vụ tạm thời không khả dụng. Vui lòng thử lại sau.",
+    meetingDeleteUnavailable: "Chưa xóa được cuộc họp lúc này. Hãy thử lại.",
     voiceProviderUnavailable:
       "Không kết nối được nhà cung cấp giọng nói hoặc khóa bị từ chối. Kiểm tra địa chỉ, khóa và mô hình rồi thử lại.",
     systemOneUnavailable:

@@ -525,6 +525,7 @@ class MeetingController {
     @Operation(operationId = "deleteMeeting", summary = "Delete a meeting and its transcript")
     @ApiResponse(responseCode = "204", description = "Deleted")
     @ApiResponse(responseCode = "404", description = "Meeting not available")
+    @ApiResponse(responseCode = "503", description = "The meeting's audio could not be retired; try again")
     void delete(@CurrentActor IdentityContext identity, @PathVariable UUID meetingId) {
         recordings.delete(identity.actorId(), meetingId);
     }

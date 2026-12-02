@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { HttpResponse } from "msw";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { i18n } from "@/i18n/index";
+import { ApiError } from "@/lib/api";
 import { getMeetingOptions } from "@/lib/hey-api/@tanstack/react-query.gen";
 import {
   handleAddMeetingMinutesItem,
@@ -369,5 +370,28 @@ describe("the meeting details", () => {
     expect(dialog).toBeInTheDocument();
     answer();
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+
+  it("tells the owner to try the delete again when the audio could not be retired", async () => {
+    const user = userEvent.setup();
+    mount((current) => (
+      <MeetingActions
+        meeting={current}
+        deletable
+        onDelete={vi
+          .fn()
+          .mockRejectedValue(new ApiError(503, { code: "MEETING_DELETE_UNAVAILABLE" }))}
+      />
+    ));
+
+    await user.click(await screen.findByRole("button", { name: /^Thao tác khác cho/ }));
+    await user.click(await screen.findByRole("menuitem", { name: "Xóa cuộc họp" }));
+    const dialog = screen.getByRole("alertdialog", { name: "Xóa Giao ban tuần?" });
+    await user.click(within(dialog).getByRole("button", { name: "Xóa" }));
+
+    expect(
+      await within(dialog).findByText("Chưa xóa được cuộc họp lúc này. Hãy thử lại."),
+    ).toBeVisible();
+    expect(within(dialog).queryByText(/Mục này đã thay đổi/)).not.toBeInTheDocument();
   });
 });
