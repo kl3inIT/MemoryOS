@@ -1,6 +1,6 @@
 # Landing page delivery
 
-The public site at `https://vadan.app` is the static [`landing/`](../../landing) package. CI verifies it, builds one nginx image and, on main, publishes that image by digest. An operator deploys it on the staging VPS as the separate Compose project `memoryos-landing` behind Nginx Proxy Manager. The application deployment script never starts, stops or rolls it back. Design and decisions: [MEM-82](../increments/completed/mem-82-landing-page/design.md).
+The public site at `https://vadan.app` is the static [`landing/`](../../landing) package. CI verifies it, builds one nginx image and, on main, publishes that image by digest. An operator deploys it on the VPS that hosts it, as the separate Compose project `memoryos-landing` behind Nginx Proxy Manager. The application deployment script never starts, stops or rolls it back. Design and decisions: [MEM-82](../increments/completed/mem-82-landing-page/design.md).
 
 ## Release identity
 
@@ -40,8 +40,8 @@ The directory sits inside the application root, but the application deployment s
 1. Deploy the container as above.
 2. In Hostinger hPanel → **Domains** → `vadan.app` → **DNS / Nameservers** → **DNS records**:
    - Delete the parking `A` record for `@` (`2.57.91.91` on 2026-09-11) and any existing `A` or `CNAME` record for `www`.
-   - Add `A` · name `@` · points to `72.62.193.33` (the staging VPS) · TTL `300`.
-   - Add `A` · name `www` · points to `72.62.193.33` · TTL `300`.
+   - Add `A` · name `@` · points to the public address of the VPS that hosts the site · TTL `300`.
+   - Add `A` · name `www` · points to the same address · TTL `300`.
    - Leave MX, SPF/DKIM/DMARC TXT and verification records unchanged.
    - If the domain still shows a Hostinger parking or website-builder page after propagation, disconnect that site from the domain in hPanel.
 3. Wait until `nslookup vadan.app 1.1.1.1` and `nslookup www.vadan.app 1.1.1.1` return the VPS address.
@@ -73,6 +73,6 @@ Publication: restore the Hostinger DNS records recorded before step 2. The Nginx
 
 ## Boundaries
 
-- The site shares the staging VPS; its availability follows that server and Nginx Proxy Manager.
+- The site's availability follows the VPS that hosts it and its Nginx Proxy Manager.
 - The container publishes no host port; Nginx Proxy Manager reaches it over `proxy-network`.
 - Never add `compose.landing.yaml` to the application deployment or its image to `images.env`.

@@ -6,6 +6,6 @@
 - Settings, session, Users, ConfirmDialog, Chat dialog and problem tests preserve drafts/DOM on language changes and transient failures, without duplicate writes or raw diagnostics.
 - Not found: `__root.test.tsx` covers a direct load in the account language and the Vietnamese default for a visitor who is not signed in.
 - Existing browser suites assert selected account locale; public invitation screens default to Vietnamese. Renderer cases cover English desktop/Vietnamese mobile, draft/focus and reload.
-- Production CSP: built assets must show Shiki colored tokens without WASM/eval allowances, Mermaid images and inert model strings under checked-in CSP. A local fixture is not live-provider/staging acceptance.
+- Production CSP: built assets must show Shiki colored tokens without WASM/eval allowances, Mermaid images and inert model strings under checked-in CSP. A local fixture is not live-provider/production acceptance.
 
 Run frontend `check`, browser tests and repository `clean check`. Latest evidence, including failed gates, is in the active MEM-74/MEM-22 verification document.

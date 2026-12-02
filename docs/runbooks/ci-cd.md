@@ -1,8 +1,8 @@
-# CI and staging delivery
+# CI and production delivery
 
 > Delivery policy — 2026-09-12: the user owns business acceptance. CD verifies release provenance, backup/migration, deployed image identity and health/readiness. Login, upload, indexing, Search and reader are not deployment gates. Recovery is manual. A green deployment does not claim business acceptance or a successful restore rehearsal.
 
-The repository ships one GitHub Actions path: [CI](../../.github/workflows/ci.yml) verifies changes and publishes main releases; [Deploy](../../.github/workflows/deploy.yml) promotes a verified release and is called by [Deploy staging](../../.github/workflows/deploy-staging.yml) and [Deploy production](../../.github/workflows/deploy-production.yml), which only decide when their environment runs and where it points. Actions owns orchestration. The server runs [one Compose script](../../infrastructure/deployment/deploy.sh). Existing [Playwright acceptance tooling](../../web/tests/staging/search.spec.ts) remains optional for an operator; CD does not install or execute it.
+The repository ships one GitHub Actions path: [CI](../../.github/workflows/ci.yml) verifies changes and publishes main releases; [Deploy](../../.github/workflows/deploy.yml) promotes a verified release and is called only by [Deploy production](../../.github/workflows/deploy-production.yml), which an operator starts by hand. MemoryOS runs one environment, production; there is no staging environment ([#1028](https://github.com/kl3inIT/MemoryOS/issues/1028)). Actions owns orchestration. The server runs [one Compose script](../../infrastructure/deployment/deploy.sh).
 
 ## Required verification and release identity
 
@@ -10,9 +10,9 @@ The repository ships one GitHub Actions path: [CI](../../.github/workflows/ci.ym
 
 The PR file map compares the checked-out merge commit with its first parent. Gradle inputs select backend checks, and inputs copied by the root Dockerfile also select the API/worker build. Keycloak, web, landing and interpreter files select their corresponding image builds. The root `.dockerignore` selects API/worker and web builds, and `openapi.yml` selects backend and web checks and the web image. Infrastructure or workflow-only changes select the infrastructure checks and any affected image contexts. Root Markdown, `docs/` and `tools/visual-paradigm-mcp/` select no additional jobs. An unknown path or an empty diff selects every area.
 
-Main pushes and manual dispatches select every area. Main can reuse backend, web and interpreter tests from a successful same-repository PR run that verified the identical Git tree ([ADR 0021](../decisions/0021-main-reuses-verified-pull-request-trees.md)). The PR uploads `ci-verified-<tree>` after the gate passes and keeps it for 14 days. The main run checks the workflow, repository, PR head and conclusion before consuming it. A failed lookup runs the tests. Main still builds and verifies all images. The main-only backend shards and production-build browser fixtures always run, including when main reuses results for an identical tree. A dispatch on a branch runs the full verification and build graph for diagnosis or timing without writing registry caches, publishing artifacts for deployment or starting staging. A newer run cancels older CI for the same PR or ref.
+Main pushes and manual dispatches select every area. Main can reuse backend, web and interpreter tests from a successful same-repository PR run that verified the identical Git tree ([ADR 0021](../decisions/0021-main-reuses-verified-pull-request-trees.md)). The PR uploads `ci-verified-<tree>` after the gate passes and keeps it for 14 days. The main run checks the workflow, repository, PR head and conclusion before consuming it. A failed lookup runs the tests. Main still builds and verifies all images. The main-only backend shards and production-build browser fixtures always run, including when main reuses results for an identical tree. A dispatch on a branch runs the full verification and build graph for diagnosis or timing without writing registry caches or publishing artifacts for deployment. A newer run cancels older CI for the same PR or ref.
 
-Backend verification uses Gradle's parallel execution and build cache. Core PR shards cover AI, chat, connectors, architecture, retrieval and a catch-all. The architecture shard alone runs `:memoryos-core:check` and owns the runtime classpath check. The other core shards run `:memoryos-core:test`, with up to three test JVMs per runner, each owning its PostgreSQL fixtures. The API contract shard covers OpenAPI and migration tests, and the catch-all runs the remaining PR tests. Sources and worker share one runner. Main pushes and dispatches also run the real OpenSearch retrieval integration suite, the full HTTP chat integration suite and staging telemetry integration in two dedicated shards. All legs retain their test XML for three days, and a failed core leg can keep separate JVM diagnostics. The JVM-free infrastructure job validates workflows, shell scripts, Compose and Prometheus configuration and runs the infrastructure Python suites. MinIO fixtures and the deployment default use the same immutable image digest from the official Quay mirror.
+Backend verification uses Gradle's parallel execution and build cache. Core PR shards cover AI, chat, connectors, architecture, retrieval and a catch-all. The architecture shard alone runs `:memoryos-core:check` and owns the runtime classpath check. The other core shards run `:memoryos-core:test`, with up to three test JVMs per runner, each owning its PostgreSQL fixtures. The API contract shard covers OpenAPI and migration tests, and the catch-all runs the remaining PR tests. Sources and worker share one runner. Main pushes and dispatches also run the real OpenSearch retrieval integration suite, the full HTTP chat integration suite and the production-profile telemetry integration in two dedicated shards. All legs retain their test XML for three days, and a failed core leg can keep separate JVM diagnostics. The JVM-free infrastructure job validates workflows, shell scripts, Compose and Prometheus configuration and runs the infrastructure Python suites. MinIO fixtures and the deployment default use the same immutable image digest from the official Quay mirror.
 
 The web gate runs static checks, unit tests, a build and `pnpm audit --audit-level=high`. Patched versions reached via a dependency use `overrides` in `web/pnpm-workspace.yaml`. Advisories with no patched release can be ignored by GHSA ID for development tools, with the reason and removal condition beside the entry. Dev-server browser fixtures use twelve fully parallel Playwright shards with one worker per runner. Main and dispatch run two production-build fixture shards against nginx's CSP and Permissions-Policy.
 
@@ -31,17 +31,16 @@ The public landing page is released separately: `Publish landing` pushes its pre
 
 ## First-use configuration
 
-These are external prerequisites, not evidence that the workflow has already deployed staging. Provision a GitHub `staging` environment restricted to `main` and a dedicated SSH identity for this server. The identity can execute reviewed deployment scripts with root-equivalent deployment authority; protect its private key accordingly. Do not copy a general operator's SSH key into Actions.
+These are external prerequisites, not evidence that the workflow has already deployed. Provision a GitHub `production` environment restricted to `main` and a dedicated SSH identity for the application node. The identity can execute reviewed deployment scripts with root-equivalent deployment authority; protect its private key accordingly. Do not copy a general operator's SSH key into Actions.
 
 | Location | Required value |
 | --- | --- |
-| Environment variables | `STAGING_HOST`, `STAGING_USER`, `STAGING_KNOWN_HOSTS` (host key verified through the existing trusted SSH connection) |
-| Environment secrets | `STAGING_SSH_KEY` |
-| Repository variable | `STAGING_AUTO_DEPLOY=true` enables promotion after successful main CI; leave unset for manual deployment only |
-| Server | Docker/Compose with `--wait`, Bash, jq, flock, coreutils, tar; the existing `/apps/memoryos/.env.staging` must be a root-only regular file with mode `0600` |
+| Environment variables | `PRODUCTION_HOST`, `PRODUCTION_USER`, `PRODUCTION_KNOWN_HOSTS` (host key verified through the existing trusted SSH connection), and the serving node's values listed under [Serving node](#serving-node) |
+| Environment secrets | `PRODUCTION_SSH_KEY`, `PRODUCTION_SERVING_SSH_KEY` |
+| Server | Docker/Compose with `--wait`, Bash, jq, flock, coreutils, tar; `/apps/memoryos/.env.production` must be a root-only regular file with mode `0600` |
 | Server identity | SSH/SFTP access to its private `/apps/memoryos/incoming` directory and noninteractive sudo to run the reviewed deployment script; disable SSH forwarding and interactive terminals for this dedicated key |
 
-Production uses the same delivery workflow through [Deploy production](../../.github/workflows/deploy-production.yml), with `PRODUCTION_HOST`, `PRODUCTION_USER`, `PRODUCTION_KNOWN_HOSTS` and `PRODUCTION_SSH_KEY` on a GitHub `production` environment restricted to `main`, and `/apps/memoryos/.env.production` on its server. There is deliberately no `PRODUCTION_AUTO_DEPLOY`: an operator selects a CI run whose release is already accepted on staging. Each environment needs its own SSH identity; never reuse the staging key. The deployment script takes the environment as an argument and derives `.env.<environment>` and the `compose.base` / `compose.<environment>` / `compose.search.<environment>` overlays from it.
+There is deliberately no automatic deployment and no `PRODUCTION_AUTO_DEPLOY` variable: an operator selects the CI run to deploy ([Deploy and accept](#deploy-and-accept)). The [Deploy](../../.github/workflows/deploy.yml) job refuses any environment other than `production` before it checks out code or reads a host. The deployment script takes the environment as an argument, accepts only `production`, and derives `.env.production` and the `compose.base` / `compose.production` / `compose.search.production` overlays from it.
 
 No application login, smoke user, Actor variable or business-test credential is required by CD. The user tests the deployed application through normal identity and authorization paths. An optional operator-run acceptance script requires its own valid account and configuration; its result is separate from deployment status.
 
@@ -51,7 +50,7 @@ Configure `CI Gate` as the sole required CI status check for `main` in GitHub br
 
 ## Provisioning a server
 
-A deployment assumes a host that already looks like this. Nothing here is created by CD, and a missing piece fails the deployment rather than repairing itself. The steps below were carried out on the production application node (Ubuntu 24.04, 12 vCPU, 31 GiB); staging predates this section and differs where noted.
+A deployment assumes a host that already looks like this. Nothing here is created by CD, and a missing piece fails the deployment rather than repairing itself. The steps below were carried out on the production application node (Ubuntu 24.04, 12 vCPU, 31 GiB).
 
 **Container runtime.** Docker Engine and the Compose plugin from Docker's own repository, not the distribution's `docker.io`, which ships no Compose plugin. Also `jq`, `flock`, `tar` and `coreutils`: the deployment script calls the first three directly. The production node runs Docker 29.8.1 and Compose v5.5.1; record the version when it changes, because CI validates Compose files with the version on the GitHub runner and nothing ties the two together. They have already disagreed once, over nested variable defaults.
 
@@ -207,7 +206,7 @@ fails later, while the application defines beans. Start
 
 The environment file feeds Compose interpolation and nothing else. A value reaches a container only when the service block in `compose.base.yaml` names it, so adding a key here does not by itself make the application see it — that was how the first deployment without the vault failed. Addresses inside the composition (the database, Keycloak's admin API, OpenSearch) are written in Compose and must not be repeated here; a stale copy silently wins over the composition. `infrastructure/deployment/test_configuration_reaches_the_container.py` holds both rules.
 
-**Networks.** `docker network create proxy-network`. Compose declares it `external`, so it is not created on demand and the whole stack refuses to start without it. Production declares no other external network; `shared-infra` exists only on staging, whose host MemoryOS shares with other services.
+**Networks.** `docker network create proxy-network`. Compose declares it `external`, so it is not created on demand and the whole stack refuses to start without it. Production declares no other external network.
 
 **Reverse proxy.** Nginx Proxy Manager on `proxy-network`, forwarding to `memoryos-web:8080` by container name. No application service publishes a host port, so only the proxy is reachable from outside. Raise `client_max_body_size` on the object-storage host: the browser uploads directly to MinIO through it, and the default rejects large files at the proxy before MinIO ever sees them.
 
@@ -217,7 +216,7 @@ The environment file feeds Compose interpolation and nothing else. A value reach
 memoryos-ci ALL=(root) NOPASSWD: /usr/bin/bash /apps/memoryos/incoming/*/deploy.sh *
 ```
 
-**That rule pins the file name.** Renaming the script in the repository without updating this line makes every deployment stop at `sudo: a password is required`, after the bundle has been uploaded and before anything is reserved. It happened once on staging, where the rule still named `deploy-staging.sh`. Validate any edit with `visudo -c` before installing it, and keep both names while releases published under the old one are still deployable.
+**That rule pins the file name.** Renaming the script in the repository without updating this line makes every deployment stop at `sudo: a password is required`, after the bundle has been uploaded and before anything is reserved. It happened once, when the rule still named an earlier script. Validate any edit with `visudo -c` before installing it.
 
 **TLS.** Certificates for the application, identity and object-storage hosts, issued through the proxy once DNS resolves to this machine. Ask for them before DNS propagates and Let's Encrypt counts the failures against an hourly limit.
 
@@ -250,8 +249,6 @@ What the node must already have, beyond the list above:
 
 The jump is an SSH forward through the application node's deployment user. That user's `memoryos-ci` authorized key on the application node carries `restrict,port-forwarding,permitopen="172.24.244.79:22"`: it may forward to the serving node's SSH port and nowhere else, which is all `ProxyJump` needs, and it gets no other rights there. The firewall reads `MEMORYOS_SERVING_ALLOWED_SOURCE` and `MEMORYOS_SERVING_PORTS` from the same environment file; after changing them, restart the unit and confirm that the application node still reaches the port and another address does not. On 2026-09-23 the rule admitted the application node (HTTP 200), refused it once another source was configured, and left one rule after two runs.
 
-**Staging path.** Staging reads scans through the same layout API: its PaddleOCR-VL connection on AI Provider › OCR calls `https://ocr.vadan.app`, a deliberate exception to the [MEM-171](../increments/completed/mem-171-production-deployment/design.md) environment separation, accepted by the product owner on 2026-09-23. `ocr.vadan.app` is a Nginx Proxy Manager host on the application node whose access list admits only the staging server's address `72.62.193.33` (403 from anywhere else) and forwards to `172.24.244.79:18080`. The serving node therefore still sees every request come from `172.24.244.120`, and its `DOCKER-USER` rule is unchanged. Each worker sends at most `MEMORYOS_EXTRACTION_PADDLEOCR_VL_MAX_CONCURRENT_REQUESTS` documents at once, so staging load stays bounded on the production GPU. Embeddings follow the same path: `embed.vadan.app` uses the same access list and forwards to `172.24.244.79:18090`, and staging's embedding provider on the Search settings page calls `https://embed.vadan.app/v1` with the TEI key.
-
 ### MinIO images
 
 MinIO withdrew its public images on 2026-09-24: `quay.io/minio/minio` and `quay.io/minio/mc` answer 401 or "no such manifest", and `minio/minio` no longer exists on Docker Hub. CI and any host without a cached copy could no longer pull them. The copies cached on the production application node were mirrored, unchanged, to public GHCR packages of this repository:
@@ -265,17 +262,29 @@ Each mirror is the upstream image plus labels naming this repository, the upstre
 
 ## Deploy and accept
 
-Start the first deployment after the implementation is merged and its main CI has published a release:
+Production is deployed only by hand, from a release main CI has published. There is no staging environment to try a release first, so a release is accepted in three steps: checks before the deployment, the deployment's own guards, and the owner's signed-in test after it.
+
+**Before deploying.** Select the CI run of the main commit to deploy and check that:
+
+- the run is a `push` on `main` that concluded `success`, with both `CI Gate` and `Publish verified release` green (the workflow refuses anything else, but read it first so a refusal is not the first sign);
+- its pull requests were reviewed and their CI, including the main-only backend shards and production-build browser fixtures, is green;
+- the migrations it adds, if any, are listed and read: a migration is the one change a plain `rollback` cannot undo ([Going back after a migration](#going-back-after-a-migration));
+- the last nightly off-host backup succeeded (`/apps/memoryos/backups/last-success` on the application node is from the last night), so a restore does not depend on the deployment's own dump alone;
+- no deployment is reserved: `/apps/memoryos/deployments/pending` does not exist.
 
 ```sh
-gh workflow run deploy-staging.yml --ref main -f ci_run_id=<successful-main-CI-run-id>
-gh run list --workflow deploy-staging.yml --limit 5
+gh workflow run deploy-production.yml --ref main -f ci_run_id=<successful-main-CI-run-id>
+gh run list --workflow deploy-production.yml --limit 5
 gh run watch <deployment-run-id> --exit-status
 ```
 
-The workflow verifies same-repository main-push provenance, successful CI and publication jobs, ancestry, checksums and the selected attempt. Automatic promotion skips a source SHA superseded on main by a change CI verifies; later commits that CI ignores (docs, root Markdown, `tools/visual-paradigm-mcp`) do not supersede it, because they publish no newer release. Manual selection permits an older verified release, subject to schema compatibility checks. Neither path accepts a PR build or arbitrary image tag.
+The workflow verifies same-repository main-push provenance, successful CI and publication jobs, ancestry, checksums and the selected attempt. Selecting an older verified release is allowed, subject to the schema compatibility checks below. It never accepts a PR build or an arbitrary image tag.
 
-Before SSH or changing containers, the workflow validates the release bundle and staging SSH configuration. It does not run an application-login preflight or alter identity bindings and permissions.
+Before SSH or changing containers, the workflow validates the release bundle and the SSH configuration. It does not run an application-login preflight or alter identity bindings and permissions.
+
+**During the deployment.** The deployment backs up both databases before anything migrates, rolls the serving node out first, then Keycloak, the api (which runs Flyway), the worker, web and the interpreter, and finalizes only when every component is healthy and carries the release's revision (below).
+
+**After deploying.** The owner signs in to the application through the normal identity path and exercises what the release changed, plus Search and Chat on an existing document. That test is the business acceptance; a green deployment does not claim it. If it fails, decide between a forward fix and going back, as below.
 
 GitHub concurrency preserves a running deployment. A server `flock` excludes simultaneous mutations; `/apps/memoryos/deployments/pending` reserves the environment until health/revision verification and finalization complete. Failure or cancellation reports the attempted transaction without automatically rolling back. Any existing reservation remains for explicit operator recovery instead of allowing another release to overwrite an uncertain state.
 
@@ -283,10 +292,10 @@ The server validates the existing healthy runtime (API, worker, web, and the int
 
 After rollout, the workflow finalizes the healthy runtime and reports deployment success. The user performs login, upload, indexing, Search and reader acceptance separately. CD creates no synthetic business data and does not claim those flows passed.
 
-Acceptance rechecks running image IDs, revision labels and health. The script writes `deployments/current.env`, `deployments/current.compose`, the private `deployments/current.base.env` configuration snapshot, and the transaction result before releasing the reservation. A later rollback uses that accepted snapshot, even if the desired `.env.staging` configuration changes. Operator Compose commands must use the accepted configuration/image record; the original `.env.staging` remains the desired input for the next deployment:
+Acceptance rechecks running image IDs, revision labels and health. The script writes `deployments/current.env`, `deployments/current.compose`, the private `deployments/current.base.env` configuration snapshot, and the transaction result before releasing the reservation. A later rollback uses that accepted snapshot, even if the desired `.env.production` configuration changes. Operator Compose commands must use the accepted configuration/image record; the original `.env.production` remains the desired input for the next deployment:
 
 ```sh
-# In a privileged Bash session on the staging server:
+# In a privileged Bash session on the production application node:
 files=()
 while IFS= read -r file; do files+=(-f "$file"); done < /apps/memoryos/deployments/current.compose
 docker compose --project-name memoryos --env-file /apps/memoryos/deployments/current.base.env \
@@ -307,14 +316,14 @@ Do not run a second deployment outside this workflow/reservation protocol. Retai
 Operating constraints:
 
 - **Socket.** The service runs as root with `/var/run/docker.sock` mounted. A caller of its API runs code in containers it creates, and a compromised service controls the host's Docker daemon. It therefore joins only `memoryos-internal` with no host port, and executors run with `--network none`. Do not add a port, proxy route or network.
-- **Capacity.** Each executor is a separate host container limited to 1 GiB memory and 30 s CPU, outside Compose resource settings. The service runs at most `MAX_CONCURRENT_EXECUTIONS` executions at once (4 on staging, overridable with `MEMORYOS_INTERPRETER_MAX_CONCURRENT_EXECUTIONS`) and answers further requests with HTTP 429, so executors use at most about 4 GiB of host memory together.
+- **Capacity.** Each executor is a separate host container limited to 1 GiB memory and 30 s CPU, outside Compose resource settings. The service runs at most `MAX_CONCURRENT_EXECUTIONS` executions at once (4 by default, overridable with `MEMORYOS_INTERPRETER_MAX_CONCURRENT_EXECUTIONS`) and answers further requests with HTTP 429, so executors use at most about 4 GiB of host memory together.
 - **API key.** The interpreter requires `X-Api-Key` on every `/v1` route, and the api sends the same key. With no key configured the service refuses to start, unless `ALLOW_UNAUTHENTICATED=true` is set, which only local runs and CI do. Both read one host file, `/apps/memoryos/secrets/interpreter/api-key.txt`, mounted as the Compose secret `interpreter_api_key`.
   - Create the file before the first deployment that mounts it: `install -d -m 0700 /apps/memoryos/secrets/interpreter && (umask 077; openssl rand -hex 32 > /apps/memoryos/secrets/interpreter/api-key.txt)`.
   - Compose file secrets keep the host owner and mode, so both containers read the 0600 key through `DAC_OVERRIDE` (root with every other capability dropped). The first rollout on 2026-09-16 lacked it on the interpreter, which failed startup with `PermissionError`.
-  - Staging kept the key from before MEM-271. Production ran the interpreter until 2026-10-18; check that the file exists there before the first release of ADR 0033, and create it as above when it does not.
+  - Production ran the interpreter until 2026-10-18; check that the file exists there before the first release of ADR 0033, and create it as above when it does not.
   - The deployment stops before reserving when any Compose secret file is missing.
   - To rotate the key, replace the file, then recreate `memoryos-interpreter` and `memoryos-api` with the accepted configuration; both read the key at start.
-- **Uploaded files.** Files uploaded for a run expire after `FILE_TTL_SEC` (900 seconds on staging) and are removed every minute.
+- **Uploaded files.** Files uploaded for a run expire after `FILE_TTL_SEC` (900 seconds) and are removed every minute.
 - **Logs.** The service writes JSON logs to stdout. Read them with `docker logs memoryos-interpreter`; they are not exported through OTLP.
 - **Executor image.** The image is about 3.3 GB, including LibreOffice Calc for `recalc-xlsx`. The service's image watchdog is disabled because the service has no registry credentials. `docker image prune -a` or `docker system prune -a` removes the executor image; `/health` then fails, and runs fail until the next deployment pulls it again. `prune-release-images.sh` keeps it while a retained record names it.
 
@@ -338,7 +347,7 @@ The theme is not mounted. A release directory is root-only (`deploy.sh` runs und
 - It rolls Keycloak out before the api and checks its health and revision like the other components.
 - Sign-in is down for about a minute during each deployment.
 
-**A host's first deployment that rolls Keycloak out** captures no previous Keycloak, because the runtime it accepted before had none from a release. A rollback of that deployment therefore leaves the new Keycloak running rather than stopping sign-in. Later deployments capture and restore it like the other components. Staging reached this point when it stopped running the image it once shared with OrgMemory; its recovery path is in the [MCP endpoint runbook](mcp-endpoint.md#keycloak-268-with-cimd).
+**A host's first deployment that rolls Keycloak out** captures no previous Keycloak, because the runtime it accepted before had none from a release. A rollback of that deployment therefore leaves the new Keycloak running rather than stopping sign-in. Later deployments capture and restore it like the other components. The recovery path is in the [MCP endpoint runbook](mcp-endpoint.md#keycloak-268-with-cimd).
 
 ## Failure and recovery
 
@@ -356,11 +365,34 @@ When the pending transaction's candidate or already-restored previous runtime is
 4. If the schema changed, leave writers stopped while deciding between a forward fix and restoring the verified backup. Rehearse restoration separately; catalogue readability is not a restore rehearsal. A restore discards writes after that backup and may need reconciliation of object storage, queues and derived indexes. There is no unattended database restore or Flyway checksum edit.
 5. After operator-led schema recovery, capture and verify the chosen image/configuration set, its schema and health. Reconcile the transaction record before releasing `pending`; retain the recovery decision and any data-loss boundary in Linear. Business acceptance remains a separate user decision.
 
-Smoke prints only the ID of its newly created source for recovery. If cleanup was interrupted, remove that specific source through the normal authorized source-delete operation and wait for completion. Preserve human acceptance documents. Live smoke disables traces, screenshots and video; fixture browser reports remain separately available in CI.
+### Going back after a migration
+
+`rollback` restores the previous images only while the Flyway history equals the one captured before the deployment (`schema.before`). Once a release has migrated, going back means putting the database back as well, and a restore discards every write made after its dump. Prefer a forward fix when the release's data is worth keeping; migrations preserve data so that a forward fix is possible ([ADR 0018](../decisions/0018-schema-changes-preserve-data.md)).
+
+Every deployment leaves its own backup in its transaction directory, `/apps/memoryos/deployments/<release>/`: `database.dump` (the `memoryos` database, taken with the api and worker stopped, just before Flyway ran), `keycloak.dump` when the release rolls Keycloak out, their `pg_restore --list` catalogues and `backup.sha256`. The nightly off-host archive is the second copy ([Off-host backup](#provisioning-a-server)).
+
+In a privileged Bash session on the application node, with the release identifier `<release>` of the deployment to undo:
+
+1. Stop the writers and confirm the schema changed. While the deployment is still reserved, the transaction's own `rollback` does both and stops with `Schema changed: writers stopped`. For a release already finished, stop them by hand: `docker stop --time 180 $(docker ps -q --filter label=com.docker.compose.service=worker)` (every worker replica), then `docker stop --time 45 memoryos-api`.
+2. Check the dump: `sha256sum --check /apps/memoryos/deployments/<release>/backup.sha256`.
+3. Recreate the database from it, as the platform role the deployment dumped with. `--create` drops the migrated database and creates it again from the dump with its owner and grants, so a table the migration added does not survive beside the restored history:
+
+   ```sh
+   tx=/apps/memoryos/deployments/<release>
+   docker exec -i memoryos-postgres sh -c \
+     'exec pg_restore -U "$POSTGRES_USER" -d postgres --clean --create --exit-on-error' \
+     < "$tx/database.dump"
+   ```
+
+   It fails while anything is still connected to `memoryos`; stop it and run it again. Restore `keycloak.dump` the same way (with `memoryos-keycloak` stopped) only when the newer Keycloak migrated its schema and the older one refuses to start.
+4. While the deployment is still reserved, run its `rollback` again: the schema now equals `schema.before`, so it restores the previous images and checks their health; then run `finish`. For a release already finished, deploy the previous release again through [Deploy production](../../.github/workflows/deploy-production.yml) with its CI run ID; its migration check passes against the restored schema.
+5. Search, queues and stored files are not in the dump. The worker rebuilds the search index from PostgreSQL; files uploaded after the dump stay in the object store without a row, and their uploaders upload them again. Record the restore and its data-loss window in Linear.
+
+The restore steps were written from the deployment script and the [restore drill](../../infrastructure/backup/restore-drill.sh), not rehearsed on a copy of production; rehearse them on a throwaway PostgreSQL before relying on them under pressure.
 
 Post-merge deployment, interruption duration, migration duration and recovery evidence belong in MEM-70. Do not open a documentation-only PR to record those results. See the [delivery verification matrix](../tests/delivery.md) for the distinction between checked-in automation and live acceptance.
 
 ## Model serving
 
-Staging runs no self-hosted model. Managed serving from MEM-77 (vLLM, gateway, provisioning, drain/rotation/serving-rollback, native metrics) was removed on 2026-09-19 because no qualified environment exists: the shared host had about 2.8 GB available memory against the 5.47 GB pre-start floor. Chat uses providers configured in the model catalog. When a qualified environment exists, restore the design and source from commit `965d4a66` under a new increment; see [MEM-77 design](../increments/completed/mem-77-provider-backend/design.md).
+MemoryOS runs no self-hosted chat model. Managed serving from MEM-77 (vLLM, gateway, provisioning, drain/rotation/serving-rollback, native metrics) was removed on 2026-09-19 because no qualified environment exists: the shared host had about 2.8 GB available memory against the 5.47 GB pre-start floor. Chat uses providers configured in the model catalog. When a qualified environment exists, restore the design and source from commit `965d4a66` under a new increment; see [MEM-77 design](../increments/completed/mem-77-provider-backend/design.md).
 
