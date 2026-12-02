@@ -14,7 +14,6 @@ import io.memoryos.objectstorage.ObjectRangeContent;
 import io.memoryos.objectstorage.ObjectStorage;
 import io.memoryos.objectstorage.ObjectWriteService;
 import io.memoryos.objectstorage.StoredObjectId;
-import io.memoryos.objectstorage.StoredObjectRegistry;
 import io.memoryos.shared.ActorId;
 import io.memoryos.shared.TenantId;
 import java.io.IOException;
@@ -25,8 +24,6 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -42,32 +39,27 @@ public class MeetingAudioService {
     static final String OGG = "audio/ogg";
     /** A piece of a live file: a minute of audio, about 150 KB, so a process that dies loses at most that much. */
     static final long CHUNK_PACKETS = 60L * 50;
-    /** Pieces deleted per pass when a meeting is deleted. */
-    static final int RELEASE_BATCH = 100;
     /** One event per person and recording in this window: a single play reads the file in several ranges. */
     static final Duration AUDIT_WINDOW = Duration.ofMinutes(10);
-    private static final Logger LOG = LoggerFactory.getLogger(MeetingAudioService.class);
 
     private final IamAuthorization authorization;
     private final MeetingRepository meetings;
     private final MeetingAudioRepository audio;
     private final ObjectStorage storage;
     private final ObjectWriteService writes;
-    private final StoredObjectRegistry objects;
     private final AuditTrail audit;
     private final TransactionTemplate tx;
     private final Cache<String, Boolean> audited = Caffeine.newBuilder().expireAfterWrite(AUDIT_WINDOW)
             .maximumSize(10_000).build();
 
     public MeetingAudioService(IamAuthorization authorization, MeetingRepository meetings, MeetingAudioRepository audio,
-            ObjectStorage storage, ObjectWriteService writes, StoredObjectRegistry objects, AuditTrail audit,
+            ObjectStorage storage, ObjectWriteService writes, AuditTrail audit,
             PlatformTransactionManager transactions) {
         this.authorization = authorization;
         this.meetings = meetings;
         this.audio = audio;
         this.storage = storage;
         this.writes = writes;
-        this.objects = objects;
         this.audit = audit;
         this.tx = new TransactionTemplate(transactions);
     }
@@ -304,51 +296,14 @@ public class MeetingAudioService {
     }
 
     /**
-     * Deletes a meeting's live audio ahead of the meeting, outside its transaction, a batch at a time. A failure
-     * refuses the delete: deleting again picks up where this stopped.
+     * Hands a meeting's live audio to the object write cleanup, in the caller's transaction, which holds the meeting
+     * row for update: a piece a socket stores needs that row, so none is stored after this and none is missed. No
+     * object is deleted here: the API's storage account may not delete objects, the Worker's cleanup deletes the bytes
+     * within a minute, and the pieces' rows go with the meeting.
      */
-    void release(UUID tenant, UUID meeting) {
-        List<MeetingAudioRepository.Chunk> batch;
-        while (!(batch = audio.meetingChunks(tenant, meeting, RELEASE_BATCH)).isEmpty()) {
-            var pieces = batch;
-            try {
-                tx.executeWithoutResult(ignored -> pieces.forEach(chunk ->
-                        objects.markDeletePending(new TenantId(tenant), new StoredObjectId(chunk.storedObject()))));
-                for (var chunk : pieces) storage.delete(new ObjectKey(chunk.key()));
-                tx.executeWithoutResult(ignored -> pieces.forEach(chunk -> forget(tenant, chunk)));
-            } catch (RuntimeException failure) {
-                throw failedToDelete(failure);
-            }
-        }
-    }
-
-    /**
-     * Deletes whatever live audio is left, in the caller's transaction, which holds the meeting row for update: a piece
-     * a socket stored after {@link #release} is deleted here, and none can be stored after it.
-     */
-    void releaseLocked(UUID tenant, UUID meeting) {
-        try {
-            for (var chunk : audio.meetingChunks(tenant, meeting, Integer.MAX_VALUE)) {
-                objects.markDeletePending(new TenantId(tenant), new StoredObjectId(chunk.storedObject()));
-                storage.delete(new ObjectKey(chunk.key()));
-                forget(tenant, chunk);
-            }
-        } catch (RuntimeException failure) {
-            throw failedToDelete(failure);
-        }
-    }
-
-    private void forget(UUID tenant, MeetingAudioRepository.Chunk chunk) {
-        var object = new StoredObjectId(chunk.storedObject());
-        writes.releaseAdopted(new TenantId(tenant), object);
-        objects.remove(new TenantId(tenant), object);
-        audio.deleteChunk(tenant, chunk.segment(), chunk.seq());
-    }
-
-    private static MeetingException failedToDelete(RuntimeException failure) {
-        LOG.atWarn().addKeyValue("event", "meeting.audio.delete_failed")
-                .addKeyValue("error_type", failure.getClass().getName())
-                .log("Meeting audio not deleted; deleting the meeting again finishes it");
-        return MeetingException.conflict();
+    void retireLocked(UUID tenant, UUID meeting) {
+        var tenantId = new TenantId(tenant);
+        for (UUID object : audio.meetingObjects(tenant, meeting))
+            writes.retireAdopted(tenantId, new StoredObjectId(object));
     }
 }

@@ -755,6 +755,12 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ApiProblem"
+        "503":
+          description: The meeting's audio could not be retired; try again
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ApiProblem"
         "400":
           description: Invalid meeting request
           content:

@@ -87,9 +87,14 @@ all play in an `<audio>` element).
 
 ## Deleting
 
-`MeetingRecordingService.delete` retires the upload (unchanged), then deletes every chunk object (in batches outside
-the meeting's transaction, then the rest inside it with the meeting row locked, so a chunk written meanwhile is not
-left behind) and only then the meeting. A failure refuses the delete as today, and deleting again finishes it.
+`MeetingRecordingService.delete` retires the upload (unchanged), then hands every chunk object to the object write
+cleanup (`ObjectWriteService.retireAdopted`) inside the meeting's transaction with the meeting row locked, so a chunk
+written meanwhile is not left behind, and only then deletes the meeting; the chunk rows cascade with it. The API
+deletes no object itself: its MinIO account has no `s3:DeleteObject` (`infrastructure/minio/bootstrap.sh`), which is
+why the first version's direct delete was refused as a 409 on every attempt. The Worker's cleanup, whose account may
+delete, removes the bytes at its next sweep. A failure to retire the upload refuses the delete as 503
+`MEETING_DELETE_UNAVAILABLE` rather than a conflict, and deleting again finishes it, including pieces an earlier
+delete marked `DELETE_PENDING` but could not delete.
 
 ## Web
 

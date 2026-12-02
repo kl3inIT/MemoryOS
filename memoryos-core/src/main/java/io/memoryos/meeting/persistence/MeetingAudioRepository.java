@@ -96,22 +96,14 @@ public class MeetingAudioRepository {
                 .query(MeetingAudioRepository::chunk).list();
     }
 
-    /** Up to {@code limit} stored pieces of a meeting, for deleting them with it. */
-    public List<Chunk> meetingChunks(UUID tenant, UUID meeting, int limit) {
+    /** The stored object of every piece of a meeting's live audio, for deleting them with it. */
+    public List<UUID> meetingObjects(UUID tenant, UUID meeting) {
         return jdbc.sql("""
-                SELECT c.segment_id, c.seq, c.first_byte, c.size_bytes, c.stored_object_id, c.object_key
-                FROM meeting_audio_chunk c
+                SELECT c.stored_object_id FROM meeting_audio_chunk c
                 JOIN meeting_audio_segment s ON s.tenant_id = c.tenant_id AND s.id = c.segment_id
                 WHERE c.tenant_id = :tenant AND s.meeting_id = :meeting
-                ORDER BY c.segment_id, c.seq LIMIT :limit
-                """).param("tenant", tenant).param("meeting", meeting).param("limit", limit)
-                .query(MeetingAudioRepository::chunk).list();
-    }
-
-    /** Forgets a piece whose object was deleted. */
-    public void deleteChunk(UUID tenant, UUID segment, int seq) {
-        jdbc.sql("DELETE FROM meeting_audio_chunk WHERE tenant_id = :tenant AND segment_id = :segment AND seq = :seq")
-                .param("tenant", tenant).param("segment", segment).param("seq", seq).update();
+                ORDER BY c.segment_id, c.seq
+                """).param("tenant", tenant).param("meeting", meeting).query(UUID.class).list();
     }
 
     /**

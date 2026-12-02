@@ -79,7 +79,11 @@ export function MeetingActions({
         confirmLabel={ui("Xóa")}
         pendingLabel={ui("Đang xóa…")}
         confirmTone="danger"
-        errorMessage={(error) => presentProblem(error, "mutation").message}
+        errorMessage={(error) =>
+          presentProblem(error, "mutation", {
+            MEETING_DELETE_UNAVAILABLE: { key: "meetingDeleteUnavailable" },
+          }).message
+        }
         onConfirm={async () => {
           await onDelete();
         }}

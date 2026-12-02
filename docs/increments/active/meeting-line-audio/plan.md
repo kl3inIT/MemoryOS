@@ -20,3 +20,7 @@
 - 2026-12-01: opened from the owner's decision on the mockup; server-side capture chosen (see design).
 - 2026-12-01: the live-socket API test showed the final piece lost when the provider stream's close interrupted the
   thread storing it; the audio is now stored first.
+- 2026-12-02: deleting a meeting with live audio was refused as 409 on every attempt: the API's MinIO account has no
+  `s3:DeleteObject` (`infrastructure/minio/bootstrap.sh`). The delete now hands the audio to the Worker's object
+  cleanup (`ObjectWriteService.retireAdopted`), whose account may delete, and a retire that cannot complete answers
+  503 `MEETING_DELETE_UNAVAILABLE` instead of a conflict.

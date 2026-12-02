@@ -4213,10 +4213,20 @@ class ChatSessionApiIntegrationTest {
                     .andExpect(jsonPath("$[0].durationMs").value(62_000));
             mockMvc.perform(delete("/api/meetings/" + id).with(authentication(other)).with(csrf()).header("X-MemoryOS-CSRF", "1"))
                     .andExpect(status().isNotFound());
+            List<UUID> pieces = jdbc.sql("""
+                    SELECT c.stored_object_id FROM meeting_audio_chunk c
+                    JOIN meeting_audio_segment s ON s.tenant_id = c.tenant_id AND s.id = c.segment_id
+                    WHERE s.tenant_id = :tenant AND s.meeting_id = CAST(:meeting AS uuid)
+                    """).param("tenant", TENANT).param("meeting", id).query(UUID.class).list();
+            assertFalse(pieces.isEmpty());
             mockMvc.perform(delete("/api/meetings/" + id).with(authentication(actor)).with(csrf()).header("X-MemoryOS-CSRF", "1"))
                     .andExpect(status().isNoContent());
             assertEquals(0, jdbc.sql("SELECT count(*) FROM meeting_utterance WHERE tenant_id=:tenant").param("tenant", TENANT)
                     .query(Integer.class).single());
+            assertEquals(List.of("DISCARDED"), jdbc.sql("""
+                    SELECT DISTINCT status FROM object_writes WHERE tenant_id = :tenant AND stored_object_id IN (:pieces)
+                    """).param("tenant", TENANT).param("pieces", pieces).query(String.class).list(),
+                    "the live audio goes with its meeting, to the Worker's cleanup that deletes its bytes");
         } finally {
             server.stop(0);
             jdbc.sql("DELETE FROM meeting WHERE tenant_id=:tenant").param("tenant", TENANT).update();

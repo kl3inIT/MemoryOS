@@ -5073,6 +5073,10 @@ export type DeleteMeetingErrors = {
      * Meeting not available
      */
     404: ApiProblem;
+    /**
+     * The meeting's audio could not be retired; try again
+     */
+    503: ApiProblem;
 };
 
 export type DeleteMeetingError = DeleteMeetingErrors[keyof DeleteMeetingErrors];

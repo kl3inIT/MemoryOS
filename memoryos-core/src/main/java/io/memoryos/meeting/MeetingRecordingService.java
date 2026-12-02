@@ -238,9 +238,11 @@ public class MeetingRecordingService {
     }
 
     /**
-     * Deletes a meeting with all the audio it keeps; the bytes never outlive the meeting. They go first: once the row
-     * is gone nothing points at them, while a meeting whose delete did not happen can be deleted again. The live
-     * audio's last pieces are deleted with the row locked, so a socket still recording cannot leave one behind.
+     * Deletes a meeting with all the audio it keeps; the bytes never outlive the meeting. Nothing here deletes an
+     * object: the API's storage account may not, so the audio is handed to the Worker's object cleanup, which deletes
+     * the bytes within a minute. The upload goes first, because once the row is gone nothing points at it; the live
+     * audio goes in the meeting's own transaction, with the row locked, so a socket still recording cannot leave a
+     * piece behind.
      */
     public void delete(ActorId actor, UUID id) {
         UUID tenant = tenant(actor);
@@ -250,11 +252,10 @@ public class MeetingRecordingService {
                 && meeting.audio().status() != Meeting.AudioStatus.WAITING;
         // A reservation the browser never filled was not adopted; the abandoned-upload cleanup owns it.
         // Refused rather than half done: once the row is gone, nothing would point at the bytes.
-        if (adopted && upload != null && !retire(tenant, upload)) throw MeetingException.conflict();
-        audio.release(tenant, id);
+        if (adopted && upload != null && !retire(tenant, upload)) throw MeetingException.deleteUnavailable();
         tx.executeWithoutResult(ignored -> {
             meetings.lock(tenant, actor.value(), id).orElseThrow(MeetingException::notFound);
-            audio.releaseLocked(tenant, id);
+            audio.retireLocked(tenant, id);
             service.delete(actor, id);
         });
     }

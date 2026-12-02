@@ -42,7 +42,6 @@ import io.memoryos.objectstorage.UploadAuthorization;
 import io.memoryos.objectstorage.UploadConstraints;
 import io.memoryos.objectstorage.VerifiedObject;
 import io.memoryos.objectstorage.application.DefaultObjectWriteService;
-import io.memoryos.objectstorage.application.DefaultStoredObjectRegistry;
 import io.memoryos.objectstorage.application.ObjectUploadProperties;
 import io.memoryos.objectstorage.persistence.JdbcObjectWriteRepository;
 import io.memoryos.objectstorage.persistence.JdbcStoredObjectRepository;
@@ -61,6 +60,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -81,6 +81,7 @@ class MeetingAudioRetentionTest {
     private MeetingRepository meetings;
     private MemoryStorage storage;
     private RecordingUploads uploads;
+    private DefaultObjectWriteService writes;
     private AuditTrail audit;
     private MeetingAudioService audio;
     private MeetingRecordingService recordings;
@@ -107,11 +108,11 @@ class MeetingAudioRetentionTest {
                 .thenReturn(new IamAccess(new TenantId(tenant), Authority.GLOBAL));
         var transactions = new DataSourceTransactionManager(dataSource);
         var objects = new JdbcStoredObjectRepository(jdbc);
-        var writes = new DefaultObjectWriteService(objects, new JdbcObjectWriteRepository(jdbc), storage,
+        writes = new DefaultObjectWriteService(objects, new JdbcObjectWriteRepository(jdbc), storage,
                 new ObjectUploadProperties(Duration.ofMinutes(5), Duration.ofSeconds(30), Duration.ofMinutes(5),
                         Duration.ofMinutes(1), 20), transactions);
         audio = new MeetingAudioService(authorization, meetings, new MeetingAudioRepository(jdbc), storage, writes,
-                new DefaultStoredObjectRegistry(objects), audit, transactions);
+                audit, transactions);
         var service = new MeetingService(authorization, meetings, mock(LiveTranscriptionService.class), audio);
         recordings = new MeetingRecordingService(authorization, meetings, uploads, storage,
                 mock(BatchTranscriptionService.class), service, audio, transactions);
@@ -243,20 +244,58 @@ class MeetingAudioRetentionTest {
         speak(track, 61_000);
         track.close();
         assertEquals(2, pieces());
-        storage.failDeletes = true;
+        // The API's storage account may not delete objects; only the Worker's may.
+        storage.denyDeletes = true;
 
-        assertEquals("MEETING_CONFLICT", assertThrows(MeetingException.class,
-                () -> recordings.delete(new ActorId(owner), meeting)).code(), "refused rather than half done");
-        assertTrue(meetings.find(tenant, owner, meeting).isPresent());
-
-        storage.failDeletes = false;
         recordings.delete(new ActorId(owner), meeting);
 
         assertTrue(meetings.find(tenant, owner, meeting).isEmpty());
-        assertEquals(List.of(upload, upload), uploads.retired, "the upload is retired with the meeting, again on the retry");
+        assertEquals(List.of(upload), uploads.retired, "the upload is retired with the meeting");
+        assertEquals(0, pieces());
+        assertEquals(List.of("DISCARDED", "DISCARDED"),
+                jdbc.sql("SELECT status FROM object_writes").query(String.class).list(),
+                "every piece of the live audio is handed to the object cleanup");
+        assertEquals(2, storage.objects.size(), "the API deleted no object itself");
+
+        storage.denyDeletes = false;
+        assertEquals(2, writes.cleanup(16), "the Worker's cleanup deletes the bytes at its next sweep");
         assertTrue(storage.objects.isEmpty(), "no piece outlives the meeting");
         assertEquals(0, jdbc.sql("SELECT count(*) FROM stored_objects").query(Integer.class).single());
         assertEquals(0, jdbc.sql("SELECT count(*) FROM object_writes").query(Integer.class).single());
+    }
+
+    @Test void aMeetingAnEarlierDeleteLeftHalfDoneIsDeleted() {
+        UUID meeting = meeting();
+        var track = audio.record(tenant, meeting, Meeting.Track.MIC, 0);
+        speak(track, 2_000);
+        track.close();
+        // Before this fix, a delete marked the pieces for deletion, then failed to delete them from the API.
+        jdbc.sql("UPDATE stored_objects SET state = 'DELETE_PENDING'").update();
+
+        recordings.delete(new ActorId(owner), meeting);
+
+        assertTrue(meetings.find(tenant, owner, meeting).isEmpty());
+        assertEquals(1, writes.cleanup(16));
+        assertTrue(storage.objects.isEmpty());
+    }
+
+    @Test void anUploadThatCannotBeRetiredNowRefusesTheDeleteAsUnavailableAndKeepsEverything() {
+        UUID meeting = meeting();
+        queued(meeting);
+        var track = audio.record(tenant, meeting, Meeting.Track.MIC, 0);
+        speak(track, 2_000);
+        track.close();
+        uploads.failure = new IllegalStateException("database unavailable");
+
+        var refused = assertThrows(MeetingException.class, () -> recordings.delete(new ActorId(owner), meeting));
+        assertEquals("MEETING_DELETE_UNAVAILABLE", refused.code(), "a passing failure, not a meeting that changed");
+        assertTrue(meetings.find(tenant, owner, meeting).isPresent());
+        assertEquals(1, pieces());
+        assertEquals(List.of("ADOPTED"), jdbc.sql("SELECT status FROM object_writes").query(String.class).list());
+
+        uploads.failure = null;
+        recordings.delete(new ActorId(owner), meeting);
+        assertTrue(meetings.find(tenant, owner, meeting).isEmpty(), "deleting again finishes it");
     }
 
     /** Sends {@code millis} of a quiet tone in browser-sized pieces. */
@@ -292,7 +331,7 @@ class MeetingAudioRetentionTest {
         final Map<String, byte[]> objects = new ConcurrentHashMap<>();
         final Map<String, String> types = new ConcurrentHashMap<>();
         volatile boolean failWrites;
-        volatile boolean failDeletes;
+        volatile boolean denyDeletes;
         int writes;
 
         void put(String key, byte[] bytes, String type) {
@@ -337,7 +376,7 @@ class MeetingAudioRetentionTest {
         }
 
         @Override public void delete(ObjectKey key) {
-            if (failDeletes) throw new ObjectStorageException(ObjectStorageFailureCode.UNAVAILABLE, true, null);
+            if (denyDeletes) throw new ObjectStorageException(ObjectStorageFailureCode.ACCESS_DENIED, false, null);
             objects.remove(key.value());
             types.remove(key.value());
         }
@@ -350,8 +389,11 @@ class MeetingAudioRetentionTest {
     /** Object storage as far as retiring an upload goes: what was retired. */
     private static final class RecordingUploads implements ObjectUploadService {
         final List<UUID> retired = new CopyOnWriteArrayList<>();
+        volatile @Nullable RuntimeException failure;
 
         @Override public void retireAdopted(TenantId tenantId, ObjectUploadId uploadId) {
+            var failing = failure;
+            if (failing != null) throw failing;
             retired.add(uploadId.value());
         }
 
