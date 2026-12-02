@@ -11,11 +11,11 @@ management:
       export:
         enabled: false
 ---
-# Every deployed environment exports telemetry to its own stack; MEMORYOS_ENVIRONMENT names it.
+# The deployed environment exports telemetry to its own stack; MEMORYOS_ENVIRONMENT names it.
 spring:
   config:
     activate:
-      on-profile: "staging | production"
+      on-profile: "production"
 logging:
   structured:
     format:

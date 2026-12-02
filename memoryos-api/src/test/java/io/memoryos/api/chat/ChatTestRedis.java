@@ -9,7 +9,7 @@ import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.wait.strategy.Wait;
 import org.testcontainers.utility.DockerImageName;
 
-/** Redis for chat tests, with or without a Spring context; the staging image. */
+/** Redis for chat tests, with or without a Spring context; the Redis 8.10 line production deploys. */
 final class ChatTestRedis {
     private static final GenericContainer<?> CONTAINER = new GenericContainer<>(DockerImageName.parse(
             "redis:8.10.2-alpine@sha256:3811787313eba226a2ef38658c6ccb91cd5e110edc89c37767de373120a0e5a0"))

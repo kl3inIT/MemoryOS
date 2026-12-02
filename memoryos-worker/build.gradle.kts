@@ -39,7 +39,7 @@ dependencies {
     testRuntimeOnly(libs.junit.platform.launcher)
 }
 
-// A local run is a development run; staging and production images select their own profiles.
+// A local run is a development run; the production image selects its own profile.
 tasks.bootRun {
     systemProperty("spring.profiles.active", "development")
 }
