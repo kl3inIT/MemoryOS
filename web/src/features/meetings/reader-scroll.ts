@@ -1,11 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 
 /** Keys that move a page up, and the ones that move it down. */
 const UP_KEYS = new Set(["ArrowUp", "PageUp", "Home"]);
 const DOWN_KEYS = new Set(["ArrowDown", "PageDown", "End"]);
-
-/** How long after the reader's last move the page still counts as being scrolled. */
-const SETTLE_MS = 1_000;
 
 /** One move of the reader: which way, and whether it was the scrollbar dragged. */
 export type ReaderMove = { direction: "up" | "down"; dragged: boolean };
@@ -97,28 +94,17 @@ export function watchReaderScroll(scroller: HTMLElement, onMove: (move: ReaderMo
 }
 
 /**
- * How the reader is moving the page: whether the last move went back up, whether they are still moving it, and when
- * they last did. `forward` forgets a move up, as when the reader asks the player for something.
+ * When the reader last moved the page, read from what they do — the wheel, a finger, a key, the scrollbar dragged —
+ * never from how the page moved: the virtualized transcript moves the page by itself whenever it measures a line
+ * above the window, and a new line arriving or a line brought into view moves it as well.
  */
 export function useReaderScroll(scroller: HTMLElement | undefined) {
-  const [back, setBack] = useState(false);
-  const [moving, setMoving] = useState(false);
   const movedAt = useRef(Number.NEGATIVE_INFINITY);
   useEffect(() => {
     if (!scroller) return;
-    let settle: ReturnType<typeof setTimeout> | undefined;
-    const stop = watchReaderScroll(scroller, ({ direction }) => {
+    return watchReaderScroll(scroller, () => {
       movedAt.current = performance.now();
-      setBack(direction === "up");
-      setMoving(true);
-      clearTimeout(settle);
-      settle = setTimeout(() => setMoving(false), SETTLE_MS);
     });
-    return () => {
-      stop();
-      clearTimeout(settle);
-    };
   }, [scroller]);
-  const forward = useCallback(() => setBack(false), []);
-  return { back, moving, movedAt, forward };
+  return { movedAt };
 }

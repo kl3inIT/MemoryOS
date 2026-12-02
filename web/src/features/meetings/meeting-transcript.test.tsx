@@ -559,36 +559,26 @@ it("leaves the keys to a field and to a button that takes them", () => {
   expect(within(playerBar()).getByText("00:00 / 01:00")).toBeVisible();
 });
 
-it("slides away while the reader scrolls back up and returns when they scroll down, or stop while it plays", () => {
-  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+it("stays at the foot of the window however the reader scrolls", () => {
   // The page is taller than its window, so the wheel moves it.
   Object.defineProperty(document.documentElement, "scrollHeight", {
     configurable: true,
     value: 5_000,
   });
   try {
-    fakeAudio();
+    const audio = fakeAudio();
     show(meeting(12, [], MINUTE));
     const bar = playerBar();
-    const wheel = (deltaY: number) => fireEvent.wheel(document.body, { deltaY });
 
-    wheel(-120);
-    expect(bar).toHaveAttribute("data-hidden", "true");
-    expect(bar).toHaveAttribute("inert");
-    act(() => vi.advanceTimersByTime(1_000));
-    expect(bar).toHaveAttribute("data-hidden", "true");
-    wheel(120);
-    expect(bar).not.toHaveAttribute("data-hidden");
+    fireEvent.wheel(document.body, { deltaY: -120 });
+    fireEvent.wheel(document.body, { deltaY: 120 });
+    expect(bar).toBeVisible();
     expect(bar).not.toHaveAttribute("inert");
 
     fireEvent.click(within(bar).getByRole("button", { name: "Phát" }));
-    wheel(-120);
-    expect(bar).toHaveAttribute("data-hidden", "true");
-    act(() => vi.advanceTimersByTime(1_000));
-    expect(bar).not.toHaveAttribute("data-hidden");
+    expect(audio.played).toHaveLength(1);
   } finally {
     Reflect.deleteProperty(document.documentElement, "scrollHeight");
-    vi.useRealTimers();
   }
 });
 

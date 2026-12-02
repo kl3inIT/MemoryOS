@@ -5,9 +5,9 @@
 The owner asked on 2026-12-01, after [playing each transcript line](../meeting-line-audio/design.md), for a player of the
 whole recording in a meeting's Transcript:
 
-- A floating bar with the look of the library's selection bar (*Đã chọn N tệp · Tải về ZIP · Thêm vào dự án · Xóa*),
-  at the bottom centre of the transcript. Scrolling the transcript up slides it down out of view, scrolling down brings
-  it back, and while audio plays it stays in view whenever the reader is not scrolling. It never covers the last line.
+- A bar with the look of the library's selection bar (*Đã chọn N tệp · Tải về ZIP · Thêm vào dự án · Xóa*), fixed at
+  the foot of the window, centred on the transcript. It stays in view however the page is scrolled — the owner asked
+  on 2026-12-02 for it to be there wherever they read. It never covers the last line.
 - Play and pause, back and forward 10 s, the current and total time, a seek bar that is clicked or dragged, and the
   speed (0.75×, 1×, 1.25×, 1.5×, 2×). An online meeting's two tracks, the microphone and the meeting tab, play together
   so the whole meeting is heard.
@@ -74,14 +74,17 @@ steps) and the transcript re-renders only when the line heard changes.
   with radio items and `Kbd` in the tooltips, in this order: back 10 s (`Rewind`), play, forward 10 s
   (`FastForward`), the speed, the clock and the seek bar. The seek bar comes last, so on a phone it wraps to a row of
   its own.
-- **Place.** In the sticky foot of the transcript column that already holds *Mới nhất*, so it is centred on the
-  transcript, not the page, and *Mới nhất* stands above it on the right. The lines end with padding equal to the bar's
+- **Place.** Fixed at the foot of the window, in the box that already holds *Mới nhất*, so it is centred on the
+  transcript, not the page, and *Mới nhất* stands above it on the right. The box is measured against the transcript
+  column (`useAcross`: a ResizeObserver on the column and the page it scrolls in, and the window's resize), so the bar
+  keeps the column's width and centre as the navigation or the meeting's panel opens and closes; until the first
+  measurement it is hidden, so it never flashes at the wrong place. The lines end with padding equal to the bar's
   measured height plus 8 px, so the last line is never under it.
-- **Showing and hiding** is read from what the reader does — the wheel, a finger, a key that moves the page, the
-  scrollbar dragged — never from how the page moved, because the virtualized transcript moves the page by itself when
+- **Always in view.** The bar no longer hides as the reader scrolls: the owner asked for it at the foot of the page
+  wherever they read (2026-12-02). What the reader does — the wheel, a finger, a key that moves the page, the scrollbar
+  dragged — is still read, never how the page moved, because the virtualized transcript moves the page by itself when
   it measures a line and when it brings one into view. `watchReaderScroll` is that reading, taken out of `useFollowEnd`,
-  which now uses it too. Up hides the bar, down shows it; while it plays it returns one second after the reader stops;
-  any request to the player shows it. Hidden, it leaves as the selection bar does and is `inert`.
+  which now uses it too; the player keeps only the moment of the reader's last move, for following the line heard.
 - **Following.** While the meeting plays (not a line alone), a line heard that is not wholly in view, below the pinned
   header and above the bar, is centred, unless the reader moved the page in the last 4 s.
 - **Shortcuts** are read in the capture phase on the window while the transcript is open, so the page's own listeners

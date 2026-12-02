@@ -156,8 +156,7 @@ test("the whole meeting plays from a floating bar, across a recording's end and 
   const asked = await mockMeeting(page);
   await page.goto(`/meetings/${MEETING_ID}`);
   await page.getByRole("tab", { name: "Transcript" }).click({ timeout: 30_000 });
-  // Hidden, the bar leaves the accessibility tree, so it is found by its name rather than its role.
-  const bar = page.locator('[role="group"][aria-label="Nghe lại cuộc họp"]');
+  const bar = page.getByRole("group", { name: "Nghe lại cuộc họp" });
   await expect(bar).toBeVisible();
   await expect(bar.getByText("00:00 / 00:40")).toBeVisible();
   await expectNoSeriousA11yViolations(page, '[aria-label="Nghe lại cuộc họp"]');
@@ -187,15 +186,15 @@ test("the whole meeting plays from a floating bar, across a recording's end and 
   await page.keyboard.press("j");
   await expect(bar.getByText(/ \/ 00:40$/)).not.toHaveText(before ?? "");
 
-  // Scrolling back up slides the bar out of the way; scrolling down brings it back.
+  // The bar stays at the foot of the window however the page is scrolled.
   await page.mouse.move(700, 450);
   await page.mouse.wheel(0, 2_000);
   await page.mouse.wheel(0, -300);
-  await expect(bar).toHaveAttribute("data-hidden", "true");
+  await expect(bar).toBeVisible();
   await page.waitForTimeout(300);
-  await page.screenshot({ path: "../output/playwright/meeting-player-hidden-1440.png" });
+  await page.screenshot({ path: "../output/playwright/meeting-player-scrolled-1440.png" });
   await page.mouse.wheel(0, 300);
-  await expect(bar).not.toHaveAttribute("data-hidden");
+  await expect(bar).toBeVisible();
 
   // At the end of the transcript the last line stays clear of the bar.
   await page.mouse.wheel(0, 5_000);

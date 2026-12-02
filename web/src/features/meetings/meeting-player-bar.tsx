@@ -11,7 +11,6 @@ import {
 import { Kbd } from "@/components/ui/kbd";
 import { Slider } from "@/components/ui/slider";
 import { useAppTranslation } from "@/i18n/use-app-translation";
-import { cn } from "@/lib/utils";
 import { PLAYBACK_RATES, usePlayerValue, type MeetingPlayer } from "./meeting-player";
 import { formatClock } from "./meetings-api";
 
@@ -39,21 +38,17 @@ function rateLabel(rate: number) {
 }
 
 /**
- * The player of the whole recording, floating over the foot of the transcript as the library's selection bar does:
- * play and pause, ten seconds back and forward, where the meeting clock stands, a seek bar and the speed. Its
- * shortcuts work anywhere on the meeting page outside a field, a menu or a dialog: the space bar plays and pauses,
- * the arrows skip five seconds, J and L ten, and `[` and `]` change the speed; each control names its shortcut.
- *
- * Hidden, it slides down and fades out as the selection bar leaves, and leaves the tab order, so nothing on it can be
- * reached by accident.
+ * The player of the whole recording, fixed at the foot of the window over the transcript as the library's selection
+ * bar looks: play and pause, ten seconds back and forward, where the meeting clock stands, a seek bar and the speed.
+ * It stays in view however the page is scrolled. Its shortcuts work anywhere on the meeting page outside a field, a
+ * menu or a dialog: the space bar plays and pauses, the arrows skip five seconds, J and L ten, and `[` and `]` change
+ * the speed; each control names its shortcut.
  */
 export function MeetingPlayerBar({
   player,
-  hidden,
   onHeight,
 }: {
   player: MeetingPlayer;
-  hidden: boolean;
   /** Told how tall the bar is, so the transcript can end below it. */
   onHeight: (height: number) => void;
 }) {
@@ -117,15 +112,7 @@ export function MeetingPlayerBar({
         ref={bar}
         role="group"
         aria-label={ui("Nghe lại cuộc họp")}
-        inert={hidden}
-        data-hidden={hidden || undefined}
-        className={cn(
-          "pointer-events-auto flex w-full max-w-2xl flex-wrap items-center gap-2 rounded-xl border border-border-default bg-surface-overlay px-3 py-2 shadow-lg duration-150 motion-reduce:animate-none",
-          // It arrives and leaves as the selection bar does.
-          hidden
-            ? "pointer-events-none animate-out fill-mode-forwards fade-out slide-out-to-bottom-4"
-            : "animate-in fade-in slide-in-from-bottom-4",
-        )}
+        className="pointer-events-auto flex w-full max-w-2xl animate-in flex-wrap items-center gap-2 rounded-xl border border-border-default bg-surface-overlay px-3 py-2 shadow-lg duration-150 fade-in slide-in-from-bottom-4 motion-reduce:animate-none"
       >
         <TooltipIconButton
           size="sm"
