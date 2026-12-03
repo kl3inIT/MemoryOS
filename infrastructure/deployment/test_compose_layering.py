@@ -254,6 +254,10 @@ class InspectionOverlayTest(unittest.TestCase):
         for volume in ("memoryos_promptfoo", "memoryos_redisinsight", "pgweb_credentials"):
             self.assertIn("\n  %s:\n" % volume, "\n" + INSPECTION.split("\nvolumes:\n", 1)[1], volume)
 
+    def test_the_overlay_describes_no_retired_environment(self):
+        # It is an opt-in surface of the one environment, not the retired staging host's.
+        self.assertNotIn("staging", INSPECTION.lower())
+
     def test_the_overlay_leaves_every_released_service_alone(self):
         for service in RELEASED + ("minio", "opensearch", "docling"):
             self.assertNotIn("\n  %s:\n" % service, INSPECTION.split("\nnetworks:\n", 1)[0], service)

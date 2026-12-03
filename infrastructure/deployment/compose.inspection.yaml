@@ -35,8 +35,8 @@ services:
         aliases:
           - memoryos-postgres
 
-  # Base defines Redis. Only this overlay mounts the inspector password and joins the inspection
-  # network; without the secret the entry point leaves the ACL user out.
+  # Base defines Redis. The Redis inspector is opt-in: only this overlay mounts its password and
+  # joins the inspection network; without the secret the entry point leaves the ACL user out.
   redis:
     secrets:
       - redis_inspector_password
@@ -133,9 +133,6 @@ services:
       resources:
         reservations:
           memory: 32m
-
-  # Base defines Redis. Staging alone runs an inspector, so it alone mounts that password and
-  # joins the inspection network; without the secret the entry point leaves the ACL user out.
 
   postgres-inspector-bootstrap:
     image: ${MEMORYOS_POSTGRES_IMAGE:-postgres:18.6-bookworm@sha256:afc7e2d441324c0388fa80c3d24f733b4194a4eb7f47dd8ee2b08eb1a24a647c}
