@@ -6,7 +6,7 @@ the passage the region. It measures the deployed web reader, so a run before and
 change compares the two. The runs are in the
 [increment's verification](../../../docs/increments/active/citation-locating-bench/verification.md); the files are
 in [`tools/rag-benchmark/results/`](../../../tools/rag-benchmark/results/) as `citation-locating-<date>-<label>.jsonl`
-(one row per citation) and `.json` (the run, the staging it ran on and its summary). A run never reuses another
+(one row per citation) and `.json` (the run, the deployment it ran on and its summary). A run never reuses another
 run's file name.
 
 ## Which reader a run measured
@@ -25,7 +25,7 @@ reader had #985 (the rail's status follows what is drawn; the unread state), #10
 legend and the region variants), or #979 (a PDF passage without a box placed from its page's text, reported
 `approximate`). Their rail labels were only _Đã đánh dấu_, _Gần đúng_, _Không tìm thấy_ and _Không có lớp văn
 bản_, and their regions were read with the selectors of that time. The harness now reads the reader as it is on
-main; a new baseline needs a new run on a staging that runs the current main.
+main; a new baseline needs a new run on a deployment that runs the current main.
 
 ## Why these measures
 
@@ -125,7 +125,7 @@ Search, so their rows are absent; their locator is covered by the fixture test
   says how many remain.
 - A result's passages and the Search ranking come from the running API: compare runs on the same corpus fingerprint
   and chunk convention (the `.json` names the build), and read a difference of a few citations as ranking noise.
-- Staging is shared, and a probe image or a release can replace the API mid-run and rebuild every Document's chunks.
+- A release can replace the API mid-run and rebuild every Document's chunks.
   Note the API, worker and web images (and their start times) and the Documents' `chunk_convention` before and after
   a run; a run during which they changed is run again from the start. One exception: a deploy mid-run whose changes
   neither place nor rank a citation (read its commits) and during which no Document changed (none has a newer
@@ -154,27 +154,29 @@ the same numbers.
 ## Running it
 
 From `web/`, against a running MemoryOS whose Keycloak session for the benchmark account is in a Playwright storage
-state. On staging, sign the account in without a browser: copy `tests/citation-bench/staging-session.py` to the
-staging host and run it there, where the realm's bootstrap administrator impersonates the account (no password
-changes, and it is sent only to the realm's Keycloak over HTTPS); `<subject>` is the account's Keycloak user id (the subject in
-`external_identity_bindings` of the `Benchmark - Điều hành` Group's member). Bring the printed state to the machine
-that runs the benchmark, readable by you only, and delete it after the run.
+state. Sign the account in without a browser: copy `tests/citation-bench/keycloak-session.py` to the deployment's
+application host and run it there with `MEMORYOS_BENCH_KEYCLOAK_ORIGIN` set to that deployment's Keycloak origin;
+the realm's bootstrap administrator impersonates the account (no password changes, and it is sent only to that
+HTTPS origin); `<subject>` is the account's Keycloak user id (the subject in `external_identity_bindings` of the
+`Benchmark - Điều hành` Group's member). Bring the printed state to the machine that runs the benchmark, readable
+by you only, and delete it after the run.
 
-Staging is shared with other benchmarks. Hold the shared bench lock on the staging host for the whole run (`flock`,
-queued behind whoever holds it), and inside it check, before and after, that the
-API, worker and web run the images `/apps/memoryos/deployments/current.env` names and that no Document is being
-indexed or re-extracted; record the image digests and start and end times in the run's `.json`. Deploy staging does
-not take the lock.
+A run reads the deployment it is pointed at and changes nothing there, but it is only comparable when nothing
+else changes under it: before and after, check that the API, worker and web run the images
+`/apps/memoryos/deployments/current.env` names and that no Document is being indexed or re-extracted; record the
+image digests and start and end times in the run's `.json`, and do not deploy during the run.
 
 ```bash
-python3 staging-session.py <subject> > state.json   # on the staging host
-MEMORYOS_BENCH_STATE=state.json \
+MEMORYOS_BENCH_KEYCLOAK_ORIGIN=https://<keycloak host> \
+python3 keycloak-session.py <subject> > state.json   # on the application host
+MEMORYOS_BENCH_ORIGIN=https://<application host> MEMORYOS_BENCH_STATE=state.json \
 MEMORYOS_BENCH_OUT=../tools/rag-benchmark/results/citation-locating-<label> \
 MEMORYOS_BENCH_LABEL="<what this run is>" MEMORYOS_BENCH_BUILD="<web and api builds>" \
 pnpm bench:citations
 ```
 
-`MEMORYOS_BENCH_ORIGIN` (default `https://staging.vadan.app`), `MEMORYOS_BENCH_TOP` (results per question, 5),
+`MEMORYOS_BENCH_ORIGIN` (the deployment under test; no default) and `MEMORYOS_BENCH_STATE` are required.
+`MEMORYOS_BENCH_TOP` (results per question, 5),
 `MEMORYOS_BENCH_ONLY` (question ids, comma separated), `MEMORYOS_BENCH_CACHE` (where originals are kept between
 runs) and `MEMORYOS_BENCH_CHROMIUM` (a Chromium to launch) are optional. A run cut short is finished with
 `MEMORYOS_BENCH_RESUME=1`: the questions already in the results file are kept and not asked again. A full run takes

@@ -1,4 +1,4 @@
-"""What both environments run belongs to the base file; an overlay carries only its own environment."""
+"""What every environment runs belongs to the base file; an overlay carries only its own environment."""
 
 from pathlib import Path
 import re
@@ -8,8 +8,16 @@ import unittest
 ROOT = Path(__file__).resolve().parents[2]
 DEPLOYMENT = ROOT / "infrastructure/deployment"
 BASE = (DEPLOYMENT / "compose.base.yaml").read_text(encoding="utf-8")
-STAGING = (DEPLOYMENT / "compose.staging.yaml").read_text(encoding="utf-8")
 PRODUCTION = (DEPLOYMENT / "compose.production.yaml").read_text(encoding="utf-8")
+INSPECTION = (DEPLOYMENT / "compose.inspection.yaml").read_text(encoding="utf-8")
+INSPECTION_ENV = (DEPLOYMENT / "inspection.env.example").read_text(encoding="utf-8")
+# The services a release rolls out and deploy.sh captures for a rollback: an overlay that changed one
+# would make the next deployment's capture read a mixed runtime.
+RELEASED = ("api", "worker", "web", "interpreter", "keycloak")
+# The opt-in tools and what each needs beside it.
+INSPECTION_TOOLS = ("mailpit", "mailpit-oauth2-proxy", "postgres-inspector-bootstrap", "pgweb", "pgweb-oauth2-proxy",
+                    "redisinsight", "redisinsight-oauth2-proxy", "promptfoo", "promptfoo-oauth2-proxy",
+                    "opensearch-dashboards")
 REDIS_ENTRYPOINT = (ROOT / "infrastructure/redis/start-redis.sh").read_text(encoding="utf-8")
 
 
@@ -53,14 +61,14 @@ class SignalForwardingTest(unittest.TestCase):
         # user (SETUID) cannot be signalled without KILL: tini logged "Unexpected error when forwarding
         # signal: 'Operation not permitted'" and the Worker died mid-extraction on every stop.
         found = 0
-        for name in ("compose.base.yaml", "compose.staging.yaml", "compose.production.yaml"):
+        for name in ("compose.base.yaml", "compose.production.yaml", "compose.inspection.yaml"):
             text = (DEPLOYMENT / name).read_text(encoding="utf-8")
             for block in re.findall(r"cap_add:\n((?:\s+- [A-Z_]+\n)+)", text):
                 capabilities = re.findall(r"- ([A-Z_]+)", block)
                 if "SETUID" in capabilities:
                     found += 1
                     self.assertIn("KILL", capabilities, name)
-        self.assertGreaterEqual(found, 4)
+        self.assertGreaterEqual(found, 3)
 
 
 class WorkerMemoryTest(unittest.TestCase):
@@ -121,48 +129,53 @@ class WorkerAotCacheTest(unittest.TestCase):
 
 
 class ComposeLayeringTest(unittest.TestCase):
-    def test_the_runtime_both_environments_share_is_defined_once(self):
+    def test_the_runtime_is_defined_once_in_the_base(self):
         for service in ("redis", "interpreter", "api", "worker", "web", "postgres", "minio"):
             self.assertTrue(defines(BASE, service), service)
-            self.assertFalse(defines(STAGING, service), service)
             self.assertFalse(defines(PRODUCTION, service), service)
 
-    def test_staging_keeps_only_what_staging_runs(self):
-        for inspection in ("mailpit", "pgweb", "redisinsight", "promptfoo"):
-            self.assertTrue(defines(STAGING, inspection), inspection)
+    def test_one_environment_is_deployed(self):
+        # Staging was retired (#1028): production is the only server environment. The inspection tools
+        # staging ran live in an opt-in overlay of their own, never in the files a deployment composes.
+        servers = sorted(path.name for path in DEPLOYMENT.glob("compose.*.yaml")
+                         if path.name not in ("compose.base.yaml", "compose.development.yaml",
+                                              "compose.landing.yaml", "compose.local-tools.yaml",
+                                              "compose.serving.yaml", "compose.inspection.yaml")
+                         and not path.name.startswith("compose.search."))
+        self.assertEqual(["compose.production.yaml"], servers)
+        self.assertEqual(["inspection.env.example", "production.env.example", "serving.env.example"],
+                         sorted(path.name for path in DEPLOYMENT.glob("*.env.example")))
+        for inspection in ("mailpit", "pgweb", "redisinsight", "promptfoo", "opensearch-dashboards"):
             self.assertNotIn(inspection, BASE, inspection)
             self.assertNotIn(inspection, PRODUCTION, inspection)
+            self.assertNotIn(inspection, (DEPLOYMENT / "compose.search.production.yaml").read_text(encoding="utf-8"))
 
     def test_production_joins_no_shared_network(self):
-        # shared-infra is external and exists only where MemoryOS shares a host with other services.
+        # shared-infra is external and existed only where MemoryOS shared a host with other services.
         # Leaving it in the base would make every production rollout fail on a missing network.
         self.assertNotIn("shared-infra", BASE)
         self.assertNotIn("shared-infra", PRODUCTION)
-        self.assertIn("shared-infra", STAGING)
         # No host answers to the names the Keycloak once shared with OrgMemory was reached by.
         for name in ("orgmemory-keycloak", "shared-keycloak"):
             self.assertNotIn(name, BASE)
             self.assertNotIn(name, PRODUCTION)
-            self.assertNotIn(name, STAGING)
 
     def test_a_keycloak_hostname_is_stated_rather_than_inherited(self):
-        # The old default pointed at the staging realm, so forgetting the value on another host
-        # silently authenticated against staging instead of failing.
+        # The old default pointed at another environment's realm, so forgetting the value on a host
+        # silently authenticated against that realm instead of failing.
         self.assertIn("KC_HOSTNAME: ${MEMORYOS_KEYCLOAK_HOSTNAME:?Set MEMORYOS_KEYCLOAK_HOSTNAME}", BASE)
         self.assertNotIn("MEMORYOS_KEYCLOAK_HOSTNAME:-", BASE)
 
     def test_production_search_publishes_nothing_to_inspect(self):
-        staging_search = (DEPLOYMENT / "compose.search.staging.yaml").read_text(encoding="utf-8")
         production_search = (DEPLOYMENT / "compose.search.production.yaml").read_text(encoding="utf-8")
-        self.assertIn("opensearch-dashboards", staging_search)
         self.assertNotIn("opensearch-dashboards", production_search)
         self.assertNotIn("shared-infra", production_search)
         # One data node cannot allocate a replica, and the health check waits for a green cluster.
         self.assertIn("MEMORYOS_SEARCH_REPLICAS must be 0", production_search)
 
     def test_both_deployables_trust_the_redis_authority_under_the_production_profile(self):
-        # Compose enables Redis TLS for every environment, but the trust material lived only in the
-        # staging profile: production alone would enable TLS and trust nothing but the system store.
+        # Compose enables Redis TLS for every environment, but the trust material once lived only in
+        # another profile: production alone would enable TLS and trust nothing but the system store.
         for module in ("memoryos-api", "memoryos-worker"):
             profile = (ROOT / module / "src/main/resources/application-production.yaml").read_text(encoding="utf-8")
             self.assertIn("bundle: memoryos-redis", profile, module)
@@ -171,14 +184,14 @@ class ComposeLayeringTest(unittest.TestCase):
     def test_no_nested_interpolation_because_compose_versions_disagree_about_it(self):
         # ${A:-${B:?...}} reads naturally but the Compose version on the CI runner evaluates the inner
         # expression even when A is set, so a fallback to an old variable name fails the build there.
-        for name, text in (("base", BASE), ("staging", STAGING), ("production", PRODUCTION)):
+        for name, text in (("base", BASE), ("production", PRODUCTION), ("inspection", INSPECTION)):
             self.assertNotRegex(text, r"\$\{[A-Z_]+:[-?][^}]*\$\{", name)
 
     def test_the_redis_entry_point_does_not_assume_an_inspector(self):
         self.assertIn('if [ -f "$MEMORYOS_REDIS_INSPECTOR_PASSWORD_FILE" ]; then', REDIS_ENTRYPOINT)
         self.assertIn('if [ -n "$INSPECTOR_HASH" ]; then', REDIS_ENTRYPOINT)
-        # Staging mounts the inspector password; the base and production do not.
-        self.assertIn("redis_inspector_password", STAGING)
+        # Only the opt-in inspection overlay mounts the inspector password; the base and production do not.
+        self.assertIn("redis_inspector_password", INSPECTION)
         self.assertNotIn("redis_inspector_password", BASE)
         self.assertNotIn("redis_inspector_password", PRODUCTION)
 
@@ -204,7 +217,7 @@ class ComposeLayeringTest(unittest.TestCase):
         memoryos-internal and memoryos-telemetry are both internal networks: no route off the host
         and no public DNS. The api must fetch its identity provider's discovery document by the
         issuer's public name and reach the chat model; the worker must reach the embedding
-        provider and every Source. Staging has shared-infra for this; production needs its own.
+        provider and every Source. Production shares no network for this, so it needs its own.
         """
         production = (DEPLOYMENT / "compose.production.yaml").read_text(encoding="utf-8")
         for service in ("api", "worker"):
@@ -213,6 +226,96 @@ class ComposeLayeringTest(unittest.TestCase):
         declared = production.split("\nnetworks:\n", 1)[1]
         egress = re.search(r"\n  egress:\n((?:    .*\n?)*)", "\n" + declared).group(1)
         self.assertNotIn("internal: true", egress, "an internal network is no way out")
+
+
+class InspectionOverlayTest(unittest.TestCase):
+    """The tools staging ran, kept as an overlay a normal production deployment never loads (#1028)."""
+
+    def test_a_deployment_never_composes_the_overlay(self):
+        deploy = (DEPLOYMENT / "deploy.sh").read_text(encoding="utf-8")
+        self.assertIn('for file in compose.base.yaml "compose.$environment.yaml" "compose.search.$environment.yaml"; do', deploy)
+        for text in (deploy, (ROOT / ".github/workflows/deploy.yml").read_text(encoding="utf-8")):
+            self.assertNotIn("compose.inspection.yaml", text)
+            self.assertNotIn("inspection.env", text)
+        # The environment file a deployment reads sets none of the overlay's values.
+        production = (DEPLOYMENT / "production.env.example").read_text(encoding="utf-8")
+        self.assertNotRegex(production, r"(?m)^MEMORYOS_(MAILPIT|PGWEB|REDISINSIGHT|PROMPTFOO|OPENSEARCH_DASHBOARDS|"
+                                        r"OPENSEARCH_OIDC|OAUTH2_PROXY|PROXY_TRUSTED|REDIS_INSPECTOR)[A-Z_]*=")
+
+    def test_every_tool_and_what_it_needs_is_in_the_overlay(self):
+        for service in INSPECTION_TOOLS:
+            self.assertTrue(defines(INSPECTION, service), service)
+        # The overlay reaches the operator-run stores through networks of its own.
+        for service in ("postgres", "redis"):
+            self.assertIn("\n  %s:\n" % service, INSPECTION, service)
+        for network in ("postgres-inspection", "pgweb-access", "redis-inspection", "redisinsight-access",
+                        "promptfoo-access", "mailpit-access", "promptfoo-egress"):
+            self.assertRegex(INSPECTION, r"\n  %s:\n    name: " % re.escape(network), network)
+        for volume in ("memoryos_promptfoo", "memoryos_redisinsight", "pgweb_credentials"):
+            self.assertIn("\n  %s:\n" % volume, "\n" + INSPECTION.split("\nvolumes:\n", 1)[1], volume)
+
+    def test_the_overlay_describes_no_retired_environment(self):
+        # It is an opt-in surface of the one environment, not the retired staging host's.
+        self.assertNotIn("staging", INSPECTION.lower())
+
+    def test_the_overlay_leaves_every_released_service_alone(self):
+        for service in RELEASED + ("minio", "opensearch", "docling"):
+            self.assertNotIn("\n  %s:\n" % service, INSPECTION.split("\nnetworks:\n", 1)[0], service)
+
+    def test_nothing_is_published_beyond_loopback(self):
+        published = re.findall(r"ports:\n((?:\s+- .+\n)+)", INSPECTION)
+        self.assertTrue(published)
+        for block in published:
+            for port in re.findall(r"- (.+)", block):
+                self.assertTrue(port.startswith("127.0.0.1:"), port)
+
+    def test_every_tool_requires_sign_in_with_pkce_and_the_inspector_role(self):
+        for proxy in ("pgweb-oauth2-proxy", "redisinsight-oauth2-proxy", "promptfoo-oauth2-proxy"):
+            block = INSPECTION.split("\n  %s:\n" % proxy, 1)[1].split("\n\n", 1)[0]
+            for flag in ("--allowed-role=memoryos-inspector", "--code-challenge-method=S256", "--cookie-secure=true",
+                         "--pass-basic-auth=false"):
+                self.assertIn(flag, block, (proxy, flag))
+        mailpit = INSPECTION.split("\n  mailpit-oauth2-proxy:\n", 1)[1].split("\n\n", 1)[0]
+        self.assertIn("--authenticated-emails-file=/run/secrets/mailpit_oauth2_allowed_emails", mailpit)
+        self.assertIn("--code-challenge-method=S256", mailpit)
+        pgweb = INSPECTION.split("\n  pgweb:\n", 1)[1].split("\n\n", 1)[0]
+        self.assertIn("--readonly", pgweb)
+        self.assertIn('RI_DATABASE_MANAGEMENT: "false"', INSPECTION)
+        self.assertIn("RI_REDIS_USERNAME: memoryos-inspector", INSPECTION)
+        self.assertIn('MP_SMTP_REQUIRE_STARTTLS: "1"', INSPECTION)
+
+    def test_origins_issuers_proxy_ranges_and_paths_have_no_default(self):
+        # Staging's overlay defaulted the issuer, the trusted proxy range, the judge endpoint and its data
+        # paths to the retired host's values. Each is now stated by the operator or the overlay refuses.
+        for name in ("MEMORYOS_KEYCLOAK_HOSTNAME", "MEMORYOS_PROXY_TRUSTED_CIDR", "MEMORYOS_OPENSEARCH_OIDC_ISSUER",
+                     "MEMORYOS_PROMPTFOO_OPENAI_BASE_URL", "MEMORYOS_PROMPTFOO_WORKSPACE_DIRECTORY",
+                     "MEMORYOS_MAILPIT_DATA_DIRECTORY", "MEMORYOS_MAILPIT_PUBLIC_URL", "MEMORYOS_PGWEB_PUBLIC_URL",
+                     "MEMORYOS_REDISINSIGHT_PUBLIC_URL", "MEMORYOS_PROMPTFOO_PUBLIC_URL",
+                     "MEMORYOS_OPENSEARCH_DASHBOARDS_PUBLIC_URL"):
+            self.assertIn("${%s:?" % name, INSPECTION, name)
+            self.assertNotIn("${%s:-" % name, INSPECTION, name)
+        for default in re.findall(r"\$\{[A-Z0-9_]+:-([^}]*)\}", INSPECTION):
+            self.assertNotRegex(default, r"^(/|https?:)|\d+\.\d+\.\d+\.\d+", default)
+        secrets = INSPECTION.split("\nsecrets:\n", 1)[1].split("\nvolumes:\n", 1)[0]
+        for file in re.findall(r"file: (.+)", secrets):
+            self.assertRegex(file, r"^\$\{MEMORYOS_[A-Z0-9_]+_FILE:\?", file)
+
+    def test_the_example_carries_every_value_the_overlay_demands_and_only_synthetic_ones(self):
+        production = (DEPLOYMENT / "production.env.example").read_text(encoding="utf-8")
+        demanded = set(re.findall(r"\$\{(MEMORYOS_[A-Z0-9_]*):\?", INSPECTION))
+        carried = set(re.findall(r"^(MEMORYOS_[A-Z0-9_]*)=.+$", INSPECTION_ENV + production, re.M))
+        self.assertEqual(sorted(demanded - carried - {"MEMORYOS_POSTGRES_ADMIN_PASSWORD"}), [])
+        for url in re.findall(r"=(https://[^\s]+)", INSPECTION_ENV):
+            self.assertRegex(url, r"^https://[a-z.]+\.example\.test(/|$)", url)
+        for path in re.findall(r"=(/[^\s]+)", INSPECTION_ENV):
+            self.assertTrue(path.startswith("/srv/memoryos-inspection/"), path)
+        # RFC 5737 documentation range: a placeholder, not a network anyone runs.
+        self.assertIn("MEMORYOS_PROXY_TRUSTED_CIDR=198.51.100.0/24", INSPECTION_ENV)
+
+    def test_ci_renders_the_overlay_on_top_of_production(self):
+        ci = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+        self.assertIn("--env-file infrastructure/deployment/inspection.env.example", ci)
+        self.assertIn("-f infrastructure/deployment/compose.inspection.yaml config --quiet", ci)
 
 
 if __name__ == "__main__":

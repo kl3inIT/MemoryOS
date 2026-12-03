@@ -1,10 +1,11 @@
-"""What both environments share must name neither of them.
+"""Shared Search files name no environment; the environment's overlay names its cluster.
 
-The Search configuration, the security bootstrap and the provisioning script are mounted by
-staging and by production alike. Every name that differs between the two belongs to the
-environment that starts the node, never to the file they share: production once would have run a
-cluster called `memoryos-search-staging`, and `securityadmin.sh` refuses a name the node does not
-carry, so the two wrong values only worked because they were wrong together.
+The Search configuration, the security bootstrap and the provisioning script are mounted by the
+environment's Compose overlay. A name that belongs to an environment lives in that overlay, never in
+the files it mounts: production once would have run a cluster called after another environment, and
+`securityadmin.sh` refuses a name the node does not carry, so the two wrong values only worked
+because they were wrong together. Dashboards is an opt-in surface of its own overlay
+(`compose.inspection.yaml`), which never defines the node.
 """
 
 import importlib.util
@@ -48,12 +49,17 @@ class SharedFilesNameNoEnvironmentTest(unittest.TestCase):
                 self.assertNotIn(environment, executable,
                                  "%s names %s" % (path.name, environment))
 
-    def test_each_environment_names_its_own_cluster_and_tells_the_bootstrap_the_same(self):
-        for environment in ("staging", "production"):
-            overlay = (DEPLOYMENT / ("compose.search.%s.yaml" % environment)).read_text(encoding="utf-8")
-            expected = "memoryos-search-" + environment
-            self.assertIn("cluster.name: %s" % expected, overlay, environment)
-            self.assertIn("MEMORYOS_SEARCH_CLUSTER_NAME: %s" % expected, overlay, environment)
+    def test_the_environment_names_its_own_cluster_and_tells_the_bootstrap_the_same(self):
+        self.assertEqual(["compose.search.local.yaml", "compose.search.production.yaml"],
+                         sorted(path.name for path in DEPLOYMENT.glob("compose.search.*.yaml")))
+        overlay = (DEPLOYMENT / "compose.search.production.yaml").read_text(encoding="utf-8")
+        self.assertIn("cluster.name: memoryos-search-production", overlay)
+        self.assertIn("MEMORYOS_SEARCH_CLUSTER_NAME: memoryos-search-production", overlay)
+        # Dashboards joins the node from the opt-in overlay; that overlay neither defines nor renames the node.
+        inspection = (DEPLOYMENT / "compose.inspection.yaml").read_text(encoding="utf-8")
+        self.assertIn("\n  opensearch-dashboards:\n", inspection)
+        self.assertNotIn("\n  opensearch:\n", inspection)
+        self.assertNotIn("cluster.name", inspection)
 
     def test_the_bootstrap_refuses_to_run_without_being_told_the_cluster(self):
         script = (HERE / "bootstrap-security.sh").read_text(encoding="utf-8")

@@ -71,14 +71,14 @@ class MemoryOsThemeContractTest(unittest.TestCase):
     def test_the_theme_ships_in_the_image_and_realm_reconciliation_is_fail_closed(self):
         dockerfile = read(ROOT / "infrastructure" / "keycloak" / "Dockerfile")
         base = read(ROOT / "infrastructure" / "deployment" / "compose.base.yaml")
-        staging = read(ROOT / "infrastructure" / "deployment" / "compose.staging.yaml")
+        production = read(ROOT / "infrastructure" / "deployment" / "compose.production.yaml")
         reconcile = read(ROOT / "infrastructure" / "keycloak" / "configure-memoryos-realm.sh")
 
         self.assertIn("COPY --chown=keycloak:keycloak themes/memoryos /opt/keycloak/themes/memoryos", dockerfile)
         # A release directory is readable by root only; Keycloak mounting it falls back to its own look.
         self.assertNotIn("/opt/keycloak/themes/memoryos", base)
-        # Staging runs the same image, so it mounts no copy of the theme either.
-        self.assertNotIn("/opt/keycloak/themes/memoryos", staging)
+        # The production overlay mounts no copy of the theme either.
+        self.assertNotIn("/opt/keycloak/themes/memoryos", production)
         self.assertRegex(reconcile, r'loginTheme:\s*"memoryos"')
         self.assertIn("get serverinfo", reconcile)
         self.assertNotIn("--fields themes", reconcile)

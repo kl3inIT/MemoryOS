@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 
-# Run inside the staging Redis container. Never prints authentication material.
+# Run inside the Redis container once the inspection overlay mounted the inspector password. Never prints authentication material.
 export REDISCLI_AUTH="$(cat /run/secrets/redis_admin_password)"
 admin() {
     redis-cli --tls --cacert /tmp/redis-ca.crt --user memoryos-admin --raw "$@"
@@ -20,12 +20,12 @@ check() {
     fi
     echo "PASS $expected: $*"
 }
-check allow EXISTS arbitrary:staging:key
+check allow EXISTS arbitrary:inspection:key
 check allow SCAN 0 COUNT 100
-check allow TYPE arbitrary:staging:key
-check allow TTL arbitrary:staging:key
-check allow PTTL arbitrary:staging:key
-check allow GET arbitrary:staging:key
+check allow TYPE arbitrary:inspection:key
+check allow TTL arbitrary:inspection:key
+check allow PTTL arbitrary:inspection:key
+check allow GET arbitrary:inspection:key
 check allow MGET one two
 check allow HSCAN arbitrary:hash 0
 check allow HGETALL arbitrary:hash
@@ -42,7 +42,7 @@ check allow INFO
 check allow DBSIZE
 check allow COMMAND INFO EXISTS
 check allow CONFIG GET maxmemory
-check allow MEMORY USAGE arbitrary:staging:key
+check allow MEMORY USAGE arbitrary:inspection:key
 check allow MEMORY STATS
 check allow SLOWLOG GET 10
 check allow SLOWLOG LEN

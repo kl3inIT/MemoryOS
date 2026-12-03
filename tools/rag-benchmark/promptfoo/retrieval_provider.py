@@ -18,8 +18,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from memoryos_bench.api import Api  # noqa: E402
 from memoryos_bench.auth import RoleSession, TokenStore  # noqa: E402
 from memoryos_bench.chat import manifest_id  # noqa: E402
+from memoryos_bench import origin  # noqa: E402
 
-ORIGIN = os.environ.get("MEMORYOS_ORIGIN", "https://memoryos.72-62-193-33.nip.io")
 HOME = Path(os.environ.get("MEMORYOS_BENCH_HOME", Path.home() / ".memoryos-bench"))
 ROLE = "exec"
 DEPTH = 50
@@ -36,7 +36,7 @@ def _api() -> Api:
     with _lock:
         if _session is None:
             _session = RoleSession(TokenStore(HOME / "tokens.json"), ROLE)
-        return Api(ORIGIN, _session)
+        return Api(origin(), _session)
 
 
 def ranked(api: Api, query: str) -> list[dict]:

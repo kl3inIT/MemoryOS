@@ -1,8 +1,10 @@
 #!/usr/bin/env sh
 set -eu
 
-INSPECTION_DIRECTORY=${MEMORYOS_INSPECTION_SECRET_DIRECTORY:-/apps/memoryos/secrets/inspection}
-REDIS_DIRECTORY=${MEMORYOS_REDIS_SECRET_DIRECTORY:-/apps/memoryos/secrets/redis}
+# Secrets of the opt-in inspection overlay (compose.inspection.yaml). Both directories are named by
+# the operator; nothing here assumes where a host keeps them.
+INSPECTION_DIRECTORY=${MEMORYOS_INSPECTION_SECRET_DIRECTORY:?Set MEMORYOS_INSPECTION_SECRET_DIRECTORY}
+REDIS_DIRECTORY=${MEMORYOS_REDIS_SECRET_DIRECTORY:?Set MEMORYOS_REDIS_SECRET_DIRECTORY}
 ROTATE_TLS=${MEMORYOS_REDIS_TLS_ROTATE:-false}
 case "$ROTATE_TLS" in
     true | false)
@@ -42,7 +44,6 @@ create_hex_secret "$INSPECTION_DIRECTORY/pgweb-oauth2-cookie-secret.txt" 16
 create_base64_secret "$INSPECTION_DIRECTORY/redisinsight-oauth2-client-secret.txt" 48
 create_hex_secret "$INSPECTION_DIRECTORY/redisinsight-oauth2-cookie-secret.txt" 16
 create_hex_secret "$INSPECTION_DIRECTORY/redisinsight-encryption-key.txt" 32
-create_base64_secret "$INSPECTION_DIRECTORY/minio-console-oidc-client-secret.txt" 48
 create_base64_secret "$INSPECTION_DIRECTORY/promptfoo-oauth2-client-secret.txt" 48
 create_hex_secret "$INSPECTION_DIRECTORY/promptfoo-oauth2-cookie-secret.txt" 16
 
@@ -79,7 +80,7 @@ if [ "$TLS_COUNT" -eq 0 ] || [ "$ROTATE_TLS" = true ]; then
         -sha256 \
         -days 825 \
         -key "$TEMPORARY_DIRECTORY/ca.key" \
-        -subj "/CN=MemoryOS staging Redis CA" \
+        -subj "/CN=MemoryOS Redis CA" \
         -out "$TEMPORARY_DIRECTORY/ca.crt" >/dev/null
 
     openssl genpkey \
@@ -124,5 +125,5 @@ fi
 openssl verify -CAfile "$REDIS_DIRECTORY/ca.crt" "$REDIS_DIRECTORY/server.crt" >/dev/null
 openssl x509 -in "$REDIS_DIRECTORY/server.crt" -noout -checkend 86400 >/dev/null
 
-echo "inspection staging secrets ready"
+echo "inspection secrets ready"
 echo "mount generated values only through declared Compose secrets; load OAuth client values only into controlled Keycloak reconciliation"

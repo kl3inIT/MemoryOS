@@ -2,15 +2,15 @@
 # CD deploys and finalizes healthy images. Operators explicitly select rollback.
 # Usage: deploy.sh <deploy|rollback|finish> <release> <environment> [registry-user]
 # The environment names the configuration this host runs: it selects the environment file and the
-# Compose overlays. One host runs one environment; the deployment state directory is shared.
+# Compose overlays. MemoryOS runs one environment, production, and any other name is refused.
 set -Eeuo pipefail
 trap 'echo "deploy.sh: failed at line $LINENO: $BASH_COMMAND" >&2' ERR
 umask 077
 mode=${1:?deploy, rollback or finish}
 release=${2:?verified SHA-workflowRun-workflowAttempt}
-environment=${3:?staging or production}
+environment=${3:?production}
 [[ "$release" =~ ^[0-9a-f]{40}-[1-9][0-9]*-[1-9][0-9]*$ ]] || { echo "Release must be SHA-workflowRun-workflowAttempt: $release" >&2; exit 1; }
-[[ "$environment" =~ ^(staging|production)$ ]] || { echo "Unknown environment: $environment" >&2; exit 1; }
+[[ "$environment" == production ]] || { echo "Unknown environment: $environment" >&2; exit 1; }
 [[ $EUID == 0 ]] || { echo 'deploy.sh must run as root' >&2; exit 1; }
 root=/apps/memoryos
 environment_file=$root/.env.$environment

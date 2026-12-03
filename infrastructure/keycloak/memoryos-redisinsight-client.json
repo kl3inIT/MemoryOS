@@ -1,7 +1,7 @@
 {
   "clientId": "memoryos-redisinsight",
   "name": "MemoryOS Redis Insight",
-  "description": "Confidential Authorization Code client for read-only staging Redis inspection",
+  "description": "Confidential Authorization Code client for read-only Redis inspection",
   "enabled": true,
   "protocol": "openid-connect",
   "publicClient": false,

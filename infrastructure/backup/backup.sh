@@ -21,8 +21,8 @@
 set -Eeuo pipefail
 umask 077
 
-environment=${1:?staging or production}
-[[ "$environment" =~ ^(staging|production)$ ]]
+environment=${1:?production}
+[[ "$environment" == production ]]
 [[ $EUID == 0 ]]
 
 root=${MEMORYOS_ROOT:-/apps/memoryos}

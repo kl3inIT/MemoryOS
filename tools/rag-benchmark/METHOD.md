@@ -52,8 +52,9 @@ why each metric and method was chosen and which alternatives were rejected.
 
 ## 2. Environment and tools
 
-Everything runs on the staging server. No customer data is used: the corpus is public disclosures in Sources of
-their own, and staging data is demo data.
+Every recorded run ran on the staging server, retired on 2026-12-02
+([#1028](https://github.com/kl3inIT/MemoryOS/issues/1028)); this section describes that environment. No customer data
+is used: the corpus is public disclosures in Sources of their own, and staging data was demo data.
 
 ### 2.1 Hardware and services
 
@@ -85,7 +86,7 @@ Versions were read on 2026-10-31.
 | 9Router | Routes model calls to two Codex accounts | 0.5.112 |
 | Python | Python 3.14 in the promptfoo image; the client uses the standard library only | |
 
-promptfoo runs as the `memoryos-promptfoo` container on staging. Its viewer is reached only through OAuth2 Proxy with
+promptfoo ran as the `memoryos-promptfoo` container on staging. Its viewer is reached only through OAuth2 Proxy with
 the `memoryos-inspector` role; the container has a read-only root filesystem, no capabilities and 1 GiB of memory.
 The judge key is a 9Router key used by nothing else.
 

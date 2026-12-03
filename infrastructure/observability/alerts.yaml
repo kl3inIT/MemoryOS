@@ -1,5 +1,5 @@
 groups:
-  - name: memoryos-staging
+  - name: memoryos
     rules:
       - alert: MemoryOSIngestionPending
         expr: memoryos_redis_stream_pending > 0

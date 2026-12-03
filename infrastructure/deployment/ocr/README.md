@@ -116,7 +116,7 @@ in 10.06 seconds. Missing and wrong keys return 401 on both paths. Public DNS
 and MemoryOS server DNS resolve the hostname correctly; Windows' current DNS
 resolver (`192.168.1.1`) returns no A record, so ingress verification used an
 explicit IP/Host mapping. No machine DNS or hosts-file settings were changed.
-`72.62.193.33` still times out on the private endpoint; VPN installation and
+The MemoryOS server of that date still timed out on the private endpoint; VPN installation and
 connection have not been completed. nip.io supplies DNS, not network routing.
 
 ## Timeout configuration ownership

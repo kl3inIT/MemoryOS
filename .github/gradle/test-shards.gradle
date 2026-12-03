@@ -19,7 +19,7 @@ gradle.beforeProject { project ->
             ],
             'api-main': [
                 'io/memoryos/api/chat/ChatSessionApiIntegrationTest.class',
-                'io/memoryos/api/StagingTelemetryIntegrationTest.class',
+                'io/memoryos/api/ProductionTelemetryIntegrationTest.class',
             ],
         ],
     ][project.path]

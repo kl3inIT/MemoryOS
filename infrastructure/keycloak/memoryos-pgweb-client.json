@@ -1,7 +1,7 @@
 {
   "clientId": "memoryos-pgweb",
   "name": "MemoryOS pgweb",
-  "description": "Confidential Authorization Code client for read-only staging PostgreSQL inspection",
+  "description": "Confidential Authorization Code client for read-only PostgreSQL inspection",
   "enabled": true,
   "protocol": "openid-connect",
   "publicClient": false,

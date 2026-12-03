@@ -100,6 +100,27 @@ def certificate(directory, name, subject, extensions, authority=None):
         "-extfile", str(directory / (name + ".ext")), "-out", str(directory / (name + ".crt")))
 
 
+def present(directory, name):
+    return (directory / name).is_file() and (directory / name).stat().st_size > 0
+
+
+def add_dashboards(directory):
+    """Adds the Dashboards certificate and credentials to an existing set, touching nothing already there.
+
+    Everything is made in a private directory beside the set and moved in only once complete, so an
+    interrupted run leaves the set as it was rather than half of a Dashboards set.
+    """
+    with tempfile.TemporaryDirectory(prefix=".dashboards-init-", dir=directory) as name:
+        temporary = Path(name)
+        certificate(temporary, "dashboards", *DASHBOARDS_CERTIFICATE["dashboards"], authority=directory)
+        run("openssl", "verify", "-CAfile", str(directory / "ca.crt"), str(temporary / "dashboards.crt"))
+        for filename in DASHBOARDS_SECRETS:
+            write(temporary / filename, run("openssl", "rand", "-hex", "32").strip() + "\n")
+        for filename in ("dashboards.key", *DASHBOARDS_SECRETS, "dashboards.crt"):
+            os.replace(temporary / filename, directory / filename)
+    print("OpenSearch Dashboards TLS and credentials added; existing TLS and credentials preserved")
+
+
 def restart_and_wait(container):
     run("docker", "restart", container)
     deadline = time.monotonic() + 240
@@ -213,11 +234,18 @@ def main():
         return
     required = ["ca.crt", "ca.key", "node.crt", "node.key", "admin.crt", "admin.key",
                 "service-password.txt", "health.curl"]
-    if publishes_dashboards():
-        required += ["dashboards.crt", "dashboards.key", *DASHBOARDS_SECRETS]
+    dashboards_set = ["dashboards.crt", "dashboards.key", *DASHBOARDS_SECRETS]
     if directory.exists():
-        if not all((directory / name).is_file() and (directory / name).stat().st_size for name in required):
+        if not all(present(directory, name) for name in required):
             raise RuntimeError("partial secret set; restore the complete set before retrying")
+        if publishes_dashboards():
+            # The opt-in Dashboards may be enabled on a deployment provisioned without it: its own set is then
+            # absent as a whole and is added beside the existing one. Half of it is a mistake to look at.
+            existing = [name for name in dashboards_set if (directory / name).exists()]
+            if not existing:
+                add_dashboards(directory)
+            elif not all(present(directory, name) for name in dashboards_set):
+                raise RuntimeError("partial Dashboards secret set; restore the complete set before retrying")
     else:
         directory.parent.mkdir(parents=True, exist_ok=True)
         temporary = Path(tempfile.mkdtemp(prefix=".opensearch-init-", dir=directory.parent))
@@ -241,10 +269,6 @@ def main():
         print("OpenSearch TLS and credentials provisioned; values withheld")
         return
     if publishes_dashboards():
-        if not (directory / "dashboards.crt").exists() and not (directory / "dashboards.key").exists():
-            certificate(directory, "dashboards", *DASHBOARDS_CERTIFICATE["dashboards"])
-        if not (directory / "dashboards.crt").is_file() or not (directory / "dashboards.key").is_file():
-            raise RuntimeError("partial Dashboards TLS certificate pair")
         write_dashboards_bootstrap_config(directory)
     reconcile(directory, issuer)
     print("OpenSearch Security YAML reconciled; existing TLS and credentials preserved")

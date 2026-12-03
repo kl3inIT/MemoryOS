@@ -25,7 +25,8 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-BASE_URL = os.environ.get("MEMORYOS_JUDGE_BASE_URL", "https://9router.zeromail.vn/v1")
+# The OpenAI-compatible endpoint the validators call. It has no default: the operator names it.
+BASE_URL = os.environ.get("MEMORYOS_JUDGE_BASE_URL", "")
 VALIDATORS = ("cx/gpt-6-luna", "cx/gpt-6-sol")
 PAGES = Path.home() / ".memoryos-bench" / "pages"
 # Enough for an annual report's text layer; a longer document is cut and the cut is recorded.
@@ -46,6 +47,8 @@ AGREE = (
 
 
 def chat(model: str, system: str, user: str, key: str) -> str:
+    if not BASE_URL:
+        raise RuntimeError("Set MEMORYOS_JUDGE_BASE_URL to the validators' OpenAI-compatible endpoint")
     body = {
         "model": model,
         "stream": False,

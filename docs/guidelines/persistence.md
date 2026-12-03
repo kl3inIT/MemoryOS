@@ -41,13 +41,13 @@ Schema changes preserve committed data ([ADR 0018](../decisions/0018-schema-chan
 
 ## Operations
 
-- MemoryOS-owned PostgreSQL deployment: `infrastructure/deployment/compose.base.yaml` plus the selected environment overlay.
+- MemoryOS-owned PostgreSQL deployment: `infrastructure/deployment/compose.base.yaml` plus the production overlay.
 - Isolated application database/user: `memoryos` / `memoryos_app`.
-- Isolated shared-Keycloak database/user: `keycloak` / `keycloak`; neither role has cross-database `CONNECT`.
+- Isolated Keycloak database/user: `keycloak` / `keycloak`; neither role has cross-database `CONNECT`.
 - Runtime passwords remain managed values outside Git. Never record them in files, commands, logs, Linear, or verification evidence.
 - PostgreSQL binds only to server loopback for diagnostics. Use an SSH tunnel; do not publish it.
 - Before migration, rebind, or destructive cleanup, create custom-format archives, restore lists, SHA-256 manifests, and an off-host copy. Source databases remain intact until explicit cleanup approval.
-- After restore, run API startup so Flyway validates schema history, inspect actor/binding/Tenant/invitation counts, verify both Keycloak realms, and exercise real OIDC flows for MemoryOS and OrgMemory. See the [shared runtime migration runbook](../runbooks/shared-runtime-migration.md).
+- After restore, run API startup so Flyway validates schema history, inspect actor/binding/Tenant/invitation counts, verify the `memoryos` Keycloak realm, and exercise a real OIDC sign-in. See [going back after a migration](../runbooks/ci-cd.md#going-back-after-a-migration).
 
 ## Identity binding recovery
 

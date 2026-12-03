@@ -1,8 +1,10 @@
 #!/usr/bin/env sh
 set -eu
 
-OUTPUT_DIRECTORY=${1:-/apps/memoryos/secrets/mailpit}
-DATA_DIRECTORY=${MEMORYOS_MAILPIT_DATA_DIRECTORY:-/apps/memoryos/mailpit}
+# Secrets and data directory of the opt-in inspection overlay's Mailpit (compose.inspection.yaml).
+# The operator names both; nothing here assumes where a host keeps them.
+OUTPUT_DIRECTORY=${1:?usage: provision-secrets.sh <secret directory>}
+DATA_DIRECTORY=${MEMORYOS_MAILPIT_DATA_DIRECTORY:?Set MEMORYOS_MAILPIT_DATA_DIRECTORY}
 MAILPIT_UID=${MEMORYOS_MAILPIT_UID:-1000}
 MAILPIT_GID=${MEMORYOS_MAILPIT_GID:-1000}
 SMTP_USERNAME=${MEMORYOS_MAILPIT_SMTP_USERNAME:-memoryos-keycloak}
@@ -92,7 +94,7 @@ if [ "$smtp_count" -eq 0 ]; then
         -sha256 \
         -days 825 \
         -key "$TEMPORARY_DIRECTORY/ca.key" \
-        -subj "/CN=MemoryOS staging Mailpit CA" \
+        -subj "/CN=MemoryOS Mailpit CA" \
         -out "$TEMPORARY_DIRECTORY/ca.crt" >/dev/null
 
     openssl genpkey \
@@ -189,5 +191,5 @@ if [ "$cookie_secret_size" -ne 32 ]; then
 fi
 awk -v email="$MEMORYOS_MAILPIT_ALLOWED_EMAIL" 'NR == 1 && $0 == email { matched = 1 } END { exit !(NR == 1 && matched) }' "$OAUTH2_ALLOWED_EMAILS_FILE"
 
-echo "mailpit staging secrets ready"
+echo "mailpit secrets ready"
 openssl x509 -in "$SMTP_CERTIFICATE" -noout -fingerprint -sha256

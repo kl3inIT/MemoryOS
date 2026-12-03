@@ -1,6 +1,21 @@
 name: memoryos
 
-x-staging-service-defaults: &staging-service-defaults
+# Opt-in inspection tools: Mailpit, pgweb, Redis Insight, promptfoo and OpenSearch Dashboards, each
+# behind OAuth2 Proxy or OpenID Connect and the realm role memoryos-inspector. A normal production
+# deployment never loads this file: deploy.sh composes compose.base.yaml, compose.production.yaml and
+# compose.search.production.yaml only, so none of these services starts and no release depends on them.
+#
+# An operator who wants them adds this file to the accepted record's Compose files, with the values
+# inspection.env.example lists in an environment file of their own; docs/runbooks/development-runtime.md
+# ("Opt-in inspection tools") gives the order. Every origin, issuer, trusted proxy range, data directory
+# and secret file is required configuration: nothing defaults to a host or a path of a retired
+# environment. No service publishes a port beyond the host's loopback interface.
+#
+# The overlay adds networks and the Redis inspector password to the operator-run postgres and redis
+# services. It never overrides a service a release rolls out (api, worker, web, interpreter, keycloak),
+# so the deployment's capture of the running release is unchanged.
+
+x-inspection-service-defaults: &inspection-service-defaults
   restart: unless-stopped
   init: true
   security_opt:
@@ -20,74 +35,24 @@ services:
         aliases:
           - memoryos-postgres
 
-  minio:
-    environment:
-      MINIO_SERVER_URL: http://127.0.0.1:9000
-      MINIO_BROWSER_REDIRECT_URL: ${MEMORYOS_MINIO_CONSOLE_PUBLIC_URL:?Set MEMORYOS_MINIO_CONSOLE_PUBLIC_URL}
-      MINIO_IDENTITY_OPENID_CONFIG_URL: ${MEMORYOS_KEYCLOAK_HOSTNAME:-https://auth.kl3in.tech}/realms/memoryos/.well-known/openid-configuration
-      MINIO_IDENTITY_OPENID_CLIENT_ID: memoryos-minio-console
-      MEMORYOS_MINIO_CONSOLE_OIDC_CLIENT_SECRET_FILE: /run/secrets/minio_console_oidc_client_secret
-      MINIO_IDENTITY_OPENID_CLAIM_NAME: policy
-      MINIO_IDENTITY_OPENID_SCOPES: profile,email
-      MINIO_IDENTITY_OPENID_DISPLAY_NAME: MemoryOS SSO
+  # Base defines Redis. The Redis inspector is opt-in: only this overlay mounts its password and
+  # joins the inspection network; without the secret the entry point leaves the ACL user out.
+  redis:
     secrets:
-      - minio_console_oidc_client_secret
-    depends_on:
-      keycloak:
-        condition: service_healthy
-
-  # Staging's Keycloak, api and worker are reachable by the other services of the same host.
-  # Production shares nothing, so the shared-infra network is declared here rather than in the base.
-  #
-  # Keycloak itself is the release's memoryos-keycloak image, as in production; staging only adds
-  # trust in Mailpit's certificate and its place on the shared network.
-  keycloak:
-    environment:
-      KC_TRUSTSTORE_PATHS: /run/secrets/mailpit_smtp_ca
-    secrets:
-      - mailpit_smtp_ca
+      - redis_inspector_password
     networks:
-      shared-infra:
+      redis-inspection:
         aliases:
-          - keycloak
-          - memoryos-keycloak
-
-  api:
-    networks:
-      memoryos-telemetry:
-      shared-infra:
-        aliases:
-          - memoryos-api
-    environment:
-      MEMORYOS_OTLP_BASE_URL: http://memoryos-otel-collector:4318
-      MEMORYOS_RELEASE: ${MEMORYOS_RELEASE:?Set MEMORYOS_RELEASE}
-      SPRING_PROFILES_ACTIVE: staging
-      # Labels this host's telemetry; the worker's profiles cannot, as it runs the production profile too.
-      MEMORYOS_ENVIRONMENT: staging
-    depends_on:
-      postgres-inspector-bootstrap:
-        condition: service_completed_successfully
-
-  worker:
-    networks:
-      memoryos-telemetry:
-      shared-infra:
-        aliases:
-          - memoryos-worker
-    environment:
-      MEMORYOS_OTLP_BASE_URL: http://memoryos-otel-collector:4318
-      MEMORYOS_RELEASE: ${MEMORYOS_RELEASE:?Set MEMORYOS_RELEASE}
-      SPRING_PROFILES_ACTIVE: production,staging
-      MEMORYOS_ENVIRONMENT: staging
+          - redis
 
   mailpit:
-    <<: *staging-service-defaults
+    <<: *inspection-service-defaults
     image: ${MEMORYOS_MAILPIT_IMAGE:?Set MEMORYOS_MAILPIT_IMAGE}
     container_name: memoryos-mailpit
     user: "${MEMORYOS_MAILPIT_UID:-1000}:${MEMORYOS_MAILPIT_GID:-1000}"
     environment:
       MP_DATABASE: /data/mailpit.db
-      MP_LABEL: MemoryOS staging
+      MP_LABEL: MemoryOS inspection
       MP_MAX_MESSAGES: ${MEMORYOS_MAILPIT_MAX_MESSAGES:-500}
       MP_MAX_AGE: ${MEMORYOS_MAILPIT_MAX_AGE:-7d}
       MP_SMTP_AUTH_FILE: /run/secrets/mailpit_smtp_auth
@@ -107,7 +72,7 @@ services:
           - memoryos-mailpit
       mailpit-access:
     volumes:
-      - ${MEMORYOS_MAILPIT_DATA_DIRECTORY:-/apps/memoryos/mailpit}:/data
+      - ${MEMORYOS_MAILPIT_DATA_DIRECTORY:?Set MEMORYOS_MAILPIT_DATA_DIRECTORY}:/data
     read_only: true
     tmpfs:
       - /tmp:size=32m,mode=1777
@@ -118,14 +83,14 @@ services:
           memory: 32m
 
   mailpit-oauth2-proxy:
-    <<: *staging-service-defaults
+    <<: *inspection-service-defaults
     image: ${MEMORYOS_OAUTH2_PROXY_IMAGE:?Set MEMORYOS_OAUTH2_PROXY_IMAGE}
     container_name: memoryos-mailpit-oauth2-proxy
     user: "${MEMORYOS_MAILPIT_UID:-1000}:${MEMORYOS_MAILPIT_GID:-1000}"
     command:
       - --http-address=0.0.0.0:4180
       - --provider=keycloak-oidc
-      - --oidc-issuer-url=${MEMORYOS_KEYCLOAK_HOSTNAME:-https://auth.kl3in.tech}/realms/memoryos
+      - --oidc-issuer-url=${MEMORYOS_KEYCLOAK_HOSTNAME:?Set MEMORYOS_KEYCLOAK_HOSTNAME}/realms/memoryos
       - --client-id=memoryos-mailpit
       - --client-secret-file=/run/secrets/mailpit_oauth2_client_secret
       - --redirect-url=${MEMORYOS_MAILPIT_PUBLIC_URL:?Set MEMORYOS_MAILPIT_PUBLIC_URL}/oauth2/callback
@@ -140,7 +105,7 @@ services:
       - --cookie-expire=1h
       - --session-cookie-minimal=true
       - --reverse-proxy=true
-      - --trusted-proxy-ip=${MEMORYOS_PROXY_TRUSTED_CIDR:-172.21.0.0/16}
+      - --trusted-proxy-ip=${MEMORYOS_PROXY_TRUSTED_CIDR:?Set MEMORYOS_PROXY_TRUSTED_CIDR}
       - --skip-provider-button=true
       - --pass-basic-auth=false
       - --pass-user-headers=false
@@ -168,16 +133,6 @@ services:
       resources:
         reservations:
           memory: 32m
-
-  # Base defines Redis. Staging alone runs an inspector, so it alone mounts that password and
-  # joins the inspection network; without the secret the entry point leaves the ACL user out.
-  redis:
-    secrets:
-      - redis_inspector_password
-    networks:
-      redis-inspection:
-        aliases:
-          - redis
 
   postgres-inspector-bootstrap:
     image: ${MEMORYOS_POSTGRES_IMAGE:-postgres:18.6-bookworm@sha256:afc7e2d441324c0388fa80c3d24f733b4194a4eb7f47dd8ee2b08eb1a24a647c}
@@ -214,7 +169,7 @@ services:
       - CHOWN
 
   pgweb:
-    <<: *staging-service-defaults
+    <<: *inspection-service-defaults
     image: ${MEMORYOS_PGWEB_IMAGE:-sosedoff/pgweb:0.17.0@sha256:a5256d416e2e8b92d69a4459058e3eca33a9f075d8325491644411d0bc3bd70b}
     container_name: memoryos-pgweb
     user: "${MEMORYOS_PGWEB_UID:-1000}:${MEMORYOS_PGWEB_GID:-1000}"
@@ -263,14 +218,14 @@ services:
           memory: 32m
 
   pgweb-oauth2-proxy:
-    <<: *staging-service-defaults
+    <<: *inspection-service-defaults
     image: ${MEMORYOS_OAUTH2_PROXY_IMAGE:?Set MEMORYOS_OAUTH2_PROXY_IMAGE}
     container_name: memoryos-pgweb-oauth2-proxy
     user: "${MEMORYOS_PGWEB_UID:-1000}:${MEMORYOS_PGWEB_GID:-1000}"
     command:
       - --http-address=0.0.0.0:4180
       - --provider=keycloak-oidc
-      - --oidc-issuer-url=${MEMORYOS_KEYCLOAK_HOSTNAME:-https://auth.kl3in.tech}/realms/memoryos
+      - --oidc-issuer-url=${MEMORYOS_KEYCLOAK_HOSTNAME:?Set MEMORYOS_KEYCLOAK_HOSTNAME}/realms/memoryos
       - --client-id=memoryos-pgweb
       - --client-secret-file=/run/secrets/pgweb_oauth2_client_secret
       - --redirect-url=${MEMORYOS_PGWEB_PUBLIC_URL:?Set MEMORYOS_PGWEB_PUBLIC_URL}/oauth2/callback
@@ -286,7 +241,7 @@ services:
       - --cookie-expire=1h
       - --session-cookie-minimal=true
       - --reverse-proxy=true
-      - --trusted-proxy-ip=${MEMORYOS_PROXY_TRUSTED_CIDR:-172.21.0.0/16}
+      - --trusted-proxy-ip=${MEMORYOS_PROXY_TRUSTED_CIDR:?Set MEMORYOS_PROXY_TRUSTED_CIDR}
       - --skip-provider-button=true
       - --pass-basic-auth=false
       - --pass-user-headers=false
@@ -313,9 +268,8 @@ services:
         reservations:
           memory: 32m
 
-
   redisinsight:
-    <<: *staging-service-defaults
+    <<: *inspection-service-defaults
     image: ${MEMORYOS_REDISINSIGHT_IMAGE:-redis/redisinsight:3.8.0@sha256:b5e19ee240abef6edb435871b90ff8a210995422e8e018ab61c0339d318a1f84}
     container_name: memoryos-redisinsight
     user: "0:0"
@@ -332,7 +286,7 @@ services:
       RI_DATABASE_MANAGEMENT: "false"
       RI_REDIS_HOST: redis
       RI_REDIS_PORT: "6379"
-      RI_REDIS_ALIAS: MemoryOS staging execution
+      RI_REDIS_ALIAS: MemoryOS execution
       RI_REDIS_USERNAME: memoryos-inspector
       RI_REDIS_TLS: "true"
       RI_REDIS_TLS_CA_PATH: /run/secrets/redis_tls_ca
@@ -372,14 +326,14 @@ services:
           memory: 128m
 
   redisinsight-oauth2-proxy:
-    <<: *staging-service-defaults
+    <<: *inspection-service-defaults
     image: ${MEMORYOS_OAUTH2_PROXY_IMAGE:?Set MEMORYOS_OAUTH2_PROXY_IMAGE}
     container_name: memoryos-redisinsight-oauth2-proxy
     user: "${MEMORYOS_PGWEB_UID:-1000}:${MEMORYOS_PGWEB_GID:-1000}"
     command:
       - --http-address=0.0.0.0:4180
       - --provider=keycloak-oidc
-      - --oidc-issuer-url=${MEMORYOS_KEYCLOAK_HOSTNAME:-https://auth.kl3in.tech}/realms/memoryos
+      - --oidc-issuer-url=${MEMORYOS_KEYCLOAK_HOSTNAME:?Set MEMORYOS_KEYCLOAK_HOSTNAME}/realms/memoryos
       - --client-id=memoryos-redisinsight
       - --client-secret-file=/run/secrets/redisinsight_oauth2_client_secret
       - --redirect-url=${MEMORYOS_REDISINSIGHT_PUBLIC_URL:?Set MEMORYOS_REDISINSIGHT_PUBLIC_URL}/oauth2/callback
@@ -395,7 +349,7 @@ services:
       - --cookie-expire=1h
       - --session-cookie-minimal=true
       - --reverse-proxy=true
-      - --trusted-proxy-ip=${MEMORYOS_PROXY_TRUSTED_CIDR:-172.21.0.0/16}
+      - --trusted-proxy-ip=${MEMORYOS_PROXY_TRUSTED_CIDR:?Set MEMORYOS_PROXY_TRUSTED_CIDR}
       - --skip-provider-button=true
       - --pass-basic-auth=false
       - --pass-user-headers=false
@@ -425,12 +379,14 @@ services:
 
   # MEM-230: the RAG benchmark. Evals run inside it with `docker exec`; its store holds benchmark
   # answers. It listens only on its access network, reached through the OAuth2 Proxy below.
+
   promptfoo:
-    <<: *staging-service-defaults
+    <<: *inspection-service-defaults
     image: ${MEMORYOS_PROMPTFOO_IMAGE:-ghcr.io/promptfoo/promptfoo:0.125.1@sha256:3ddd7be2b8b043a5c48f0df048b074396de8e60282b0a3b392c299c430b74134}
     container_name: memoryos-promptfoo
-    # The viewer creates and runs evals too: the OpenAI-compatible provider is 9Router under the benchmark's
-    # own key, read from its secret file so it never sits in the environment file.
+    # The viewer creates and runs evals too: the OpenAI-compatible judge provider is configured by
+    # MEMORYOS_PROMPTFOO_OPENAI_BASE_URL, and its key is read from a secret file so it never sits in the
+    # environment file.
     entrypoint:
       - /bin/sh
       - -c
@@ -442,7 +398,7 @@ services:
     secrets:
       - promptfoo_judge_api_key
     environment:
-      OPENAI_BASE_URL: ${MEMORYOS_PROMPTFOO_OPENAI_BASE_URL:-https://9router.zeromail.vn/v1}
+      OPENAI_BASE_URL: ${MEMORYOS_PROMPTFOO_OPENAI_BASE_URL:?Set MEMORYOS_PROMPTFOO_OPENAI_BASE_URL}
       # Nothing leaves the host except the providers an eval names; remote generation would send prompts to
       # promptfoo's cloud.
       PROMPTFOO_DISABLE_TELEMETRY: "1"
@@ -456,7 +412,7 @@ services:
       promptfoo-egress:
     volumes:
       - memoryos_promptfoo:/home/promptfoo/.promptfoo
-      - ${MEMORYOS_PROMPTFOO_WORKSPACE_DIRECTORY:-/apps/memoryos/promptfoo}:/workspace:ro
+      - ${MEMORYOS_PROMPTFOO_WORKSPACE_DIRECTORY:?Set MEMORYOS_PROMPTFOO_WORKSPACE_DIRECTORY}:/workspace:ro
     read_only: true
     tmpfs:
       - /tmp:size=256m,mode=1777
@@ -469,14 +425,14 @@ services:
           memory: 1g
 
   promptfoo-oauth2-proxy:
-    <<: *staging-service-defaults
+    <<: *inspection-service-defaults
     image: ${MEMORYOS_OAUTH2_PROXY_IMAGE:?Set MEMORYOS_OAUTH2_PROXY_IMAGE}
     container_name: memoryos-promptfoo-oauth2-proxy
     user: "${MEMORYOS_PGWEB_UID:-1000}:${MEMORYOS_PGWEB_GID:-1000}"
     command:
       - --http-address=0.0.0.0:4180
       - --provider=keycloak-oidc
-      - --oidc-issuer-url=${MEMORYOS_KEYCLOAK_HOSTNAME:-https://auth.kl3in.tech}/realms/memoryos
+      - --oidc-issuer-url=${MEMORYOS_KEYCLOAK_HOSTNAME:?Set MEMORYOS_KEYCLOAK_HOSTNAME}/realms/memoryos
       - --client-id=memoryos-promptfoo
       - --client-secret-file=/run/secrets/promptfoo_oauth2_client_secret
       - --redirect-url=${MEMORYOS_PROMPTFOO_PUBLIC_URL:?Set MEMORYOS_PROMPTFOO_PUBLIC_URL}/oauth2/callback
@@ -493,7 +449,7 @@ services:
       - --cookie-expire=8h
       - --session-cookie-minimal=true
       - --reverse-proxy=true
-      - --trusted-proxy-ip=${MEMORYOS_PROXY_TRUSTED_CIDR:-172.21.0.0/16}
+      - --trusted-proxy-ip=${MEMORYOS_PROXY_TRUSTED_CIDR:?Set MEMORYOS_PROXY_TRUSTED_CIDR}
       - --skip-provider-button=true
       - --pass-basic-auth=false
       - --pass-user-headers=false
@@ -521,13 +477,48 @@ services:
         reservations:
           memory: 32m
 
+  opensearch-dashboards:
+    image: opensearchproject/opensearch-dashboards:3.8.0@sha256:ca28e40a095f7f03c5c02b4aa159fbf09638bc4b3af16f9d556bf6721a0783b1
+    container_name: memoryos-opensearch-dashboards
+    entrypoint: [/bin/sh, /search-tools/start-dashboards.sh]
+    environment:
+      MEMORYOS_OPENSEARCH_DASHBOARDS_PUBLIC_URL: ${MEMORYOS_OPENSEARCH_DASHBOARDS_PUBLIC_URL:?Set MEMORYOS_OPENSEARCH_DASHBOARDS_PUBLIC_URL}
+      MEMORYOS_OPENSEARCH_OIDC_ISSUER: ${MEMORYOS_OPENSEARCH_OIDC_ISSUER:?Set MEMORYOS_OPENSEARCH_OIDC_ISSUER}
+      NODE_OPTIONS: --max-old-space-size=512
+    volumes:
+      - ../opensearch/start-dashboards.sh:/search-tools/start-dashboards.sh:ro
+      - ../opensearch/opensearch_dashboards.yml:/usr/share/opensearch-dashboards/config/opensearch_dashboards.yml:ro
+      - ${MEMORYOS_OPENSEARCH_SECRET_DIRECTORY:?Set MEMORYOS_OPENSEARCH_SECRET_DIRECTORY}/dashboards.crt:/run/secrets/dashboards.crt:ro
+      - ${MEMORYOS_OPENSEARCH_SECRET_DIRECTORY:?Set MEMORYOS_OPENSEARCH_SECRET_DIRECTORY}/dashboards.key:/run/secrets/dashboards.key:ro
+      - ${MEMORYOS_OPENSEARCH_SECRET_DIRECTORY:?Set MEMORYOS_OPENSEARCH_SECRET_DIRECTORY}/ca.crt:/run/secrets/opensearch-ca.crt:ro
+      - ${MEMORYOS_OPENSEARCH_SECRET_DIRECTORY:?Set MEMORYOS_OPENSEARCH_SECRET_DIRECTORY}/dashboards-password.txt:/run/secrets/dashboards-password:ro
+      - ${MEMORYOS_OPENSEARCH_SECRET_DIRECTORY:?Set MEMORYOS_OPENSEARCH_SECRET_DIRECTORY}/dashboards-bootstrap.curl:/run/secrets/dashboards-bootstrap.curl:ro
+      - ${MEMORYOS_OPENSEARCH_SECRET_DIRECTORY:?Set MEMORYOS_OPENSEARCH_SECRET_DIRECTORY}/oidc-client-secret.txt:/run/secrets/oidc-client-secret:ro
+      - ${MEMORYOS_OPENSEARCH_SECRET_DIRECTORY:?Set MEMORYOS_OPENSEARCH_SECRET_DIRECTORY}/cookie-password.txt:/run/secrets/cookie-password:ro
+    networks:
+      - memoryos-internal
+      - proxy
+    depends_on:
+      opensearch:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, curl, --silent, --output, /dev/null, --fail, --cacert, /run/secrets/opensearch-ca.crt, "https://localhost:5601/auth/openid/login"]
+      interval: 15s
+      timeout: 5s
+      retries: 18
+      start_period: 60s
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+
 networks:
-  shared-infra:
-    name: ${MEMORYOS_SHARED_INFRA_NETWORK:-shared-infra}
-    external: true
-  memoryos-telemetry:
-    name: ${MEMORYOS_TELEMETRY_NETWORK:-memoryos-telemetry}
-    external: true
   mailpit-access:
     name: ${MEMORYOS_MAILPIT_ACCESS_NETWORK:-memoryos-mailpit-access}
   postgres-inspection:
@@ -550,8 +541,6 @@ networks:
     name: ${MEMORYOS_PROMPTFOO_EGRESS_NETWORK:-memoryos-promptfoo-egress}
 
 secrets:
-  minio_console_oidc_client_secret:
-    file: ${MEMORYOS_MINIO_CONSOLE_OIDC_CLIENT_SECRET_FILE:?Set MEMORYOS_MINIO_CONSOLE_OIDC_CLIENT_SECRET_FILE}
   mailpit_oauth2_allowed_emails:
     file: ${MEMORYOS_MAILPIT_OAUTH2_ALLOWED_EMAILS_FILE:?Set MEMORYOS_MAILPIT_OAUTH2_ALLOWED_EMAILS_FILE}
   mailpit_oauth2_client_secret:
@@ -560,8 +549,6 @@ secrets:
     file: ${MEMORYOS_MAILPIT_OAUTH2_COOKIE_SECRET_FILE:?Set MEMORYOS_MAILPIT_OAUTH2_COOKIE_SECRET_FILE}
   mailpit_smtp_auth:
     file: ${MEMORYOS_MAILPIT_SMTP_AUTH_FILE:?Set MEMORYOS_MAILPIT_SMTP_AUTH_FILE}
-  mailpit_smtp_ca:
-    file: ${MEMORYOS_MAILPIT_SMTP_CA_FILE:?Set MEMORYOS_MAILPIT_SMTP_CA_FILE}
   mailpit_smtp_tls_certificate:
     file: ${MEMORYOS_MAILPIT_SMTP_TLS_CERTIFICATE_FILE:?Set MEMORYOS_MAILPIT_SMTP_TLS_CERTIFICATE_FILE}
   mailpit_smtp_tls_private_key:
@@ -578,14 +565,14 @@ secrets:
     file: ${MEMORYOS_REDISINSIGHT_ENCRYPTION_KEY_FILE:?Set MEMORYOS_REDISINSIGHT_ENCRYPTION_KEY_FILE}
   redisinsight_oauth2_client_secret:
     file: ${MEMORYOS_REDISINSIGHT_OAUTH2_CLIENT_SECRET_FILE:?Set MEMORYOS_REDISINSIGHT_OAUTH2_CLIENT_SECRET_FILE}
-  promptfoo_judge_api_key:
-    file: ${MEMORYOS_PROMPTFOO_JUDGE_API_KEY_FILE:-/apps/memoryos/secrets/inspection/promptfoo-judge-api-key.txt}
-  promptfoo_oauth2_client_secret:
-    file: ${MEMORYOS_PROMPTFOO_OAUTH2_CLIENT_SECRET_FILE:-/apps/memoryos/secrets/inspection/promptfoo-oauth2-client-secret.txt}
-  promptfoo_oauth2_cookie_secret:
-    file: ${MEMORYOS_PROMPTFOO_OAUTH2_COOKIE_SECRET_FILE:-/apps/memoryos/secrets/inspection/promptfoo-oauth2-cookie-secret.txt}
   redisinsight_oauth2_cookie_secret:
     file: ${MEMORYOS_REDISINSIGHT_OAUTH2_COOKIE_SECRET_FILE:?Set MEMORYOS_REDISINSIGHT_OAUTH2_COOKIE_SECRET_FILE}
+  promptfoo_judge_api_key:
+    file: ${MEMORYOS_PROMPTFOO_JUDGE_API_KEY_FILE:?Set MEMORYOS_PROMPTFOO_JUDGE_API_KEY_FILE}
+  promptfoo_oauth2_client_secret:
+    file: ${MEMORYOS_PROMPTFOO_OAUTH2_CLIENT_SECRET_FILE:?Set MEMORYOS_PROMPTFOO_OAUTH2_CLIENT_SECRET_FILE}
+  promptfoo_oauth2_cookie_secret:
+    file: ${MEMORYOS_PROMPTFOO_OAUTH2_COOKIE_SECRET_FILE:?Set MEMORYOS_PROMPTFOO_OAUTH2_COOKIE_SECRET_FILE}
 
 volumes:
   memoryos_promptfoo:

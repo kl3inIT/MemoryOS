@@ -50,17 +50,17 @@ import org.springframework.web.client.RestClient;
                 "memoryos.initial-tenant.change-reference=TEST-SMOKE-BOOTSTRAP",
         })
 @ExtendWith(OutputCaptureExtension.class)
-@ActiveProfiles("staging")
+@ActiveProfiles("production")
 // Closing this context cleans up Logback, so the next context configures its own logging instead of inheriting the
-// staging appenders (see resetLoggingSystem).
+// production appenders (see resetLoggingSystem).
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 @TestPropertySource(properties = {
         "management.otlp.metrics.export.step=1s",
         "MEMORYOS_RELEASE=telemetry-contract-test",
-        // The staging profile trusts the Redis CA for Chat replay; a throwaway public certificate satisfies the bundle.
-        "MEMORYOS_REDIS_TLS_CA_CERTIFICATE=classpath:staging/redis-test-ca.crt"
+        // The production profile trusts the Redis CA for Chat replay; a throwaway public certificate satisfies the bundle.
+        "MEMORYOS_REDIS_TLS_CA_CERTIFICATE=classpath:telemetry/redis-test-ca.crt"
 })
-class StagingTelemetryIntegrationTest {
+class ProductionTelemetryIntegrationTest {
 
     private record Export(String path, byte[] body) {}
     private static final List<Export> EXPORTS = new CopyOnWriteArrayList<>();
@@ -85,11 +85,11 @@ class StagingTelemetryIntegrationTest {
 
     // Logback is JVM-wide and Spring Boot skips configuring it while another live context has done so. Since Boot 4.1.2
     // a cached context the test framework pauses keeps its logging (spring-projects/spring-boot#52088), so a context
-    // started earlier in this JVM would keep this one on the non-staging configuration, without the JSON console or the
+    // started earlier in this JVM would keep this one on the non-production configuration, without the JSON console or the
     // OTEL appender. Context loading follows @BeforeAll, so this context configures Logback from its own profile.
     @BeforeAll
     static void resetLoggingSystem() {
-        LoggingSystem.get(StagingTelemetryIntegrationTest.class.getClassLoader()).cleanUp();
+        LoggingSystem.get(ProductionTelemetryIntegrationTest.class.getClassLoader()).cleanUp();
     }
 
     @Test

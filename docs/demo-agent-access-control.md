@@ -1,6 +1,6 @@
 # Demo: Trợ lý (Agent) — thành viên chỉ thấy dữ liệu mình có quyền đọc
 
-Môi trường demo: https://memoryos.72-62-193-33.nip.io — trang Trợ lý tại `/agents`.
+Môi trường demo: https://app.vadan.app (production) — trang Trợ lý tại `/agents`.
 
 ## Mục tiêu cần chứng minh
 

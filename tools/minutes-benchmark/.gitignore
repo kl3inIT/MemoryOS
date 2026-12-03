@@ -1,4 +1,4 @@
-# Transcripts, keys and results are private meeting content: they stay on the staging server.
+# Transcripts, keys and results are private meeting content: they stay on the benchmark host.
 key/
 results/
 *.json

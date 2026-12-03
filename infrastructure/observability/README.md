@@ -1,4 +1,4 @@
-# Staging observability
+# Observability
 
 Run this Compose project independently of the MemoryOS application. It owns Grafana,
 Loki, Tempo, Prometheus and the OpenTelemetry Collector. The application sends OTLP
@@ -41,7 +41,7 @@ No backend or ingest port is published. Grafana alone joins the existing proxy n
    provisioning rather than creating new user authority.
    Token and admin API requests reject redirects, including redirects to the
    same origin. Configure the final Keycloak origin directly.
-6. Start the independent stack **before** deploying the staging application:
+6. Start the independent stack **before** deploying the application:
 
    ```sh
    docker compose --env-file /apps/memoryos/observability.env \
@@ -67,14 +67,14 @@ No backend or ingest port is published. Grafana alone joins the existing proxy n
 
    Readiness may need a short startup interval. Run this check after each restart
    and during incident diagnosis. The application must remain independent of it.
-9. Set `MEMORYOS_RELEASE` to the application Git SHA in the application staging
-   environment; keep `MEMORYOS_TELEMETRY_NETWORK=memoryos-telemetry`. Validate the
-   normal base + staging Compose configuration, run the existing migration/API
-   rollout, then worker rollout. Migration V10 only adds nullable telemetry
+9. Keep `MEMORYOS_TELEMETRY_NETWORK=memoryos-telemetry` in the application's
+   environment file; CD writes `MEMORYOS_RELEASE` from the release bundle. Deploy the
+   application through the normal workflow, which validates the base + production
+   Compose configuration and rolls out the API before the worker. Migration V10 only adds nullable telemetry
    columns; API remains the Flyway owner. Existing rows and old Redis messages
    remain valid, including during a rolling update.
 
-## Acceptance before declaring staging operational
+## Acceptance before declaring the stack operational
 
 - In a fresh browser session, initial owner reaches Grafana as organization Admin
   and an ordinary Keycloak user is rejected. Native SSO may create authorized
@@ -93,7 +93,7 @@ No backend or ingest port is published. Grafana alone joins the existing proxy n
   Loki ingestion. No lossless delivery guarantee is made.
 - Restart backend containers without deleting volumes and verify stored data and
   provisioned dashboards. Check disk growth, memory pressure and seven-day
-  log/trace versus fifteen-day metric retention on the staging host.
+  log/trace versus fifteen-day metric retention on the host.
 - Dashboard, alert and Tempo changes reach a running stack by pulling the reviewed
   commit into the checkout the stack runs from and recreating the changed services
   (`up -d prometheus tempo grafana`). Grafana reloads provisioned dashboards from
@@ -135,7 +135,7 @@ start the stack, run readiness, OAuth and three-signal acceptance. Retain previo
   configuration and snapshots until acceptance passes. Backend storage formats can
 change: restore the matching snapshot when reverting a major backend version;
 do not mount upgraded data blindly into an older image. Application rollback may
-leave V10's nullable columns in place. Never use `down --volumes` on staging.
+leave V10's nullable columns in place. Never use `down --volumes` on the host.
 
 Versions and local verification are recorded in the MEM-57 increment. The browser
 has no error monitoring since Sentry was removed (MEM-200 tracks a replacement); no
