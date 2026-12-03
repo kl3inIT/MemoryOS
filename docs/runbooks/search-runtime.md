@@ -16,7 +16,7 @@ Start API first for the complete current Flyway chain (through V29 in the isolat
 
 ## Production
 
-Production uses `compose.base.yaml`, `compose.production.yaml` and `compose.search.production.yaml`. It runs no Dashboards: production publishes no inspection surface, so it needs no public origin, no OIDC client and no certificate for one. Reach the cluster through an SSH tunnel when something has to be inspected.
+Production uses `compose.base.yaml`, `compose.production.yaml` and `compose.search.production.yaml`. A deployment runs no Dashboards and publishes no inspection surface, so it needs no public origin, no OIDC client and no certificate for one; Dashboards is [opt-in](#opt-in-opensearch-dashboards). Reach the cluster through an SSH tunnel when something has to be inspected.
 
 Its single data node cannot allocate a replica, and the health check waits for a green cluster, so `MEMORYOS_SEARCH_REPLICAS` must be `0` in the production environment file, as `production.env.example` sets it. The default is `1`, which leaves every replica shard unassigned and the cluster yellow for good.
 
@@ -48,7 +48,7 @@ Readiness probes retain the existing database/Redis/object-store contracts. Sear
 
 Use `compose.base.yaml`, `compose.production.yaml` and `compose.search.production.yaml` together. The Search overlay provides pinned OpenSearch 3.8.0, a persistent index volume and native Security TLS. The node publishes no host port.
 
-1. As deployment UID 1000, set the Search values from `production.env.example`, then run `python3 infrastructure/opensearch/provision-search.py`. It creates the node and admin certificates, the `memoryos-service` account and `health.curl` in an outside-Git secret directory on first use; later runs preserve passwords/certificates and reconcile managed Security YAML. It refuses a partial secret set. Back up this directory securely. Leaf certificates are valid for five years and the authority for ten (`LEAF_VALIDITY_DAYS`, `AUTHORITY_VALIDITY_DAYS`).
+1. As deployment UID 1000, set the Search values from `production.env.example`, then run `python3 infrastructure/opensearch/provision-search.py`. Without `MEMORYOS_OPENSEARCH_DASHBOARDS_PUBLIC_URL` (the normal case) it creates the node and admin certificates, the `memoryos-service` account and `health.curl` in an outside-Git secret directory on first use, and strips the Security blocks marked as Dashboards'; an issuer set where no Dashboards is published is refused; later runs preserve passwords/certificates and reconcile managed Security YAML. It refuses a partial secret set. Back up this directory securely. Leaf certificates are valid for five years and the authority for ten (`LEAF_VALIDITY_DAYS`, `AUTHORITY_VALIDITY_DAYS`).
 2. Compose fixes `MEMORYOS_OPENSEARCH_ENDPOINT=https://opensearch:9200` and defaults `MEMORYOS_OPENSEARCH_USERNAME=memoryos-service`; set `MEMORYOS_SEARCH_REPLICAS=0` in the environment file and keep the generated service password in the `opensearch_password` secret file (`/apps/memoryos/secrets/opensearch/service-password.txt` by default). The overlay mounts the public CA at the plain filesystem path consumed by the Java client. On a new deployment, set `MEMORYOS_EMBEDDING_ENDPOINT` to the serving node, enter its key on the Search settings page, and verify that a search answers.
 3. Start only `opensearch` with `up -d --no-deps opensearch`, then explicitly run `--profile ops run --rm search-security-bootstrap`. This uploads the managed configuration using the admin client certificate; that certificate/key is mounted only in the short-lived bootstrap container. Repeating bootstrap reconciles those managed files, so preserve changes there rather than making unrecorded Security API edits.
 
@@ -58,7 +58,7 @@ Preserve the Search volume and secret directory; normal rollback never runs `dow
 
 Embedding credentials require an HTTPS base URL. Search API response DTOs declare every guaranteed response field required; regenerate the OpenAPI snapshot and Hey API client from the live Spring schema after contract changes.
 
-`memoryos_search_inspector` (`infrastructure/opensearch/security/roles.yml`) is a read-only role: `read`/`indices_monitor` and index metadata reads on all indices, cluster monitoring and plugin read APIs, and `kibana_all_read` for the global tenant. It grants no write, delete or security-configuration action and is not mapped to `kibana_read_only`. No identity provider reaches the cluster, so only the internal `memoryos-service` account authenticates; reach the cluster through an SSH tunnel with the admin certificate when something has to be inspected.
+`memoryos_search_inspector` (`infrastructure/opensearch/security/roles.yml`) is a read-only role: `read`/`indices_monitor` and index metadata reads on all indices, cluster monitoring and plugin read APIs, and `kibana_all_read` for the global tenant. It grants no write, delete or security-configuration action and is not mapped to `kibana_read_only`. Without the opt-in Dashboards no identity provider reaches the cluster, so only the internal `memoryos-service` account authenticates; reach the cluster through an SSH tunnel with the admin certificate when something has to be inspected.
 
 The cluster is named by the environment that starts it: `compose.search.production.yaml` sets `cluster.name` on
 the node and the same value as `MEMORYOS_SEARCH_CLUSTER_NAME` on the security bootstrap. `opensearch.yml` names
@@ -66,6 +66,20 @@ neither, because it is shared. `securityadmin.sh` refuses a name the running nod
 must agree; `infrastructure/opensearch/test_environment_neutral_search.py` holds that and the rest of this rule.
 
 Renewal is `/apps/memoryos/renew-internal-search-certificates.py --renew-certificates`, the checked-in `provision-search.py` copied to a stable path, run by an operator cron that nothing installs for you: production has none yet, and a five-year leaf keeps it answering until one is added (for example daily at 03:41 in root's crontab). Renewal checks the node and admin leaf certificates, replaces those expiring within 30 days, retains the CA/DNs and service credentials, and backs up the old leaf pairs under the protected secret directory. It restarts OpenSearch when the node certificate changed, waits for health and restores the old pairs on reload failure. A renewed admin certificate uses the unchanged trusted CA and admin DN; `search-security-bootstrap` reads the current leaf on its next invocation, so renewal does not rewrite Security configuration. Run the same command manually for overdue renewal; `--within-days 366` forces a controlled rotation drill. The CA has a separate 10-year validity and must be replaced through a coordinated trust-distribution change. Keep renewal logs under `/apps/memoryos` and verify cron health during operational checks.
+
+### Opt-in OpenSearch Dashboards
+
+Dashboards is one of the [opt-in inspection tools](development-runtime.md#opt-in-inspection-tools): its service is `opensearch-dashboards` in `compose.inspection.yaml`, which no deployment loads. It is off by default. To run it:
+
+1. Set `MEMORYOS_OPENSEARCH_DASHBOARDS_PUBLIC_URL` (exact HTTPS origin) and `MEMORYOS_OPENSEARCH_OIDC_ISSUER` (`<MEMORYOS_KEYCLOAK_HOSTNAME>/realms/memoryos`); neither has a default.
+2. Rerun `provision-search.py` with those values, which adds the Dashboards certificate, its service account, its OIDC client secret and cookie key, and keeps the marked Security blocks. Then rerun `--profile ops run --rm search-security-bootstrap`.
+3. Run `configure-keycloak-client.py` with `KEYCLOAK_URL`, `KEYCLOAK_ADMIN_USERNAME`, `KC_CLI_PASSWORD`, `MEMORYOS_KEYCLOAK_HOSTNAME` and the Search values. The script trusts only the HTTPS origin `MEMORYOS_KEYCLOAK_HOSTNAME` names (optional port 443). It refuses userinfo, paths, query, fragment, any other host and redirects before sending a credential, and has no default host. It reconciles only client `memoryos-opensearch-dashboards`, the exact callback `<origin>/auth/openid/login`, the audience, the role claim and its `memoryos-inspector` scope. It grants or removes no user role.
+4. Start `opensearch-dashboards` from the inspection overlay.
+5. Run `python3 infrastructure/opensearch/install-dashboards-proxy.py` as the Docker operator. It adds the exact-origin host through Nginx Proxy Manager's custom include, verifies TLS to Dashboards against the Search CA, obtains the certificate through the existing Certbot account, and installs the twice-daily certificate renewal and the daily internal certificate renewal cron entries.
+6. Run `python3 infrastructure/opensearch/provision-dashboards.py`, which reconciles the global-tenant `memoryos-chunks` index pattern and the `memoryos-chunks-inspection` saved search.
+7. Verify that owner SSO opens `/app/discover#/view/memoryos-chunks-inspection`, an ordinary user is denied, and the inspector can neither save objects nor write documents.
+
+Only the realm role `memoryos-inspector` maps to `memoryos_search_inspector`; Dashboards read-only mode stays disabled so Discover works, and the backend role is the boundary. To withdraw it, stop the service and remove its proxy host; the Search volume and secret directory stay.
 
 ### V17 deployment window
 

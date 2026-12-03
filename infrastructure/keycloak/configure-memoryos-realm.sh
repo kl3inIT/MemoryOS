@@ -13,8 +13,9 @@ KCADM=${KCADM:-/opt/keycloak/bin/kcadm.sh}
 : "${MEMORYOS_INITIAL_OWNER_EMAIL:?MEMORYOS_INITIAL_OWNER_EMAIL is required}"
 : "${MEMORYOS_BROWSER_CLIENT_SECRET:?MEMORYOS_BROWSER_CLIENT_SECRET is required}"
 : "${MEMORYOS_BROWSER_REDIRECT_URI:?MEMORYOS_BROWSER_REDIRECT_URI is required}"
-# Mail is optional. An environment that sends none leaves both variables unset and the realm sends
-# no mail; half a pair is a mistake, not a choice.
+# Mail and the inspection surfaces belong to the opt-in inspection overlay (compose.inspection.yaml).
+# An environment that does not run them leaves their variables unset and the realm simply has no such
+# client; half a pair is a mistake, not a choice.
 check_pair() {
     if [ -n "$2" ] && [ -n "$3" ]; then
         PAIR_ENABLED=true
@@ -25,7 +26,15 @@ check_pair() {
         exit 1
     fi
 }
+check_pair mailpit "${MEMORYOS_MAILPIT_PUBLIC_URL:-}" "${MEMORYOS_MAILPIT_OAUTH2_CLIENT_SECRET:-}"
+MAILPIT_ENABLED=$PAIR_ENABLED
 : "${MEMORYOS_KEYCLOAK_PROVISIONER_CLIENT_SECRET:?MEMORYOS_KEYCLOAK_PROVISIONER_CLIENT_SECRET is required}"
+check_pair pgweb "${MEMORYOS_PGWEB_PUBLIC_URL:-}" "${MEMORYOS_PGWEB_OAUTH2_CLIENT_SECRET:-}"
+PGWEB_ENABLED=$PAIR_ENABLED
+check_pair redisinsight "${MEMORYOS_REDISINSIGHT_PUBLIC_URL:-}" "${MEMORYOS_REDISINSIGHT_OAUTH2_CLIENT_SECRET:-}"
+REDISINSIGHT_ENABLED=$PAIR_ENABLED
+check_pair promptfoo "${MEMORYOS_PROMPTFOO_PUBLIC_URL:-}" "${MEMORYOS_PROMPTFOO_OAUTH2_CLIENT_SECRET:-}"
+PROMPTFOO_ENABLED=$PAIR_ENABLED
 check_pair smtp "${MEMORYOS_KEYCLOAK_SMTP_HOST:-}" "${MEMORYOS_KEYCLOAK_SMTP_FROM:-}"
 SMTP_ENABLED=$PAIR_ENABLED
 if [ "$SMTP_ENABLED" = true ]; then
@@ -119,14 +128,43 @@ elif [ -n "$MEMORYOS_MCP_ADMIN_CLIENT_SECRET" ]; then
 fi
 export MEMORYOS_MCP_ADMIN_CLIENT_SECRET
 
+inspector_urls=""
+if [ "$MAILPIT_ENABLED" = true ]; then inspector_urls="$inspector_urls $MEMORYOS_MAILPIT_PUBLIC_URL"; fi
+if [ "$PGWEB_ENABLED" = true ]; then inspector_urls="$inspector_urls $MEMORYOS_PGWEB_PUBLIC_URL"; fi
+if [ "$REDISINSIGHT_ENABLED" = true ]; then inspector_urls="$inspector_urls $MEMORYOS_REDISINSIGHT_PUBLIC_URL"; fi
+if [ "$PROMPTFOO_ENABLED" = true ]; then inspector_urls="$inspector_urls $MEMORYOS_PROMPTFOO_PUBLIC_URL"; fi
+for inspector_url in $inspector_urls; do
+    case "$inspector_url" in
+        *'*'* | */oauth2/callback | */)
+            echo "inspection public URLs must be exact HTTPS origins without wildcards, callbacks, or trailing slashes" >&2
+            exit 1
+            ;;
+        https://*)
+            ;;
+        *)
+            echo "inspection public URLs must use HTTPS" >&2
+            exit 1
+            ;;
+    esac
+done
+
+
 command -v jq >/dev/null 2>&1 || {
     echo "jq is required" >&2
     exit 1
 }
 umask 077
+export MEMORYOS_MAILPIT_OAUTH2_CLIENT_SECRET
+export MEMORYOS_PGWEB_OAUTH2_CLIENT_SECRET
+export MEMORYOS_REDISINSIGHT_OAUTH2_CLIENT_SECRET
+export MEMORYOS_PROMPTFOO_OAUTH2_CLIENT_SECRET
 
 CONFIG_FILE=$(mktemp)
 BROWSER_CLIENT_FILE=$(mktemp)
+MAILPIT_CLIENT_FILE=$(mktemp)
+PGWEB_CLIENT_FILE=$(mktemp)
+REDISINSIGHT_CLIENT_FILE=$(mktemp)
+PROMPTFOO_CLIENT_FILE=$(mktemp)
 PROVISIONER_CLIENT_FILE=$(mktemp)
 MCP_AUDIENCE_MAPPER_FILE=$(mktemp)
 MCP_POLICIES_FILE=$(mktemp)
@@ -135,6 +173,9 @@ cleanup() {
     rm -f \
         "$CONFIG_FILE" \
         "$BROWSER_CLIENT_FILE" \
+        "$MAILPIT_CLIENT_FILE" \
+        "$PGWEB_CLIENT_FILE" \
+        "$REDISINSIGHT_CLIENT_FILE"         "$PROMPTFOO_CLIENT_FILE" \
         "$PROVISIONER_CLIENT_FILE" \
         "$MCP_AUDIENCE_MAPPER_FILE" \
         "$MCP_POLICIES_FILE" \
@@ -495,6 +536,31 @@ ensure_inspector_role_for_initial_owner() {
     echo "role=memoryos-inspector user=$MEMORYOS_INITIAL_OWNER_USERNAME action=assigned"
 }
 
+grant_inspector_role_to_client() {
+    role=$("$KCADM" get "roles/memoryos-inspector" \
+        --config "$CONFIG_FILE" \
+        -r "$TARGET_REALM" \
+        --fields id,name)
+    role_payload=$(printf '%s\n' "$role" |
+        jq -c '[{id: .id, name: .name}]')
+    printf '%s\n' "$role_payload" |
+        "$KCADM" create "clients/$CLIENT_UUID/scope-mappings/realm" \
+            --config "$CONFIG_FILE" \
+            -r "$TARGET_REALM" \
+            -f - >/dev/null
+
+    scoped_roles=$("$KCADM" get "clients/$CLIENT_UUID/scope-mappings/realm" \
+        --config "$CONFIG_FILE" \
+        -r "$TARGET_REALM" \
+        --fields id,name)
+    scoped_names=$(printf '%s\n' "$scoped_roles" |
+        jq -cS '[.[].name] | sort')
+    if [ "$scoped_names" != '["memoryos-inspector"]' ]; then
+        echo "inspection clients must expose only memoryos-inspector" >&2
+        exit 1
+    fi
+}
+
 
 jq --arg redirectUri "$MEMORYOS_BROWSER_REDIRECT_URI" \
     --arg activationUri "$MEMORYOS_BROWSER_PUBLIC_URL/invite/activate" \
@@ -505,6 +571,36 @@ jq --arg redirectUri "$MEMORYOS_BROWSER_REDIRECT_URI" \
      | .webOrigins = [$publicUrl]
      | .attributes["post.logout.redirect.uris"] = ($publicUrl + "/*")' \
     "$SCRIPT_DIR/memoryos-browser-client.json" >"$BROWSER_CLIENT_FILE"
+if [ "$MAILPIT_ENABLED" = true ]; then
+jq --arg publicUrl "$MEMORYOS_MAILPIT_PUBLIC_URL" \
+    '.rootUrl = $publicUrl
+     | .redirectUris = [$publicUrl + "/oauth2/callback"]
+     | .webOrigins = [$publicUrl]
+     | .attributes["post.logout.redirect.uris"] = ($publicUrl + "/*")' \
+    "$SCRIPT_DIR/memoryos-mailpit-client.json" >"$MAILPIT_CLIENT_FILE"
+fi
+if [ "$PGWEB_ENABLED" = true ]; then
+jq --arg publicUrl "$MEMORYOS_PGWEB_PUBLIC_URL" \
+    '.rootUrl = $publicUrl
+     | .redirectUris = [$publicUrl + "/oauth2/callback"]
+     | .webOrigins = [$publicUrl]
+     | .attributes["post.logout.redirect.uris"] = ($publicUrl + "/*")' \
+    "$SCRIPT_DIR/memoryos-pgweb-client.json" >"$PGWEB_CLIENT_FILE"
+fi
+if [ "$REDISINSIGHT_ENABLED" = true ]; then
+jq --arg publicUrl "$MEMORYOS_REDISINSIGHT_PUBLIC_URL" \
+    '.rootUrl = $publicUrl
+     | .redirectUris = [$publicUrl + "/oauth2/callback"]
+     | .webOrigins = [$publicUrl]
+     | .attributes["post.logout.redirect.uris"] = ($publicUrl + "/*")' \
+    "$SCRIPT_DIR/memoryos-redisinsight-client.json" >"$REDISINSIGHT_CLIENT_FILE"
+fi
+if [ "$PROMPTFOO_ENABLED" = true ]; then
+jq --arg publicUrl "$MEMORYOS_PROMPTFOO_PUBLIC_URL"     '.rootUrl = $publicUrl
+     | .redirectUris = [$publicUrl + "/oauth2/callback"]
+     | .webOrigins = [$publicUrl]
+     | .attributes["post.logout.redirect.uris"] = ($publicUrl + "/*")'     "$SCRIPT_DIR/memoryos-promptfoo-client.json" >"$PROMPTFOO_CLIENT_FILE"
+fi
 cp "$SCRIPT_DIR/memoryos-user-provisioner-client.json" "$PROVISIONER_CLIENT_FILE"
 
 
@@ -568,6 +664,46 @@ if [ "$PROVISIONER_ROLES" != '["manage-identity-providers","manage-users"]' ]; t
     exit 1
 fi
 echo "client=memoryos-user-provisioner secret=updated roles=manage-users,manage-identity-providers"
+
+if [ "$MAILPIT_ENABLED" = true ]; then
+upsert_client memoryos-mailpit "$MAILPIT_CLIENT_FILE"
+jq -cn '{secret: env.MEMORYOS_MAILPIT_OAUTH2_CLIENT_SECRET}' |
+    "$KCADM" update "clients/$CLIENT_UUID" \
+        --config "$CONFIG_FILE" \
+        -r "$TARGET_REALM" \
+        -f - >/dev/null
+echo "client=memoryos-mailpit secret=updated"
+fi
+
+if [ "$PGWEB_ENABLED" = true ]; then
+upsert_client memoryos-pgweb "$PGWEB_CLIENT_FILE"
+jq -cn '{secret: env.MEMORYOS_PGWEB_OAUTH2_CLIENT_SECRET}' |
+    "$KCADM" update "clients/$CLIENT_UUID" \
+        --config "$CONFIG_FILE" \
+        -r "$TARGET_REALM" \
+        -f - >/dev/null
+grant_inspector_role_to_client
+echo "client=memoryos-pgweb secret=updated role=memoryos-inspector"
+fi
+
+if [ "$REDISINSIGHT_ENABLED" = true ]; then
+upsert_client memoryos-redisinsight "$REDISINSIGHT_CLIENT_FILE"
+jq -cn '{secret: env.MEMORYOS_REDISINSIGHT_OAUTH2_CLIENT_SECRET}' |
+    "$KCADM" update "clients/$CLIENT_UUID" \
+        --config "$CONFIG_FILE" \
+        -r "$TARGET_REALM" \
+        -f - >/dev/null
+grant_inspector_role_to_client
+echo "client=memoryos-redisinsight secret=updated role=memoryos-inspector"
+fi
+
+if [ "$PROMPTFOO_ENABLED" = true ]; then
+upsert_client memoryos-promptfoo "$PROMPTFOO_CLIENT_FILE"
+jq -cn '{secret: env.MEMORYOS_PROMPTFOO_OAUTH2_CLIENT_SECRET}' |
+    "$KCADM" update "clients/$CLIENT_UUID"         --config "$CONFIG_FILE"         -r "$TARGET_REALM"         -f - >/dev/null
+grant_inspector_role_to_client
+echo "client=memoryos-promptfoo secret=updated role=memoryos-inspector"
+fi
 
 # MEM-114: the MemoryOS MCP endpoint.
 

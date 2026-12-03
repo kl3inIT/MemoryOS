@@ -6,8 +6,9 @@ asking role may not read. It runs on [promptfoo](https://www.promptfoo.dev/) ove
 
 > Staging, where every recorded run and the `memoryos-promptfoo` container ran, was retired on 2026-12-02
 > ([#1028](https://github.com/kl3inIT/MemoryOS/issues/1028)). The tools take the deployment under test from
-> `MEMORYOS_ORIGIN` and `MEMORYOS_ISSUER` (or `--origin` and `--issuer`), with no default; a new run needs a host for
-> promptfoo first. The paths and container commands below are those of the recorded runs.
+> `MEMORYOS_ORIGIN` and `MEMORYOS_ISSUER` (or `--origin` and `--issuer`), with no default. The `memoryos-promptfoo`
+> container is now part of the [opt-in inspection overlay](../../docs/runbooks/development-runtime.md#opt-in-inspection-tools), off by default; its workspace, judge endpoint and key
+> are required settings there. The paths and container commands below are those of the recorded runs.
 
 The whole process (environment and tools, corpus, question authoring, runs, every metric with an example,
 uncertainty, step ablation, limitations) is in [METHOD.md](METHOD.md). Design and delivery: [MEM-230](../../docs/increments/active/mem-230-rag-bench-promptfoo/design.md). The current

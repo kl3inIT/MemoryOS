@@ -136,7 +136,7 @@ The JVM listens on loopback port `5005` and waits for the debugger. OMP `17.3.5`
 
 ## Reconcile Keycloak owner and clients
 
-`infrastructure/keycloak/configure-memoryos-realm.sh` creates or reuses the named local initial owner, disables public self-registration, requires verified email, configures realm SMTP, selects the repository-owned `memoryos` login theme, offers Vietnamese (the default) and English with the language following the browser, retains public client `memoryos-integration`, reconciles confidential `memoryos-web`, and creates confidential service-account client `memoryos-user-provisioner`. The application client requires S256 PKCE. Verified email and realm SMTP are configured only when `MEMORYOS_KEYCLOAK_SMTP_HOST` and `MEMORYOS_KEYCLOAK_SMTP_FROM` are both set; production sets neither. The script creates realm role `memoryos-inspector` and assigns it only to the realm-local initial owner; Grafana's single sign-on admits that role alone ([observability](../../infrastructure/observability/README.md)). The master bootstrap administrator is never an inspection identity or client audience. The provisioner receives only realm-local `manage-users`; reconciliation fails closed if broader direct `realm-management` roles are present.
+`infrastructure/keycloak/configure-memoryos-realm.sh` creates or reuses the named local initial owner, disables public self-registration, requires verified email, configures realm SMTP, selects the repository-owned `memoryos` login theme, offers Vietnamese (the default) and English with the language following the browser, retains public client `memoryos-integration`, reconciles confidential `memoryos-web`, and creates confidential service-account client `memoryos-user-provisioner`. The application client requires S256 PKCE. Verified email and realm SMTP are configured only when `MEMORYOS_KEYCLOAK_SMTP_HOST` and `MEMORYOS_KEYCLOAK_SMTP_FROM` are both set; production sets neither. The script creates realm role `memoryos-inspector` and assigns it only to the realm-local initial owner; Grafana's single sign-on admits that role alone ([observability](../../infrastructure/observability/README.md)). Only when their public URL and client secret are both supplied does it also reconcile the confidential, S256-PKCE clients of the [opt-in inspection tools](#opt-in-inspection-tools) (`memoryos-mailpit`, `memoryos-pgweb`, `memoryos-redisinsight`, `memoryos-promptfoo`) and expose `memoryos-inspector` to the last three; half a pair is refused. The master bootstrap administrator is never an inspection identity or client audience. The provisioner receives only realm-local `manage-users`; reconciliation fails closed if broader direct `realm-management` roles are present.
 
 ### Deploy or update the MemoryOS login theme
 
@@ -166,6 +166,10 @@ MEMORYOS_INITIAL_OWNER_TEMPORARY_PASSWORD # required only when the user does not
 MEMORYOS_BROWSER_CLIENT_SECRET
 MEMORYOS_BROWSER_REDIRECT_URI # one exact HTTPS callback, or one loopback callback for local verification
 MEMORYOS_KEYCLOAK_PROVISIONER_CLIENT_SECRET
+MEMORYOS_MAILPIT_PUBLIC_URL, MEMORYOS_MAILPIT_OAUTH2_CLIENT_SECRET             # optional pair, opt-in inspection overlay
+MEMORYOS_PGWEB_PUBLIC_URL, MEMORYOS_PGWEB_OAUTH2_CLIENT_SECRET                 # optional pair, exact HTTPS origin
+MEMORYOS_REDISINSIGHT_PUBLIC_URL, MEMORYOS_REDISINSIGHT_OAUTH2_CLIENT_SECRET   # optional pair, exact HTTPS origin
+MEMORYOS_PROMPTFOO_PUBLIC_URL, MEMORYOS_PROMPTFOO_OAUTH2_CLIENT_SECRET         # optional pair, exact HTTPS origin
 MEMORYOS_KEYCLOAK_SMTP_HOST # optional, with MEMORYOS_KEYCLOAK_SMTP_FROM; unset, the realm sends no mail
 MEMORYOS_KEYCLOAK_SMTP_PORT # defaults to 587
 MEMORYOS_KEYCLOAK_SMTP_FROM
@@ -314,6 +318,45 @@ docker compose -f infrastructure/deployment/compose.local-tools.yaml up -d --wai
 ```
 
 Open pgweb at `http://127.0.0.1:18026` and Redis Insight at `http://127.0.0.1:18027`. The local pgweb uses the development credentials and read-only mode. Local Redis has no credential; Redis Insight database management remains disabled.
+
+## Opt-in inspection tools
+
+Mailpit, pgweb, Redis Insight, promptfoo and OpenSearch Dashboards ran on the retired staging environment ([#1028](https://github.com/kl3inIT/MemoryOS/issues/1028)). They are kept as [`compose.inspection.yaml`](../../infrastructure/deployment/compose.inspection.yaml), an overlay that is **off by default**: `deploy.sh` composes only `compose.base.yaml`, `compose.production.yaml` and `compose.search.production.yaml`, so a deployment never loads, starts or provisions any of them. Nothing here is needed to run MemoryOS.
+
+**What the overlay holds.** Each tool sits behind its own OAuth2 Proxy or, for Dashboards, native OpenID Connect against the deployment's realm `memoryos`:
+
+- pgweb, Redis Insight and promptfoo admit only the realm role `memoryos-inspector`, which the realm script assigns to the initial owner alone. Mailpit admits only the e-mail addresses in its allowlist file.
+- pgweb reads through the role `memoryos_pgweb`. `postgres-inspector-bootstrap` makes that role read-only and grants it `SELECT`; pgweb runs `--readonly` with a locked session.
+- Redis Insight connects over TLS as the read-only `memoryos-inspector` ACL user, with database management off.
+- Mailpit requires authenticated STARTTLS on SMTP.
+- Every tool and proxy runs with all capabilities dropped and `no-new-privileges`. Only loopback ports are published (`18025`-`18028`); the proxies reach the reverse proxy on `proxy-network`.
+- The overlay adds networks to the operator-run `postgres` and `redis` services, and the inspector password to `redis`. It never overrides a service a release rolls out (api, worker, web, interpreter, keycloak), so the next deployment's capture of the running release is unchanged.
+- The MinIO Console was not kept.
+
+**Configuration.** Copy [`inspection.env.example`](../../infrastructure/deployment/inspection.env.example) to a mode-`0600` file outside Git and replace every value: its origins are synthetic `example.test` names and its paths are placeholders. Every origin, the OAuth2 Proxy trusted range (`MEMORYOS_PROXY_TRUSTED_CIDR`), the Dashboards issuer, the promptfoo judge endpoint and workspace, the Mailpit data directory and every secret file are required. Compose refuses to render the overlay while one is missing, and none defaults to a host or path of a retired environment. The OAuth2 Proxies take their issuer from the environment's own `MEMORYOS_KEYCLOAK_HOSTNAME`.
+
+**Provisioning, by hand and only when wanted.**
+
+1. `MEMORYOS_INSPECTION_SECRET_DIRECTORY=<dir> MEMORYOS_REDIS_SECRET_DIRECTORY=<dir> infrastructure/inspection/provision-secrets.sh` creates the pgweb, Redis Insight and promptfoo secrets and the Redis inspector password. It keeps complete sets and refuses partial ones. Write the promptfoo judge key file yourself.
+2. `MEMORYOS_MAILPIT_ALLOWED_EMAIL=<owner e-mail> MEMORYOS_MAILPIT_DATA_DIRECTORY=<dir> infrastructure/mailpit/provision-secrets.sh <dir>` creates Mailpit's SMTP and OAuth2 material and prints only the certificate fingerprint.
+3. Run the [realm reconciliation](#reconcile-keycloak-owner-and-clients) with the pairs `MEMORYOS_MAILPIT_*`, `MEMORYOS_PGWEB_*`, `MEMORYOS_REDISINSIGHT_*` and `MEMORYOS_PROMPTFOO_*` (public URL and client secret) to create their clients. Without those variables the realm gets none of them.
+4. For Dashboards, follow [Opt-in OpenSearch Dashboards](search-runtime.md#opt-in-opensearch-dashboards).
+
+**Starting the tools.** Use the accepted record's Compose files, as in the [operator Compose commands](ci-cd.md#deploy-and-accept), plus `compose.inspection.yaml` from the same release's `source/infrastructure/deployment/`, and add `--env-file <inspection env file>` after the record's two environment files.
+
+- Run it only when `deployments/pending` does not exist, and under the deployment lock (`flock --nonblock /apps/memoryos/deployments/lock docker compose ...`), so it never overlaps a deployment.
+- `config --quiet` first; then recreate `postgres` and `redis` once so they join their inspection networks (a short interruption); then `up -d --wait` the tool services.
+- Configure one Nginx Proxy Manager host per origin, forwarding to the tool's OAuth2 Proxy (`memoryos-<tool>-oauth2-proxy:4180`) or to Dashboards.
+
+**Verifying the boundaries.**
+
+- The initial owner enters each tool and an ordinary member is refused.
+- pgweb rejects a write transaction.
+- `infrastructure/redis/verify-inspector.sh`, run inside the Redis container, checks that the inspector may read and may not `XADD`, `FLUSHALL` or `CONFIG SET`.
+
+**Known limit.** Keycloak is release-owned and the overlay does not change it. Keycloak therefore does not trust Mailpit's private SMTP CA, and routing the realm's mail to Mailpit is not part of the overlay; Mailpit still accepts authenticated STARTTLS mail from any client given its CA.
+
+**Turning it off.** `rm --stop` the tool services, then recreate `postgres` and `redis` from the accepted record without the overlay. The volumes `memoryos-promptfoo-data`, `memoryos-redisinsight-data` and `memoryos-pgweb-credentials` are kept until you remove them.
 
 ## MEM-28 Organization-only schema cutover
 

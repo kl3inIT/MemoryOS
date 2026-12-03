@@ -257,6 +257,14 @@ jobs:
             -f infrastructure/deployment/compose.base.yaml \
             -f infrastructure/deployment/compose.production.yaml \
             -f infrastructure/deployment/compose.search.production.yaml config --quiet
+          # The opt-in inspection overlay, never loaded by a deployment, rendered on top of production
+          # with the synthetic values of its example file.
+          docker compose --env-file infrastructure/deployment/production.env.example \
+            --env-file infrastructure/deployment/inspection.env.example \
+            -f infrastructure/deployment/compose.base.yaml \
+            -f infrastructure/deployment/compose.production.yaml \
+            -f infrastructure/deployment/compose.search.production.yaml \
+            -f infrastructure/deployment/compose.inspection.yaml config --quiet
           docker compose --env-file infrastructure/deployment/serving.env.example \
             -f infrastructure/deployment/compose.serving.yaml config --quiet
           docker compose --env-file infrastructure/observability/observability.env.example \

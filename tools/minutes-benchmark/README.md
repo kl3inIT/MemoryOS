@@ -8,8 +8,8 @@ client it uses. Design: [MEM-304](../../docs/increments/completed/mem-304-minute
 
 > Staging, where the recorded runs ran, was retired on 2026-12-02
 > ([#1028](https://github.com/kl3inIT/MemoryOS/issues/1028)). The provider takes the deployment under test from
-> `MEMORYOS_ORIGIN`, with no default; a new run needs a host for promptfoo first. The paths and commands below are
-> those of the recorded runs.
+> `MEMORYOS_ORIGIN`, with no default. promptfoo runs from the
+> [opt-in inspection overlay](../../docs/runbooks/development-runtime.md#opt-in-inspection-tools), off by default. The paths and commands below are those of the recorded runs.
 
 Transcripts, the answer key and results are private meeting content: they stay in
 `/apps/memoryos/promptfoo/minutes/` on the benchmark host (`/workspace/minutes` in the container) and never in git.

@@ -206,7 +206,7 @@ fails later, while the application defines beans. Start
 
 The environment file feeds Compose interpolation and nothing else. A value reaches a container only when the service block in `compose.base.yaml` names it, so adding a key here does not by itself make the application see it — that was how the first deployment without the vault failed. Addresses inside the composition (the database, Keycloak's admin API, OpenSearch) are written in Compose and must not be repeated here; a stale copy silently wins over the composition. `infrastructure/deployment/test_configuration_reaches_the_container.py` holds both rules.
 
-**Networks.** `docker network create proxy-network`. Compose declares it `external`, so it is not created on demand and the whole stack refuses to start without it. Production declares no other external network.
+**Networks.** `docker network create proxy-network`. Compose declares it `external`, so it is not created on demand and the whole stack refuses to start without it. Production declares no other external network. The opt-in [inspection overlay](development-runtime.md#opt-in-inspection-tools) (`compose.inspection.yaml`) is never part of a deployment: `deploy.sh` composes the base, environment and search files only, and the overlay overrides no service a release rolls out.
 
 **Reverse proxy.** Nginx Proxy Manager on `proxy-network`, forwarding to `memoryos-web:8080` by container name. No application service publishes a host port, so only the proxy is reachable from outside. Raise `client_max_body_size` on the object-storage host: the browser uploads directly to MinIO through it, and the default rejects large files at the proxy before MinIO ever sees them.
 
@@ -388,17 +388,11 @@ Neither path below re-deploys the older release: a deployment captures the runni
 
 4. `rollback` again: the history now equals `schema.before`, so it starts the previous images from the transaction's record and checks their health and revision. Then `finish` records the previous runtime as accepted and releases the reservation.
 
-**After `finish`, past a migration.** This is an operator-led recovery ([Failure and recovery](#failure-and-recovery), step 4). Nothing automates it, no test covers it, and it has not been rehearsed on a copy of production; a guarded `deploy.sh` mode for it, under the same lock, is [#1032](https://github.com/kl3inIT/MemoryOS/issues/1032).
+**After `finish`, past a migration.** There is no supported procedure yet. Once `finish` has released the reservation, `rollback` refuses (`No runtime mutation was reserved`), a redeployment of the older release cannot capture a runtime whose writers are stopped, and any hand-made sequence of stops, restores and starts would act on the runtime outside the deployment lock. A guarded `deploy.sh` mode that does it under the same lock is [#1032](https://github.com/kl3inIT/MemoryOS/issues/1032). Until it exists, prefer a forward fix ([ADR 0018](../decisions/0018-schema-changes-preserve-data.md)); a restore after `finish` is an incident for the owner to decide, not a runbook step.
 
-1. Stop the worker and the api with the accepted record, using the [operator Compose commands](#deploy-and-accept) (`... stop --timeout 180 worker` and then `... stop --timeout 45 api`).
-2. Check and restore `$tx/database.dump` as in steps 2 and 3 above.
-3. Start the runtime the transaction replaced from its retained record: the same Compose commands with the files listed in `$tx/previous.compose` and `--env-file "$tx/previous.base.env" --env-file "$tx/previous.env"`, `up -d --no-deps --force-recreate --wait` for the services that record names.
-4. Verify that every started container is healthy, carries the revision `MEMORYOS_RELEASE` in `$tx/previous.env` names, and that the Flyway history equals `$tx/schema.before`.
-5. The accepted record (`deployments/current.*`) still names the undone release, and the next deployment refuses while it differs from the running one. Reconcile it to `$tx/previous.*` only under the deployment lock (`flock --nonblock /apps/memoryos/deployments/lock`). Record the decision, who made it and the data-loss window in Linear.
+After a restore, search, queues and stored files are not in the dump. The worker rebuilds the search index from PostgreSQL. Files uploaded after the dump stay in the object store without a row, and their uploaders upload them again.
 
-In both paths, search, queues and stored files are not in the dump. The worker rebuilds the search index from PostgreSQL. Files uploaded after the dump stay in the object store without a row, and their uploaders upload them again.
-
-`DeploymentContractTest.test_a_reserved_release_goes_back_after_its_migration_once_its_dump_is_restored` in `infrastructure/deployment/test_deploy_workflow.py` runs the deployment script through the reserved path (steps 1 and 4, with the restore simulated), with Docker and PostgreSQL stubbed. The `pg_restore` itself and the whole after-`finish` path are untested and have not been rehearsed on a copy of production; rehearse the restore on a throwaway PostgreSQL before relying on it under pressure.
+`DeploymentContractTest.test_a_reserved_release_goes_back_after_its_migration_once_its_dump_is_restored` in `infrastructure/deployment/test_deploy_workflow.py` runs the deployment script through the reserved path (steps 1 and 4, with the restore simulated), with Docker and PostgreSQL stubbed. The `pg_restore` itself is untested and has not been rehearsed on a copy of production; rehearse it on a throwaway PostgreSQL before relying on it under pressure.
 
 Post-merge deployment, interruption duration, migration duration and recovery evidence belong in MEM-70. Do not open a documentation-only PR to record those results. See the [delivery verification matrix](../tests/delivery.md) for the distinction between checked-in automation and live acceptance.
 

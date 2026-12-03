@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
 """Create deployment-owned TLS/credentials; reconcile only managed Security YAML.
 
-The deployment publishes no Dashboards and no other browser surface: the cluster has a node
-certificate, an admin certificate and one service account, and nothing that needs an identity
-provider.
+Serves a deployment that publishes Dashboards and one that does not. Dashboards brings a browser,
+which brings an identity provider, a second service account and a third certificate; a deployment
+without it needs none of them, and asking for them would only be credentials nobody uses.
+
+Dashboards is present when MEMORYOS_OPENSEARCH_DASHBOARDS_PUBLIC_URL is set, the same way the
+Keycloak realm script decides which optional surfaces a realm gets.
 """
 import argparse
 from datetime import datetime, timezone
@@ -34,6 +37,40 @@ LEAF_CERTIFICATES = {
     "admin": ("/CN=memoryos-search-admin",
               "basicConstraints=critical,CA:FALSE\nkeyUsage=critical,digitalSignature\nextendedKeyUsage=clientAuth\n"),
 }
+DASHBOARDS_CERTIFICATE = {
+    "dashboards": ("/CN=memoryos-opensearch-dashboards",
+                   "basicConstraints=critical,CA:FALSE\nkeyUsage=critical,digitalSignature,keyEncipherment\n"
+                   "extendedKeyUsage=serverAuth\nsubjectAltName=DNS:memoryos-opensearch-dashboards,DNS:localhost,IP:127.0.0.1\n"),
+}
+# Credentials only a published Dashboards needs: its own service account, its OIDC client secret
+# and the key that signs its session cookie.
+DASHBOARDS_SECRETS = ("dashboards-password.txt", "oidc-client-secret.txt", "cookie-password.txt")
+
+
+def publishes_dashboards():
+    return bool(os.environ.get("MEMORYOS_OPENSEARCH_DASHBOARDS_PUBLIC_URL", "").strip())
+
+
+def leaf_certificates():
+    return {**LEAF_CERTIFICATES, **DASHBOARDS_CERTIFICATE} if publishes_dashboards() else dict(LEAF_CERTIFICATES)
+
+
+def without_dashboards(text):
+    """Drop the blocks the shared Security YAML marks as belonging to Dashboards."""
+    kept, dropping = [], False
+    for line in text.splitlines(keepends=True):
+        marker = line.strip()
+        if marker.startswith("# >>> dashboards"):
+            dropping = True
+            continue
+        if marker == "# <<< dashboards":
+            dropping = False
+            continue
+        if not dropping:
+            kept.append(line)
+    return "".join(kept)
+
+
 def run(*args):
     result = subprocess.run(args, capture_output=True, text=True, check=False)
     if result.returncode:
@@ -44,6 +81,13 @@ def run(*args):
 def write(path, text, mode=0o600):
     path.write_text(text, encoding="utf-8")
     path.chmod(mode)
+
+
+def write_dashboards_bootstrap_config(directory):
+    password = (directory / "dashboards-password.txt").read_text(encoding="utf-8").strip()
+    if not password or any(character in password for character in '\\"\r\n'):
+        raise RuntimeError("invalid Dashboards password for curl configuration")
+    write(directory / "dashboards-bootstrap.curl", 'user = "memoryos-dashboards:' + password + '"\n')
 
 
 def certificate(directory, name, subject, extensions, authority=None):
@@ -72,7 +116,7 @@ def renew_certificates(directory, within_days=30):
     with (directory / ".certificate-renewal.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         due = []
-        for name in LEAF_CERTIFICATES:
+        for name in leaf_certificates():
             run("openssl", "verify", "-no_check_time", "-CAfile", str(directory / "ca.crt"), str(directory / (name + ".crt")))
             result = subprocess.run(["openssl", "x509", "-checkend", str(within_days * 86400), "-noout",
                                      "-in", str(directory / (name + ".crt"))], capture_output=True)
@@ -84,14 +128,18 @@ def renew_certificates(directory, within_days=30):
         with tempfile.TemporaryDirectory(prefix=".certificate-renewal-", dir=directory) as name:
             temporary = Path(name)
             for leaf in due:
-                certificate(temporary, leaf, *LEAF_CERTIFICATES[leaf], authority=directory)
+                certificate(temporary, leaf, *leaf_certificates()[leaf], authority=directory)
                 run("openssl", "verify", "-CAfile", str(directory / "ca.crt"), str(temporary / (leaf + ".crt")))
             backup = directory / "certificate-backups" / datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
             backup.mkdir(parents=True, mode=0o700)
             names = [leaf + extension for leaf in due for extension in (".crt", ".key")]
             for filename in names:
                 shutil.copy2(directory / filename, backup / filename)
-            containers = ["memoryos-opensearch"] if "node" in due else []
+            containers = []
+            if "node" in due:
+                containers.append("memoryos-opensearch")
+            if "dashboards" in due:
+                containers.append("memoryos-opensearch-dashboards")
             try:
                 for filename in names:
                     os.replace(temporary / filename, directory / filename)
@@ -109,7 +157,7 @@ def renew_certificates(directory, within_days=30):
         return due
 
 
-def reconcile(directory):
+def reconcile(directory, issuer):
     security = directory / "security"
     security.mkdir(mode=0o700, exist_ok=True)
     for filename in ("roles.yml", "action_groups.yml"):
@@ -121,16 +169,25 @@ def reconcile(directory):
     for filename, kind in (("tenants.yml", "tenants"), ("nodes_dn.yml", "nodesdn"), ("allowlist.yml", "allowlist")):
         write(security / filename, json.dumps({"_meta": {"type": kind, "config_version": 2}}))
     write(security / "audit.yml", json.dumps({"_meta": {"type": "audit", "config_version": 2}, "config": {"enabled": False}}))
-    write(security / "config.yml", (SOURCE / "security/config.yml").read_text())
-    write(security / "roles_mapping.yml", (SOURCE / "security/roles_mapping.yml").read_text())
-    output = run("docker", "run", "--rm", "--network", "none", "--entrypoint", "/bin/sh",
-                 "-v", str(directory) + ":/provision:ro", IMAGE, "-c",
-                 '/usr/share/opensearch/plugins/opensearch-security/tools/hash.sh -p "$(cat /provision/service-password.txt)"')
-    hashes = [line.strip() for line in output.splitlines() if re.fullmatch(r"\$2[aby]\$\d\d\$[./A-Za-z0-9]{53}", line.strip())]
-    if len(hashes) != 1:
-        raise RuntimeError("password hash generation failed")
-    users = {"_meta": {"type": "internalusers", "config_version": 2},
-             "memoryos-service": {"hash": hashes[0], "reserved": True, "backend_roles": []}}
+    configuration = (SOURCE / "security/config.yml").read_text()
+    mapping = (SOURCE / "security/roles_mapping.yml").read_text()
+    accounts = [("memoryos-service", "service-password.txt")]
+    if publishes_dashboards():
+        configuration = configuration.replace("__OIDC_ISSUER__", issuer)
+        accounts.append(("memoryos-dashboards", "dashboards-password.txt"))
+    else:
+        configuration, mapping = without_dashboards(configuration), without_dashboards(mapping)
+    write(security / "config.yml", configuration)
+    write(security / "roles_mapping.yml", mapping)
+    users = {"_meta": {"type": "internalusers", "config_version": 2}}
+    for username, filename in accounts:
+        output = run("docker", "run", "--rm", "--network", "none", "--entrypoint", "/bin/sh",
+                     "-v", str(directory) + ":/provision:ro", IMAGE, "-c",
+                     '/usr/share/opensearch/plugins/opensearch-security/tools/hash.sh -p "$(cat /provision/' + filename + ')"')
+        hashes = [line.strip() for line in output.splitlines() if re.fullmatch(r"\$2[aby]\$\d\d\$[./A-Za-z0-9]{53}", line.strip())]
+        if len(hashes) != 1:
+            raise RuntimeError("password hash generation failed")
+        users[username] = {"hash": hashes[0], "reserved": True, "backend_roles": []}
     write(security / "internal_users.yml", json.dumps(users, indent=2))
 
 
@@ -143,6 +200,12 @@ def main():
         raise ValueError("certificate renewal window must be between 1 and 366 days")
     os.umask(0o077)
     directory = Path(os.environ.get("MEMORYOS_OPENSEARCH_SECRET_DIRECTORY", "/apps/memoryos/secrets/opensearch")).resolve()
+    issuer = os.environ.get("MEMORYOS_OPENSEARCH_OIDC_ISSUER", "").rstrip("/")
+    if publishes_dashboards():
+        if not re.fullmatch(r"https://[A-Za-z0-9.:-]+/realms/[A-Za-z0-9_-]+", issuer):
+            raise ValueError("expected an exact HTTPS Keycloak realm issuer for Dashboards")
+    elif issuer:
+        raise ValueError("an issuer was given but no Dashboards is published")
     if os.getuid() != 1000:
         raise RuntimeError("run as deployment UID 1000 to match the pinned OpenSearch image")
     if arguments.renew_certificates:
@@ -150,6 +213,8 @@ def main():
         return
     required = ["ca.crt", "ca.key", "node.crt", "node.key", "admin.crt", "admin.key",
                 "service-password.txt", "health.curl"]
+    if publishes_dashboards():
+        required += ["dashboards.crt", "dashboards.key", *DASHBOARDS_SECRETS]
     if directory.exists():
         if not all((directory / name).is_file() and (directory / name).stat().st_size for name in required):
             raise RuntimeError("partial secret set; restore the complete set before retrying")
@@ -159,19 +224,29 @@ def main():
         try:
             run("openssl", "req", "-x509", "-newkey", "rsa:3072", "-nodes", "-keyout", str(temporary / "ca.key"),
                 "-out", str(temporary / "ca.crt"), "-sha256", "-days", str(AUTHORITY_VALIDITY_DAYS), "-subj", "/CN=MemoryOS Search CA")
-            for leaf, definition in LEAF_CERTIFICATES.items():
+            for leaf, definition in leaf_certificates().items():
                 certificate(temporary, leaf, *definition)
-            write(temporary / "service-password.txt", run("openssl", "rand", "-hex", "32").strip() + "\n")
+            secrets = ("service-password.txt", *DASHBOARDS_SECRETS) if publishes_dashboards() else ("service-password.txt",)
+            for filename in secrets:
+                write(temporary / filename, run("openssl", "rand", "-hex", "32").strip() + "\n")
             write(temporary / "health.curl", 'user = "memoryos-service:' + (temporary / "service-password.txt").read_text().strip() + '"\n')
+            if publishes_dashboards():
+                write_dashboards_bootstrap_config(temporary)
             (temporary / "ca.crt").chmod(0o444)
-            reconcile(temporary)
+            reconcile(temporary, issuer)
             temporary.rename(directory)
         finally:
             if temporary.exists():
                 shutil.rmtree(temporary)
         print("OpenSearch TLS and credentials provisioned; values withheld")
         return
-    reconcile(directory)
+    if publishes_dashboards():
+        if not (directory / "dashboards.crt").exists() and not (directory / "dashboards.key").exists():
+            certificate(directory, "dashboards", *DASHBOARDS_CERTIFICATE["dashboards"])
+        if not (directory / "dashboards.crt").is_file() or not (directory / "dashboards.key").is_file():
+            raise RuntimeError("partial Dashboards TLS certificate pair")
+        write_dashboards_bootstrap_config(directory)
+    reconcile(directory, issuer)
     print("OpenSearch Security YAML reconciled; existing TLS and credentials preserved")
 
 

@@ -1,4 +1,4 @@
-"""The realm script builds a realm with optional mail and no client for an inspection tool."""
+"""The realm script serves production without inspection tooling or mail, and the opt-in overlay with them."""
 
 from pathlib import Path
 import re
@@ -6,30 +6,36 @@ import unittest
 
 
 ROOT = Path(__file__).resolve().parents[2]
-KEYCLOAK = ROOT / "infrastructure/keycloak"
-SCRIPT = (KEYCLOAK / "configure-memoryos-realm.sh").read_text(encoding="utf-8")
+SCRIPT = (ROOT / "infrastructure/keycloak/configure-memoryos-realm.sh").read_text(encoding="utf-8")
 
-# The inspection tools the retired staging environment ran behind OAuth2 Proxy (#1028). Production
-# runs none of them, so the realm builds no client for them.
-RETIRED_CLIENTS = ("mailpit", "pgweb", "redisinsight", "promptfoo", "minio-console")
+OPTIONAL = (
+    ("MAILPIT", "MEMORYOS_MAILPIT_PUBLIC_URL", "MEMORYOS_MAILPIT_OAUTH2_CLIENT_SECRET"),
+    ("PGWEB", "MEMORYOS_PGWEB_PUBLIC_URL", "MEMORYOS_PGWEB_OAUTH2_CLIENT_SECRET"),
+    ("REDISINSIGHT", "MEMORYOS_REDISINSIGHT_PUBLIC_URL", "MEMORYOS_REDISINSIGHT_OAUTH2_CLIENT_SECRET"),
+    ("PROMPTFOO", "MEMORYOS_PROMPTFOO_PUBLIC_URL", "MEMORYOS_PROMPTFOO_OAUTH2_CLIENT_SECRET"),
+)
 
 
 class RealmOptionalSurfacesTest(unittest.TestCase):
-    def test_mail_is_optional(self):
+    def test_inspection_surfaces_are_not_required(self):
+        # A normal production deployment runs no inspection tooling, so demanding their URLs would force
+        # either a second script or ownerless OAuth clients in its realm.
+        for _, url, secret in OPTIONAL:
+            for name in (url, secret):
+                self.assertNotIn('%s:?' % name, SCRIPT, name)
         for name in ("MEMORYOS_KEYCLOAK_SMTP_HOST", "MEMORYOS_KEYCLOAK_SMTP_FROM"):
             self.assertNotIn('%s:?' % name, SCRIPT, name)
 
-    def test_half_a_mail_configuration_is_refused(self):
-        # A host without its sender is a mistake; silently skipping it would hide a broken deployment.
-        self.assertRegex(SCRIPT, re.compile(r'check_pair smtp "\$\{MEMORYOS_KEYCLOAK_SMTP_HOST:-\}" "\$\{MEMORYOS_KEYCLOAK_SMTP_FROM:-\}"'))
+    def test_half_a_configuration_is_refused(self):
+        # A URL without its secret is a mistake; silently skipping it would hide a broken deployment.
+        self.assertIn("needs both its public URL and its client secret, or neither", SCRIPT)
+        for _, url, secret in OPTIONAL:
+            self.assertRegex(SCRIPT, re.compile(r'check_pair [^\n]*"\$\{%s:-\}" "\$\{%s:-\}"' % (url, secret)))
 
-    def test_no_client_is_built_for_a_retired_inspection_tool(self):
-        for client in RETIRED_CLIENTS:
-            self.assertNotIn("memoryos-%s" % client, SCRIPT, client)
-            self.assertFalse((KEYCLOAK / ("memoryos-%s-client.json" % client)).exists(), client)
-        self.assertFalse((KEYCLOAK / "memoryos-minio-policy-mapper.json").exists())
-        # Grafana's single sign-on still admits only the inspector role, so the realm keeps it for the owner.
-        self.assertIn("ensure_inspector_role_for_initial_owner\n", SCRIPT)
+    def test_every_optional_client_is_built_and_upserted_behind_its_own_switch(self):
+        for label, _, _ in OPTIONAL:
+            switch = 'if [ "$%s_ENABLED" = true ]; then' % label
+            self.assertGreaterEqual(SCRIPT.count(switch), 2, label)
 
     def test_a_realm_without_mail_says_so_instead_of_pretending(self):
         # Keycloak owns invitation and verification mail. With no server, asking for verified e-mail
@@ -40,10 +46,26 @@ class RealmOptionalSurfacesTest(unittest.TestCase):
         enabled = SCRIPT.split("else", 1)[1]
         self.assertIn("verifyEmail: true", enabled)
 
-    def test_mail_values_are_validated_when_supplied(self):
+    def test_inspection_values_are_validated_when_supplied(self):
+        # Every inspection origin, Mailpit's included, is an exact HTTPS origin; none is tied to one host's
+        # wildcard DNS name, as Mailpit's once was to the retired staging host's.
+        self.assertIn('if [ "$MAILPIT_ENABLED" = true ]; then inspector_urls="$inspector_urls $MEMORYOS_MAILPIT_PUBLIC_URL"; fi', SCRIPT)
+        self.assertIn("inspection public URLs must be exact HTTPS origins", SCRIPT)
+        self.assertNotIn("nip.io", SCRIPT)
         self.assertIn("MEMORYOS_KEYCLOAK_SMTP_PORT must be numeric", SCRIPT)
         self.assertIn("MEMORYOS_KEYCLOAK_SMTP_USERNAME is required when SMTP auth is enabled", SCRIPT)
 
+
+    def test_every_restored_client_has_its_definition_and_the_minio_console_stays_retired(self):
+        # The opt-in overlay (compose.inspection.yaml) runs Mailpit, pgweb, Redis Insight and promptfoo behind
+        # OAuth2 Proxy; the MinIO Console was not restored with them, so the realm builds no client for it.
+        keycloak = ROOT / "infrastructure/keycloak"
+        for client in ("mailpit", "pgweb", "redisinsight", "promptfoo"):
+            self.assertTrue((keycloak / ("memoryos-%s-client.json" % client)).is_file(), client)
+            self.assertIn('"$SCRIPT_DIR/memoryos-%s-client.json"' % client, SCRIPT)
+        self.assertFalse((keycloak / ("memoryos-%s-client.json" % "minio-console")).exists())
+        self.assertNotIn("MINIO_CONSOLE", SCRIPT)
+        self.assertNotIn("staging", SCRIPT)
 
 class RealmSessionLifetimeTest(unittest.TestCase):
     def test_a_sign_in_stays_silent_for_seven_days_in_every_environment(self):

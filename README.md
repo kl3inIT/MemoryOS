@@ -103,7 +103,10 @@ API and worker images build from [`Dockerfile`](Dockerfile) and read their secre
 [`compose.base.yaml`](infrastructure/deployment/compose.base.yaml) plus the production overlay: the base owns
 PostgreSQL, private MinIO with its bucket bootstrap, the Keycloak runtime, TLS Redis, Docling, the
 code interpreter, API, worker and web.
-API and worker hold distinct file-mounted MinIO credentials. Production adds no inspection surface.
+API and worker hold distinct file-mounted MinIO credentials. A deployment adds no inspection surface; Mailpit, pgweb,
+Redis Insight, promptfoo and OpenSearch Dashboards are an opt-in overlay, off by default
+([`compose.inspection.yaml`](infrastructure/deployment/compose.inspection.yaml), see the
+[development runtime runbook](docs/runbooks/development-runtime.md#opt-in-inspection-tools)).
 
 MemoryOS runs one environment, production, at `https://app.vadan.app`; there is no staging environment. The configured
 object-storage origin routes directly to MinIO port `9000` and must match the presigning endpoint, the MinIO CORS
