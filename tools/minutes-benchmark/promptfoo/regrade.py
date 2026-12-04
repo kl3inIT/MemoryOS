@@ -14,7 +14,7 @@ from pathlib import Path
 
 import assertions
 
-# Two at a time, as the runs: the judge shares the 9Router accounts with the model that writes the minutes.
+# Two at a time, as the runs: the judge shares the Codex accounts with the model that writes the minutes.
 WORKERS = 2
 
 

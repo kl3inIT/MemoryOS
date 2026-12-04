@@ -61,7 +61,9 @@ python promptfoo/build_config.py --mode grounded --only cross-039 --out promptfo
 ```
 
 On the recorded runs' host the workspace was `/apps/memoryos/promptfoo/bench`, mounted in the `memoryos-promptfoo` container at
-`/workspace/bench`. The judge is `cx/gpt-6-luna` through 9Router, its key read from the viewer's secret:
+`/workspace/bench`. The judge is `codex-subscription/gpt-6-luna` on the Hypomnema gateway, an OpenAI-compatible `/v1`
+endpoint: promptfoo reads its URL from `OPENAI_BASE_URL` and its key from `OPENAI_API_KEY`, here the viewer's secret
+(the recorded runs reached the same model as `cx/gpt-6-luna` through 9Router):
 
 ```bash
 docker exec -w /workspace/bench/promptfoo -e MEMORYOS_BENCH_HOME=/home/promptfoo/.promptfoo/memoryos \
@@ -69,8 +71,8 @@ docker exec -w /workspace/bench/promptfoo -e MEMORYOS_BENCH_HOME=/home/promptfoo
   promptfoo eval -c grounded.yaml -j 2 --no-cache --no-progress-bar --no-table'
 ```
 
-Keep 2 concurrent turns: Chat and the judge share the two Codex accounts behind 9Router, and 3 or more lock both
-(MEM-231). Results open in the viewer at `MEMORYOS_PROMPTFOO_PUBLIC_URL`, behind OAuth2 Proxy and the
+Keep 2 concurrent turns: Chat and the judge share Codex subscription accounts, and on the recorded runs 3 or more
+hit their per-minute limit (MEM-231). Results open in the viewer at `MEMORYOS_PROMPTFOO_PUBLIC_URL`, behind OAuth2 Proxy and the
 `memoryos-inspector` role.
 
 ## Re-grading without new turns
@@ -90,7 +92,7 @@ noise.
 
 Each stage of the pipeline on its own ([design](../../docs/increments/active/mem-230-rag-bench-promptfoo/design.md#stage-metrics)).
 `--checks stage` re-grades stored replies on what the model read (context recall and precision), completeness, and
-correctness and completeness by a second judge (`cx/gpt-6-sol`). `--mode retrieval` searches each question once as
+correctness and completeness by a second judge (`codex-subscription/gpt-6-sol`). `--mode retrieval` searches each question once as
 `exec`, without Chat, and scores extraction coverage, recall@10/@50, nDCG@10, MRR@10 and passage recall@10;
 `--label` names the search the API runs (hybrid, or keyword or vector on a probe build).
 

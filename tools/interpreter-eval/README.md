@@ -23,8 +23,10 @@ uv sync --directory memoryos-interpreter/executor --frozen --no-dev   # the exec
 cp tools/interpreter-eval/.env.example tools/interpreter-eval/.env   # fill it; never commit values
 ```
 
-The model is any OpenAI-compatible chat endpoint. The default model, `cx/gpt-6-luna`, takes only its default
-temperature, so none is sent, and replies are not streamed.
+The model is any OpenAI-compatible chat endpoint, by default the Hypomnema gateway's `/v1` named by
+`INTERPRETER_EVAL_BASE_URL`, with its key in `INTERPRETER_EVAL_API_KEY`. The default model,
+`codex-subscription/gpt-6-luna` (`INTERPRETER_EVAL_MODEL`), takes only its default temperature, so none is sent, and
+replies are not streamed. The recorded results below reached the same model as `cx/gpt-6-luna` through 9Router.
 
 ## Run
 

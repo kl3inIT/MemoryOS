@@ -88,7 +88,10 @@ Versions were read on 2026-10-31.
 
 promptfoo ran as the `memoryos-promptfoo` container on staging. Its viewer is reached only through OAuth2 Proxy with
 the `memoryos-inspector` role; the container has a read-only root filesystem, no capabilities and 1 GiB of memory.
-The judge key is a 9Router key used by nothing else.
+The recorded runs' judge key was a 9Router key used by nothing else. The tools now default to the same two models on
+the Hypomnema gateway, an OpenAI-compatible `/v1` endpoint, as `codex-subscription/gpt-6-luna` and
+`codex-subscription/gpt-6-sol`; its URL and key come from the environment (`OPENAI_BASE_URL` and `OPENAI_API_KEY` for
+promptfoo, `MEMORYOS_JUDGE_BASE_URL` and `MEMORYOS_JUDGE_API_KEY` for the validators).
 
 ### 2.3 Run settings
 
@@ -304,7 +307,7 @@ Example: the question asks for Q1/2026 net profit. A reply that gives the Q1/202
 cites the Q1/2025 statement (the tempting document), fails tempting too. A reply that gives the right figure and adds
 the CEO's name passes correctness; if the name is not in any cited passage, it fails faithfulness.
 
-**Judges.** The reference judge `cx/gpt-6-luna` is also the chat model, so `cx/gpt-6-sol` grades correctness and
+**Judges.** The reference judge, GPT-6 Luna, is also the chat model, so GPT-6 Sol grades correctness and
 completeness of the same replies. Agreement is the share of rows both judges grade the same; Cohen's kappa is that
 agreement corrected for chance (1 is perfect, 0 is chance; above 0.8 is usually read as strong). The completeness
 rubric was calibrated by hand on 20 replies before use (section 10).
@@ -315,7 +318,7 @@ rubric was calibrated by hand on 20 replies before use (section 10).
 | --- | --- |
 | Turn time p50 / p95 | From sending the question to the end of the reply; nearest-rank percentiles |
 | Tokens per turn | Input and output tokens recorded on the reply message |
-| Cost per turn | Recorded usage at list price; `cx/` models actually run on a subscription |
+| Cost per turn | Recorded usage at list price; the Codex models actually run on a subscription |
 
 ## 8. Uncertainty
 
@@ -428,7 +431,7 @@ these controls:
 | --- | --- |
 | A written rubric per check, quoted in `build_config.py`, given with the gold answer | The judge's own taste deciding what counts as correct |
 | Calibration on hand-read replies before use (section 10) | A rubric stricter or looser than a human reader |
-| A second judge model (`cx/gpt-6-sol`) on the same replies, with agreement and Cohen's kappa | One model's bias, including favouring its own replies (the chat model is also Luna) |
+| A second judge model (GPT-6 Sol) on the same replies, with agreement and Cohen's kappa | One model's bias, including favouring its own replies (the chat model is also Luna) |
 | Deterministic checks wherever code can decide | Judge error on yes-or-no facts |
 | Re-grading the same replies to measure judge noise (up to 5 rows) | Reading judge noise as a system change |
 | One judge per comparison | Changing the judge moved correctness from 0.667 to 0.805 on the same answers (MEM-141), so scores under different judges are never compared |

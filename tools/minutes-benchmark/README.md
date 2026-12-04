@@ -38,8 +38,8 @@ python3 summary.py /home/promptfoo/.promptfoo/<run>.json                       #
 
 A change is measured after it is deployed. The minutes are written with the Tenant's `MEETING_MINUTES`
 model, so a model comparison sets that model for the run and says so with the result. Repeats of one meeting wait
-for each other (a file lock per meeting), and two runs at a time keep the writer and the judge, which share the
-9Router accounts, within their limits. A change to the scoring alone is measured on stored minutes with
+for each other (a file lock per meeting), and two runs at a time keep the writer and the judge, which share Codex
+subscription accounts, within their limits. A change to the scoring alone is measured on stored minutes with
 `regrade.py`, without new writings.
 
 The corpus fingerprint is in `copies.json` and the key's in `KEYS`; results on another fingerprint are not
