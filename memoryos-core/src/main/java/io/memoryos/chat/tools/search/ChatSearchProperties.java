@@ -1,4 +1,4 @@
-package io.memoryos.chat.tools;
+package io.memoryos.chat.tools.search;
 
 import io.memoryos.document.DocumentChunk;
 import org.springframework.boot.context.properties.ConfigurationProperties;

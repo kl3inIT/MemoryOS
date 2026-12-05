@@ -1,4 +1,4 @@
-package io.memoryos.chat.tools;
+package io.memoryos.chat.tools.search;
 
 import static org.junit.jupiter.api.Assertions.*;
 

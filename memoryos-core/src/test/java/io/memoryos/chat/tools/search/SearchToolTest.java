@@ -1,4 +1,4 @@
-package io.memoryos.chat.tools;
+package io.memoryos.chat.tools.search;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -9,6 +9,7 @@ import com.embabel.agent.api.tool.callback.BeforeToolCallContext;
 import com.embabel.chat.ToolCall;
 import com.embabel.common.ai.model.LlmOptions;
 import io.memoryos.chat.ChatSource;
+import io.memoryos.chat.tools.SandboxDocuments;
 import io.memoryos.connector.SourceSearchScope;
 import io.memoryos.document.DocumentChunk;
 import io.memoryos.connector.SourceType;

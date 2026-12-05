@@ -1,4 +1,4 @@
-package io.memoryos.chat.tools;
+package io.memoryos.chat.tools.search;
 
 import io.memoryos.ai.TurnFailureException;
 import com.embabel.agent.api.common.PromptRunner;
@@ -12,6 +12,7 @@ import io.memoryos.chat.ChatEvidence;
 import io.memoryos.chat.ChatToolActivity;
 import io.memoryos.chat.ChatToolEvent;
 import io.memoryos.chat.ChatSource;
+import io.memoryos.chat.tools.SandboxDocuments;
 import io.memoryos.document.DocumentChunk;
 import io.memoryos.chat.prompts.SearchPrompts;
 import io.memoryos.connector.DocumentSourceMetadata;

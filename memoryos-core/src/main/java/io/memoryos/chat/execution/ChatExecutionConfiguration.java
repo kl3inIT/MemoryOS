@@ -25,7 +25,7 @@ import io.memoryos.chat.research.ResearchTelemetry;
 import io.memoryos.chat.session.ChatTurnPersistence;
 import io.memoryos.chat.streaming.ChatStreamProperties;
 import io.memoryos.chat.streaming.StreamBufferWriter;
-import io.memoryos.chat.tools.ChatSearchProperties;
+import io.memoryos.chat.tools.search.ChatSearchProperties;
 import io.memoryos.chat.web.WebConnectionService;
 import io.memoryos.chat.web.WebProviderClient;
 import io.memoryos.library.UserFileContentService;
