@@ -25,9 +25,16 @@ Transcripts, the answer key and results are private meeting content: they stay i
 
 ## Run
 
+The judge (`promptfoo/assertions.py`) calls the Hypomnema gateway, an OpenAI-compatible `/v1` endpoint, at
+`$OPENAI_BASE_URL/chat/completions` with the key in `OPENAI_API_KEY`. Its model is `MINUTES_JUDGE_MODEL`, by default
+`codex-subscription/gpt-6-luna`. Both the URL and the key come only from the environment. The inspection overlay sets
+`OPENAI_BASE_URL` from `MEMORYOS_PROMPTFOO_OPENAI_BASE_URL` and reads the key from its secret file. Elsewhere, pass the
+URL yourself; the one below is a placeholder.
+
 ```bash
 docker exec -w /workspace/minutes/promptfoo -e MEMORYOS_BENCH_TOOLS=/workspace/bench \
-  -e MEMORYOS_BENCH_HOME=/home/promptfoo/.promptfoo/memoryos memoryos-promptfoo sh -c '
+  -e MEMORYOS_BENCH_HOME=/home/promptfoo/.promptfoo/memoryos \
+  -e OPENAI_BASE_URL=https://gateway.example.test/v1 memoryos-promptfoo sh -c '
   python3 build_config.py --copies /workspace/minutes/copies.json --keys /workspace/minutes/key \
     --label "<what changed>" --out /tmp/minutes.json &&
   OPENAI_API_KEY=$(cat /run/secrets/promptfoo_judge_api_key) \
