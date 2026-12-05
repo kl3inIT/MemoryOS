@@ -1,5 +1,13 @@
 import json
+import os
+import shutil
+import subprocess
 import sys
+import threading
+import urllib.error
+import urllib.request
+from collections.abc import Iterator
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import pytest
@@ -9,7 +17,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "promptfoo"))
 import build_config  # noqa: E402
 import trial  # noqa: E402
 
-RESULTS = Path(__file__).resolve().parent.parent / "results" / "baseline-v3-grounded.jsonl"
+ROOT = Path(__file__).resolve().parent.parent
+RESULTS = ROOT / "results" / "baseline-v3-grounded.jsonl"
+# The real promptfoo for the end-to-end checks: `MEMORYOS_TRIAL_PROMPTFOO` (such as
+# "npx -y promptfoo@0.125.1") or `promptfoo` on the PATH; without either they are skipped.
+PROMPTFOO = os.environ.get("MEMORYOS_TRIAL_PROMPTFOO") or shutil.which("promptfoo")
+VERDICT = json.dumps({"pass": True, "score": 1, "reason": "ok"})
 
 
 def stored(count: int) -> list[dict]:
@@ -45,18 +58,6 @@ def output(reason: str = "ok", error: str = "") -> dict:
             "results": [{"error": error, "gradingResult": {"componentResults": components}}]
         }
     }
-
-
-class FakePromptfoo:
-    """Writes the given outputs in turn instead of running promptfoo; records each config."""
-
-    def __init__(self, outputs: list[dict]) -> None:
-        self.outputs = outputs
-        self.configs: list[dict] = []
-
-    def __call__(self, path: Path, out: Path) -> None:
-        self.configs.append(json.loads(path.read_text(encoding="utf-8")))
-        out.write_text(json.dumps(self.outputs[len(self.configs) - 1]), encoding="utf-8")
 
 
 def test_picks_stored_answered_rows_that_both_judges_grade() -> None:
@@ -95,11 +96,86 @@ def test_replays_the_stored_answer_and_documents() -> None:
     }
 
 
-def test_grades_rows_in_turn_and_counts_one_call_per_judged_check(tmp_path: Path) -> None:
-    fake = FakePromptfoo([output(), output()])
-    outcome = trial.grade(stored(2), trial.questions(), tmp_path, fake)
+class Endpoint:
+    """A fake judge endpoint on 127.0.0.1: answers each POST with one status, counting them."""
 
-    assert (outcome.calls, len(fake.configs), outcome.stopped) == (6, 2, "")
+    def __init__(self, status: int) -> None:
+        endpoint = self
+        self.status = status
+        self.posts = 0
+
+        class Handler(BaseHTTPRequestHandler):
+            def do_POST(self) -> None:  # noqa: N802 - the http.server hook
+                self.rfile.read(int(self.headers.get("Content-Length") or 0))
+                endpoint.posts += 1
+                if endpoint.status == 200:
+                    body = {"choices": [{"message": {"role": "assistant", "content": VERDICT}}]}
+                    body |= {"usage": {"prompt_tokens": 1, "completion_tokens": 1}}
+                else:
+                    code = "rate_limit_exceeded" if endpoint.status == 429 else "forbidden"
+                    body = {"error": {"message": "no", "type": code, "code": code}}
+                answer = json.dumps(body).encode()
+                self.send_response(endpoint.status)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(answer)))
+                self.end_headers()
+                self.wfile.write(answer)
+
+            def log_message(self, *args: object) -> None:
+                return
+
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.url = f"http://127.0.0.1:{self.server.server_address[1]}/v1"
+
+
+@pytest.fixture
+def endpoint(request: pytest.FixtureRequest) -> Iterator[Endpoint]:
+    server = Endpoint(request.param)
+    thread = threading.Thread(target=server.server.serve_forever, daemon=True)
+    thread.start()
+    yield server
+    server.server.shutdown()
+    server.server.server_close()
+
+
+def judge(url: str) -> int:
+    """One judge call as promptfoo sends it; the status that came back."""
+    request = urllib.request.Request(  # noqa: S310 - the local gate
+        url + "/chat/completions",
+        json.dumps({"model": "m", "messages": []}).encode(),
+        {"Content-Type": "application/json", "Authorization": "Bearer test-key"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=10) as response:  # noqa: S310
+            return int(response.status)
+    except urllib.error.HTTPError as error:
+        return error.code
+
+
+class ThreeJudges:
+    """Stands in for promptfoo: a row sends three judge calls through the gate, then its output."""
+
+    def __init__(self, gate: trial.Gate) -> None:
+        self.gate = gate
+        self.rows = 0
+        self.statuses: list[int] = []
+
+    def __call__(self, path: Path, out: Path) -> None:
+        self.rows += 1
+        self.statuses += [judge(self.gate.url) for _ in range(3)]
+        out.write_text(json.dumps(output()), encoding="utf-8")
+
+
+@pytest.mark.parametrize("endpoint", [200], indirect=True)
+def test_the_gate_forwards_and_counts_every_call_while_none_is_refused(
+    tmp_path: Path, endpoint: Endpoint
+) -> None:
+    with trial.Gate(endpoint.url) as gate:
+        fake = ThreeJudges(gate)
+        outcome = trial.grade(stored(2), trial.questions(), tmp_path, fake, gate)
+
+    assert (outcome.calls, endpoint.posts, fake.rows, outcome.stopped) == (6, 6, 2, "")
     assert outcome.rows[0]["verdicts"] == {
         "completeness": True,
         "correctness_sol": False,
@@ -107,26 +183,79 @@ def test_grades_rows_in_turn_and_counts_one_call_per_judged_check(tmp_path: Path
     }
 
 
+@pytest.mark.parametrize("endpoint", [403, 429], indirect=True)
+def test_the_gate_forwards_nothing_after_the_first_refusal(
+    tmp_path: Path, endpoint: Endpoint
+) -> None:
+    with trial.Gate(endpoint.url) as gate:
+        fake = ThreeJudges(gate)
+        outcome = trial.grade(stored(3), trial.questions(), tmp_path, fake, gate)
+
+    # The row's other two calls are answered by the gate; the endpoint sees one POST.
+    assert endpoint.posts == 1
+    assert fake.statuses == [endpoint.status, 403, 403]
+    assert (outcome.calls, fake.rows) == (1, 1)
+    assert outcome.stopped == f"row 1: refused (HTTP {endpoint.status})"
+
+
 @pytest.mark.parametrize(
-    ("reason", "error"),
+    "text",
     [
-        ("API error: 429 Too Many Requests\n{}", ""),
-        ("API error: 403 Forbidden\n{}", ""),
-        ("", "API call error: HttpRateLimitError: Rate limited"),
+        "API error: 403 Forbidden",
+        "Rate limit exceeded: HTTP 429 Too Many Requests (code: 429)",
+        "Rate limit exceeded: HTTP 429 Too Many Requests (code: rate_limit_exceeded)",
+        "API call error: HttpRateLimitError: Rate limit exceeded",
+        "Rate limited: 429 Too Many Requests after 1 attempts",
     ],
 )
-def test_stops_at_the_first_refused_row_before_sending_another(
-    tmp_path: Path, reason: str, error: str
+def test_reads_promptfoos_refusal_forms(text: str) -> None:
+    assert trial.REFUSAL.search(text)
+
+
+def test_a_number_in_a_judge_reason_is_not_a_refusal() -> None:
+    assert not trial.REFUSAL.search("Tổng 429 tỷ đồng khớp đáp án; 403 cổ đông dự họp.")
+
+
+def run_trial(tmp_path: Path, url: str) -> subprocess.CompletedProcess[str]:
+    environment = {
+        **os.environ,
+        "OPENAI_BASE_URL": url,
+        "OPENAI_API_KEY": "test-key",
+        "PROMPTFOO_CONFIG_DIR": str(tmp_path / "promptfoo-home"),
+        "PROMPTFOO_DISABLE_TELEMETRY": "1",
+        "PROMPTFOO_DISABLE_UPDATE": "1",
+        "PROMPTFOO_DISABLE_REMOTE_GENERATION": "true",
+    }
+    command = [sys.executable, str(ROOT / "promptfoo" / "trial.py"), str(RESULTS)]
+    command += ["--rows", "2", "--work", str(tmp_path / "work"), "--promptfoo"]
+    command.append(str(PROMPTFOO))
+    return subprocess.run(  # noqa: S603 - this repository's script and the operator's promptfoo
+        command, env=environment, capture_output=True, text=True, timeout=600, check=False
+    )
+
+
+def summary(run: subprocess.CompletedProcess[str]) -> dict:
+    return json.loads(next(line for line in run.stdout.splitlines() if line.startswith("{")))
+
+
+@pytest.mark.skipif(not PROMPTFOO, reason="needs promptfoo: set MEMORYOS_TRIAL_PROMPTFOO")
+@pytest.mark.parametrize("endpoint", [403, 429], indirect=True)
+def test_real_promptfoo_sends_one_post_and_fails_on_a_refusal(
+    tmp_path: Path, endpoint: Endpoint
 ) -> None:
-    fake = FakePromptfoo([output(reason, error), output(), output()])
-    outcome = trial.grade(stored(3), trial.questions(), tmp_path, fake)
+    run = run_trial(tmp_path, endpoint.url)
 
-    assert len(fake.configs) == 1
-    assert outcome.calls == 3
-    assert outcome.stopped.startswith("row 1: refused")
+    assert endpoint.posts == 1, run.stdout + run.stderr
+    assert run.returncode != 0
+    assert summary(run)["calls"] == 1
+    assert summary(run)["stopped"] == f"row 1: refused (HTTP {endpoint.status})"
 
 
-def test_a_number_in_a_judge_reason_is_not_a_refusal(tmp_path: Path) -> None:
-    fake = FakePromptfoo([output("Tổng 429 tỷ đồng khớp đáp án; 403 cổ đông dự họp.")])
-    outcome = trial.grade(stored(1), trial.questions(), tmp_path, fake)
-    assert outcome.stopped == ""
+@pytest.mark.skipif(not PROMPTFOO, reason="needs promptfoo: set MEMORYOS_TRIAL_PROMPTFOO")
+@pytest.mark.parametrize("endpoint", [200], indirect=True)
+def test_real_promptfoo_sends_three_judge_calls_a_row(tmp_path: Path, endpoint: Endpoint) -> None:
+    run = run_trial(tmp_path, endpoint.url)
+
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert endpoint.posts == 6
+    assert summary(run) == {"rows": 2, "calls": 6, "stopped": ""}
