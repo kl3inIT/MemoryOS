@@ -1,6 +1,6 @@
-import { preparePdfOriginal } from "./pdf-range-source";
-import { pdfWorkerUrl } from "./pdf-worker";
-import { previewKind } from "./preview-kind";
+import { preparePdfOriginal } from "@/features/preview/readers/pdf/loading/pdf-range-source";
+import { pdfWorkerUrl } from "@/features/preview/readers/pdf/loading/pdf-worker";
+import { previewKind } from "@/features/preview/content/preview-kind";
 import { originalReader, pdfReader } from "./readers";
 
 let workerLinked = false;

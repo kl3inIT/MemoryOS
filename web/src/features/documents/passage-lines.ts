@@ -1,6 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
-import { passageRows, readAccents, type ScanLine } from "@/features/preview/scan-line-marks";
+import {
+  passageRows,
+  readAccents,
+  type ScanLine,
+} from "@/features/preview/scan-marks/scan-line-marks";
 import { readSearchPassageLinesOptions } from "@/lib/hey-api/@tanstack/react-query.gen";
 import type { SearchPassageLines } from "@/lib/hey-api/types.gen";
 

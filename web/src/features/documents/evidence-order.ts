@@ -1,4 +1,4 @@
-import { previewKind } from "@/features/preview/preview-kind";
+import { previewKind } from "@/features/preview/content/preview-kind";
 
 export type EvidenceView = "passages" | "original";
 

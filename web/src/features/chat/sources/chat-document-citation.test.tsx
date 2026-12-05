@@ -53,7 +53,9 @@ vi.mock("react-pdf", () => ({
   },
   pdfjs: { version: "0", PDFDataRangeTransport: class {} },
 }));
-vi.mock("@/features/preview/pdf-reader-worker", () => ({ useReaderWorker: () => ({}) }));
+vi.mock("@/features/preview/readers/pdf/loading/pdf-reader-worker", () => ({
+  useReaderWorker: () => ({}),
+}));
 
 const DOCUMENT = "4f7f8a4e-8f43-4a8e-9b1f-0d6a1c2b3e4f";
 const GENERATION = "5a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";

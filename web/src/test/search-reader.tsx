@@ -4,7 +4,7 @@ import { http, HttpResponse } from "msw";
 import { vi } from "vitest";
 import { DocumentPreviewDialog } from "@/features/documents/document-preview-dialog";
 import type { DocumentSourceType } from "@/features/documents/document-source-presentation";
-import { queryTerms, sectionMatchKind } from "@/features/search/search-presentation";
+import { queryTerms, sectionMatchKind } from "@/features/search/results/search-presentation";
 import { server } from "./msw";
 
 export type Passage = { ordinal: number; content: string; provenanceJson: string };
