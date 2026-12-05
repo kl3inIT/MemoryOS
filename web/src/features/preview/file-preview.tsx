@@ -18,11 +18,11 @@ import {
   placeQuery,
   revealRange,
   type CitationConfidence,
-} from "./citation-highlight";
+} from "@/features/preview/paint/citation-highlight";
 import { CsvView } from "./csv-view";
 import { DocxView } from "./docx-view";
-import { DownloadView } from "./download-view";
-import { HighlightLegend } from "./highlight-legend";
+import { DownloadView } from "@/features/preview/surface/download-view";
+import { HighlightLegend } from "@/features/preview/legend/highlight-legend";
 import { ImageControls, ImageView } from "./image-view";
 import { LazyPdfView } from "./lazy-pdf-view";
 import { MarkdownView } from "./markdown-view";
@@ -35,19 +35,19 @@ import {
 } from "@/features/preview/matching/preview-highlight";
 import type { ScanLine } from "./scan-line-marks";
 import { parseCsv, type Sheets } from "@/features/preview/content/preview-kind";
-import { PreviewCanvas } from "./preview-surface";
-import { PreviewToolbar, ToolbarGroup } from "./preview-toolbar";
+import { PreviewCanvas } from "@/features/preview/surface/preview-surface";
+import { PreviewToolbar, ToolbarGroup } from "@/features/preview/surface/preview-toolbar";
 import {
   placeCsvCitations,
   placeSheetCitations,
   renderedRows,
   sheetStatus,
   type SheetCitation,
-} from "./sheet-citations";
+} from "@/features/preview/plan/sheet-citations";
 import { SheetView } from "./sheet-view";
 import { TextView } from "./text-view";
 
-export type { CitationConfidence } from "./citation-highlight";
+export type { CitationConfidence } from "@/features/preview/paint/citation-highlight";
 
 /** The cited passages to show in the file, in the order the citation rail lists them. */
 export type PreviewCitations = {

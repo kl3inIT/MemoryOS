@@ -15,7 +15,7 @@ import {
   placeQuery,
   wordsOnly,
   type CitationPlacement,
-} from "./citation-highlight";
+} from "@/features/preview/paint/citation-highlight";
 import type { QueryTerms } from "@/features/preview/matching/preview-highlight";
 import { MAX_TABLE_ROWS, parseCsv } from "@/features/preview/content/preview-kind";
 

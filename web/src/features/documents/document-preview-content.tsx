@@ -10,7 +10,7 @@ import {
   revealRange,
   type CitationConfidence,
   type CitationPlacement,
-} from "@/features/preview/citation-highlight";
+} from "@/features/preview/paint/citation-highlight";
 import {
   matchKind,
   normalizeForMatch,

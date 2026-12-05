@@ -1,5 +1,5 @@
 import { MatchKindBadge } from "@/features/documents/match-kind-badge";
-import { LegendPopover, LegendRow } from "@/features/preview/highlight-legend";
+import { LegendPopover, LegendRow } from "@/features/preview/legend/highlight-legend";
 import { useAppTranslation } from "@/i18n/use-app-translation";
 import { cn } from "@/lib/utils";
 

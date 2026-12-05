@@ -3,8 +3,13 @@ import { Document, Page, pdfjs } from "react-pdf";
 import { Button } from "@/components/ui/button";
 import { useAppTranslation } from "@/i18n/use-app-translation";
 import { cn } from "@/lib/utils";
-import { PreviewCanvas, PreviewSkeleton } from "./preview-surface";
-import { PageField, PreviewToolbar, ToolbarGroup, ZoomControl } from "./preview-toolbar";
+import { PreviewCanvas, PreviewSkeleton } from "@/features/preview/surface/preview-surface";
+import {
+  PageField,
+  PreviewToolbar,
+  ToolbarGroup,
+  ZoomControl,
+} from "@/features/preview/surface/preview-toolbar";
 import {
   formatPages,
   mostVisiblePage,
@@ -17,7 +22,7 @@ import {
   type PlacedOutline,
 } from "@/features/preview/geometry/pdf-pages";
 import { CitationRegion } from "./citation-region";
-import { HighlightLegend } from "./highlight-legend";
+import { HighlightLegend } from "@/features/preview/legend/highlight-legend";
 import { measurePrinted, measureText } from "@/features/preview/geometry/measure-text";
 import { placedInkLines, placedWordSpans } from "./ink-outline";
 import {
@@ -29,7 +34,7 @@ import {
   type PdfMarks,
   type Rect,
 } from "./pdf-text-marks";
-import type { CitationConfidence } from "./citation-highlight";
+import type { CitationConfidence } from "@/features/preview/paint/citation-highlight";
 import {
   wordsExpected,
   type MatchKind,

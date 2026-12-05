@@ -7,7 +7,7 @@ import { cleanup, render, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { passageBody, passageSection } from "@/features/documents/passage";
 import { readSourceLocation } from "@/features/documents/source-provenance";
-import { placeCitations } from "@/features/preview/citation-highlight";
+import { placeCitations } from "@/features/preview/paint/citation-highlight";
 import { FilePreview, type CitationConfidence } from "@/features/preview/file-preview";
 import type { PreviewContent } from "@/features/preview/content/preview-content";
 import type { Sheets } from "@/features/preview/content/preview-kind";

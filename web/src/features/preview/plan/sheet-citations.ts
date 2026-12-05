@@ -1,4 +1,4 @@
-import type { CitationConfidence } from "./citation-highlight";
+import type { CitationConfidence } from "@/features/preview/paint/citation-highlight";
 import {
   markQuery,
   normalizeForMatch,

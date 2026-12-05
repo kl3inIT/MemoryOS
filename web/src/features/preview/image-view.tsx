@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react"
 import { IconButton } from "@/components/ui/icon-button";
 import { useAppTranslation } from "@/i18n/use-app-translation";
 import { cn } from "@/lib/utils";
-import type { CitationConfidence } from "./citation-highlight";
+import type { CitationConfidence } from "@/features/preview/paint/citation-highlight";
 import { CitationRegion } from "./citation-region";
 import { placedInkLines, placedWordSpans } from "./ink-outline";
 import { measurePrinted } from "@/features/preview/geometry/measure-text";
@@ -26,7 +26,7 @@ import {
   type NarrowedRegion,
   type ScanLine,
 } from "./scan-line-marks";
-import { useObjectUrl } from "./use-object-url";
+import { useObjectUrl } from "@/features/preview/surface/use-object-url";
 
 type Layout = { left: number; top: number; width: number; height: number };
 
