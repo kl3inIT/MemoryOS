@@ -3,7 +3,7 @@ package io.memoryos.api;
 import io.memoryos.ai.ReasoningEffort;
 import io.memoryos.api.security.BrowserMutation;
 import io.memoryos.connector.SourceRunTrigger;
-import io.memoryos.retrieval.CitationState;
+import io.memoryos.retrieval.reading.CitationState;
 import io.memoryos.usage.AiUsageLimitScope;
 import io.swagger.v3.oas.annotations.OpenAPIDefinition;
 import io.swagger.v3.oas.annotations.enums.SecuritySchemeIn;

@@ -1,4 +1,4 @@
-package io.memoryos.retrieval;
+package io.memoryos.retrieval.shelf;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -22,8 +22,9 @@ import io.memoryos.iam.IamCapability;
 import io.memoryos.iam.IamException;
 import io.memoryos.iam.IamFailureReason;
 import io.memoryos.iam.TenantAccessResolver;
-import io.memoryos.retrieval.ShelfDocument.Access;
-import io.memoryos.retrieval.ShelfQuery.Sort;
+import io.memoryos.retrieval.SearchDocumentUnavailableException;
+import io.memoryos.retrieval.shelf.ShelfDocument.Access;
+import io.memoryos.retrieval.shelf.ShelfQuery.Sort;
 import io.memoryos.retrieval.opensearch.OpenSearchIndexService;
 import io.memoryos.retrieval.query.SearchRequestException;
 import io.memoryos.shared.ActorId;

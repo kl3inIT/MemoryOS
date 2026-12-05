@@ -187,7 +187,7 @@ The page has one row of tabs under its title, so the application sidebar stays t
 | --- | --- | --- |
 | `MEETING` | `meeting`, through the library's `MeetingShelf` port | The owner, a member it is shared with, members of a Group it is shared with (`MeetingAccessSql.READS`) |
 | `AGENT_FILE` | `chat`, through `FileAttachments.agentFiles` | Users of a non-deleted Agent that attaches the upload as a knowledge file (`AgentAccessSql.USES` without the manager grant). Avatars and the viewer's own uploads are excluded |
-| `DOCUMENT` | `retrieval.DocumentShelfService` over the `connector` browse | Holders of `SEARCH_READ`, under the same `DOCUMENT_READ_SCOPE` that Search rechecks (PUBLIC, PRIVATE through a granted Group, SYNC through provider grants); eligible documents of active searchable Sources only, one row per document |
+| `DOCUMENT` | `retrieval.shelf.DocumentShelfService` over the `connector` browse | Holders of `SEARCH_READ`, under the same `DOCUMENT_READ_SCOPE` that Search rechecks (PUBLIC, PRIVATE through a granted Group, SYNC through provider grants); eligible documents of active searchable Sources only, one row per document |
 
 The GET routes are listed in the route table below. The rules that apply to them:
 

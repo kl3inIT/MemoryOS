@@ -25,7 +25,7 @@ import io.memoryos.chat.interpreter.InterpreterService;
 import io.memoryos.objectstorage.ObjectKey;
 import io.memoryos.objectstorage.StoredObjectId;
 import io.memoryos.objectstorage.StoredObjectReference;
-import io.memoryos.retrieval.DocumentOriginalService;
+import io.memoryos.retrieval.reading.DocumentOriginalService;
 import io.memoryos.retrieval.SearchHit;
 import io.memoryos.shared.ActorId;
 import io.memoryos.shared.TenantId;

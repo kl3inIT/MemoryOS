@@ -1,4 +1,4 @@
-package io.memoryos.retrieval;
+package io.memoryos.retrieval.reading;
 
 /** What the passages a Chat citation reader serves say of the cited passage. */
 public enum CitationState {

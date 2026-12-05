@@ -7,7 +7,7 @@
  * {@link io.memoryos.library.FileAttachments} and Search's document shelf, plus the person's own stars and opens.
  */
 @ApplicationModule(displayName = "File library", type = ApplicationModule.Type.CLOSED,
-        allowedDependencies = {"shared", "iam", "objectstorage", "document", "retrieval", "connector"})
+        allowedDependencies = {"shared", "iam", "objectstorage", "document", "retrieval", "retrieval::reading", "retrieval::shelf", "connector"})
 @NullMarked
 package io.memoryos.library;
 

@@ -8,7 +8,7 @@ import io.memoryos.api.search.contract.SearchPageResponse;
 import io.memoryos.api.search.contract.SearchPassageLinesResponse;
 import io.memoryos.api.search.contract.SearchPassageSentencesRequest;
 import io.memoryos.api.search.contract.SearchPassageSentencesResponse;
-import io.memoryos.retrieval.DocumentOriginalService;
+import io.memoryos.retrieval.reading.DocumentOriginalService;
 import io.memoryos.retrieval.query.SearchRequest;
 import io.memoryos.retrieval.DocumentSearchService;
 import io.swagger.v3.oas.annotations.Operation;

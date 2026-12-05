@@ -11,7 +11,7 @@ Owner decisions (2026-09-25):
 1. **Source document browse.**
    - `FileCategorySql` in `shared`, used by the owned listing too.
    - A browse over `DOCUMENT_READ_SCOPE` in `JdbcSourceDocumentRepository`, reached through `SourceSearchService`.
-   - `retrieval.DocumentShelfService`, which requires `SEARCH_READ`, reports the live generation and pages with a
+   - `retrieval.shelf.DocumentShelfService`, which requires `SEARCH_READ`, reports the live generation and pages with a
      keyset cursor bound to its filters.
 2. **Reachable rows and marks.**
    - The `MeetingShelf` port, implemented by `meeting`.

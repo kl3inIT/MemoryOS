@@ -1,4 +1,4 @@
-package io.memoryos.retrieval;
+package io.memoryos.retrieval.reading;
 
 import io.memoryos.document.DocumentChunk;
 import java.util.UUID;
@@ -14,7 +14,7 @@ public record CitedDocument(SearchDocument document, @Nullable CitationState cit
      * Compares the cited passage with the text served in this very window, so no republish can fall between the
      * comparison and the text a reader draws.
      */
-    static CitedDocument of(SearchDocument served, UUID cited, @Nullable CitedPassage passage) {
+    public static CitedDocument of(SearchDocument served, UUID cited, @Nullable CitedPassage passage) {
         if (!served.generation().equals(cited)) return new CitedDocument(served, CitationState.DOCUMENT_CHANGED);
         if (passage == null) return new CitedDocument(served, null);
         return served.passages().stream().filter(candidate -> candidate.ordinal() == passage.ordinal()).findFirst()

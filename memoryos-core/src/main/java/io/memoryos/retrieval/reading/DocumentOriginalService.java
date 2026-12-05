@@ -1,4 +1,4 @@
-package io.memoryos.retrieval;
+package io.memoryos.retrieval.reading;
 
 import io.memoryos.connector.SourceDocumentAccessResolver;
 import io.memoryos.connector.SourceSearchService;
@@ -7,6 +7,7 @@ import io.memoryos.document.DocumentId;
 import io.memoryos.document.SpreadsheetPreview;
 import io.memoryos.iam.IamAuthorization;
 import io.memoryos.iam.IamCapability;
+import io.memoryos.retrieval.SearchDocumentUnavailableException;
 import io.memoryos.shared.ActorId;
 import io.memoryos.iam.TenantAccessResolver;
 import io.memoryos.shared.TenantId;

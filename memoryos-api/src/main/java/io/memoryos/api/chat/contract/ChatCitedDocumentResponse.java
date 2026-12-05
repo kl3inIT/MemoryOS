@@ -3,8 +3,8 @@ package io.memoryos.api.chat.contract;
 import static io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED;
 
 import io.memoryos.api.search.contract.SearchDocumentResponse;
-import io.memoryos.retrieval.CitationState;
-import io.memoryos.retrieval.CitedDocument;
+import io.memoryos.retrieval.reading.CitationState;
+import io.memoryos.retrieval.reading.CitedDocument;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 import java.util.UUID;

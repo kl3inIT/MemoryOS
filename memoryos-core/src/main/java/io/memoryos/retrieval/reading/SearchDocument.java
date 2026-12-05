@@ -1,5 +1,6 @@
-package io.memoryos.retrieval;
+package io.memoryos.retrieval.reading;
 
+import io.memoryos.retrieval.SearchPage;
 import java.util.List;
 import java.util.UUID;
 import org.jspecify.annotations.NonNull;

@@ -32,7 +32,7 @@ import io.memoryos.library.UserFileContentService;
 import io.memoryos.library.UserFileSearchService;
 import io.memoryos.library.UserFileService;
 import io.memoryos.mcp.McpTurnService;
-import io.memoryos.retrieval.DocumentOriginalService;
+import io.memoryos.retrieval.reading.DocumentOriginalService;
 import io.memoryos.retrieval.DocumentSearchService;
 import io.memoryos.chat.session.persistence.JdbcChatCitationCheckRepository;
 import io.memoryos.retrieval.SearchTimings;

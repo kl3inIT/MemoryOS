@@ -123,7 +123,7 @@ the viewer uses, excluding the manager grant, as `usableThroughAgents` already r
   Agent's turns, text and thumbnail.
 - **Ask Chat:** attaches the file directly, because turn admission already honours the Agent grant.
 
-**Source documents.** `retrieval.DocumentShelfService` requires `SEARCH_READ` and calls a `connector` browse over the
+**Source documents.** `retrieval.shelf.DocumentShelfService` requires `SEARCH_READ` and calls a `connector` browse over the
 same `DOCUMENT_READ_SCOPE` Search rechecks with.
 - **Row filters:** only eligible, retrieval-eligible documents of active searchable Sources.
 - **Duplicates:** a document mapped by several Sources is listed once, under its first readable mapping.

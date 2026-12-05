@@ -1,4 +1,4 @@
-package io.memoryos.retrieval;
+package io.memoryos.retrieval.reading;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -22,6 +22,7 @@ import io.memoryos.document.DocumentId;
 import io.memoryos.document.SpreadsheetPreview;
 import io.memoryos.iam.IamAuthorization;
 import io.memoryos.iam.IamCapability;
+import io.memoryos.retrieval.SearchDocumentUnavailableException;
 import io.memoryos.shared.ActorId;
 import io.memoryos.iam.TenantAccessResolver;
 import io.memoryos.shared.TenantId;
@@ -33,7 +34,7 @@ import io.memoryos.objectstorage.ObjectRangeContent;
 import io.memoryos.objectstorage.ObjectStorage;
 import io.memoryos.objectstorage.StoredObjectId;
 import io.memoryos.objectstorage.StoredObjectReference;
-import io.memoryos.retrieval.DocumentOriginalService.ByteRange;
+import io.memoryos.retrieval.reading.DocumentOriginalService.ByteRange;
 import io.memoryos.retrieval.opensearch.OpenSearchIndexService;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;

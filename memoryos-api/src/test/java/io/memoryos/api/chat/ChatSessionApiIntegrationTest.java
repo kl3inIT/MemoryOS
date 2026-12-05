@@ -108,7 +108,7 @@ import io.memoryos.ai.ProviderCredentials;
 import io.memoryos.connector.SourceDocumentAccessResolver;
 import io.memoryos.document.DocumentChunkPort;
 import io.memoryos.retrieval.SearchHit;
-import io.memoryos.retrieval.SearchDocument;
+import io.memoryos.retrieval.reading.SearchDocument;
 import io.memoryos.retrieval.SearchPage;
 import io.memoryos.retrieval.opensearch.OpenSearchIndexService;
 import java.util.Locale;

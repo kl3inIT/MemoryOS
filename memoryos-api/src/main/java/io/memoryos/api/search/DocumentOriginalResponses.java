@@ -1,9 +1,9 @@
 package io.memoryos.api.search;
 
 import io.memoryos.objectstorage.StoredObjectReference;
-import io.memoryos.retrieval.DocumentOriginalService.ByteRange;
-import io.memoryos.retrieval.DocumentOriginalService.Original;
-import io.memoryos.retrieval.DocumentOriginalService.RangeNotSatisfiableException;
+import io.memoryos.retrieval.reading.DocumentOriginalService.ByteRange;
+import io.memoryos.retrieval.reading.DocumentOriginalService.Original;
+import io.memoryos.retrieval.reading.DocumentOriginalService.RangeNotSatisfiableException;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;

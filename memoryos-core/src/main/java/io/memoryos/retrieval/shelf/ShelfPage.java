@@ -1,4 +1,4 @@
-package io.memoryos.retrieval;
+package io.memoryos.retrieval.shelf;
 
 import java.util.List;
 import org.jspecify.annotations.Nullable;

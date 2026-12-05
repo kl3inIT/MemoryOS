@@ -32,7 +32,7 @@ import io.memoryos.chat.tools.UpdateMemoryTool;
 import io.memoryos.chat.tools.SandboxDocuments;
 import io.memoryos.chat.tools.WebTools;
 import io.memoryos.chat.web.WebProviderClient;
-import io.memoryos.retrieval.DocumentOriginalService;
+import io.memoryos.retrieval.reading.DocumentOriginalService;
 import io.memoryos.retrieval.SearchTasks;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.util.ArrayList;

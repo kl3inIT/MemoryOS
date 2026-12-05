@@ -1,4 +1,4 @@
-package io.memoryos.retrieval;
+package io.memoryos.retrieval.reading;
 
 import io.memoryos.document.DocumentChunk;
 import io.memoryos.retrieval.query.SearchRequestException;

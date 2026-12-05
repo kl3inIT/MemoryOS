@@ -1,5 +1,6 @@
-package io.memoryos.retrieval;
+package io.memoryos.retrieval.reading;
 
+import io.memoryos.retrieval.SearchUnavailableException;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;

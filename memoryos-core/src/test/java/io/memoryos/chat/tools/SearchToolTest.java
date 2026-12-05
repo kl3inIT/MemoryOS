@@ -17,7 +17,7 @@ import io.memoryos.objectstorage.ObjectKey;
 import io.memoryos.objectstorage.ObjectMetadata;
 import io.memoryos.objectstorage.StoredObjectId;
 import io.memoryos.objectstorage.StoredObjectReference;
-import io.memoryos.retrieval.DocumentOriginalService;
+import io.memoryos.retrieval.reading.DocumentOriginalService;
 import io.memoryos.retrieval.SearchDocumentUnavailableException;
 import io.memoryos.retrieval.query.SearchQuery;
 import io.memoryos.retrieval.SearchTimings;
