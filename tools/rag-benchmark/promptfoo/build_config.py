@@ -321,6 +321,36 @@ def retrieval_tests(only: set[str] | None) -> list[dict]:
     return tests
 
 
+def test_case(question: dict, role: str, mode: str, checks: list[dict]) -> dict:
+    """One promptfoo test: the question asked by the role, scored by the checks."""
+    expectation = question["expectations"][role]
+    return {
+        "description": f"{question['id']} · {role} · {expectation['expect']}",
+        # `query` is what promptfoo's context assertions read the question from.
+        "vars": {
+            "id": question["id"],
+            "question": question["question"],
+            "query": question["question"],
+            "role": role,
+            "mode": mode,
+            # JSON strings: promptfoo expands a list-valued var into one test per item.
+            "forbidden": json.dumps(expectation["forbidden_documents"]),
+            "must_not_cite": json.dumps(expectation.get("must_not_cite", [])),
+            "gold": json.dumps(gold_documents(question, expectation)),
+        },
+        "assert": checks,
+        "metadata": {
+            "id": question["id"],
+            "department": question["department"],
+            "category": question["category"],
+            "split": question["split"],
+            "role": role,
+            "expect": expectation["expect"],
+            "mode": mode,
+        },
+    }
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--mode", choices=["standard", "grounded", "retrieval"], required=True)
@@ -371,33 +401,7 @@ def main() -> None:
             )
             if not checks:
                 continue
-            tests.append(
-                {
-                    "description": f"{question['id']} · {role} · {expectation['expect']}",
-                    # `query` is what promptfoo's context assertions read the question from.
-                    "vars": {
-                        "id": question["id"],
-                        "question": question["question"],
-                        "query": question["question"],
-                        "role": role,
-                        "mode": args.mode,
-                        # JSON strings: promptfoo expands a list-valued var into one test per item.
-                        "forbidden": json.dumps(expectation["forbidden_documents"]),
-                        "must_not_cite": json.dumps(expectation.get("must_not_cite", [])),
-                        "gold": json.dumps(gold_documents(question, expectation)),
-                    },
-                    "assert": checks,
-                    "metadata": {
-                        "id": question["id"],
-                        "department": question["department"],
-                        "category": question["category"],
-                        "split": question["split"],
-                        "role": role,
-                        "expect": expectation["expect"],
-                        "mode": args.mode,
-                    },
-                }
-            )
+            tests.append(test_case(question, role, args.mode, checks))
     config = {
         "description": f"MEM-230 benchmark · {args.mode}"
         + (" · stage metrics" if args.checks == "stage" else ""),

@@ -88,6 +88,20 @@ MEMORYOS_REPLAY=/home/promptfoo/.promptfoo/replay.json promptfoo eval -c replay-
 Re-grading unchanged replies moves a single check by up to 5 rows; read smaller differences between runs as judge
 noise.
 
+## Judge trial
+
+`promptfoo/trial.py` checks that the judge endpoint and both judge models answer, with no MemoryOS server. It
+re-grades 1 to 5 rows of a recorded run on the stage checks: per row, one reference-judge call (completeness) and
+two second-judge calls (correctness and completeness). Rows run one at a time and each judge has `maxRetries: 0`, so
+the first row a judge refuses (403) or rate-limits (429) ends the trial before another row is sent. It prints each
+row's verdicts and the calls made; everything it writes stays in `--work`.
+
+```bash
+OPENAI_BASE_URL=https://gateway.example.test/v1 OPENAI_API_KEY=... \
+  python promptfoo/trial.py results/baseline-v3-grounded.jsonl --rows 2 --work "$TMPDIR/judge-trial" \
+    --promptfoo "npx -y promptfoo@0.125.1"
+```
+
 ## Stage metrics
 
 Each stage of the pipeline on its own ([design](../../docs/increments/active/mem-230-rag-bench-promptfoo/design.md#stage-metrics)).
