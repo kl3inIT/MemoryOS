@@ -39,6 +39,7 @@ import io.memoryos.api.meeting.contract.MeetingReaderResponse;
 import io.memoryos.api.meeting.contract.MeetingSpeakerResponse;
 import io.memoryos.iam.IdentityContext;
 import io.memoryos.meeting.Meeting;
+import io.memoryos.meeting.MeetingAudioService;
 import io.memoryos.meeting.MeetingCorrectionService;
 import io.memoryos.meeting.MeetingException;
 import io.memoryos.meeting.MeetingLibraryService;
@@ -51,10 +52,13 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -67,6 +71,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
@@ -87,14 +92,16 @@ class MeetingController {
     private final MeetingLibraryService library;
     private final VoiceTicketStore tickets;
     private final MeetingCorrectionService corrections;
+    private final MeetingAudioService audio;
 
     MeetingController(MeetingService meetings, MeetingRecordingService recordings, MeetingLibraryService library,
-                      VoiceTicketStore tickets, MeetingCorrectionService corrections) {
+                      VoiceTicketStore tickets, MeetingCorrectionService corrections, MeetingAudioService audio) {
         this.meetings = meetings;
         this.recordings = recordings;
         this.library = library;
         this.tickets = tickets;
         this.corrections = corrections;
+        this.audio = audio;
     }
 
     @GetMapping
@@ -121,6 +128,27 @@ class MeetingController {
     MeetingDetailResponse get(@CurrentActor IdentityContext identity,
                        @PathVariable UUID meetingId) {
         return MeetingDetailResponse.from(meetings.get(identity.actorId(), meetingId));
+    }
+
+    @GetMapping(value = "/{meetingId}/recordings/{recordingId}", produces = MediaType.APPLICATION_OCTET_STREAM_VALUE)
+    @Operation(operationId = "readMeetingRecording",
+            summary = "Read the audio a meeting keeps for one track, to play a line of its transcript")
+    @ApiResponse(responseCode = "200", description = "The recording, under the media type it was kept as",
+            content = @Content(mediaType = MediaType.APPLICATION_OCTET_STREAM_VALUE,
+                    schema = @Schema(type = "string", format = "binary")))
+    @ApiResponse(responseCode = "206", description = "Requested byte range of the recording",
+            content = @Content(mediaType = MediaType.APPLICATION_OCTET_STREAM_VALUE,
+                    schema = @Schema(type = "string", format = "binary")))
+    @ApiResponse(responseCode = "404", description = "Meeting or recording not available")
+    @ApiResponse(responseCode = "416", description = "Requested byte range starts beyond the recording",
+            content = @Content)
+    void recording(@CurrentActor IdentityContext identity, @PathVariable UUID meetingId,
+                   @PathVariable UUID recordingId,
+                   @Parameter(description = "One byte range, for example bytes=0-65535")
+                   @RequestHeader(value = HttpHeaders.RANGE, required = false) @Nullable String range,
+                   HttpServletResponse response) throws IOException {
+        RecordingResponses.write(range, response,
+                requested -> audio.open(identity.actorId(), meetingId, recordingId, requested));
     }
 
     @PutMapping(value = "/{meetingId}/notes", consumes = MediaType.APPLICATION_JSON_VALUE)
@@ -497,6 +525,7 @@ class MeetingController {
     @Operation(operationId = "deleteMeeting", summary = "Delete a meeting and its transcript")
     @ApiResponse(responseCode = "204", description = "Deleted")
     @ApiResponse(responseCode = "404", description = "Meeting not available")
+    @ApiResponse(responseCode = "503", description = "The meeting's audio could not be retired; try again")
     void delete(@CurrentActor IdentityContext identity, @PathVariable UUID meetingId) {
         recordings.delete(identity.actorId(), meetingId);
     }

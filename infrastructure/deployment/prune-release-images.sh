@@ -12,8 +12,7 @@
 # that runtime is the one a rollback restores.
 #
 # Only ghcr.io/kl3init/memoryos-* images are considered, which includes the Keycloak a release brings.
-# PostgreSQL, an operator-run Keycloak such as staging's, MinIO, OpenSearch,
-# Docling and the rest belong to the operator, not to a release, and are never touched.
+# PostgreSQL, MinIO, OpenSearch, Docling and the rest belong to the operator, not to a release, and are never touched.
 #
 # Usage: prune-release-images.sh [--dry-run]
 set -Eeuo pipefail

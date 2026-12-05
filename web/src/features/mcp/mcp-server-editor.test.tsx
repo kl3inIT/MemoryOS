@@ -3,6 +3,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
 import { i18n } from "@/i18n";
+import { ASSISTANTS_SHOWN } from "@/lib/assistants-shown";
 import { handleListChatPersonas } from "@/lib/hey-api/msw.gen";
 import type { McpServerInput, McpServerView } from "@/lib/hey-api/types.gen";
 import { server as http } from "@/test/msw";
@@ -139,28 +140,66 @@ it("adds a catalog entry with its address, short code, scopes and parameters fil
   });
 });
 
-it("opens a shared server through chosen assistants alone and to public bots", async () => {
-  http.use(
-    handleListChatPersonas({
-      body: [
-        { id: "p0", revision: 1, name: "MemoryOS", builtin: true },
-        { id: "p1", revision: 1, name: "CSKH" },
-        { id: "p2", revision: 1, name: "Kế toán thuế" },
-      ],
-    }),
-  );
-  const onSave = edit(
-    saved({ authType: "API_TOKEN", authPerformer: "ADMIN", sharedCredentialConfigured: true }),
-  );
-  await userEvent.click(screen.getByRole("radio", { name: "Chỉ qua trợ lý được chọn" }));
-  await userEvent.click(await screen.findByRole("checkbox", { name: "CSKH" }));
-  // The built-in assistant reaches every server anyone may use, so it is not offered.
-  expect(screen.queryByRole("checkbox", { name: "MemoryOS" })).not.toBeInTheDocument();
-  await userEvent.click(screen.getByRole("button", { name: "Lưu" }));
-  await waitFor(() => expect(onSave).toHaveBeenCalledOnce());
-  expect(onSave.mock.lastCall?.[0]).toMatchObject({
-    tenantWide: false,
-    groupIds: [],
-    personaIds: ["p1"],
-  });
-});
+it.skipIf(ASSISTANTS_SHOWN)(
+  "offers no assistants for a server open to the organization",
+  async () => {
+    edit(saved());
+    expect(await screen.findByRole("radio", { name: "Chọn nhóm" })).toBeInTheDocument();
+    expect(
+      screen.queryByRole("radio", { name: "Chỉ qua trợ lý được chọn" }),
+    ).not.toBeInTheDocument();
+  },
+);
+
+it.skipIf(ASSISTANTS_SHOWN)(
+  "keeps the assistants a server is limited to without reading them",
+  async () => {
+    const personas = vi.fn();
+    http.events.on("request:start", ({ request }) => {
+      if (request.url.includes("/api/chat/personas")) personas();
+    });
+    const onSave = edit(saved({ tenantWide: false, personaIds: ["p1", "p2"] }));
+    expect(await screen.findByRole("radio", { name: "Chỉ qua trợ lý được chọn" })).toBeChecked();
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText("Tên"), " mới");
+    await userEvent.click(screen.getByRole("button", { name: "Lưu" }));
+    await waitFor(() => expect(onSave).toHaveBeenCalledOnce());
+    expect(onSave.mock.lastCall?.[0]).toMatchObject({
+      name: "Drive mới",
+      tenantWide: false,
+      groupIds: [],
+      personaIds: ["p1", "p2"],
+    });
+    expect(personas).not.toHaveBeenCalled();
+    http.events.removeAllListeners();
+  },
+);
+
+it.runIf(ASSISTANTS_SHOWN)(
+  "opens a shared server through chosen assistants alone and to public bots",
+  async () => {
+    http.use(
+      handleListChatPersonas({
+        body: [
+          { id: "p0", revision: 1, name: "MemoryOS", builtin: true },
+          { id: "p1", revision: 1, name: "CSKH" },
+          { id: "p2", revision: 1, name: "Kế toán thuế" },
+        ],
+      }),
+    );
+    const onSave = edit(
+      saved({ authType: "API_TOKEN", authPerformer: "ADMIN", sharedCredentialConfigured: true }),
+    );
+    await userEvent.click(screen.getByRole("radio", { name: "Chỉ qua trợ lý được chọn" }));
+    await userEvent.click(await screen.findByRole("checkbox", { name: "CSKH" }));
+    // The built-in assistant reaches every server anyone may use, so it is not offered.
+    expect(screen.queryByRole("checkbox", { name: "MemoryOS" })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Lưu" }));
+    await waitFor(() => expect(onSave).toHaveBeenCalledOnce());
+    expect(onSave.mock.lastCall?.[0]).toMatchObject({
+      tenantWide: false,
+      groupIds: [],
+      personaIds: ["p1"],
+    });
+  },
+);

@@ -1,6 +1,17 @@
 // English for the Vietnamese source keys. Natural source keys are static UI copy, never document text, filenames or API identifiers.
 // Natural source keys are static UI copy, never document text, filenames or API identifiers.
 export const vietnameseUi: Record<string, string> = {
+  // AI limits count from when they are set
+  "Từ {{start}} · đặt lại {{end}}": "Since {{start}} · resets {{end}}",
+  "Tính lại từ bây giờ": "Recalculate from now",
+  "Số đã dùng về 0 và thay đổi được ghi vào nhật ký audit.":
+    "The count restarts at 0 and the change is recorded in the audit log.",
+  "Tính từ {{start}}, trong {{days}} ngày. Mở lại vào {{when}}.":
+    "Counted since {{start}}, over {{days}} days. It frees again on {{when}}.",
+  // #1006 verified citation evidence
+  "Câu trả lời ghi là nguồn {{number}}": "The answer cites source {{number}}",
+  "Đang tìm bằng chứng…": "Finding the evidence…",
+  "Bằng chứng": "Evidence",
   // MEM-148 large pastes collapse into composer tiles
   "Thu gọn đoạn dán dài": "Collapse large pastes",
   "Đoạn dán dài hơn 3 dòng hoặc 200 ký tự hiện thành thẻ gọn thay vì chèn vào ô nhập.":
@@ -198,6 +209,19 @@ export const vietnameseUi: Record<string, string> = {
   "Câu đã gắn sao ({{count}})": "Starred lines ({{count}})",
   "Chưa gắn sao câu nào.": "No lines are starred yet.",
   "Gắn sao câu lúc {{time}}": "Star the line at {{time}}",
+  "Nghe câu lúc {{time}}": "Play the line at {{time}}",
+  "Không phát được đoạn ghi âm của câu này.": "This line's recording could not be played.",
+  "Không phát được bản ghi âm của cuộc họp.": "The meeting's recording could not be played.",
+  "Tua đến {{time}}": "Go to {{time}}",
+  "Nghe lại cuộc họp": "Meeting playback",
+  Phát: "Play",
+  "Phím cách": "Space",
+  "Lùi {{seconds}} giây": "Back {{seconds}} seconds",
+  "Tới {{seconds}} giây": "Forward {{seconds}} seconds",
+  "Vị trí phát": "Playback position",
+  "Tốc độ phát {{rate}}": "Playback speed {{rate}}",
+  "Chậm hơn": "Slower",
+  "Nhanh hơn": "Faster",
   "Chưa lưu được ghi chú. Phần bạn viết vẫn còn ở đây.":
     "The notes could not be saved. What you wrote is still here.",
   "Đánh dấu": "Mark this moment",
@@ -283,8 +307,8 @@ export const vietnameseUi: Record<string, string> = {
   "Bắt đầu ghi": "Start recording",
   "Bật mic": "Unmute",
   "Bỏ tên": "Remove name",
-  "Buổi họp hôm nay được ghi lại thành văn bản trên MemoryOS để làm biên bản. Nếu ai không đồng ý, xin báo ngay.":
-    "Today's meeting is being transcribed in MemoryOS for the minutes. If you do not agree, please say so now.",
+  "Buổi họp hôm nay được ghi âm trên MemoryOS để làm biên bản, và bản ghi âm sẽ được lưu lại. Nếu ai không đồng ý, xin báo ngay.":
+    "Today's meeting is being recorded in MemoryOS for the minutes, and the recording will be kept. If you do not agree, please say so now.",
   "Câu thông báo": "Notice text",
   "Chỉ mình bạn": "Only you",
   "Chia sẻ với {{count}} người và nhóm": "Shared with {{count}} people and Groups",
@@ -352,8 +376,8 @@ export const vietnameseUi: Record<string, string> = {
   "{{name}} · {{size}}": "{{name}} · {{size}}",
   "Chưa chọn file nào": "No file chosen",
   "Đang nhận dạng": "Transcribing",
-  "Những người trong bản ghi đã biết buổi họp được ghi lại.":
-    "Everyone in the recording knew the meeting was being recorded.",
+  "Những người trong bản ghi đã biết buổi họp được ghi âm và bản ghi âm sẽ được lưu.":
+    "Everyone in the recording knew the meeting was being recorded and that the recording will be kept.",
   "Chưa có kết nối nhận dạng giọng nói nào đọc được file. Hãy nhờ quản trị viên cấu hình.":
     "No speech connection here can read a file. Ask an administrator to configure one.",
   "Bản ghi tải lên": "Uploaded recording",
@@ -420,11 +444,11 @@ export const vietnameseUi: Record<string, string> = {
   "Tiếng Việt xen tiếng Anh": "Vietnamese mixed with English",
   "Tiếp tục": "Resume",
   "Tiếp tục ghi": "Resume recording",
-  "Tôi đã thông báo cho mọi người rằng buổi họp được ghi lại.":
-    "I have told everyone that this meeting is being recorded.",
+  "Tôi đã thông báo cho mọi người rằng buổi họp được ghi âm và bản ghi âm sẽ được lưu.":
+    "I have told everyone that this meeting is being recorded and that the recording will be kept.",
   Transcript: "Transcript",
-  "Transcript, biên bản, tên người nói và ghi chú của cuộc họp này sẽ bị xóa vĩnh viễn.":
-    "This meeting's transcript, minutes, speaker names and notes will be permanently deleted.",
+  "Bản ghi âm, transcript, biên bản, tên người nói và ghi chú của cuộc họp này sẽ bị xóa vĩnh viễn.":
+    "This meeting's recording, transcript, minutes, speaker names and notes will be permanently deleted.",
   "Trình duyệt không cho dùng micro. Hãy cho phép micro rồi thử lại.":
     "The browser blocked the microphone. Allow the microphone and try again.",
   "Trình duyệt này chưa ghi được. Hãy dùng Chrome hoặc Edge trên máy tính, hoặc Chrome trên điện thoại.":
@@ -869,7 +893,6 @@ export const vietnameseUi: Record<string, string> = {
   "Nguồn được trích dẫn": "Cited sources",
   "Nguồn {{number}}": "Source {{number}}",
   "Trang {{pages}}": "Page {{pages}}",
-  "Trang tính {{name}}": "Sheet {{name}}",
   "Mở trong {{provider}}": "Open in {{provider}}",
   "Mở {{title}} trong {{provider}}": "Open {{title}} in {{provider}}",
   "Đoạn trích": "Passages",
@@ -1540,6 +1563,8 @@ export const vietnameseUi: Record<string, string> = {
   "Nguồn đã chọn": "Selected Sources",
   "Chưa chọn nguồn nào. Tìm và chọn nguồn ở ô phía trên.":
     "No Sources selected. Search and select Sources above.",
+  "Bộ tài liệu gom các nguồn có liên quan thành một nhóm. Dùng bộ tài liệu làm bộ lọc khi tìm kiếm để giới hạn phạm vi tìm. Bộ tài liệu không cấp thêm quyền đọc nguồn hay tài liệu.":
+    "Document Sets group related Sources into a single bundle. Use them as a Search filter to limit where a search looks. A Document Set never grants access to a Source or document.",
   "Bộ tài liệu gom các nguồn có liên quan thành một nhóm. Dùng bộ tài liệu làm bộ lọc khi tìm kiếm hoặc gắn vào trợ lý để giới hạn phạm vi tìm. Bộ tài liệu không cấp thêm quyền đọc nguồn hay tài liệu.":
     "Document Sets group related Sources into a single bundle. Use them as a Search filter or attach them to agents to limit where they look. A Document Set never grants access to a Source or document.",
   "Bộ tài liệu hiện có": "Existing Document Sets",

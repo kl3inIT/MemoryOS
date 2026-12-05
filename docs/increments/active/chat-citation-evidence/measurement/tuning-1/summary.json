@@ -1,0 +1,20 @@
+{
+  "model" : "claude-subscription/claude-opus-5-5",
+  "runs" : 1,
+  "cases" : 5,
+  "occurrencesPerRun" : 18,
+  "today" : {
+    "TOO_MUCH" : 4,
+    "UNSUPPORTED" : 14
+  },
+  "run1" : {
+    "ONLY_SUPPORT" : 13,
+    "NO_HIGHLIGHT" : 5,
+    "calls_ok" : 5,
+    "outcome_SUPPORTED_as_SUPPORTED" : 13,
+    "outcome_NONE_as_NONE" : 5,
+    "mean_ms" : 2754,
+    "mean_input_tokens" : 1798,
+    "mean_output_tokens" : 147
+  }
+}

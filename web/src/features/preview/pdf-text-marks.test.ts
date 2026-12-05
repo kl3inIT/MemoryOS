@@ -122,6 +122,38 @@ describe("markPdfRegions", () => {
 });
 
 describe("locatePdfPassage", () => {
+  it("draws a verified sentence as its own characters, and nothing where its text is not there once (#1006)", () => {
+    // The sentence ends mid-line: only its characters are drawn, not the line or the block it sits in.
+    const sentence = locatePdfPassage(
+      [{ ...page, page: 4 }],
+      "năm 12 ngày.",
+      undefined,
+      byCharacters,
+      true,
+    );
+    expect(sentence).toHaveLength(1);
+    expect(sentence?.[0]?.left).toBeCloseTo(72);
+    expect(sentence?.[0]?.right).toBeCloseTo(72 + 12 * 6);
+    // Twice on the page, it cannot be told apart: an exact place is not claimed and nothing is drawn.
+    const twice = {
+      ...page,
+      items: [...page.items, ...placeTextItems([item("năm 12 ngày.", 72, 560)], STYLES, VIEWPORT)],
+    };
+    expect(
+      locatePdfPassage([{ ...twice, page: 4 }], "năm 12 ngày.", undefined, byCharacters, true),
+    ).toBeUndefined();
+    // A scan's page has no text of its own: nothing is placed.
+    expect(
+      locatePdfPassage(
+        [{ items: [], width: 612, height: 792, page: 4 }],
+        "năm 12 ngày.",
+        undefined,
+        byCharacters,
+        true,
+      ),
+    ).toBeUndefined();
+  });
+
   it("draws a passage recorded with its page and no region over the lines that hold it", () => {
     const found = locatePdfPassage(
       [{ ...page, page: 4 }],
@@ -159,6 +191,63 @@ describe("locatePdfPassage", () => {
       byCharacters,
     );
     expect(found?.map((box) => box.page)).toEqual([2, 3]);
+  });
+
+  it("draws nothing for a table row whose values the page repeats", () => {
+    const table = {
+      items: placeTextItems(
+        [
+          item("Sales", 72, 740),
+          item("Name Qty Price Total", 72, 720),
+          item("Alice 10 20 200", 72, 700),
+          item("Bob 5 6 30", 72, 680),
+          item("Alice 10 20 200", 72, 660),
+        ],
+        STYLES,
+        VIEWPORT,
+      ),
+      width: 612,
+      height: 792,
+    };
+    const row = "Row: Alice\nName: Alice\nQty: 10\nPrice: 20\nTotal: 200";
+    expect(locatePdfPassage([{ ...table, page: 1 }], row, "Sales", byCharacters)).toBe(undefined);
+    expect(locatePdfPassage([{ ...table, page: 1 }], row, undefined, byCharacters)).toBe(undefined);
+    // The row the table holds once is drawn on its own line.
+    const bob = locatePdfPassage(
+      [{ ...table, page: 1 }],
+      "Row: Bob\nName: Bob\nQty: 5\nPrice: 6\nTotal: 30",
+      "Sales",
+      byCharacters,
+    );
+    expect(bob).toHaveLength(1);
+    expect(bob?.[0]?.top).toBeCloseTo(792 - 680 - 9.6);
+  });
+
+  it("draws a table's first row cited with its heading past a column the row leaves empty", () => {
+    const table = {
+      items: placeTextItems(
+        [
+          item("Sales", 72, 740),
+          item("Name Qty Price Obsolete", 72, 720),
+          item("Alice 10 20", 72, 700),
+          item("Bob 5 6", 72, 680),
+        ],
+        STYLES,
+        VIEWPORT,
+      ),
+      width: 612,
+      height: 792,
+    };
+    // The chunker leaves the empty `Obsolete` cell out, so the labels do not read as the header row.
+    const found = locatePdfPassage(
+      [{ ...table, page: 1 }],
+      "Sales\n\nName: Alice\nQty: 10\nPrice: 20",
+      "Sales",
+      byCharacters,
+    );
+    expect(found?.map((box) => box.top)).toEqual(
+      [740, 720, 700].map((baseline) => expect.closeTo(792 - baseline - 9.6)),
+    );
   });
 
   it("finds nothing for a passage not on the page, nor on a scan", () => {

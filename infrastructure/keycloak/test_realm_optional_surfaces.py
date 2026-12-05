@@ -1,4 +1,4 @@
-"""The realm script serves an environment that runs no inspection tooling and sends no mail."""
+"""The realm script serves production without inspection tooling or mail, and the opt-in overlay with them."""
 
 from pathlib import Path
 import re
@@ -13,14 +13,13 @@ OPTIONAL = (
     ("PGWEB", "MEMORYOS_PGWEB_PUBLIC_URL", "MEMORYOS_PGWEB_OAUTH2_CLIENT_SECRET"),
     ("REDISINSIGHT", "MEMORYOS_REDISINSIGHT_PUBLIC_URL", "MEMORYOS_REDISINSIGHT_OAUTH2_CLIENT_SECRET"),
     ("PROMPTFOO", "MEMORYOS_PROMPTFOO_PUBLIC_URL", "MEMORYOS_PROMPTFOO_OAUTH2_CLIENT_SECRET"),
-    ("MINIO_CONSOLE", "MEMORYOS_MINIO_CONSOLE_PUBLIC_URL", "MEMORYOS_MINIO_CONSOLE_OIDC_CLIENT_SECRET"),
 )
 
 
 class RealmOptionalSurfacesTest(unittest.TestCase):
-    def test_staging_only_surfaces_are_not_required(self):
-        # Production runs no inspection tooling, so demanding their URLs would force either a second
-        # script or ownerless OAuth clients in its realm.
+    def test_inspection_surfaces_are_not_required(self):
+        # A normal production deployment runs no inspection tooling, so demanding their URLs would force
+        # either a second script or ownerless OAuth clients in its realm.
         for _, url, secret in OPTIONAL:
             for name in (url, secret):
                 self.assertNotIn('%s:?' % name, SCRIPT, name)
@@ -47,13 +46,26 @@ class RealmOptionalSurfacesTest(unittest.TestCase):
         enabled = SCRIPT.split("else", 1)[1]
         self.assertIn("verifyEmail: true", enabled)
 
-    def test_staging_behaviour_is_unchanged(self):
-        # Every staging value is still validated when it is supplied.
-        self.assertIn("MEMORYOS_MAILPIT_PUBLIC_URL must be an exact HTTPS nip.io origin", SCRIPT)
+    def test_inspection_values_are_validated_when_supplied(self):
+        # Every inspection origin, Mailpit's included, is an exact HTTPS origin; none is tied to one host's
+        # wildcard DNS name, as Mailpit's once was to the retired staging host's.
+        self.assertIn('if [ "$MAILPIT_ENABLED" = true ]; then inspector_urls="$inspector_urls $MEMORYOS_MAILPIT_PUBLIC_URL"; fi', SCRIPT)
         self.assertIn("inspection public URLs must be exact HTTPS origins", SCRIPT)
+        self.assertNotIn("nip.io", SCRIPT)
         self.assertIn("MEMORYOS_KEYCLOAK_SMTP_PORT must be numeric", SCRIPT)
         self.assertIn("MEMORYOS_KEYCLOAK_SMTP_USERNAME is required when SMTP auth is enabled", SCRIPT)
 
+
+    def test_every_restored_client_has_its_definition_and_the_minio_console_stays_retired(self):
+        # The opt-in overlay (compose.inspection.yaml) runs Mailpit, pgweb, Redis Insight and promptfoo behind
+        # OAuth2 Proxy; the MinIO Console was not restored with them, so the realm builds no client for it.
+        keycloak = ROOT / "infrastructure/keycloak"
+        for client in ("mailpit", "pgweb", "redisinsight", "promptfoo"):
+            self.assertTrue((keycloak / ("memoryos-%s-client.json" % client)).is_file(), client)
+            self.assertIn('"$SCRIPT_DIR/memoryos-%s-client.json"' % client, SCRIPT)
+        self.assertFalse((keycloak / ("memoryos-%s-client.json" % "minio-console")).exists())
+        self.assertNotIn("MINIO_CONSOLE", SCRIPT)
+        self.assertNotIn("staging", SCRIPT)
 
 class RealmSessionLifetimeTest(unittest.TestCase):
     def test_a_sign_in_stays_silent_for_seven_days_in_every_environment(self):

@@ -154,6 +154,7 @@ export function PdfView({
   lines = NO_LINES,
   linesPending = false,
   thumbnails = false,
+  exact = false,
   steps,
   uncited = false,
   onReady,
@@ -187,6 +188,11 @@ export function PdfView({
   linesPending?: boolean;
   /** A page rail beside the document, for a reader wide enough to hold one. */
   thumbnails?: boolean;
+  /**
+   * A passage looked for in its pages' text is drawn only where that text holds it once, and is then reported
+   * `exact` (#1006: verified evidence draws nothing it is not sure of).
+   */
+  exact?: boolean;
   /** Opened with no citation on purpose (a Chat document citation, #1011): no way back to a cited page. */
   uncited?: boolean;
   /** A group for the toolbar that steps between cited passages; the caller moves `pages` and `boxes`. */
@@ -317,9 +323,19 @@ export function PdfView({
         passageText,
         passageSection,
         measureText,
+        exact,
       ) ?? null
     );
-  }, [fromText, pageCount, passageText, passagePending, passageSection, pagesKey, pageTexts]);
+  }, [
+    fromText,
+    pageCount,
+    passageText,
+    passagePending,
+    passageSection,
+    pagesKey,
+    pageTexts,
+    exact,
+  ]);
   const boxes = useMemo(
     () =>
       recorded.length ? recorded : textPlace && textPlace !== "pending" ? textPlace : NO_BOXES,
@@ -618,7 +634,7 @@ export function PdfView({
       ? undefined
       : textPlace === null
         ? "none"
-        : textPlace && drew === "exact"
+        : textPlace && drew === "exact" && !exact
           ? "approximate"
           : drew;
   /** A cited region of a page, as it is drawn there; none when it cannot be placed on the page shown. */

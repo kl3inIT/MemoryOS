@@ -919,7 +919,7 @@ export type SystemOneTaskRequest = {
  * What one task runs on: a Tenant model, a System One connection for a classifying task, or with neither the conversation model
  */
 export type ModelFlow = {
-    flow: 'CHAT_NAMING' | 'CHAT_GUARDRAIL' | 'CHAT_COMPACTION' | 'AGENT_BUILDER' | 'MEETING_MINUTES' | 'MEETING_CORRECTION';
+    flow: 'CHAT_NAMING' | 'CHAT_GUARDRAIL' | 'CHAT_COMPACTION' | 'AGENT_BUILDER' | 'MEETING_MINUTES' | 'MEETING_CORRECTION' | 'CHAT_CITATION_CHECK';
     modelConfigurationId: string | null;
     /**
      * False when the model is set but no longer eligible; the task then uses the conversation model
@@ -1649,7 +1649,7 @@ export type AiUsageLimitRequest = {
 };
 
 /**
- * A cap on AI spending. A model without a price adds tokens but no cost, so only a token budget binds it
+ * A cap on AI spending, counted from when it was set in periods of periodDays whole UTC days. A model without a price adds tokens but no cost, so only a token budget binds it
  */
 export type AiUsageLimit = {
     id: string;
@@ -1661,10 +1661,18 @@ export type AiUsageLimit = {
     periodDays: number;
     enabled: boolean;
     /**
-     * Spent against this limit in its own window; for a per-person limit, the busiest person's spend
+     * Spent against this limit in its current period; for a per-person limit, the busiest person's spend
      */
     tokensUsed: number;
     costUsed: number;
+    /**
+     * When the current period's count started: the moment the limit was set or counted again from, or the UTC midnight a later period began
+     */
+    periodStart: string;
+    /**
+     * When the current period ends and the count starts again at 0
+     */
+    resetsAt: string;
 };
 
 export type ReplaceUserGroupsRequest = {
@@ -2049,6 +2057,16 @@ export type MeetingAudio = {
 };
 
 /**
+ * Audio the meeting keeps for one track, from startMs to endMs of the meeting: one live socket's, or the uploaded recording's. A line can be played when a recording of its track covers it; its bytes are read from /api/meetings/{meetingId}/recordings/{id}, where time 0 is startMs.
+ */
+export type MeetingRecording = {
+    id: string;
+    track: 'MIC' | 'TAB';
+    startMs: number;
+    endMs: number;
+};
+
+/**
  * A moment the caller marked while the meeting was running. Only they see it.
  */
 export type MeetingBookmark = {
@@ -2098,6 +2116,10 @@ export type MeetingDetail = {
      * Whether a correction pass is running on this meeting right now
      */
     correcting: boolean;
+    /**
+     * The audio the meeting keeps, per track; a line no recording covers has none
+     */
+    recordings: Array<MeetingRecording>;
 };
 
 /**
@@ -3596,22 +3618,22 @@ export type ChatMessageResearchCitation = {
 
 export type ChatSource = {
     citationId: number;
-    documentId?: string;
-    generation?: string;
+    documentId?: string | null;
+    generation?: string | null;
     title: string;
     startOrdinal: number;
     endOrdinal: number;
     /**
      * The passage search matched inside the cited range; null for file and Web citations and for answers saved before it was recorded
      */
-    matchingOrdinal?: number;
+    matchingOrdinal?: number | null;
     provenance: Array<Provenance>;
-    fileId?: string;
-    fileLocation?: FileLocation;
-    web?: WebLocation;
-    mediaType?: string;
+    fileId?: string | null;
+    fileLocation?: FileLocation | null;
+    web?: WebLocation | null;
+    mediaType?: string | null;
     sourceTypes: Array<'FILE' | 'GOOGLE_DRIVE' | 'SHAREPOINT' | 'LARK'>;
-    providerUrl?: string;
+    providerUrl?: string | null;
 };
 
 export type ChatToolApp = {
@@ -3622,10 +3644,11 @@ export type ChatToolApp = {
 };
 
 export type FileLocation = {
-    offset?: number;
-    count?: number;
-    generation?: string;
-    ordinal?: number;
+    offset?: number | null;
+    count?: number | null;
+    generation?: string | null;
+    ordinal?: number | null;
+    fingerprint?: string | null;
 };
 
 export type GeneratedFileRef = {
@@ -3661,6 +3684,10 @@ export type Interval = {
 export type Provenance = {
     ordinal: number;
     provenanceJson: string;
+    /**
+     * SHA-256 of the passage body the model read, 64 lowercase hex characters; null for answers saved before it was recorded
+     */
+    fingerprint?: string | null;
 };
 
 export type ReadingDocument = {
@@ -3693,6 +3720,60 @@ export type WebLocation = {
     url?: string;
     excerpt?: string;
     retrievedAt?: string;
+};
+
+export type ChatCitationEvidence = {
+    /**
+     * NOT_CHECKED: no check was made (an answer from before checks, stopped, failed or without a Document citation); CHECKING: still running, read again; CHECKED: occurrences hold the result; FAILED: failed or timed out
+     */
+    status: 'NOT_CHECKED' | 'CHECKING' | 'CHECKED' | 'FAILED';
+    /**
+     * Every [n] mark of the answer in prose, in order; empty unless CHECKED
+     */
+    occurrences: Array<ChatCitationOccurrence>;
+};
+
+export type ChatCitationOccurrence = {
+    /**
+     * The mark's place among the answer's marks, from 0
+     */
+    index: number;
+    /**
+     * The number the answer wrote
+     */
+    citationId: number;
+    /**
+     * SUPPORTED: in the cited source; MOVED: only in one other source, which it opens instead; SEVERAL: needs several sources or could belong to more than one; NONE: nothing found; UNCHECKED: not a Document citation
+     */
+    outcome: 'SUPPORTED' | 'MOVED' | 'SEVERAL' | 'NONE' | 'UNCHECKED';
+    /**
+     * The source this mark opens on: the cited one, or the other one when MOVED; null when UNCHECKED
+     */
+    sourceCitationId: number | null;
+    /**
+     * The segments to highlight; empty unless SUPPORTED or MOVED
+     */
+    segments: Array<ChatCitationSegment>;
+};
+
+export type ChatCitationSegment = {
+    /**
+     * The passage's ordinal in the source document
+     */
+    ordinal: number;
+    /**
+     * SHA-256 of the passage body the segment was found in
+     */
+    fingerprint: string;
+    /**
+     * Start offset into the passage body, in UTF-16 code units
+     */
+    start: number;
+    /**
+     * End offset into the passage body, exclusive
+     */
+    end: number;
+    kind: 'SENTENCE' | 'ROW';
 };
 
 export type TextEvent = {
@@ -4289,6 +4370,24 @@ export type ChatSpreadsheetSheet = {
     truncated?: boolean;
 };
 
+export type ChatCitedDocument = {
+    documentId: string;
+    /**
+     * The generation served, the current one; it is the cited one unless citation is DOCUMENT_CHANGED
+     */
+    generation: string;
+    title: string;
+    mediaType: string;
+    passages: Array<Passage>;
+    firstOrdinal: number;
+    totalChunks: number;
+    hasMore: boolean;
+    /**
+     * CITED when the cited generation is served and the passage at the cited ordinal is the cited text; UNCONFIRMED when it is served but that passage's text differs or no fingerprint was given; DOCUMENT_CHANGED when another generation is served; null when no ordinal was given, or this window of the cited generation does not hold it
+     */
+    citation: 'CITED' | 'UNCONFIRMED' | 'DOCUMENT_CHANGED' | null;
+};
+
 export type ChatFilePolicyResponse = {
     maxSizeBytes?: number;
     deploymentCeilingBytes?: number;
@@ -4443,7 +4542,7 @@ export type AiCostRow = {
 };
 
 /**
- * The budget that binds the caller, and what they have spent against it
+ * The budget that binds the caller, and what they have spent against it in its current period
  */
 export type AiUsageStanding = {
     scope: 'TENANT' | 'GROUP' | 'PERSON';
@@ -4453,6 +4552,13 @@ export type AiUsageStanding = {
     costBudgetUsd?: number;
     costUsed: number;
     periodDays: number;
+    /**
+     * When the current period's count started
+     */
+    periodStart: string;
+    /**
+     * When the current period ends and the count starts again at 0
+     */
     resetsAt: string;
 };
 
@@ -4967,6 +5073,10 @@ export type DeleteMeetingErrors = {
      * Meeting not available
      */
     404: ApiProblem;
+    /**
+     * The meeting's audio could not be retired; try again
+     */
+    503: ApiProblem;
 };
 
 export type DeleteMeetingError = DeleteMeetingErrors[keyof DeleteMeetingErrors];
@@ -6790,7 +6900,7 @@ export type SaveChatVoiceConnectionResponse = SaveChatVoiceConnectionResponses[k
 export type SetSystemOneTaskData = {
     body: SystemOneTaskRequest;
     path: {
-        flow: 'CHAT_NAMING' | 'CHAT_GUARDRAIL' | 'CHAT_COMPACTION' | 'AGENT_BUILDER' | 'MEETING_MINUTES' | 'MEETING_CORRECTION';
+        flow: 'CHAT_NAMING' | 'CHAT_GUARDRAIL' | 'CHAT_COMPACTION' | 'AGENT_BUILDER' | 'MEETING_MINUTES' | 'MEETING_CORRECTION' | 'CHAT_CITATION_CHECK';
     };
     query?: never;
     url: '/api/chat/system-one/tasks/{flow}';
@@ -9041,7 +9151,7 @@ export type UpdateChatModelResponse = UpdateChatModelResponses[keyof UpdateChatM
 export type SetChatModelFlowData = {
     body?: never;
     path: {
-        flow: 'CHAT_NAMING' | 'CHAT_GUARDRAIL' | 'CHAT_COMPACTION' | 'AGENT_BUILDER' | 'MEETING_MINUTES' | 'MEETING_CORRECTION';
+        flow: 'CHAT_NAMING' | 'CHAT_GUARDRAIL' | 'CHAT_COMPACTION' | 'AGENT_BUILDER' | 'MEETING_MINUTES' | 'MEETING_CORRECTION' | 'CHAT_CITATION_CHECK';
     };
     query: {
         modelConfigurationId?: string | null;
@@ -15695,6 +15805,45 @@ export type CreateAiUsageLimitResponses = {
 
 export type CreateAiUsageLimitResponse = CreateAiUsageLimitResponses[keyof CreateAiUsageLimitResponses];
 
+export type RecalculateAiUsageLimitData = {
+    body?: never;
+    path: {
+        limitId: string;
+    };
+    query?: never;
+    url: '/api/ai-costs/limits/{limitId}/recalculate';
+};
+
+export type RecalculateAiUsageLimitErrors = {
+    /**
+     * Invalid budget or period
+     */
+    400: ApiProblem;
+    /**
+     * Authentication required
+     */
+    401: unknown;
+    /**
+     * Model management requirement not met
+     */
+    403: ApiProblem;
+    /**
+     * No such limit in the caller's Tenant
+     */
+    404: ApiProblem;
+};
+
+export type RecalculateAiUsageLimitError = RecalculateAiUsageLimitErrors[keyof RecalculateAiUsageLimitErrors];
+
+export type RecalculateAiUsageLimitResponses = {
+    /**
+     * Counting again from now
+     */
+    200: AiUsageLimit;
+};
+
+export type RecalculateAiUsageLimitResponse = RecalculateAiUsageLimitResponses[keyof RecalculateAiUsageLimitResponses];
+
 export type GetChatVoiceSettingsData = {
     body?: never;
     path?: never;
@@ -16831,6 +16980,60 @@ export type ExportMeetingTranscriptResponses = {
 
 export type ExportMeetingTranscriptResponse = ExportMeetingTranscriptResponses[keyof ExportMeetingTranscriptResponses];
 
+export type ReadMeetingRecordingData = {
+    body?: never;
+    headers?: {
+        /**
+         * One byte range, for example bytes=0-65535
+         */
+        Range?: string | null;
+    };
+    path: {
+        meetingId: string;
+        recordingId: string;
+    };
+    query?: never;
+    url: '/api/meetings/{meetingId}/recordings/{recordingId}';
+};
+
+export type ReadMeetingRecordingErrors = {
+    /**
+     * Invalid meeting request
+     */
+    400: ApiProblem;
+    /**
+     * Authentication required
+     */
+    401: unknown;
+    /**
+     * Chat access, Tenant membership or CSRF requirement not met
+     */
+    403: ApiProblem;
+    /**
+     * Meeting or recording not available
+     */
+    404: ApiProblem;
+    /**
+     * Requested byte range starts beyond the recording
+     */
+    416: unknown;
+};
+
+export type ReadMeetingRecordingError = ReadMeetingRecordingErrors[keyof ReadMeetingRecordingErrors];
+
+export type ReadMeetingRecordingResponses = {
+    /**
+     * The recording, under the media type it was kept as
+     */
+    200: Blob | File;
+    /**
+     * Requested byte range of the recording
+     */
+    206: Blob | File;
+};
+
+export type ReadMeetingRecordingResponse = ReadMeetingRecordingResponses[keyof ReadMeetingRecordingResponses];
+
 export type ListMeetingTranscribersData = {
     body?: never;
     path?: never;
@@ -17827,6 +18030,50 @@ export type GetSharedChatHistoryResponses = {
 
 export type GetSharedChatHistoryResponse = GetSharedChatHistoryResponses[keyof GetSharedChatHistoryResponses];
 
+export type ReadSharedChatCitationEvidenceData = {
+    body?: never;
+    path: {
+        sessionId: string;
+        messageId: string;
+    };
+    query?: never;
+    url: '/api/chat/shared/{sessionId}/messages/{messageId}/citation-evidence';
+};
+
+export type ReadSharedChatCitationEvidenceErrors = {
+    /**
+     * Invalid chat request
+     */
+    400: ApiProblem;
+    /**
+     * Authentication required
+     */
+    401: unknown;
+    /**
+     * Tenant membership or CSRF requirement not met
+     */
+    403: ApiProblem;
+    /**
+     * Chat resource not accessible
+     */
+    404: ApiProblem;
+    /**
+     * Conversation is running or revision has changed
+     */
+    409: ApiProblem;
+};
+
+export type ReadSharedChatCitationEvidenceError = ReadSharedChatCitationEvidenceErrors[keyof ReadSharedChatCitationEvidenceErrors];
+
+export type ReadSharedChatCitationEvidenceResponses = {
+    /**
+     * The answer's citation check; CHECKING is read again until it settles
+     */
+    200: ChatCitationEvidence;
+};
+
+export type ReadSharedChatCitationEvidenceResponse = ReadSharedChatCitationEvidenceResponses[keyof ReadSharedChatCitationEvidenceResponses];
+
 export type DeleteChatSessionData = {
     body?: never;
     path: {
@@ -17908,6 +18155,50 @@ export type GetChatSessionResponses = {
 };
 
 export type GetChatSessionResponse = GetChatSessionResponses[keyof GetChatSessionResponses];
+
+export type ReadChatCitationEvidenceData = {
+    body?: never;
+    path: {
+        sessionId: string;
+        messageId: string;
+    };
+    query?: never;
+    url: '/api/chat/sessions/{sessionId}/messages/{messageId}/citation-evidence';
+};
+
+export type ReadChatCitationEvidenceErrors = {
+    /**
+     * Invalid chat request
+     */
+    400: ApiProblem;
+    /**
+     * Authentication required
+     */
+    401: unknown;
+    /**
+     * Tenant membership or CSRF requirement not met
+     */
+    403: ApiProblem;
+    /**
+     * Chat resource not accessible
+     */
+    404: ApiProblem;
+    /**
+     * Conversation is running or revision has changed
+     */
+    409: ApiProblem;
+};
+
+export type ReadChatCitationEvidenceError = ReadChatCitationEvidenceErrors[keyof ReadChatCitationEvidenceErrors];
+
+export type ReadChatCitationEvidenceResponses = {
+    /**
+     * The answer's citation check; CHECKING is read again until it settles
+     */
+    200: ChatCitationEvidence;
+};
+
+export type ReadChatCitationEvidenceResponse = ReadChatCitationEvidenceResponses[keyof ReadChatCitationEvidenceResponses];
 
 export type StreamChatMessageData = {
     body?: never;
@@ -19758,6 +20049,14 @@ export type ReadChatFilePassagesData = {
     query: {
         generation: string;
         from?: number;
+        /**
+         * The cited passage's ordinal, 0 to 9999
+         */
+        ordinal?: number | null;
+        /**
+         * The SHA-256 of the cited passage's body saved with the citation, 64 lowercase hex characters
+         */
+        fingerprint?: string | null;
     };
     url: '/api/chat/files/{fileId}/passages';
 };
@@ -19793,9 +20092,9 @@ export type ReadChatFilePassagesError = ReadChatFilePassagesErrors[keyof ReadCha
 
 export type ReadChatFilePassagesResponses = {
     /**
-     * Authorized file passages
+     * Authorized file passages of the current generation
      */
-    200: SearchDocument;
+    200: ChatCitedDocument;
 };
 
 export type ReadChatFilePassagesResponse = ReadChatFilePassagesResponses[keyof ReadChatFilePassagesResponses];
@@ -20162,8 +20461,19 @@ export type ReadChatDocumentPassagesData = {
         documentId: string;
     };
     query: {
+        /**
+         * The generation the citation was saved with; another one being served is reported, not refused
+         */
         generation: string;
         from?: number;
+        /**
+         * The cited passage's ordinal, 0 to 9999
+         */
+        ordinal?: number | null;
+        /**
+         * The SHA-256 of the cited passage's body saved with the citation, 64 lowercase hex characters
+         */
+        fingerprint?: string | null;
     };
     url: '/api/chat/documents/{documentId}';
 };
@@ -20191,9 +20501,9 @@ export type ReadChatDocumentPassagesError = ReadChatDocumentPassagesErrors[keyof
 
 export type ReadChatDocumentPassagesResponses = {
     /**
-     * Authorized document passages
+     * Authorized passages of the current generation
      */
-    200: SearchDocument;
+    200: ChatCitedDocument;
 };
 
 export type ReadChatDocumentPassagesResponse = ReadChatDocumentPassagesResponses[keyof ReadChatDocumentPassagesResponses];
@@ -20500,7 +20810,7 @@ export type GetAiCostSummaryData = {
         from: string;
         to: string;
         model?: string | null;
-        flow?: 'CHAT' | 'CHAT_NAMING' | 'CHAT_GUARDRAIL' | 'CHAT_COMPACTION' | 'CHAT_FOLLOW_UPS' | 'AGENT_BUILDER' | 'DEEP_RESEARCH' | 'EMBEDDING_QUERY' | 'EMBEDDING_INDEXING' | 'IMAGE_GENERATION' | 'IMAGE_EDIT' | 'SPEECH_TO_TEXT' | 'TEXT_TO_SPEECH' | 'MEETING_MINUTES' | 'MEETING_CORRECTION' | 'OCR';
+        flow?: 'CHAT' | 'CHAT_NAMING' | 'CHAT_GUARDRAIL' | 'CHAT_COMPACTION' | 'CHAT_FOLLOW_UPS' | 'CHAT_CITATION_CHECK' | 'AGENT_BUILDER' | 'DEEP_RESEARCH' | 'EMBEDDING_QUERY' | 'EMBEDDING_INDEXING' | 'IMAGE_GENERATION' | 'IMAGE_EDIT' | 'SPEECH_TO_TEXT' | 'TEXT_TO_SPEECH' | 'MEETING_MINUTES' | 'MEETING_CORRECTION' | 'OCR';
     };
     url: '/api/ai-costs/summary';
 };
@@ -20685,7 +20995,7 @@ export type ListAiCostDaysData = {
         to: string;
         split?: 'BOUNDARY' | 'MODEL' | 'NONE';
         model?: string | null;
-        flow?: 'CHAT' | 'CHAT_NAMING' | 'CHAT_GUARDRAIL' | 'CHAT_COMPACTION' | 'CHAT_FOLLOW_UPS' | 'AGENT_BUILDER' | 'DEEP_RESEARCH' | 'EMBEDDING_QUERY' | 'EMBEDDING_INDEXING' | 'IMAGE_GENERATION' | 'IMAGE_EDIT' | 'SPEECH_TO_TEXT' | 'TEXT_TO_SPEECH' | 'MEETING_MINUTES' | 'MEETING_CORRECTION' | 'OCR';
+        flow?: 'CHAT' | 'CHAT_NAMING' | 'CHAT_GUARDRAIL' | 'CHAT_COMPACTION' | 'CHAT_FOLLOW_UPS' | 'CHAT_CITATION_CHECK' | 'AGENT_BUILDER' | 'DEEP_RESEARCH' | 'EMBEDDING_QUERY' | 'EMBEDDING_INDEXING' | 'IMAGE_GENERATION' | 'IMAGE_EDIT' | 'SPEECH_TO_TEXT' | 'TEXT_TO_SPEECH' | 'MEETING_MINUTES' | 'MEETING_CORRECTION' | 'OCR';
     };
     url: '/api/ai-costs/daily';
 };
@@ -20725,7 +21035,7 @@ export type ListAiCostBreakdownData = {
         by: 'ACTOR' | 'GROUP' | 'MODEL' | 'FLOW' | 'PROVIDER';
         limit?: number;
         model?: string | null;
-        flow?: 'CHAT' | 'CHAT_NAMING' | 'CHAT_GUARDRAIL' | 'CHAT_COMPACTION' | 'CHAT_FOLLOW_UPS' | 'AGENT_BUILDER' | 'DEEP_RESEARCH' | 'EMBEDDING_QUERY' | 'EMBEDDING_INDEXING' | 'IMAGE_GENERATION' | 'IMAGE_EDIT' | 'SPEECH_TO_TEXT' | 'TEXT_TO_SPEECH' | 'MEETING_MINUTES' | 'MEETING_CORRECTION' | 'OCR';
+        flow?: 'CHAT' | 'CHAT_NAMING' | 'CHAT_GUARDRAIL' | 'CHAT_COMPACTION' | 'CHAT_FOLLOW_UPS' | 'CHAT_CITATION_CHECK' | 'AGENT_BUILDER' | 'DEEP_RESEARCH' | 'EMBEDDING_QUERY' | 'EMBEDDING_INDEXING' | 'IMAGE_GENERATION' | 'IMAGE_EDIT' | 'SPEECH_TO_TEXT' | 'TEXT_TO_SPEECH' | 'MEETING_MINUTES' | 'MEETING_CORRECTION' | 'OCR';
     };
     url: '/api/ai-costs/breakdown';
 };

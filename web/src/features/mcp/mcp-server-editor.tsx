@@ -29,6 +29,7 @@ import {
 } from "@/components/ui/input-group";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { useAppTranslation } from "@/i18n/use-app-translation";
+import { ASSISTANTS_SHOWN } from "@/lib/assistants-shown";
 import {
   listChatPersonasOptions,
   listMcpGroupOptionsOptions,
@@ -383,12 +384,14 @@ function AccessFields({ form, values }: { form: ServerForm; values: ServerDraft 
   });
   const assistants = useQuery({
     ...listChatPersonasOptions({ query: { limit: 100 } }),
-    enabled: values.access === "ASSISTANTS",
+    enabled: ASSISTANTS_SHOWN && values.access === "ASSISTANTS",
     select: (personas) =>
       personas.flatMap(({ id, name, builtin, deletedAt }) =>
         id !== undefined && !builtin && !deletedAt ? [{ id, name: name ?? "" }] : [],
       ),
   });
+  // With the assistants hidden, only a server already limited to some keeps the choice, and saving keeps its list.
+  const assistantsOffered = ASSISTANTS_SHOWN || values.personaIds.length > 0;
   return (
     <>
       <form.AppField name="access">
@@ -400,12 +403,14 @@ function AccessFields({ form, values }: { form: ServerForm; values: ServerDraft 
             options={[
               { value: "ALL", label: ui("Cả tổ chức") },
               { value: "GROUPS", label: ui("Chọn nhóm") },
-              { value: "ASSISTANTS", label: ui("Chỉ qua trợ lý được chọn") },
+              ...(assistantsOffered
+                ? [{ value: "ASSISTANTS" as const, label: ui("Chỉ qua trợ lý được chọn") }]
+                : []),
             ]}
           />
         )}
       </form.AppField>
-      {values.access === "ASSISTANTS" ? (
+      {ASSISTANTS_SHOWN && values.access === "ASSISTANTS" ? (
         <form.AppField name="personaIds">
           {(field) => (
             <div className="flex flex-col gap-2">

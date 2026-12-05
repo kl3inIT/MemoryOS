@@ -1903,8 +1903,6 @@ Object.assign(englishUi, {
   "Nearly spent": "Sắp hết",
   "Budget: {{whose}}": "Hạn mức: {{whose}}",
   "The budget is spent. It frees again on {{when}}.": "Đã dùng hết hạn mức. Mở lại vào {{when}}.",
-  "Counted over {{days}} days. It frees again on {{when}}.":
-    "Tính trong {{days}} ngày. Mở lại vào {{when}}.",
   "Cap what the organization, a group or each person may spend on AI. A chat turn is refused once its budget is spent.":
     "Giới hạn mức chi cho AI của tổ chức, một nhóm hoặc từng người. Lượt chat bị từ chối khi hết hạn mức.",
   "Add a limit": "Thêm hạn mức",
@@ -1922,8 +1920,6 @@ Object.assign(englishUi, {
   "Token budget": "Hạn mức token",
   "No limit": "Không giới hạn",
   "Cost budget (USD)": "Hạn mức chi phí (USD)",
-  "The limit could not be saved. Check the budget and try again.":
-    "Không lưu được hạn mức. Kiểm tra lại rồi thử lại.",
   "{{used}} / {{budget}} token": "{{used}} / {{budget}} token",
   "{{used}} of {{budget}}": "{{used}} trên {{budget}}",
   "The whole organization": "Toàn tổ chức",
@@ -2327,6 +2323,10 @@ Object.assign(englishUi, {
   "Summarizes the earlier turns of a long conversation so the chat model still knows them.":
     "Tóm tắt phần đầu của hội thoại dài để model chat vẫn nhớ những gì đã trao đổi.",
   "Long conversation summary model": "Model tóm tắt hội thoại dài",
+  "Citation evidence": "Bằng chứng trích dẫn",
+  "Finds the sentence or row that supports each citation after an answer, so only that is highlighted.":
+    "Sau mỗi câu trả lời, tìm câu hoặc dòng làm bằng chứng cho từng trích dẫn để chỉ tô đúng phần đó.",
+  "Citation evidence model": "Model tìm bằng chứng trích dẫn",
   "Agent Builder": "Agent Builder",
   "Changes an assistant's settings when its editor asks. Needs a model that calls tools.":
     "Sửa cấu hình trợ lý theo yêu cầu của người đang sửa. Cần model gọi được công cụ.",

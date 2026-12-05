@@ -69,6 +69,7 @@ const flowLabels: Record<Flow, AppCopy> = {
   CHAT_GUARDRAIL: "Question check",
   CHAT_COMPACTION: "Long conversation summaries",
   CHAT_FOLLOW_UPS: "Follow-up suggestions",
+  CHAT_CITATION_CHECK: "Citation evidence",
   AGENT_BUILDER: "Agent Builder",
   DEEP_RESEARCH: "Deep research",
   EMBEDDING_QUERY: "Search embeddings",

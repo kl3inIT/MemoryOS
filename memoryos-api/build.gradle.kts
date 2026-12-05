@@ -83,7 +83,7 @@ springBoot {
     mainClass = "io.memoryos.api.MemoryOsApiApplication"
 }
 
-// A local run is a development run; staging and production images select their own profiles.
+// A local run is a development run; the production image selects its own profile.
 tasks.bootRun {
     systemProperty("spring.profiles.active", "development")
 }

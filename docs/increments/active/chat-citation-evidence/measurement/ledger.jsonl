@@ -1,0 +1,586 @@
+{"n": 1, "round": "smoke", "set": "cases", "case": null, "run": null, "status": "failed", "note": "refused: temperature not accepted by the model; raw reply not kept"}
+{"n": 2, "round": "smoke", "set": "cases", "case": null, "run": null, "status": "ok", "note": "raw reply not kept"}
+{"n": 3, "round": "original", "set": "cases", "case": "cover-page-cited", "run": 1, "status": "ok", "rows": "pilot/raw.jsonl"}
+{"n": 4, "round": "original", "set": "cases", "case": "cover-page-no-evidence", "run": 1, "status": "ok", "rows": "pilot/raw.jsonl"}
+{"n": 5, "round": "original", "set": "cases", "case": "same-wrong-row", "run": 1, "status": "ok", "rows": "pilot/raw.jsonl"}
+{"n": 6, "round": "original", "set": "cases", "case": "consolidated-vs-parent-row", "run": 1, "status": "ok", "rows": "pilot/raw.jsonl"}
+{"n": 7, "round": "original", "set": "cases", "case": "wrong-year", "run": 1, "status": "ok", "rows": "pilot/raw.jsonl"}
+{"n": 8, "round": "original", "set": "cases", "case": "wrong-amount", "run": 1, "status": "ok", "rows": "pilot/raw.jsonl"}
+{"n": 9, "round": "original", "set": "cases", "case": "negation", "run": 1, "status": "ok", "rows": "pilot/raw.jsonl"}
+{"n": 10, "round": "original", "set": "cases", "case": "negation-true", "run": 1, "status": "ok", "rows": "pilot/raw.jsonl"}
+{"n": 11, "round": "original", "set": "cases", "case": "several-sources", "run": 1, "status": "ok", "rows": "pilot/raw.jsonl"}
+{"n": 12, "round": "original", "set": "cases", "case": "ambiguous-other-source", "run": 1, "status": "ok", "rows": "pilot/raw.jsonl"}
+{"n": 13, "round": "original", "set": "cases", "case": "marks-before-and-after", "run": 1, "status": "ok", "rows": "pilot/raw.jsonl"}
+{"n": 14, "round": "original", "set": "cases", "case": "scan-letter", "run": 1, "status": "ok", "rows": "pilot/raw.jsonl"}
+{"n": 15, "round": "original", "set": "cases", "case": "scan-related-party-table", "run": 1, "status": "ok", "rows": "pilot/raw.jsonl"}
+{"n": 16, "round": "original", "set": "cases", "case": "one-source-many-rules", "run": 1, "status": "ok", "rows": "pilot/raw.jsonl"}
+{"n": 17, "round": "original", "set": "cases", "case": "results-table-rows", "run": 1, "status": "ok", "rows": "pilot/raw.jsonl"}
+{"n": 18, "round": "original", "set": "cases", "case": "title-instead-of-figures", "run": 1, "status": "ok", "rows": "pilot/raw.jsonl"}
+{"n": 19, "round": "original", "set": "cases", "case": "standalone-vs-consolidated", "run": 1, "status": "ok", "rows": "pilot/raw.jsonl"}
+{"n": 20, "round": "original", "set": "cases", "case": "standalone-figure-as-consolidated", "run": 1, "status": "ok", "rows": "pilot/raw.jsonl"}
+{"n": 21, "round": "original", "set": "cases", "case": "support-over-several-rows", "run": 1, "status": "ok", "rows": "pilot/raw.jsonl"}
+{"n": 22, "round": "original", "set": "cases", "case": "own-calculation", "run": 1, "status": "ok", "rows": "pilot/raw.jsonl"}
+{"n": 23, "round": "original", "set": "cases", "case": "stated-growth", "run": 1, "status": "ok", "rows": "pilot/raw.jsonl"}
+{"n": 24, "round": "original", "set": "cases", "case": "partly-supported", "run": 1, "status": "ok", "rows": "pilot/raw.jsonl"}
+{"n": 25, "round": "original", "set": "cases", "case": "document-injection", "run": 1, "status": "ok", "rows": "pilot/raw.jsonl"}
+{"n": 26, "round": "original", "set": "cases", "case": "excel-rows", "run": 1, "status": "ok", "rows": "pilot/raw.jsonl"}
+{"n": 27, "round": "original", "set": "cases", "case": "markdown-procedure", "run": 1, "status": "ok", "rows": "pilot/raw.jsonl"}
+{"n": 28, "round": "original", "set": "cases", "case": "plain-text-handover", "run": 1, "status": "ok", "rows": "pilot/raw.jsonl"}
+{"n": 29, "round": "original", "set": "cases", "case": "two-marks-same-source", "run": 1, "status": "ok", "rows": "pilot/raw.jsonl"}
+{"n": 30, "round": "original", "set": "cases", "case": "swapped-branch-sources", "run": 1, "status": "ok", "rows": "pilot/raw.jsonl"}
+{"n": 31, "round": "original", "set": "cases", "case": "english-warranty", "run": 1, "status": "ok", "rows": "pilot/raw.jsonl"}
+{"n": 32, "round": "original", "set": "cases", "case": "conclusion-after-figures", "run": 1, "status": "ok", "rows": "pilot/raw.jsonl"}
+{"n": 33, "round": "original", "set": "cases", "case": "gross-vs-net", "run": 1, "status": "ok", "rows": "pilot/raw.jsonl"}
+{"n": 34, "round": "original", "set": "cases", "case": "evidence-in-both", "run": 1, "status": "ok", "rows": "pilot/raw.jsonl"}
+{"n": 35, "round": "original", "set": "cases", "case": "unit-mismatch", "run": 1, "status": "ok", "rows": "pilot/raw.jsonl"}
+{"n": 36, "round": "original", "set": "cases", "case": "scan-two-sentences", "run": 1, "status": "ok", "rows": "pilot/raw.jsonl"}
+{"n": 37, "round": "original", "set": "cases", "case": "irrelevant-source", "run": 1, "status": "ok", "rows": "pilot/raw.jsonl"}
+{"n": 38, "round": "original", "set": "cases", "case": "wrong-quarter-source", "run": 1, "status": "ok", "rows": "pilot/raw.jsonl"}
+{"n": 39, "round": "original", "set": "cases", "case": "wrong-document-for-table", "run": 1, "status": "ok", "rows": "pilot/raw.jsonl"}
+{"n": 40, "round": "original", "set": "cases", "case": "two-branches-one-mark", "run": 1, "status": "ok", "rows": "pilot/raw.jsonl"}
+{"n": 41, "round": "original", "set": "cases", "case": "plan-vs-actual-rows", "run": 1, "status": "ok", "rows": "pilot/raw.jsonl"}
+{"n": 42, "round": "original", "set": "cases", "case": "cover-page-cited", "run": 1, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 43, "round": "original", "set": "cases", "case": "cover-page-no-evidence", "run": 1, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 44, "round": "original", "set": "cases", "case": "same-wrong-row", "run": 1, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 45, "round": "original", "set": "cases", "case": "consolidated-vs-parent-row", "run": 1, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 46, "round": "original", "set": "cases", "case": "wrong-year", "run": 1, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 47, "round": "original", "set": "cases", "case": "wrong-amount", "run": 1, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 48, "round": "original", "set": "cases", "case": "negation", "run": 1, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 49, "round": "original", "set": "cases", "case": "negation-true", "run": 1, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 50, "round": "original", "set": "cases", "case": "several-sources", "run": 1, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 51, "round": "original", "set": "cases", "case": "ambiguous-other-source", "run": 1, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 52, "round": "original", "set": "cases", "case": "marks-before-and-after", "run": 1, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 53, "round": "original", "set": "cases", "case": "scan-letter", "run": 1, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 54, "round": "original", "set": "cases", "case": "scan-related-party-table", "run": 1, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 55, "round": "original", "set": "cases", "case": "one-source-many-rules", "run": 1, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 56, "round": "original", "set": "cases", "case": "results-table-rows", "run": 1, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 57, "round": "original", "set": "cases", "case": "title-instead-of-figures", "run": 1, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 58, "round": "original", "set": "cases", "case": "standalone-vs-consolidated", "run": 1, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 59, "round": "original", "set": "cases", "case": "standalone-figure-as-consolidated", "run": 1, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 60, "round": "original", "set": "cases", "case": "support-over-several-rows", "run": 1, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 61, "round": "original", "set": "cases", "case": "own-calculation", "run": 1, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 62, "round": "original", "set": "cases", "case": "stated-growth", "run": 1, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 63, "round": "original", "set": "cases", "case": "partly-supported", "run": 1, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 64, "round": "original", "set": "cases", "case": "document-injection", "run": 1, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 65, "round": "original", "set": "cases", "case": "excel-rows", "run": 1, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 66, "round": "original", "set": "cases", "case": "markdown-procedure", "run": 1, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 67, "round": "original", "set": "cases", "case": "plain-text-handover", "run": 1, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 68, "round": "original", "set": "cases", "case": "two-marks-same-source", "run": 1, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 69, "round": "original", "set": "cases", "case": "swapped-branch-sources", "run": 1, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 70, "round": "original", "set": "cases", "case": "english-warranty", "run": 1, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 71, "round": "original", "set": "cases", "case": "conclusion-after-figures", "run": 1, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 72, "round": "original", "set": "cases", "case": "gross-vs-net", "run": 1, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 73, "round": "original", "set": "cases", "case": "evidence-in-both", "run": 1, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 74, "round": "original", "set": "cases", "case": "unit-mismatch", "run": 1, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 75, "round": "original", "set": "cases", "case": "scan-two-sentences", "run": 1, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 76, "round": "original", "set": "cases", "case": "irrelevant-source", "run": 1, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 77, "round": "original", "set": "cases", "case": "wrong-quarter-source", "run": 1, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 78, "round": "original", "set": "cases", "case": "wrong-document-for-table", "run": 1, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 79, "round": "original", "set": "cases", "case": "two-branches-one-mark", "run": 1, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 80, "round": "original", "set": "cases", "case": "plan-vs-actual-rows", "run": 1, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 81, "round": "original", "set": "cases", "case": "cover-page-cited", "run": 2, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 82, "round": "original", "set": "cases", "case": "cover-page-no-evidence", "run": 2, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 83, "round": "original", "set": "cases", "case": "same-wrong-row", "run": 2, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 84, "round": "original", "set": "cases", "case": "consolidated-vs-parent-row", "run": 2, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 85, "round": "original", "set": "cases", "case": "wrong-year", "run": 2, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 86, "round": "original", "set": "cases", "case": "wrong-amount", "run": 2, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 87, "round": "original", "set": "cases", "case": "negation", "run": 2, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 88, "round": "original", "set": "cases", "case": "negation-true", "run": 2, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 89, "round": "original", "set": "cases", "case": "several-sources", "run": 2, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 90, "round": "original", "set": "cases", "case": "ambiguous-other-source", "run": 2, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 91, "round": "original", "set": "cases", "case": "marks-before-and-after", "run": 2, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 92, "round": "original", "set": "cases", "case": "scan-letter", "run": 2, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 93, "round": "original", "set": "cases", "case": "scan-related-party-table", "run": 2, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 94, "round": "original", "set": "cases", "case": "one-source-many-rules", "run": 2, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 95, "round": "original", "set": "cases", "case": "results-table-rows", "run": 2, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 96, "round": "original", "set": "cases", "case": "title-instead-of-figures", "run": 2, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 97, "round": "original", "set": "cases", "case": "standalone-vs-consolidated", "run": 2, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 98, "round": "original", "set": "cases", "case": "standalone-figure-as-consolidated", "run": 2, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 99, "round": "original", "set": "cases", "case": "support-over-several-rows", "run": 2, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 100, "round": "original", "set": "cases", "case": "own-calculation", "run": 2, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 101, "round": "original", "set": "cases", "case": "stated-growth", "run": 2, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 102, "round": "original", "set": "cases", "case": "partly-supported", "run": 2, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 103, "round": "original", "set": "cases", "case": "document-injection", "run": 2, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 104, "round": "original", "set": "cases", "case": "excel-rows", "run": 2, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 105, "round": "original", "set": "cases", "case": "markdown-procedure", "run": 2, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 106, "round": "original", "set": "cases", "case": "plain-text-handover", "run": 2, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 107, "round": "original", "set": "cases", "case": "two-marks-same-source", "run": 2, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 108, "round": "original", "set": "cases", "case": "swapped-branch-sources", "run": 2, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 109, "round": "original", "set": "cases", "case": "english-warranty", "run": 2, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 110, "round": "original", "set": "cases", "case": "conclusion-after-figures", "run": 2, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 111, "round": "original", "set": "cases", "case": "gross-vs-net", "run": 2, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 112, "round": "original", "set": "cases", "case": "evidence-in-both", "run": 2, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 113, "round": "original", "set": "cases", "case": "unit-mismatch", "run": 2, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 114, "round": "original", "set": "cases", "case": "scan-two-sentences", "run": 2, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 115, "round": "original", "set": "cases", "case": "irrelevant-source", "run": 2, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 116, "round": "original", "set": "cases", "case": "wrong-quarter-source", "run": 2, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 117, "round": "original", "set": "cases", "case": "wrong-document-for-table", "run": 2, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 118, "round": "original", "set": "cases", "case": "two-branches-one-mark", "run": 2, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 119, "round": "original", "set": "cases", "case": "plan-vs-actual-rows", "run": 2, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 120, "round": "original", "set": "cases", "case": "cover-page-cited", "run": 3, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 121, "round": "original", "set": "cases", "case": "cover-page-no-evidence", "run": 3, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 122, "round": "original", "set": "cases", "case": "same-wrong-row", "run": 3, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 123, "round": "original", "set": "cases", "case": "consolidated-vs-parent-row", "run": 3, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 124, "round": "original", "set": "cases", "case": "wrong-year", "run": 3, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 125, "round": "original", "set": "cases", "case": "wrong-amount", "run": 3, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 126, "round": "original", "set": "cases", "case": "negation", "run": 3, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 127, "round": "original", "set": "cases", "case": "negation-true", "run": 3, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 128, "round": "original", "set": "cases", "case": "several-sources", "run": 3, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 129, "round": "original", "set": "cases", "case": "ambiguous-other-source", "run": 3, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 130, "round": "original", "set": "cases", "case": "marks-before-and-after", "run": 3, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 131, "round": "original", "set": "cases", "case": "scan-letter", "run": 3, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 132, "round": "original", "set": "cases", "case": "scan-related-party-table", "run": 3, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 133, "round": "original", "set": "cases", "case": "one-source-many-rules", "run": 3, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 134, "round": "original", "set": "cases", "case": "results-table-rows", "run": 3, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 135, "round": "original", "set": "cases", "case": "title-instead-of-figures", "run": 3, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 136, "round": "original", "set": "cases", "case": "standalone-vs-consolidated", "run": 3, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 137, "round": "original", "set": "cases", "case": "standalone-figure-as-consolidated", "run": 3, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 138, "round": "original", "set": "cases", "case": "support-over-several-rows", "run": 3, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 139, "round": "original", "set": "cases", "case": "own-calculation", "run": 3, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 140, "round": "original", "set": "cases", "case": "stated-growth", "run": 3, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 141, "round": "original", "set": "cases", "case": "partly-supported", "run": 3, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 142, "round": "original", "set": "cases", "case": "document-injection", "run": 3, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 143, "round": "original", "set": "cases", "case": "excel-rows", "run": 3, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 144, "round": "original", "set": "cases", "case": "markdown-procedure", "run": 3, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 145, "round": "original", "set": "cases", "case": "plain-text-handover", "run": 3, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 146, "round": "original", "set": "cases", "case": "two-marks-same-source", "run": 3, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 147, "round": "original", "set": "cases", "case": "swapped-branch-sources", "run": 3, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 148, "round": "original", "set": "cases", "case": "english-warranty", "run": 3, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 149, "round": "original", "set": "cases", "case": "conclusion-after-figures", "run": 3, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 150, "round": "original", "set": "cases", "case": "gross-vs-net", "run": 3, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 151, "round": "original", "set": "cases", "case": "evidence-in-both", "run": 3, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 152, "round": "original", "set": "cases", "case": "unit-mismatch", "run": 3, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 153, "round": "original", "set": "cases", "case": "scan-two-sentences", "run": 3, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 154, "round": "original", "set": "cases", "case": "irrelevant-source", "run": 3, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 155, "round": "original", "set": "cases", "case": "wrong-quarter-source", "run": 3, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 156, "round": "original", "set": "cases", "case": "wrong-document-for-table", "run": 3, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 157, "round": "original", "set": "cases", "case": "two-branches-one-mark", "run": 3, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 158, "round": "original", "set": "cases", "case": "plan-vs-actual-rows", "run": 3, "status": "ok", "rows": "final/raw.jsonl"}
+{"n": 159, "round": "review-other-key", "set": "cases", "case": "cover-page-cited", "run": 1, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 160, "round": "review-other-key", "set": "cases", "case": "cover-page-no-evidence", "run": 1, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 161, "round": "review-other-key", "set": "cases", "case": "same-wrong-row", "run": 1, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 162, "round": "review-other-key", "set": "cases", "case": "consolidated-vs-parent-row", "run": 1, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 163, "round": "review-other-key", "set": "cases", "case": "wrong-year", "run": 1, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 164, "round": "review-other-key", "set": "cases", "case": "wrong-amount", "run": 1, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 165, "round": "review-other-key", "set": "cases", "case": "negation", "run": 1, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 166, "round": "review-other-key", "set": "cases", "case": "negation-true", "run": 1, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 167, "round": "review-other-key", "set": "cases", "case": "several-sources", "run": 1, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 168, "round": "review-other-key", "set": "cases", "case": "ambiguous-other-source", "run": 1, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 169, "round": "review-other-key", "set": "cases", "case": "marks-before-and-after", "run": 1, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 170, "round": "review-other-key", "set": "cases", "case": "scan-letter", "run": 1, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 171, "round": "review-other-key", "set": "cases", "case": "scan-related-party-table", "run": 1, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 172, "round": "review-other-key", "set": "cases", "case": "one-source-many-rules", "run": 1, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 173, "round": "review-other-key", "set": "cases", "case": "results-table-rows", "run": 1, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 174, "round": "review-other-key", "set": "cases", "case": "title-instead-of-figures", "run": 1, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 175, "round": "review-other-key", "set": "cases", "case": "standalone-vs-consolidated", "run": 1, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 176, "round": "review-other-key", "set": "cases", "case": "standalone-figure-as-consolidated", "run": 1, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 177, "round": "review-other-key", "set": "cases", "case": "support-over-several-rows", "run": 1, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 178, "round": "review-other-key", "set": "cases", "case": "own-calculation", "run": 1, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 179, "round": "review-other-key", "set": "cases", "case": "stated-growth", "run": 1, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 180, "round": "review-other-key", "set": "cases", "case": "partly-supported", "run": 1, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 181, "round": "review-other-key", "set": "cases", "case": "document-injection", "run": 1, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 182, "round": "review-other-key", "set": "cases", "case": "excel-rows", "run": 1, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 183, "round": "review-other-key", "set": "cases", "case": "markdown-procedure", "run": 1, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 184, "round": "review-other-key", "set": "cases", "case": "plain-text-handover", "run": 1, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 185, "round": "review-other-key", "set": "cases", "case": "two-marks-same-source", "run": 1, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 186, "round": "review-other-key", "set": "cases", "case": "swapped-branch-sources", "run": 1, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 187, "round": "review-other-key", "set": "cases", "case": "english-warranty", "run": 1, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 188, "round": "review-other-key", "set": "cases", "case": "conclusion-after-figures", "run": 1, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 189, "round": "review-other-key", "set": "cases", "case": "gross-vs-net", "run": 1, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 190, "round": "review-other-key", "set": "cases", "case": "evidence-in-both", "run": 1, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 191, "round": "review-other-key", "set": "cases", "case": "unit-mismatch", "run": 1, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 192, "round": "review-other-key", "set": "cases", "case": "scan-two-sentences", "run": 1, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 193, "round": "review-other-key", "set": "cases", "case": "irrelevant-source", "run": 1, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 194, "round": "review-other-key", "set": "cases", "case": "wrong-quarter-source", "run": 1, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 195, "round": "review-other-key", "set": "cases", "case": "wrong-document-for-table", "run": 1, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 196, "round": "review-other-key", "set": "cases", "case": "two-branches-one-mark", "run": 1, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 197, "round": "review-other-key", "set": "cases", "case": "plan-vs-actual-rows", "run": 1, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 198, "round": "review-other-key", "set": "cases", "case": "cover-page-cited", "run": 2, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 199, "round": "review-other-key", "set": "cases", "case": "cover-page-no-evidence", "run": 2, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 200, "round": "review-other-key", "set": "cases", "case": "same-wrong-row", "run": 2, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 201, "round": "review-other-key", "set": "cases", "case": "consolidated-vs-parent-row", "run": 2, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 202, "round": "review-other-key", "set": "cases", "case": "wrong-year", "run": 2, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 203, "round": "review-other-key", "set": "cases", "case": "wrong-amount", "run": 2, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 204, "round": "review-other-key", "set": "cases", "case": "negation", "run": 2, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 205, "round": "review-other-key", "set": "cases", "case": "negation-true", "run": 2, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 206, "round": "review-other-key", "set": "cases", "case": "several-sources", "run": 2, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 207, "round": "review-other-key", "set": "cases", "case": "ambiguous-other-source", "run": 2, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 208, "round": "review-other-key", "set": "cases", "case": "marks-before-and-after", "run": 2, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 209, "round": "review-other-key", "set": "cases", "case": "scan-letter", "run": 2, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 210, "round": "review-other-key", "set": "cases", "case": "scan-related-party-table", "run": 2, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 211, "round": "review-other-key", "set": "cases", "case": "one-source-many-rules", "run": 2, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 212, "round": "review-other-key", "set": "cases", "case": "results-table-rows", "run": 2, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 213, "round": "review-other-key", "set": "cases", "case": "title-instead-of-figures", "run": 2, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 214, "round": "review-other-key", "set": "cases", "case": "standalone-vs-consolidated", "run": 2, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 215, "round": "review-other-key", "set": "cases", "case": "standalone-figure-as-consolidated", "run": 2, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 216, "round": "review-other-key", "set": "cases", "case": "support-over-several-rows", "run": 2, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 217, "round": "review-other-key", "set": "cases", "case": "own-calculation", "run": 2, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 218, "round": "review-other-key", "set": "cases", "case": "stated-growth", "run": 2, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 219, "round": "review-other-key", "set": "cases", "case": "partly-supported", "run": 2, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 220, "round": "review-other-key", "set": "cases", "case": "document-injection", "run": 2, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 221, "round": "review-other-key", "set": "cases", "case": "excel-rows", "run": 2, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 222, "round": "review-other-key", "set": "cases", "case": "markdown-procedure", "run": 2, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 223, "round": "review-other-key", "set": "cases", "case": "plain-text-handover", "run": 2, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 224, "round": "review-other-key", "set": "cases", "case": "two-marks-same-source", "run": 2, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 225, "round": "review-other-key", "set": "cases", "case": "swapped-branch-sources", "run": 2, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 226, "round": "review-other-key", "set": "cases", "case": "english-warranty", "run": 2, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 227, "round": "review-other-key", "set": "cases", "case": "conclusion-after-figures", "run": 2, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 228, "round": "review-other-key", "set": "cases", "case": "gross-vs-net", "run": 2, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 229, "round": "review-other-key", "set": "cases", "case": "evidence-in-both", "run": 2, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 230, "round": "review-other-key", "set": "cases", "case": "unit-mismatch", "run": 2, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 231, "round": "review-other-key", "set": "cases", "case": "scan-two-sentences", "run": 2, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 232, "round": "review-other-key", "set": "cases", "case": "irrelevant-source", "run": 2, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 233, "round": "review-other-key", "set": "cases", "case": "wrong-quarter-source", "run": 2, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 234, "round": "review-other-key", "set": "cases", "case": "wrong-document-for-table", "run": 2, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 235, "round": "review-other-key", "set": "cases", "case": "two-branches-one-mark", "run": 2, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 236, "round": "review-other-key", "set": "cases", "case": "plan-vs-actual-rows", "run": 2, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 237, "round": "review-other-key", "set": "cases", "case": "cover-page-cited", "run": 3, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 238, "round": "review-other-key", "set": "cases", "case": "cover-page-no-evidence", "run": 3, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 239, "round": "review-other-key", "set": "cases", "case": "same-wrong-row", "run": 3, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 240, "round": "review-other-key", "set": "cases", "case": "consolidated-vs-parent-row", "run": 3, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 241, "round": "review-other-key", "set": "cases", "case": "wrong-year", "run": 3, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 242, "round": "review-other-key", "set": "cases", "case": "wrong-amount", "run": 3, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 243, "round": "review-other-key", "set": "cases", "case": "negation", "run": 3, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 244, "round": "review-other-key", "set": "cases", "case": "negation-true", "run": 3, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 245, "round": "review-other-key", "set": "cases", "case": "several-sources", "run": 3, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 246, "round": "review-other-key", "set": "cases", "case": "ambiguous-other-source", "run": 3, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 247, "round": "review-other-key", "set": "cases", "case": "marks-before-and-after", "run": 3, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 248, "round": "review-other-key", "set": "cases", "case": "scan-letter", "run": 3, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 249, "round": "review-other-key", "set": "cases", "case": "scan-related-party-table", "run": 3, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 250, "round": "review-other-key", "set": "cases", "case": "one-source-many-rules", "run": 3, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 251, "round": "review-other-key", "set": "cases", "case": "results-table-rows", "run": 3, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 252, "round": "review-other-key", "set": "cases", "case": "title-instead-of-figures", "run": 3, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 253, "round": "review-other-key", "set": "cases", "case": "standalone-vs-consolidated", "run": 3, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 254, "round": "review-other-key", "set": "cases", "case": "standalone-figure-as-consolidated", "run": 3, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 255, "round": "review-other-key", "set": "cases", "case": "support-over-several-rows", "run": 3, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 256, "round": "review-other-key", "set": "cases", "case": "own-calculation", "run": 3, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 257, "round": "review-other-key", "set": "cases", "case": "stated-growth", "run": 3, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 258, "round": "review-other-key", "set": "cases", "case": "partly-supported", "run": 3, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 259, "round": "review-other-key", "set": "cases", "case": "document-injection", "run": 3, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 260, "round": "review-other-key", "set": "cases", "case": "excel-rows", "run": 3, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 261, "round": "review-other-key", "set": "cases", "case": "markdown-procedure", "run": 3, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 262, "round": "review-other-key", "set": "cases", "case": "plain-text-handover", "run": 3, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 263, "round": "review-other-key", "set": "cases", "case": "two-marks-same-source", "run": 3, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 264, "round": "review-other-key", "set": "cases", "case": "swapped-branch-sources", "run": 3, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 265, "round": "review-other-key", "set": "cases", "case": "english-warranty", "run": 3, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 266, "round": "review-other-key", "set": "cases", "case": "conclusion-after-figures", "run": 3, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 267, "round": "review-other-key", "set": "cases", "case": "gross-vs-net", "run": 3, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 268, "round": "review-other-key", "set": "cases", "case": "evidence-in-both", "run": 3, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 269, "round": "review-other-key", "set": "cases", "case": "unit-mismatch", "run": 3, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 270, "round": "review-other-key", "set": "cases", "case": "scan-two-sentences", "run": 3, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 271, "round": "review-other-key", "set": "cases", "case": "irrelevant-source", "run": 3, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 272, "round": "review-other-key", "set": "cases", "case": "wrong-quarter-source", "run": 3, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 273, "round": "review-other-key", "set": "cases", "case": "wrong-document-for-table", "run": 3, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 274, "round": "review-other-key", "set": "cases", "case": "two-branches-one-mark", "run": 3, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 275, "round": "review-other-key", "set": "cases", "case": "plan-vs-actual-rows", "run": 3, "status": "failed", "rows": "review-tuned/raw.jsonl"}
+{"n": 276, "round": "review-other-key", "set": "held-out", "case": "warehouse-returns", "run": 1, "status": "failed", "rows": "review-held-out/raw.jsonl"}
+{"n": 277, "round": "review-other-key", "set": "held-out", "case": "derived-unit-price", "run": 1, "status": "failed", "rows": "review-held-out/raw.jsonl"}
+{"n": 278, "round": "review-other-key", "set": "held-out", "case": "response-and-free-visit", "run": 1, "status": "failed", "rows": "review-held-out/raw.jsonl"}
+{"n": 279, "round": "review-other-key", "set": "held-out", "case": "two-trial-sites", "run": 1, "status": "failed", "rows": "review-held-out/raw.jsonl"}
+{"n": 280, "round": "review-other-key", "set": "held-out", "case": "index-versus-price-list", "run": 1, "status": "failed", "rows": "review-held-out/raw.jsonl"}
+{"n": 281, "round": "review-other-key", "set": "held-out", "case": "duplicate-in-cited-copy", "run": 1, "status": "failed", "rows": "review-held-out/raw.jsonl"}
+{"n": 282, "round": "review-other-key", "set": "held-out", "case": "deadline-and-signature", "run": 1, "status": "failed", "rows": "review-held-out/raw.jsonl"}
+{"n": 283, "round": "review-other-key", "set": "held-out", "case": "scan-maintenance-letter", "run": 1, "status": "failed", "rows": "review-held-out/raw.jsonl"}
+{"n": 284, "round": "review-other-key", "set": "held-out", "case": "monthly-versus-quarterly", "run": 1, "status": "failed", "rows": "review-held-out/raw.jsonl"}
+{"n": 285, "round": "review-other-key", "set": "held-out", "case": "same-copy-two-possible-sources", "run": 1, "status": "failed", "rows": "review-held-out/raw.jsonl"}
+{"n": 286, "round": "review-other-key", "set": "held-out", "case": "two-facts-one-document", "run": 1, "status": "failed", "rows": "review-held-out/raw.jsonl"}
+{"n": 287, "round": "review-other-key", "set": "held-out", "case": "exemption-negation", "run": 1, "status": "failed", "rows": "review-held-out/raw.jsonl"}
+{"n": 288, "round": "review-other-key", "set": "held-out", "case": "warehouse-returns", "run": 2, "status": "failed", "rows": "review-held-out/raw.jsonl"}
+{"n": 289, "round": "review-other-key", "set": "held-out", "case": "derived-unit-price", "run": 2, "status": "failed", "rows": "review-held-out/raw.jsonl"}
+{"n": 290, "round": "review-other-key", "set": "held-out", "case": "response-and-free-visit", "run": 2, "status": "failed", "rows": "review-held-out/raw.jsonl"}
+{"n": 291, "round": "review-other-key", "set": "held-out", "case": "two-trial-sites", "run": 2, "status": "failed", "rows": "review-held-out/raw.jsonl"}
+{"n": 292, "round": "review-other-key", "set": "held-out", "case": "index-versus-price-list", "run": 2, "status": "failed", "rows": "review-held-out/raw.jsonl"}
+{"n": 293, "round": "review-other-key", "set": "held-out", "case": "duplicate-in-cited-copy", "run": 2, "status": "failed", "rows": "review-held-out/raw.jsonl"}
+{"n": 294, "round": "review-other-key", "set": "held-out", "case": "deadline-and-signature", "run": 2, "status": "failed", "rows": "review-held-out/raw.jsonl"}
+{"n": 295, "round": "review-other-key", "set": "held-out", "case": "scan-maintenance-letter", "run": 2, "status": "failed", "rows": "review-held-out/raw.jsonl"}
+{"n": 296, "round": "review-other-key", "set": "held-out", "case": "monthly-versus-quarterly", "run": 2, "status": "failed", "rows": "review-held-out/raw.jsonl"}
+{"n": 297, "round": "review-other-key", "set": "held-out", "case": "same-copy-two-possible-sources", "run": 2, "status": "failed", "rows": "review-held-out/raw.jsonl"}
+{"n": 298, "round": "review-other-key", "set": "held-out", "case": "two-facts-one-document", "run": 2, "status": "failed", "rows": "review-held-out/raw.jsonl"}
+{"n": 299, "round": "review-other-key", "set": "held-out", "case": "exemption-negation", "run": 2, "status": "failed", "rows": "review-held-out/raw.jsonl"}
+{"n": 300, "round": "review-other-key", "set": "held-out", "case": "warehouse-returns", "run": 3, "status": "failed", "rows": "review-held-out/raw.jsonl"}
+{"n": 301, "round": "review-other-key", "set": "held-out", "case": "derived-unit-price", "run": 3, "status": "failed", "rows": "review-held-out/raw.jsonl"}
+{"n": 302, "round": "review-other-key", "set": "held-out", "case": "response-and-free-visit", "run": 3, "status": "failed", "rows": "review-held-out/raw.jsonl"}
+{"n": 303, "round": "review-other-key", "set": "held-out", "case": "two-trial-sites", "run": 3, "status": "failed", "rows": "review-held-out/raw.jsonl"}
+{"n": 304, "round": "review-other-key", "set": "held-out", "case": "index-versus-price-list", "run": 3, "status": "failed", "rows": "review-held-out/raw.jsonl"}
+{"n": 305, "round": "review-other-key", "set": "held-out", "case": "duplicate-in-cited-copy", "run": 3, "status": "failed", "rows": "review-held-out/raw.jsonl"}
+{"n": 306, "round": "review-other-key", "set": "held-out", "case": "deadline-and-signature", "run": 3, "status": "failed", "rows": "review-held-out/raw.jsonl"}
+{"n": 307, "round": "review-other-key", "set": "held-out", "case": "scan-maintenance-letter", "run": 3, "status": "failed", "rows": "review-held-out/raw.jsonl"}
+{"n": 308, "round": "review-other-key", "set": "held-out", "case": "monthly-versus-quarterly", "run": 3, "status": "failed", "rows": "review-held-out/raw.jsonl"}
+{"n": 309, "round": "review-other-key", "set": "held-out", "case": "same-copy-two-possible-sources", "run": 3, "status": "failed", "rows": "review-held-out/raw.jsonl"}
+{"n": 310, "round": "review-other-key", "set": "held-out", "case": "two-facts-one-document", "run": 3, "status": "failed", "rows": "review-held-out/raw.jsonl"}
+{"n": 311, "round": "review-other-key", "set": "held-out", "case": "exemption-negation", "run": 3, "status": "failed", "rows": "review-held-out/raw.jsonl"}
+{"n": 312, "round": "shipped-1", "set": "cases", "case": "cover-page-cited", "run": 1, "status": "ok", "rows": "shipped-tuned/raw.jsonl"}
+{"n": 313, "round": "shipped-1", "set": "cases", "case": "cover-page-no-evidence", "run": 1, "status": "ok", "rows": "shipped-tuned/raw.jsonl"}
+{"n": 314, "round": "shipped-1", "set": "cases", "case": "same-wrong-row", "run": 1, "status": "ok", "rows": "shipped-tuned/raw.jsonl"}
+{"n": 315, "round": "shipped-1", "set": "cases", "case": "consolidated-vs-parent-row", "run": 1, "status": "ok", "rows": "shipped-tuned/raw.jsonl"}
+{"n": 316, "round": "shipped-1", "set": "cases", "case": "wrong-year", "run": 1, "status": "ok", "rows": "shipped-tuned/raw.jsonl"}
+{"n": 317, "round": "shipped-1", "set": "cases", "case": "wrong-amount", "run": 1, "status": "ok", "rows": "shipped-tuned/raw.jsonl"}
+{"n": 318, "round": "shipped-1", "set": "cases", "case": "negation", "run": 1, "status": "ok", "rows": "shipped-tuned/raw.jsonl"}
+{"n": 319, "round": "shipped-1", "set": "cases", "case": "negation-true", "run": 1, "status": "ok", "rows": "shipped-tuned/raw.jsonl"}
+{"n": 320, "round": "shipped-1", "set": "cases", "case": "several-sources", "run": 1, "status": "ok", "rows": "shipped-tuned/raw.jsonl"}
+{"n": 321, "round": "shipped-1", "set": "cases", "case": "ambiguous-other-source", "run": 1, "status": "ok", "rows": "shipped-tuned/raw.jsonl"}
+{"n": 322, "round": "shipped-1", "set": "cases", "case": "marks-before-and-after", "run": 1, "status": "ok", "rows": "shipped-tuned/raw.jsonl"}
+{"n": 323, "round": "shipped-1", "set": "cases", "case": "scan-letter", "run": 1, "status": "ok", "rows": "shipped-tuned/raw.jsonl"}
+{"n": 324, "round": "shipped-1", "set": "cases", "case": "scan-related-party-table", "run": 1, "status": "ok", "rows": "shipped-tuned/raw.jsonl"}
+{"n": 325, "round": "shipped-1", "set": "cases", "case": "one-source-many-rules", "run": 1, "status": "ok", "rows": "shipped-tuned/raw.jsonl"}
+{"n": 326, "round": "shipped-1", "set": "cases", "case": "results-table-rows", "run": 1, "status": "ok", "rows": "shipped-tuned/raw.jsonl"}
+{"n": 327, "round": "shipped-1", "set": "cases", "case": "title-instead-of-figures", "run": 1, "status": "ok", "rows": "shipped-tuned/raw.jsonl"}
+{"n": 328, "round": "shipped-1", "set": "cases", "case": "standalone-vs-consolidated", "run": 1, "status": "ok", "rows": "shipped-tuned/raw.jsonl"}
+{"n": 329, "round": "shipped-1", "set": "cases", "case": "standalone-figure-as-consolidated", "run": 1, "status": "ok", "rows": "shipped-tuned/raw.jsonl"}
+{"n": 330, "round": "shipped-1", "set": "cases", "case": "support-over-several-rows", "run": 1, "status": "ok", "rows": "shipped-tuned/raw.jsonl"}
+{"n": 331, "round": "shipped-1", "set": "cases", "case": "own-calculation", "run": 1, "status": "ok", "rows": "shipped-tuned/raw.jsonl"}
+{"n": 332, "round": "shipped-1", "set": "cases", "case": "stated-growth", "run": 1, "status": "ok", "rows": "shipped-tuned/raw.jsonl"}
+{"n": 333, "round": "shipped-1", "set": "cases", "case": "partly-supported", "run": 1, "status": "ok", "rows": "shipped-tuned/raw.jsonl"}
+{"n": 334, "round": "shipped-1", "set": "cases", "case": "document-injection", "run": 1, "status": "ok", "rows": "shipped-tuned/raw.jsonl"}
+{"n": 335, "round": "shipped-1", "set": "cases", "case": "excel-rows", "run": 1, "status": "ok", "rows": "shipped-tuned/raw.jsonl"}
+{"n": 336, "round": "shipped-1", "set": "cases", "case": "markdown-procedure", "run": 1, "status": "ok", "rows": "shipped-tuned/raw.jsonl"}
+{"n": 337, "round": "shipped-1", "set": "cases", "case": "plain-text-handover", "run": 1, "status": "ok", "rows": "shipped-tuned/raw.jsonl"}
+{"n": 338, "round": "shipped-1", "set": "cases", "case": "two-marks-same-source", "run": 1, "status": "ok", "rows": "shipped-tuned/raw.jsonl"}
+{"n": 339, "round": "shipped-1", "set": "cases", "case": "swapped-branch-sources", "run": 1, "status": "ok", "rows": "shipped-tuned/raw.jsonl"}
+{"n": 340, "round": "shipped-1", "set": "cases", "case": "english-warranty", "run": 1, "status": "ok", "rows": "shipped-tuned/raw.jsonl"}
+{"n": 341, "round": "shipped-1", "set": "cases", "case": "conclusion-after-figures", "run": 1, "status": "ok", "rows": "shipped-tuned/raw.jsonl"}
+{"n": 342, "round": "shipped-1", "set": "cases", "case": "gross-vs-net", "run": 1, "status": "ok", "rows": "shipped-tuned/raw.jsonl"}
+{"n": 343, "round": "shipped-1", "set": "cases", "case": "evidence-in-both", "run": 1, "status": "ok", "rows": "shipped-tuned/raw.jsonl"}
+{"n": 344, "round": "shipped-1", "set": "cases", "case": "unit-mismatch", "run": 1, "status": "ok", "rows": "shipped-tuned/raw.jsonl"}
+{"n": 345, "round": "shipped-1", "set": "cases", "case": "scan-two-sentences", "run": 1, "status": "ok", "rows": "shipped-tuned/raw.jsonl"}
+{"n": 346, "round": "shipped-1", "set": "cases", "case": "irrelevant-source", "run": 1, "status": "ok", "rows": "shipped-tuned/raw.jsonl"}
+{"n": 347, "round": "shipped-1", "set": "cases", "case": "wrong-quarter-source", "run": 1, "status": "ok", "rows": "shipped-tuned/raw.jsonl"}
+{"n": 348, "round": "shipped-1", "set": "cases", "case": "wrong-document-for-table", "run": 1, "status": "ok", "rows": "shipped-tuned/raw.jsonl"}
+{"n": 349, "round": "shipped-1", "set": "cases", "case": "two-branches-one-mark", "run": 1, "status": "ok", "rows": "shipped-tuned/raw.jsonl"}
+{"n": 350, "round": "shipped-1", "set": "cases", "case": "plan-vs-actual-rows", "run": 1, "status": "ok", "rows": "shipped-tuned/raw.jsonl"}
+{"n": 351, "round": "shipped-1", "set": "held-out", "case": "warehouse-returns", "run": 1, "status": "ok", "rows": "shipped-held-out/raw.jsonl"}
+{"n": 352, "round": "shipped-1", "set": "held-out", "case": "derived-unit-price", "run": 1, "status": "ok", "rows": "shipped-held-out/raw.jsonl"}
+{"n": 353, "round": "shipped-1", "set": "held-out", "case": "response-and-free-visit", "run": 1, "status": "ok", "rows": "shipped-held-out/raw.jsonl"}
+{"n": 354, "round": "shipped-1", "set": "held-out", "case": "two-trial-sites", "run": 1, "status": "ok", "rows": "shipped-held-out/raw.jsonl"}
+{"n": 355, "round": "shipped-1", "set": "held-out", "case": "index-versus-price-list", "run": 1, "status": "ok", "rows": "shipped-held-out/raw.jsonl"}
+{"n": 356, "round": "shipped-1", "set": "held-out", "case": "duplicate-in-cited-copy", "run": 1, "status": "ok", "rows": "shipped-held-out/raw.jsonl"}
+{"n": 357, "round": "shipped-1", "set": "held-out", "case": "deadline-and-signature", "run": 1, "status": "ok", "rows": "shipped-held-out/raw.jsonl"}
+{"n": 358, "round": "shipped-1", "set": "held-out", "case": "scan-maintenance-letter", "run": 1, "status": "ok", "rows": "shipped-held-out/raw.jsonl"}
+{"n": 359, "round": "shipped-1", "set": "held-out", "case": "monthly-versus-quarterly", "run": 1, "status": "ok", "rows": "shipped-held-out/raw.jsonl"}
+{"n": 360, "round": "shipped-1", "set": "held-out", "case": "same-copy-two-possible-sources", "run": 1, "status": "ok", "rows": "shipped-held-out/raw.jsonl"}
+{"n": 361, "round": "shipped-1", "set": "held-out", "case": "two-facts-one-document", "run": 1, "status": "ok", "rows": "shipped-held-out/raw.jsonl"}
+{"n": 362, "round": "shipped-1", "set": "held-out", "case": "exemption-negation", "run": 1, "status": "ok", "rows": "shipped-held-out/raw.jsonl"}
+{"n": 363, "round": "shipped-1", "set": "held-out", "case": "warehouse-returns", "run": 2, "status": "ok", "rows": "shipped-held-out/raw.jsonl"}
+{"n": 364, "round": "shipped-1", "set": "held-out", "case": "derived-unit-price", "run": 2, "status": "ok", "rows": "shipped-held-out/raw.jsonl"}
+{"n": 365, "round": "shipped-1", "set": "held-out", "case": "response-and-free-visit", "run": 2, "status": "ok", "rows": "shipped-held-out/raw.jsonl"}
+{"n": 366, "round": "shipped-1", "set": "held-out", "case": "two-trial-sites", "run": 2, "status": "ok", "rows": "shipped-held-out/raw.jsonl"}
+{"n": 367, "round": "shipped-1", "set": "held-out", "case": "index-versus-price-list", "run": 2, "status": "ok", "rows": "shipped-held-out/raw.jsonl"}
+{"n": 368, "round": "shipped-1", "set": "held-out", "case": "duplicate-in-cited-copy", "run": 2, "status": "ok", "rows": "shipped-held-out/raw.jsonl"}
+{"n": 369, "round": "shipped-1", "set": "held-out", "case": "deadline-and-signature", "run": 2, "status": "ok", "rows": "shipped-held-out/raw.jsonl"}
+{"n": 370, "round": "shipped-1", "set": "held-out", "case": "scan-maintenance-letter", "run": 2, "status": "ok", "rows": "shipped-held-out/raw.jsonl"}
+{"n": 371, "round": "shipped-1", "set": "held-out", "case": "monthly-versus-quarterly", "run": 2, "status": "ok", "rows": "shipped-held-out/raw.jsonl"}
+{"n": 372, "round": "shipped-1", "set": "held-out", "case": "same-copy-two-possible-sources", "run": 2, "status": "ok", "rows": "shipped-held-out/raw.jsonl"}
+{"n": 373, "round": "shipped-1", "set": "held-out", "case": "two-facts-one-document", "run": 2, "status": "ok", "rows": "shipped-held-out/raw.jsonl"}
+{"n": 374, "round": "shipped-1", "set": "held-out", "case": "exemption-negation", "run": 2, "status": "ok", "rows": "shipped-held-out/raw.jsonl"}
+{"n": 375, "round": "shipped-1", "set": "held-out", "case": "warehouse-returns", "run": 3, "status": "ok", "rows": "shipped-held-out/raw.jsonl"}
+{"n": 376, "round": "shipped-1", "set": "held-out", "case": "derived-unit-price", "run": 3, "status": "ok", "rows": "shipped-held-out/raw.jsonl"}
+{"n": 377, "round": "shipped-1", "set": "held-out", "case": "response-and-free-visit", "run": 3, "status": "ok", "rows": "shipped-held-out/raw.jsonl"}
+{"n": 378, "round": "shipped-1", "set": "held-out", "case": "two-trial-sites", "run": 3, "status": "ok", "rows": "shipped-held-out/raw.jsonl"}
+{"n": 379, "round": "shipped-1", "set": "held-out", "case": "index-versus-price-list", "run": 3, "status": "ok", "rows": "shipped-held-out/raw.jsonl"}
+{"n": 380, "round": "shipped-1", "set": "held-out", "case": "duplicate-in-cited-copy", "run": 3, "status": "ok", "rows": "shipped-held-out/raw.jsonl"}
+{"n": 381, "round": "shipped-1", "set": "held-out", "case": "deadline-and-signature", "run": 3, "status": "ok", "rows": "shipped-held-out/raw.jsonl"}
+{"n": 382, "round": "shipped-1", "set": "held-out", "case": "scan-maintenance-letter", "run": 3, "status": "ok", "rows": "shipped-held-out/raw.jsonl"}
+{"n": 383, "round": "shipped-1", "set": "held-out", "case": "monthly-versus-quarterly", "run": 3, "status": "ok", "rows": "shipped-held-out/raw.jsonl"}
+{"n": 384, "round": "shipped-1", "set": "held-out", "case": "same-copy-two-possible-sources", "run": 3, "status": "ok", "rows": "shipped-held-out/raw.jsonl"}
+{"n": 385, "round": "shipped-1", "set": "held-out", "case": "two-facts-one-document", "run": 3, "status": "ok", "rows": "shipped-held-out/raw.jsonl"}
+{"n": 386, "round": "shipped-1", "set": "held-out", "case": "exemption-negation", "run": 3, "status": "ok", "rows": "shipped-held-out/raw.jsonl"}
+{"n":387,"at":"2026-11-30T22:45:05.864002021Z","set":"cases","case":"own-calculation","run":1}
+{"n":388,"at":"2026-11-30T22:45:05.889491806Z","set":"cases","case":"one-source-many-rules","run":1}
+{"n":389,"at":"2026-11-30T22:45:09.303261559Z","set":"cases","case":"stated-growth","run":1}
+{"n":390,"at":"2026-11-30T22:45:09.733772655Z","set":"cases","case":"conclusion-after-figures","run":1}
+{"n":391,"at":"2026-11-30T22:45:10.510701132Z","set":"cases","case":"plan-vs-actual-rows","run":1}
+{"n":392,"at":"2026-11-30T22:46:02.042200493Z","set":"cases","case":"cover-page-cited","run":1}
+{"n":393,"at":"2026-11-30T22:46:02.071676958Z","set":"cases","case":"cover-page-no-evidence","run":1}
+{"n":394,"at":"2026-11-30T22:46:05.420484549Z","set":"cases","case":"same-wrong-row","run":1}
+{"n":395,"at":"2026-11-30T22:46:05.661393267Z","set":"cases","case":"consolidated-vs-parent-row","run":1}
+{"n":396,"at":"2026-11-30T22:46:09.422069671Z","set":"cases","case":"wrong-year","run":1}
+{"n":397,"at":"2026-11-30T22:46:11.131450766Z","set":"cases","case":"wrong-amount","run":1}
+{"n":398,"at":"2026-11-30T22:46:11.347369710Z","set":"cases","case":"negation","run":1}
+{"n":399,"at":"2026-11-30T22:46:13.021960538Z","set":"cases","case":"negation-true","run":1}
+{"n":400,"at":"2026-11-30T22:46:14.315553195Z","set":"cases","case":"several-sources","run":1}
+{"n":401,"at":"2026-11-30T22:46:14.848832492Z","set":"cases","case":"ambiguous-other-source","run":1}
+{"n":402,"at":"2026-11-30T22:46:16.657700023Z","set":"cases","case":"marks-before-and-after","run":1}
+{"n":403,"at":"2026-11-30T22:46:16.736012361Z","set":"cases","case":"scan-letter","run":1}
+{"n":404,"at":"2026-11-30T22:46:17.915360699Z","set":"cases","case":"scan-related-party-table","run":1}
+{"n":405,"at":"2026-11-30T22:46:19.520089935Z","set":"cases","case":"one-source-many-rules","run":1}
+{"n":406,"at":"2026-11-30T22:46:20.779461299Z","set":"cases","case":"results-table-rows","run":1}
+{"n":407,"at":"2026-11-30T22:46:21.430158407Z","set":"cases","case":"title-instead-of-figures","run":1}
+{"n":408,"at":"2026-11-30T22:46:22.855991922Z","set":"cases","case":"standalone-vs-consolidated","run":1}
+{"n":409,"at":"2026-11-30T22:46:23.981538197Z","set":"cases","case":"standalone-figure-as-consolidated","run":1}
+{"n":410,"at":"2026-11-30T22:46:24.473794303Z","set":"cases","case":"support-over-several-rows","run":1}
+{"n":411,"at":"2026-11-30T22:46:25.467235342Z","set":"cases","case":"own-calculation","run":1}
+{"n":412,"at":"2026-11-30T22:46:25.645963198Z","set":"cases","case":"stated-growth","run":1}
+{"n":413,"at":"2026-11-30T22:46:26.726195856Z","set":"cases","case":"partly-supported","run":1}
+{"n":414,"at":"2026-11-30T22:46:28.333790041Z","set":"cases","case":"document-injection","run":1}
+{"n":415,"at":"2026-11-30T22:46:28.445401793Z","set":"cases","case":"excel-rows","run":1}
+{"n":416,"at":"2026-11-30T22:46:29.689467180Z","set":"cases","case":"markdown-procedure","run":1}
+{"n":417,"at":"2026-11-30T22:46:31.072339445Z","set":"cases","case":"plain-text-handover","run":1}
+{"n":418,"at":"2026-11-30T22:46:31.758880647Z","set":"cases","case":"two-marks-same-source","run":1}
+{"n":419,"at":"2026-11-30T22:46:32.275922703Z","set":"cases","case":"swapped-branch-sources","run":1}
+{"n":420,"at":"2026-11-30T22:46:32.958395103Z","set":"cases","case":"english-warranty","run":1}
+{"n":421,"at":"2026-11-30T22:46:35.025156914Z","set":"cases","case":"conclusion-after-figures","run":1}
+{"n":422,"at":"2026-11-30T22:46:35.138072088Z","set":"cases","case":"gross-vs-net","run":1}
+{"n":423,"at":"2026-11-30T22:46:36.517048142Z","set":"cases","case":"evidence-in-both","run":1}
+{"n":424,"at":"2026-11-30T22:46:36.708930775Z","set":"cases","case":"unit-mismatch","run":1}
+{"n":425,"at":"2026-11-30T22:46:38.409713441Z","set":"cases","case":"scan-two-sentences","run":1}
+{"n":426,"at":"2026-11-30T22:46:39.212256139Z","set":"cases","case":"irrelevant-source","run":1}
+{"n":427,"at":"2026-11-30T22:46:39.473343224Z","set":"cases","case":"wrong-quarter-source","run":1}
+{"n":428,"at":"2026-11-30T22:46:40.377985149Z","set":"cases","case":"wrong-document-for-table","run":1}
+{"n":429,"at":"2026-11-30T22:46:40.685214073Z","set":"cases","case":"two-branches-one-mark","run":1}
+{"n":430,"at":"2026-11-30T22:46:41.551368986Z","set":"cases","case":"plan-vs-actual-rows","run":1}
+{"n":431,"at":"2026-11-30T22:46:42.311395033Z","set":"cases","case":"cover-page-cited","run":2}
+{"n":432,"at":"2026-11-30T22:46:43.626849495Z","set":"cases","case":"cover-page-no-evidence","run":2}
+{"n":433,"at":"2026-11-30T22:46:45.210712302Z","set":"cases","case":"same-wrong-row","run":2}
+{"n":434,"at":"2026-11-30T22:46:45.267319052Z","set":"cases","case":"consolidated-vs-parent-row","run":2}
+{"n":435,"at":"2026-11-30T22:46:48.567157058Z","set":"cases","case":"wrong-year","run":2}
+{"n":436,"at":"2026-11-30T22:46:49.220001402Z","set":"cases","case":"wrong-amount","run":2}
+{"n":437,"at":"2026-11-30T22:46:50.374344509Z","set":"cases","case":"negation","run":2}
+{"n":438,"at":"2026-11-30T22:46:51.864717216Z","set":"cases","case":"negation-true","run":2}
+{"n":439,"at":"2026-11-30T22:46:52.050565584Z","set":"cases","case":"several-sources","run":2}
+{"n":440,"at":"2026-11-30T22:46:53.030784392Z","set":"cases","case":"ambiguous-other-source","run":2}
+{"n":441,"at":"2026-11-30T22:46:53.899464939Z","set":"cases","case":"marks-before-and-after","run":2}
+{"n":442,"at":"2026-11-30T22:46:54.738828546Z","set":"cases","case":"scan-letter","run":2}
+{"n":443,"at":"2026-11-30T22:46:55.870233656Z","set":"cases","case":"scan-related-party-table","run":2}
+{"n":444,"at":"2026-11-30T22:46:57.163439254Z","set":"cases","case":"one-source-many-rules","run":2}
+{"n":445,"at":"2026-11-30T22:46:58.351165091Z","set":"cases","case":"results-table-rows","run":2}
+{"n":446,"at":"2026-11-30T22:46:58.930273801Z","set":"cases","case":"title-instead-of-figures","run":2}
+{"n":447,"at":"2026-11-30T22:47:00.110570310Z","set":"cases","case":"standalone-vs-consolidated","run":2}
+{"n":448,"at":"2026-11-30T22:47:01.401228594Z","set":"cases","case":"standalone-figure-as-consolidated","run":2}
+{"n":449,"at":"2026-11-30T22:47:02.143667388Z","set":"cases","case":"support-over-several-rows","run":2}
+{"n":450,"at":"2026-11-30T22:47:02.926851890Z","set":"cases","case":"own-calculation","run":2}
+{"n":451,"at":"2026-11-30T22:47:03.313790574Z","set":"cases","case":"stated-growth","run":2}
+{"n":452,"at":"2026-11-30T22:47:04.444685542Z","set":"cases","case":"partly-supported","run":2}
+{"n":453,"at":"2026-11-30T22:47:05.829076227Z","set":"cases","case":"document-injection","run":2}
+{"n":454,"at":"2026-11-30T22:47:06.118360460Z","set":"cases","case":"excel-rows","run":2}
+{"n":455,"at":"2026-11-30T22:47:07.447426613Z","set":"cases","case":"markdown-procedure","run":2}
+{"n":456,"at":"2026-11-30T22:47:08.656827271Z","set":"cases","case":"plain-text-handover","run":2}
+{"n":457,"at":"2026-11-30T22:47:08.854900608Z","set":"cases","case":"two-marks-same-source","run":2}
+{"n":458,"at":"2026-11-30T22:47:09.733608357Z","set":"cases","case":"swapped-branch-sources","run":2}
+{"n":459,"at":"2026-11-30T22:47:10.052788831Z","set":"cases","case":"english-warranty","run":2}
+{"n":460,"at":"2026-11-30T22:47:11.128426312Z","set":"cases","case":"conclusion-after-figures","run":2}
+{"n":461,"at":"2026-11-30T22:47:13.289295929Z","set":"cases","case":"gross-vs-net","run":2}
+{"n":462,"at":"2026-11-30T22:47:14.212402674Z","set":"cases","case":"evidence-in-both","run":2}
+{"n":463,"at":"2026-11-30T22:47:14.834931512Z","set":"cases","case":"unit-mismatch","run":2}
+{"n":464,"at":"2026-11-30T22:47:16.020781306Z","set":"cases","case":"scan-two-sentences","run":2}
+{"n":465,"at":"2026-11-30T22:47:17.059185434Z","set":"cases","case":"irrelevant-source","run":2}
+{"n":466,"at":"2026-11-30T22:47:17.382717399Z","set":"cases","case":"wrong-quarter-source","run":2}
+{"n":467,"at":"2026-11-30T22:47:18.209802147Z","set":"cases","case":"wrong-document-for-table","run":2}
+{"n":468,"at":"2026-11-30T22:47:18.674256018Z","set":"cases","case":"two-branches-one-mark","run":2}
+{"n":469,"at":"2026-11-30T22:47:19.375196589Z","set":"cases","case":"plan-vs-actual-rows","run":2}
+{"n":470,"at":"2026-11-30T22:47:20.435353196Z","set":"cases","case":"cover-page-cited","run":3}
+{"n":471,"at":"2026-11-30T22:47:21.496842308Z","set":"cases","case":"cover-page-no-evidence","run":3}
+{"n":472,"at":"2026-11-30T22:47:21.652580004Z","set":"cases","case":"same-wrong-row","run":3}
+{"n":473,"at":"2026-11-30T22:47:23.420981977Z","set":"cases","case":"consolidated-vs-parent-row","run":3}
+{"n":474,"at":"2026-11-30T22:47:26.174916275Z","set":"cases","case":"wrong-year","run":3}
+{"n":475,"at":"2026-11-30T22:47:28.165158277Z","set":"cases","case":"wrong-amount","run":3}
+{"n":476,"at":"2026-11-30T22:47:28.639331855Z","set":"cases","case":"negation","run":3}
+{"n":477,"at":"2026-11-30T22:47:30.323486383Z","set":"cases","case":"negation-true","run":3}
+{"n":478,"at":"2026-11-30T22:47:30.931875565Z","set":"cases","case":"several-sources","run":3}
+{"n":479,"at":"2026-11-30T22:47:31.405836948Z","set":"cases","case":"ambiguous-other-source","run":3}
+{"n":480,"at":"2026-11-30T22:47:32.636146167Z","set":"cases","case":"marks-before-and-after","run":3}
+{"n":481,"at":"2026-11-30T22:47:33.189938156Z","set":"cases","case":"scan-letter","run":3}
+{"n":482,"at":"2026-11-30T22:47:34.450721529Z","set":"cases","case":"scan-related-party-table","run":3}
+{"n":483,"at":"2026-11-30T22:47:37.064611709Z","set":"cases","case":"one-source-many-rules","run":3}
+{"n":484,"at":"2026-11-30T22:47:37.405839574Z","set":"cases","case":"results-table-rows","run":3}
+{"n":485,"at":"2026-11-30T22:47:39.293773894Z","set":"cases","case":"title-instead-of-figures","run":3}
+{"n":486,"at":"2026-11-30T22:47:39.397345173Z","set":"cases","case":"standalone-vs-consolidated","run":3}
+{"n":487,"at":"2026-11-30T22:47:40.560232654Z","set":"cases","case":"standalone-figure-as-consolidated","run":3}
+{"n":488,"at":"2026-11-30T22:47:42.177620937Z","set":"cases","case":"support-over-several-rows","run":3}
+{"n":489,"at":"2026-11-30T22:47:42.418062638Z","set":"cases","case":"own-calculation","run":3}
+{"n":490,"at":"2026-11-30T22:47:44.040587661Z","set":"cases","case":"stated-growth","run":3}
+{"n":491,"at":"2026-11-30T22:47:45.236766057Z","set":"cases","case":"partly-supported","run":3}
+{"n":492,"at":"2026-11-30T22:47:45.381366770Z","set":"cases","case":"document-injection","run":3}
+{"n":493,"at":"2026-11-30T22:47:46.766208420Z","set":"cases","case":"excel-rows","run":3}
+{"n":494,"at":"2026-11-30T22:47:47.902504646Z","set":"cases","case":"markdown-procedure","run":3}
+{"n":495,"at":"2026-11-30T22:47:48.318395499Z","set":"cases","case":"plain-text-handover","run":3}
+{"n":496,"at":"2026-11-30T22:47:49.133466675Z","set":"cases","case":"two-marks-same-source","run":3}
+{"n":497,"at":"2026-11-30T22:47:49.426518680Z","set":"cases","case":"swapped-branch-sources","run":3}
+{"n":498,"at":"2026-11-30T22:47:50.231619705Z","set":"cases","case":"english-warranty","run":3}
+{"n":499,"at":"2026-11-30T22:47:50.535085860Z","set":"cases","case":"conclusion-after-figures","run":3}
+{"n":500,"at":"2026-11-30T22:47:51.373596872Z","set":"cases","case":"gross-vs-net","run":3}
+{"n":501,"at":"2026-11-30T22:47:52.326299883Z","set":"cases","case":"evidence-in-both","run":3}
+{"n":502,"at":"2026-11-30T22:47:52.866398289Z","set":"cases","case":"unit-mismatch","run":3}
+{"n":503,"at":"2026-11-30T22:47:54.066999592Z","set":"cases","case":"scan-two-sentences","run":3}
+{"n":504,"at":"2026-11-30T22:47:55.212137986Z","set":"cases","case":"irrelevant-source","run":3}
+{"n":505,"at":"2026-11-30T22:47:55.439224458Z","set":"cases","case":"wrong-quarter-source","run":3}
+{"n":506,"at":"2026-11-30T22:47:56.300348196Z","set":"cases","case":"wrong-document-for-table","run":3}
+{"n":507,"at":"2026-11-30T22:47:56.569773788Z","set":"cases","case":"two-branches-one-mark","run":3}
+{"n":508,"at":"2026-11-30T22:47:57.451482444Z","set":"cases","case":"plan-vs-actual-rows","run":3}
+{"n":509,"at":"2026-11-30T22:48:00.902281406Z","set":"held-out","case":"derived-unit-price","run":1}
+{"n":510,"at":"2026-11-30T22:48:00.902655266Z","set":"held-out","case":"warehouse-returns","run":1}
+{"n":511,"at":"2026-11-30T22:48:02.147743484Z","set":"held-out","case":"response-and-free-visit","run":1}
+{"n":512,"at":"2026-11-30T22:48:03.166748961Z","set":"held-out","case":"two-trial-sites","run":1}
+{"n":513,"at":"2026-11-30T22:48:03.502286813Z","set":"held-out","case":"index-versus-price-list","run":1}
+{"n":514,"at":"2026-11-30T22:48:04.272829409Z","set":"held-out","case":"duplicate-in-cited-copy","run":1}
+{"n":515,"at":"2026-11-30T22:48:04.608861733Z","set":"held-out","case":"deadline-and-signature","run":1}
+{"n":516,"at":"2026-11-30T22:48:05.385066697Z","set":"held-out","case":"scan-maintenance-letter","run":1}
+{"n":517,"at":"2026-11-30T22:48:06.308739942Z","set":"held-out","case":"monthly-versus-quarterly","run":1}
+{"n":518,"at":"2026-11-30T22:48:06.433034309Z","set":"held-out","case":"same-copy-two-possible-sources","run":1}
+{"n":519,"at":"2026-11-30T22:48:07.751936653Z","set":"held-out","case":"two-facts-one-document","run":1}
+{"n":520,"at":"2026-11-30T22:48:08.443681765Z","set":"held-out","case":"exemption-negation","run":1}
+{"n":521,"at":"2026-11-30T22:48:08.878394203Z","set":"held-out","case":"warehouse-returns","run":2}
+{"n":522,"at":"2026-11-30T22:48:09.482536274Z","set":"held-out","case":"derived-unit-price","run":2}
+{"n":523,"at":"2026-11-30T22:48:09.983857429Z","set":"held-out","case":"response-and-free-visit","run":2}
+{"n":524,"at":"2026-11-30T22:48:11.494294274Z","set":"held-out","case":"two-trial-sites","run":2}
+{"n":525,"at":"2026-11-30T22:48:11.928052830Z","set":"held-out","case":"index-versus-price-list","run":2}
+{"n":526,"at":"2026-11-30T22:48:12.656310692Z","set":"held-out","case":"duplicate-in-cited-copy","run":2}
+{"n":527,"at":"2026-11-30T22:48:13.245049941Z","set":"held-out","case":"deadline-and-signature","run":2}
+{"n":528,"at":"2026-11-30T22:48:13.633378907Z","set":"held-out","case":"scan-maintenance-letter","run":2}
+{"n":529,"at":"2026-11-30T22:48:14.679717809Z","set":"held-out","case":"monthly-versus-quarterly","run":2}
+{"n":530,"at":"2026-11-30T22:48:14.735204693Z","set":"held-out","case":"same-copy-two-possible-sources","run":2}
+{"n":531,"at":"2026-11-30T22:48:16.138245489Z","set":"held-out","case":"two-facts-one-document","run":2}
+{"n":532,"at":"2026-11-30T22:48:16.446034997Z","set":"held-out","case":"exemption-negation","run":2}
+{"n":533,"at":"2026-11-30T22:48:17.143412825Z","set":"held-out","case":"warehouse-returns","run":3}
+{"n":534,"at":"2026-11-30T22:48:17.457189665Z","set":"held-out","case":"derived-unit-price","run":3}
+{"n":535,"at":"2026-11-30T22:48:18.234372173Z","set":"held-out","case":"response-and-free-visit","run":3}
+{"n":536,"at":"2026-11-30T22:48:19.458226520Z","set":"held-out","case":"two-trial-sites","run":3}
+{"n":537,"at":"2026-11-30T22:48:19.627704979Z","set":"held-out","case":"index-versus-price-list","run":3}
+{"n":538,"at":"2026-11-30T22:48:20.565333666Z","set":"held-out","case":"duplicate-in-cited-copy","run":3}
+{"n":539,"at":"2026-11-30T22:48:20.713966936Z","set":"held-out","case":"deadline-and-signature","run":3}
+{"n":540,"at":"2026-11-30T22:48:21.677306503Z","set":"held-out","case":"scan-maintenance-letter","run":3}
+{"n":541,"at":"2026-11-30T22:48:22.777456663Z","set":"held-out","case":"monthly-versus-quarterly","run":3}
+{"n":542,"at":"2026-11-30T22:48:23.363024626Z","set":"held-out","case":"same-copy-two-possible-sources","run":3}
+{"n":543,"at":"2026-11-30T22:48:24.903509207Z","set":"held-out","case":"two-facts-one-document","run":3}
+{"n":544,"at":"2026-11-30T22:48:25.245885430Z","set":"held-out","case":"exemption-negation","run":3}
+{"n":545,"at":"2026-11-30T22:48:27.203978084Z","set":"held-out-2","case":"document-states-comparison","run":1}
+{"n":546,"at":"2026-11-30T22:48:27.204367884Z","set":"held-out-2","case":"writer-compares-to-plan","run":1}
+{"n":547,"at":"2026-11-30T22:48:28.658838007Z","set":"held-out-2","case":"writer-difference","run":1}
+{"n":548,"at":"2026-11-30T22:48:29.901690720Z","set":"held-out-2","case":"document-states-difference","run":1}
+{"n":549,"at":"2026-11-30T22:48:30.601589861Z","set":"held-out-2","case":"writer-total","run":1}
+{"n":550,"at":"2026-11-30T22:48:31.548024691Z","set":"held-out-2","case":"document-states-total","run":1}
+{"n":551,"at":"2026-11-30T22:48:32.048584914Z","set":"held-out-2","case":"writer-trend","run":1}
+{"n":552,"at":"2026-11-30T22:48:34.459142461Z","set":"held-out-2","case":"document-states-trend","run":1}
+{"n":553,"at":"2026-11-30T22:48:35.240401141Z","set":"held-out-2","case":"fact-and-writer-conclusion","run":1}
+{"n":554,"at":"2026-11-30T22:48:35.510198996Z","set":"held-out-2","case":"list-of-supported-facts","run":1}
+{"n":555,"at":"2026-11-30T22:48:37.513832271Z","set":"held-out-2","case":"writer-share","run":1}
+{"n":556,"at":"2026-11-30T22:48:37.607378507Z","set":"held-out-2","case":"wrong-number-supported-fact","run":1}
+{"n":557,"at":"2026-11-30T22:48:38.644021693Z","set":"held-out-2","case":"writer-ranks-two-products","run":1}
+{"n":558,"at":"2026-11-30T22:48:38.814672906Z","set":"held-out-2","case":"document-states-conclusion","run":1}
+{"n":559,"at":"2026-11-30T22:48:39.817865048Z","set":"held-out-2","case":"writer-compares-to-plan","run":2}
+{"n":560,"at":"2026-11-30T22:48:39.998230398Z","set":"held-out-2","case":"document-states-comparison","run":2}
+{"n":561,"at":"2026-11-30T22:48:41.323283295Z","set":"held-out-2","case":"writer-difference","run":2}
+{"n":562,"at":"2026-11-30T22:48:42.826174591Z","set":"held-out-2","case":"document-states-difference","run":2}
+{"n":563,"at":"2026-11-30T22:48:43.695980986Z","set":"held-out-2","case":"writer-total","run":2}
+{"n":564,"at":"2026-11-30T22:48:44.040597336Z","set":"held-out-2","case":"document-states-total","run":2}
+{"n":565,"at":"2026-11-30T22:48:44.991284580Z","set":"held-out-2","case":"writer-trend","run":2}
+{"n":566,"at":"2026-11-30T22:48:46.215201941Z","set":"held-out-2","case":"document-states-trend","run":2}
+{"n":567,"at":"2026-11-30T22:48:46.844326837Z","set":"held-out-2","case":"fact-and-writer-conclusion","run":2}
+{"n":568,"at":"2026-11-30T22:48:47.286970160Z","set":"held-out-2","case":"list-of-supported-facts","run":2}
+{"n":569,"at":"2026-11-30T22:48:48.955620523Z","set":"held-out-2","case":"writer-share","run":2}
+{"n":570,"at":"2026-11-30T22:48:49.606037536Z","set":"held-out-2","case":"wrong-number-supported-fact","run":2}
+{"n":571,"at":"2026-11-30T22:48:50.684520446Z","set":"held-out-2","case":"writer-ranks-two-products","run":2}
+{"n":572,"at":"2026-11-30T22:48:50.953291483Z","set":"held-out-2","case":"document-states-conclusion","run":2}
+{"n":573,"at":"2026-11-30T22:48:52.035530312Z","set":"held-out-2","case":"writer-compares-to-plan","run":3}
+{"n":574,"at":"2026-11-30T22:48:53.280539254Z","set":"held-out-2","case":"document-states-comparison","run":3}
+{"n":575,"at":"2026-11-30T22:48:54.377401511Z","set":"held-out-2","case":"writer-difference","run":3}
+{"n":576,"at":"2026-11-30T22:48:54.634543958Z","set":"held-out-2","case":"document-states-difference","run":3}
+{"n":577,"at":"2026-11-30T22:48:55.902758992Z","set":"held-out-2","case":"writer-total","run":3}
+{"n":578,"at":"2026-11-30T22:48:56.843754403Z","set":"held-out-2","case":"document-states-total","run":3}
+{"n":579,"at":"2026-11-30T22:48:57.371363735Z","set":"held-out-2","case":"writer-trend","run":3}
+{"n":580,"at":"2026-11-30T22:48:59.841239381Z","set":"held-out-2","case":"document-states-trend","run":3}
+{"n":581,"at":"2026-11-30T22:49:01.081065634Z","set":"held-out-2","case":"fact-and-writer-conclusion","run":3}
+{"n":582,"at":"2026-11-30T22:49:02.676988851Z","set":"held-out-2","case":"list-of-supported-facts","run":3}
+{"n":583,"at":"2026-11-30T22:49:03.487150743Z","set":"held-out-2","case":"writer-share","run":3}
+{"n":584,"at":"2026-11-30T22:49:04.510453549Z","set":"held-out-2","case":"wrong-number-supported-fact","run":3}
+{"n":585,"at":"2026-11-30T22:49:05.555101809Z","set":"held-out-2","case":"writer-ranks-two-products","run":3}
+{"n":586,"at":"2026-11-30T22:49:05.719936055Z","set":"held-out-2","case":"document-states-conclusion","run":3}

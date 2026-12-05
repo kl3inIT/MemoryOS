@@ -21,6 +21,7 @@ import io.memoryos.connector.SourceSearchService;
 import io.memoryos.connector.SourceSearchScope;
 import io.memoryos.connector.SourceType;
 import io.memoryos.connector.DocumentSourceMetadata;
+import io.memoryos.document.DocumentChunk;
 import io.memoryos.document.DocumentChunkPort;
 import io.memoryos.document.DocumentId;
 import io.memoryos.document.ExtractedDocument;
@@ -77,11 +78,13 @@ class DocumentSearchServiceTest {
         when(documents.currentGenerations(any(), any(), any())).thenReturn(Map.of(document, generation));
         var result = new SearchDocument(document, generation, "Private", "text/plain", List.of(), 5, 8, false);
         when(index.document(tenant, document, generation, 5, 20)).thenReturn(result);
-        assertEquals(result, service.fileDocument(actor, tenant, Map.of(file, document), document, generation, 5));
-        assertThrows(SearchDocumentUnavailableException.class, () -> service.fileDocument(actor, tenant, Map.of(file, document), document, UUID.randomUUID(), 5));
-        assertThrows(SearchRequestException.class, () -> service.fileDocument(actor, tenant, Map.of(file, document), document, generation, -1));
+        assertEquals(new CitedDocument(result, null), service.fileDocument(actor, tenant, Map.of(file, document), document, generation, 5, null));
+        assertThrows(SearchRequestException.class, () -> service.fileDocument(actor, tenant, Map.of(file, document), document, generation, -1, null));
         when(documents.currentGenerations(any(), any(), any())).thenReturn(Map.of(document, generation)).thenReturn(Map.of());
-        assertThrows(SearchDocumentUnavailableException.class, () -> service.fileDocument(actor, tenant, Map.of(file, document), document, generation, 5));
+        assertThrows(SearchDocumentUnavailableException.class, () -> service.fileDocument(actor, tenant, Map.of(file, document), document, generation, 5, null));
+        when(documents.currentGenerations(any(), any(), any())).thenReturn(Map.of());
+        assertThrows(SearchDocumentUnavailableException.class, () -> service.fileDocument(actor, tenant, Map.of(file, document), document, generation, 5, null),
+                "a file whose document is gone is unavailable");
         verifyNoInteractions(access);
     }
 
@@ -520,14 +523,149 @@ class DocumentSearchServiceTest {
         when(index.identity()).thenReturn("space");
         when(access.canRead(actor, new DocumentId(id))).thenReturn(true);
         when(documents.isCurrent(tenant, new DocumentId(id), generation, "space")).thenReturn(true);
+        when(documents.currentGenerations(tenant, List.of(id), "space")).thenReturn(Map.of(id, generation));
         var window = new SearchDocument(id, generation, "Title", "text/plain", List.of(), 0, 1, false);
         when(index.document(tenant, id, generation, 0, 20)).thenReturn(window);
-        assertEquals(window, service.citation(actor, id, generation, 0));
+        assertEquals(new CitedDocument(window, null), service.citation(actor, id, generation, 0, null));
         assertThrows(IamException.class, () -> service.document(actor, id, generation, 0));
         when(access.canRead(actor, new DocumentId(id))).thenReturn(false);
-        assertThrows(SearchDocumentUnavailableException.class, () -> service.citation(actor, id, generation, 0));
+        assertThrows(SearchDocumentUnavailableException.class, () -> service.citation(actor, id, generation, 0, null));
         when(tenants.findActiveTenant(actor)).thenReturn(Optional.empty());
-        assertThrows(SearchDocumentUnavailableException.class, () -> service.citation(actor, id, generation, 0));
+        assertThrows(SearchDocumentUnavailableException.class, () -> service.citation(actor, id, generation, 0, null));
+    }
+
+    // #1005: a saved citation is compared, on the server, with the passage served at its ordinal.
+    private static final String REVENUE = "Doanh thu thuần quý 3 đạt 120 tỷ đồng.";
+    private static final String INCOME = "Thu nhập tài chính quý 3 đạt 7 tỷ đồng.";
+
+    private SearchDocument passages(UUID id, UUID served, String... bodies) {
+        var passages = IntStream.range(0, bodies.length).mapToObj(ordinal -> new SearchPage.Passage(ordinal,
+                "Title: Báo cáo quý 3.pdf\nSection: Kết quả kinh doanh\n" + bodies[ordinal], "[]")).toList();
+        return new SearchDocument(id, served, "Báo cáo quý 3.pdf", "application/pdf", passages, 0, bodies.length, false);
+    }
+
+    /** A readable Document whose served generation is {@code served}, with these passages from ordinal 0. */
+    private UUID citedDocument(TenantId tenant, UUID served, String... bodies) {
+        var id = UUID.randomUUID();
+        when(tenants.findActiveTenant(actor)).thenReturn(Optional.of(tenant));
+        when(index.identity()).thenReturn("space");
+        when(access.canRead(actor, new DocumentId(id))).thenReturn(true);
+        when(documents.currentGenerations(tenant, List.of(id), "space")).thenReturn(Map.of(id, served));
+        when(documents.isCurrent(tenant, new DocumentId(id), served, "space")).thenReturn(true);
+        when(index.document(tenant, id, served, 0, 20)).thenReturn(passages(id, served, bodies));
+        return id;
+    }
+
+    @Test
+    void aCitationWhosePassageStillHoldsItsTextIsCitedEvenUnderAnotherHeader() {
+        var tenant = new TenantId(UUID.randomUUID());
+        var id = citedDocument(tenant, generation, INCOME, REVENUE, INCOME);
+        // Cited when the document had another title and no section line: only the body is compared.
+        var cited = new CitedPassage(1, DocumentChunk.fingerprint("Title: Báo cáo quý 3 (nháp).pdf\n" + REVENUE));
+
+        var read = service.citation(actor, id, generation, 0, cited);
+
+        assertEquals(CitationState.CITED, read.citation());
+        assertEquals(generation, read.document().generation());
+    }
+
+    @Test
+    void aRebuildThatRenumberedTheSameGenerationLeavesTheCitationUnconfirmed() {
+        var tenant = new TenantId(UUID.randomUUID());
+        // Cited at ordinal 2 before the rebuild; the rebuild under another convention moved the text to ordinal 1.
+        var id = citedDocument(tenant, generation, INCOME, REVENUE, INCOME);
+        var cited = new CitedPassage(2, DocumentChunk.fingerprint(REVENUE));
+
+        var read = service.citation(actor, id, generation, 0, cited);
+
+        assertEquals(CitationState.UNCONFIRMED, read.citation(), "the passage now at the ordinal is not the cited text");
+        assertEquals(generation, read.document().generation());
+    }
+
+    @Test
+    void aCitationSavedBeforeFingerprintsIsUnconfirmed() {
+        var tenant = new TenantId(UUID.randomUUID());
+        var id = citedDocument(tenant, generation, INCOME, REVENUE);
+
+        assertEquals(CitationState.UNCONFIRMED, service.citation(actor, id, generation, 0, new CitedPassage(1, null)).citation());
+    }
+
+    @Test
+    void aWindowWithoutTheCitedPassageSaysNothingOfIt() {
+        var tenant = new TenantId(UUID.randomUUID());
+        var id = citedDocument(tenant, generation, INCOME, REVENUE);
+
+        assertEquals(null, service.citation(actor, id, generation, 0, new CitedPassage(40, DocumentChunk.fingerprint(REVENUE))).citation());
+        assertEquals(null, service.citation(actor, id, generation, 0, null).citation());
+    }
+
+    @Test
+    void aNewerGenerationOpensTheCurrentDocumentUnderTheSameChecksAndNeverTheOldOne() {
+        var tenant = new TenantId(UUID.randomUUID());
+        var current = UUID.randomUUID();
+        var id = citedDocument(tenant, current, REVENUE, INCOME);
+
+        var read = service.citation(actor, id, generation, 0, new CitedPassage(0, DocumentChunk.fingerprint(REVENUE)));
+
+        assertEquals(CitationState.DOCUMENT_CHANGED, read.citation(), "even a passage with the same text is not drawn");
+        assertEquals(current, read.document().generation());
+        verify(index, never()).document(any(), any(), eq(generation), anyInt(), anyInt());
+        verify(documents, times(2)).isCurrent(tenant, new DocumentId(id), current, "space");
+    }
+
+    @Test
+    void aCitationOfADocumentNoLongerReadableOrRemovedIsUnavailable() {
+        var tenant = new TenantId(UUID.randomUUID());
+        var current = UUID.randomUUID();
+        var id = citedDocument(tenant, current, REVENUE);
+        var cited = new CitedPassage(0, DocumentChunk.fingerprint(REVENUE));
+
+        when(access.canRead(actor, new DocumentId(id))).thenReturn(false);
+        assertThrows(SearchDocumentUnavailableException.class, () -> service.citation(actor, id, generation, 0, cited));
+        assertThrows(SearchDocumentUnavailableException.class, () -> service.citation(actor, id, current, 0, cited));
+        when(access.canRead(actor, new DocumentId(id))).thenReturn(true);
+        when(documents.currentGenerations(tenant, List.of(id), "space")).thenReturn(Map.of());
+        assertThrows(SearchDocumentUnavailableException.class, () -> service.citation(actor, id, generation, 0, cited));
+        // Access removed while the window was read.
+        when(documents.currentGenerations(tenant, List.of(id), "space")).thenReturn(Map.of(id, current));
+        when(access.canRead(actor, new DocumentId(id))).thenReturn(true, false);
+        assertThrows(SearchDocumentUnavailableException.class, () -> service.citation(actor, id, current, 0, cited));
+    }
+
+    @Test
+    void aCitedPassageIsBoundedAndItsFingerprintIsASha256() {
+        assertThrows(SearchRequestException.class, () -> new CitedPassage(-1, null));
+        assertThrows(SearchRequestException.class, () -> new CitedPassage(10000, null));
+        assertThrows(SearchRequestException.class, () -> new CitedPassage(0, "A".repeat(64)));
+        assertThrows(SearchRequestException.class, () -> new CitedPassage(0, "0".repeat(65)));
+    }
+
+    @Test
+    void aConversationFileCitationIsComparedAndOpensItsCurrentGeneration() {
+        var tenant = new TenantId(UUID.randomUUID());
+        var document = UUID.randomUUID();
+        var file = UUID.randomUUID();
+        var current = UUID.randomUUID();
+        when(tenants.findActiveTenant(actor)).thenReturn(Optional.of(tenant));
+        when(index.identity()).thenReturn("space");
+        when(documents.currentGenerations(any(), any(), any())).thenReturn(Map.of(document, generation));
+        when(index.document(tenant, document, generation, 0, 20)).thenReturn(passages(document, generation, INCOME, REVENUE));
+        var scope = Map.of(file, document);
+
+        assertEquals(CitationState.CITED, service.fileDocument(actor, tenant, scope, document, generation, 0,
+                new CitedPassage(1, DocumentChunk.fingerprint(REVENUE))).citation());
+        assertEquals(CitationState.UNCONFIRMED, service.fileDocument(actor, tenant, scope, document, generation, 0,
+                new CitedPassage(0, DocumentChunk.fingerprint(REVENUE))).citation(), "renumbered under another convention");
+        assertEquals(CitationState.UNCONFIRMED, service.fileDocument(actor, tenant, scope, document, generation, 0,
+                new CitedPassage(1, null)).citation(), "saved before fingerprints");
+
+        when(documents.currentGenerations(any(), any(), any())).thenReturn(Map.of(document, current));
+        when(index.document(tenant, document, current, 0, 20)).thenReturn(passages(document, current, REVENUE));
+        var changed = service.fileDocument(actor, tenant, scope, document, generation, 0,
+                new CitedPassage(1, DocumentChunk.fingerprint(REVENUE)));
+        assertEquals(CitationState.DOCUMENT_CHANGED, changed.citation());
+        assertEquals(current, changed.document().generation());
+        verifyNoInteractions(access);
     }
 
     @Test

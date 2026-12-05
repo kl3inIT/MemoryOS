@@ -32,6 +32,7 @@ import java.util.TreeMap;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -162,14 +163,20 @@ public class DocumentSearchService {
         return hits.stream().filter(hit -> hit.generation().equals(current.get(hit.documentId()))).limit(20).toList();
     }
 
-    /** Private reader: the caller supplies freshly owner-authorized file mappings. */
-    public SearchDocument fileDocument(ActorId actor, TenantId tenant, Map<UUID, UUID> files, UUID document, UUID generation, int from) {
+    /**
+     * Private reader of a conversation file cited at {@code generation}: the caller supplies freshly owner-authorized
+     * file mappings. Serves the file's current generation, never an older one, and says what it holds of {@code
+     * cited} (see {@link CitedDocument}).
+     */
+    public CitedDocument fileDocument(ActorId actor, TenantId tenant, Map<UUID, UUID> files, UUID document, UUID generation,
+                                      int from, @Nullable CitedPassage cited) {
         if (from < 0 || from > 9999) throw new SearchRequestException();
-        if (tenants.findActiveTenant(actor).filter(tenant::equals).isEmpty()
-                || !generation.equals(fileGenerations(tenant, files).get(document))) throw new SearchDocumentUnavailableException();
-        var result = search.document(tenant, document, generation, from, 20);
-        if (!generation.equals(fileGenerations(tenant, files).get(document))) throw new SearchDocumentUnavailableException();
-        return result;
+        if (tenants.findActiveTenant(actor).filter(tenant::equals).isEmpty()) throw new SearchDocumentUnavailableException();
+        var served = fileGenerations(tenant, files).get(document);
+        if (served == null) throw new SearchDocumentUnavailableException();
+        var result = search.document(tenant, document, served, from, 20);
+        if (!served.equals(fileGenerations(tenant, files).get(document))) throw new SearchDocumentUnavailableException();
+        return CitedDocument.of(result, generation, cited);
     }
 
     private static List<SearchPage.Section> mergeSections(List<SearchHit> rankedHits) {
@@ -259,9 +266,17 @@ public class DocumentSearchService {
         return Optional.ofNullable(DocumentSourceMetadata.providerUrl(origins));
     }
 
-    /** Chat citation reader: Basic access (active membership) plus current document eligibility; no capability token. */
-    public SearchDocument citation(ActorId actor, UUID id, UUID generation, int from) {
-        return read(actor, null, id, generation, from);
+    /**
+     * Chat citation reader: Basic access (active membership) plus current document eligibility; no capability token.
+     * A citation of an older generation opens the generation served now, under the same checks, never the old one;
+     * the answer says what the window holds of {@code cited} (see {@link CitedDocument}).
+     */
+    public CitedDocument citation(ActorId actor, UUID id, UUID generation, int from, @Nullable CitedPassage cited) {
+        if (from < 0 || from > 9999) throw new SearchRequestException();
+        var tenant = tenants.findActiveTenant(actor).orElseThrow(SearchDocumentUnavailableException::new);
+        var served = documents.currentGenerations(tenant, List.of(id), search.identity()).get(id);
+        if (served == null) throw new SearchDocumentUnavailableException();
+        return CitedDocument.of(read(actor, null, id, served, from), generation, cited);
     }
 
     private SearchDocument read(ActorId actor, IamCapability capability, UUID id, UUID generation, int from) {

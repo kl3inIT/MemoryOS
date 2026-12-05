@@ -60,6 +60,7 @@ import {
   type LibraryEntry,
   type LibraryEntryKind,
 } from "./library-entries";
+import { ASSISTANTS_SHOWN } from "@/lib/assistants-shown";
 import { LibraryEntryEmpty, LibraryEntryList, type EntryActions } from "./library-entry-list";
 import { categoryLabels } from "./library-labels";
 import type { LibraryEntryView } from "./library-views";
@@ -137,15 +138,12 @@ export function LibraryEntryViews({
     value: kind,
     onChange: (next: string | undefined) => filterBy({ kind: next as EntryKindChip | undefined }),
   });
+  const agentFileChip = ASSISTANTS_SHOWN
+    ? [{ value: "AGENT_FILE", label: ui("Tệp của trợ lý") }]
+    : [];
   const groups =
     view === "shared"
-      ? [
-          kindGroup([
-            { value: "MEETING", label: ui("Cuộc họp") },
-            { value: "AGENT_FILE", label: ui("Tệp của trợ lý") },
-          ]),
-          categoryGroup,
-        ]
+      ? [kindGroup([{ value: "MEETING", label: ui("Cuộc họp") }, ...agentFileChip]), categoryGroup]
       : view === "documents"
         ? [categoryGroup]
         : view === "starred"
@@ -153,7 +151,7 @@ export function LibraryEntryViews({
               kindGroup([
                 { value: "OWNED", label: ui("Tệp của tôi") },
                 { value: "MEETING", label: ui("Cuộc họp") },
-                { value: "AGENT_FILE", label: ui("Tệp của trợ lý") },
+                ...agentFileChip,
                 ...(canReadDocuments ? [{ value: "DOCUMENT", label: ui("Tài liệu tổ chức") }] : []),
               ]),
             ]

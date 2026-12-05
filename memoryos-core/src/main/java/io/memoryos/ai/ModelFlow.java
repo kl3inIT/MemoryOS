@@ -15,7 +15,12 @@ public enum ModelFlow {
     /** Summary, decisions and action items for a recorded meeting. */
     MEETING_MINUTES,
     /** Proposals for the stretches of a transcript the speech provider was unsure of. */
-    MEETING_CORRECTION;
+    MEETING_CORRECTION,
+    /**
+     * #1006: after an answer, which segments of the passages the model read support each cited statement, so a
+     * citation highlights only its evidence.
+     */
+    CHAT_CITATION_CHECK;
 
     /** Whether the task is a typed decision a System One connection can answer instead of a language model. */
     public boolean classifies() {

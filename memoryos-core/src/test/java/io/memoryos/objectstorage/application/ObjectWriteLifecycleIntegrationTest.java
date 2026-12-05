@@ -207,6 +207,31 @@ class ObjectWriteLifecycleIntegrationTest {
     }
 
     @Test
+    void aRetiredObjectIsDeletedByTheCleanupAndTheRetireRollsBackWithItsOwner() {
+        StagedObject staged = writes.stage(tenant, BINARY, CONTENT);
+        transactions.executeWithoutResult(_ -> writes.adopt(tenant, staged));
+        assertThrows(IllegalStateException.class, () -> writes.retireAdopted(tenant, staged.object().id()),
+                "retiring belongs to the owner's transaction");
+
+        transactions.executeWithoutResult(status -> {
+            writes.retireAdopted(tenant, staged.object().id());
+            status.setRollbackOnly();
+        });
+        assertEquals(0, writes.cleanup(20), "a retire its owner rolled back leaves the object adopted");
+        assertTrue(storage.objects.containsKey(staged.object().key()));
+
+        transactions.executeWithoutResult(_ -> writes.retireAdopted(tenant, staged.object().id()));
+        assertEquals("DELETE_PENDING", jdbc.sql("SELECT state FROM stored_objects WHERE id = :id")
+                .param("id", staged.object().id().value()).query(String.class).single());
+        assertThrows(IllegalStateException.class, () -> transactions.executeWithoutResult(_ ->
+                writes.retireAdopted(tenant, staged.object().id())), "only an adopted object is retired");
+        assertEquals(1, writes.cleanup(20), "no clock has to pass: a retired object goes at the next sweep");
+        assertFalse(storage.objects.containsKey(staged.object().key()));
+        assertEquals(0, trackedWrites());
+        assertEquals(0, jdbc.sql("SELECT COUNT(*) FROM stored_objects").query(Integer.class).single());
+    }
+
+    @Test
     void unexpectedReferenceAlsoPreventsAbandonedCleanup() {
         StagedObject staged = writes.stage(tenant, BINARY, CONTENT);
         reference(staged);

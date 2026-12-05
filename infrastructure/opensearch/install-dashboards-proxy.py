@@ -1,11 +1,34 @@
 #!/usr/bin/env python3
-"""Install the staging Dashboards edge through NPM's supported custom include."""
+"""Install the opt-in Dashboards edge through NPM's supported custom include."""
 import json
 import os
 from pathlib import Path
 import re
+import shlex
 import subprocess
 import urllib.parse
+
+
+INTERNAL_RENEWAL = "/apps/memoryos/renew-internal-search-certificates.py"
+
+
+def renewal_cron(cron, origin, issuer, secret_dir):
+    """The operator crontab with one daily internal renewal that renews the Dashboards leaf too.
+
+    The renewal is provision-search.py, which renews the Dashboards certificate only where the opt-in
+    configuration says Dashboards is published; cron gives a command no environment, so the entry carries
+    it. An earlier entry without it is replaced; every other line is kept.
+    """
+    if not re.fullmatch(r"https://[A-Za-z0-9.:-]+/realms/[A-Za-z0-9_-]+", issuer):
+        raise ValueError("expected an exact HTTPS Keycloak realm issuer for Dashboards")
+    settings = " ".join(shlex.quote(name + "=" + value) for name, value in (
+        ("MEMORYOS_OPENSEARCH_DASHBOARDS_PUBLIC_URL", origin),
+        ("MEMORYOS_OPENSEARCH_OIDC_ISSUER", issuer),
+        ("MEMORYOS_OPENSEARCH_SECRET_DIRECTORY", str(secret_dir))))
+    entry = ("41 3 * * * " + settings + " /usr/bin/python3 " + INTERNAL_RENEWAL
+             + " --renew-certificates >> /apps/memoryos/internal-search-certificate-renewal.log 2>&1")
+    kept = [line for line in cron.splitlines() if INTERNAL_RENEWAL not in line]
+    return "\n".join(kept + [entry]) + "\n"
 
 
 def run(arguments, data=None, allowed=(0,)):
@@ -23,6 +46,9 @@ def main():
         raise ValueError("expected an exact HTTPS origin without a custom port")
     if not re.fullmatch(r"[A-Za-z0-9.-]+", host):
         raise ValueError("invalid Dashboards hostname")
+    # The renewal cron needs the issuer; refuse a missing one before the proxy is touched.
+    issuer = os.environ.get("MEMORYOS_OPENSEARCH_OIDC_ISSUER", "").rstrip("/")
+    renewal_cron("", origin, issuer, Path("/"))
     container = "nginx-proxy-manager"
     prefix = ["docker", "exec", container]
     custom = "/data/nginx/custom"
@@ -115,12 +141,10 @@ server {
     entry = "17 3,15 * * * /apps/memoryos/renew-search-certificate.sh >> /apps/memoryos/search-certificate-renewal.log 2>&1"
     if entry not in cron.splitlines():
         cron = cron.rstrip() + "\n" + entry + "\n"
-    internal_renewal = Path("/apps/memoryos/renew-internal-search-certificates.py")
+    internal_renewal = Path(INTERNAL_RENEWAL)
     internal_renewal.write_text((Path(__file__).parent / "provision-search.py").read_text(), encoding="utf-8")
     internal_renewal.chmod(0o700)
-    internal_entry = "41 3 * * * /usr/bin/python3 /apps/memoryos/renew-internal-search-certificates.py --renew-certificates >> /apps/memoryos/internal-search-certificate-renewal.log 2>&1"
-    if internal_entry not in cron.splitlines():
-        cron = cron.rstrip() + "\n" + internal_entry + "\n"
+    cron = renewal_cron(cron, origin, issuer, secret_dir)
     run(["crontab", "-"], cron)
     print(json.dumps({"dashboards_origin": origin, "nginx_configuration": "validated", "renewal": "twice daily operator cron"}))
 

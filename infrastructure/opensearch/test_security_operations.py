@@ -18,19 +18,41 @@ def load(name):
 keycloak = load("configure-keycloak-client")
 provision = load("provision-search")
 dashboards = load("provision-dashboards")
+installer = load("install-dashboards-proxy")
+
+ORIGIN = "https://search.inspection.example.test"
+ISSUER = "https://auth.inspection.example.test/realms/memoryos"
 
 
 class KeycloakBoundaryTest(unittest.TestCase):
+    TRUSTED = {"MEMORYOS_KEYCLOAK_HOSTNAME": "https://auth.example.test"}
+
     def test_rejects_untrusted_urls_before_credentials_or_network_access(self):
-        for origin in ["http://auth.kl3in.tech", "https://auth.kl3in.tech.evil.example",
-                       "https://user@auth.kl3in.tech", "https://auth.kl3in.tech:8443",
-                       "https://auth.kl3in.tech/other", "https://auth.kl3in.tech?redirect=1"]:
-            with self.subTest(origin=origin), patch.dict(os.environ, {"KEYCLOAK_URL": origin}, clear=True), \
+        for origin in ["http://auth.example.test", "https://auth.example.test.evil.example",
+                       "https://user@auth.example.test", "https://auth.example.test:8443",
+                       "https://auth.example.test/other", "https://auth.example.test?redirect=1",
+                       "https://other.example.test"]:
+            with self.subTest(origin=origin), patch.dict(os.environ, {**self.TRUSTED, "KEYCLOAK_URL": origin}, clear=True), \
                     patch.object(keycloak.urllib.request, "build_opener") as network:
                 with self.assertRaises(ValueError):
                     keycloak.main()
                 network.assert_not_called()
-        self.assertEqual("https://auth.kl3in.tech", keycloak.keycloak_origin("https://auth.kl3in.tech/"))
+        with patch.dict(os.environ, self.TRUSTED, clear=True):
+            self.assertEqual("https://auth.example.test", keycloak.keycloak_origin("https://auth.example.test/"))
+
+    def test_the_trusted_origin_is_configuration_with_no_default_host(self):
+        # The script once trusted one fixed host, the retired staging realm's. Now the deployment names its own
+        # Keycloak, and an unset or malformed name refuses before any credential is read or sent.
+        for configured in ({}, {"MEMORYOS_KEYCLOAK_HOSTNAME": ""}, {"MEMORYOS_KEYCLOAK_HOSTNAME": "http://auth.example.test"},
+                           {"MEMORYOS_KEYCLOAK_HOSTNAME": "https://auth.example.test/realms/memoryos"}):
+            with self.subTest(configured=configured), \
+                    patch.dict(os.environ, {**configured, "KEYCLOAK_URL": "https://auth.example.test"}, clear=True), \
+                    patch.object(keycloak.urllib.request, "build_opener") as network:
+                with self.assertRaises(ValueError):
+                    keycloak.main()
+                network.assert_not_called()
+        script = (Path(__file__).parent / "configure-keycloak-client.py").read_text(encoding="utf-8")
+        self.assertNotRegex(script, r'hostname != "[a-z]')
 
     def test_never_forwards_administration_credentials_through_redirects(self):
         with self.assertRaises(ValueError):
@@ -216,6 +238,138 @@ class CertificateRenewalTest(unittest.TestCase):
         self.assertEqual(before, self.snapshot())
         self.assertEqual(1, len(list((self.directory / "certificate-backups").iterdir())))
 
+
+
+@unittest.skipUnless(os.name == "posix", "the provisioner runs on Linux")
+class ProvisioningAnExistingDeploymentTest(unittest.TestCase):
+    """Enabling the opt-in Dashboards on a deployment whose default set already exists (#1028 review).
+
+    The default run creates the node and admin certificates and the service account. Turning
+    Dashboards on later must add only its own certificate and credentials, with real OpenSSL, and
+    leave every existing file byte-identical. Docker (the image's Security defaults and password
+    hashing) and the deployment UID are simulated.
+    """
+
+    DASHBOARDS = ("dashboards.crt", "dashboards.key", *provision.DASHBOARDS_SECRETS)
+
+    def setUp(self):
+        self.previous_umask = os.umask(0o077)
+        self.addCleanup(os.umask, self.previous_umask)
+        temporary = tempfile.TemporaryDirectory(prefix="memoryos-provision-test-")
+        self.addCleanup(temporary.cleanup)
+        self.directory = Path(temporary.name) / "opensearch"
+        self.docker = []
+        real_run = provision.run
+
+        def run(*args):
+            if args[0] != "docker":
+                return real_run(*args)
+            self.docker.append(args)
+            if "cat" in args:
+                return "_meta:\n  type: roles\n  config_version: 2\n"
+            return "$2y$12$" + "a" * 53 + "\n"
+
+        for target, value in ((provision, "run"), (provision.os, "getuid")):
+            patcher = patch.object(target, value, run if value == "run" else (lambda: 1000))
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def provision(self, **environment):
+        settings = {"MEMORYOS_OPENSEARCH_SECRET_DIRECTORY": str(self.directory), **environment}
+        with patch.dict(os.environ, settings, clear=True), patch("sys.argv", ["provision-search.py"]):
+            provision.main()
+
+    def files(self):
+        return {path.name: path.read_bytes() for path in self.directory.iterdir() if path.is_file()}
+
+    def test_a_default_set_gains_dashboards_without_touching_what_exists(self):
+        self.provision()
+        production = self.files()
+        for name in self.DASHBOARDS:
+            self.assertNotIn(name, production, name)
+
+        self.provision(MEMORYOS_OPENSEARCH_DASHBOARDS_PUBLIC_URL=ORIGIN, MEMORYOS_OPENSEARCH_OIDC_ISSUER=ISSUER)
+        after = self.files()
+        for name, content in production.items():
+            self.assertEqual(content, after[name], name)
+        for name in self.DASHBOARDS + ("dashboards-bootstrap.curl",):
+            self.assertTrue(after.get(name), name)
+            self.assertEqual(0o600, (self.directory / name).stat().st_mode & 0o777, name)
+        provision.run("openssl", "verify", "-CAfile", str(self.directory / "ca.crt"),
+                      "-verify_hostname", "memoryos-opensearch-dashboards", str(self.directory / "dashboards.crt"))
+        configuration = (self.directory / "security" / "config.yml").read_text(encoding="utf-8")
+        self.assertIn("required_issuer: " + ISSUER, configuration)
+        users = json.loads((self.directory / "security" / "internal_users.yml").read_text(encoding="utf-8"))
+        self.assertEqual({"_meta", "memoryos-service", "memoryos-dashboards"}, set(users))
+
+        # Provisioned once, a later run with Dashboards configured changes nothing it created.
+        self.provision(MEMORYOS_OPENSEARCH_DASHBOARDS_PUBLIC_URL=ORIGIN, MEMORYOS_OPENSEARCH_OIDC_ISSUER=ISSUER)
+        again = self.files()
+        for name in self.DASHBOARDS:
+            self.assertEqual(after[name], again[name], name)
+
+    def test_a_half_made_dashboards_set_is_refused_before_anything_runs(self):
+        self.provision()
+        (self.directory / "dashboards-password.txt").write_text("left-over\n", encoding="utf-8")
+        before, calls = self.files(), len(self.docker)
+        with self.assertRaisesRegex(RuntimeError, "partial"):
+            self.provision(MEMORYOS_OPENSEARCH_DASHBOARDS_PUBLIC_URL=ORIGIN, MEMORYOS_OPENSEARCH_OIDC_ISSUER=ISSUER)
+        self.assertEqual(before, self.files())
+        self.assertEqual(calls, len(self.docker))
+        self.assertFalse((self.directory / "dashboards.crt").exists())
+
+    def test_without_dashboards_a_rerun_leaves_the_existing_set_alone(self):
+        self.provision()
+        before = self.files()
+        self.provision()
+        self.assertEqual(before, self.files())
+        for name in self.DASHBOARDS:
+            self.assertFalse((self.directory / name).exists(), name)
+
+
+class DashboardsRenewalCronTest(unittest.TestCase):
+    """The installer's daily internal renewal must renew the Dashboards leaf it provisioned (#1028 review)."""
+
+    def entry(self, cron):
+        lines = [line for line in cron.splitlines() if "renew-internal-search-certificates.py" in line]
+        self.assertEqual(1, len(lines), cron)
+        return lines[0]
+
+    def environment_of(self, entry):
+        import shlex
+        settings = {}
+        for word in shlex.split(entry.split(" ", 5)[5]):
+            if "=" not in word or not word.split("=", 1)[0].isupper():
+                break
+            key, value = word.split("=", 1)
+            settings[key] = value
+        return settings
+
+    def test_the_renewal_carries_the_opt_in_configuration(self):
+        cron = installer.renewal_cron("", ORIGIN, ISSUER, Path("/srv/memoryos-inspection/secrets/opensearch"))
+        settings = self.environment_of(self.entry(cron))
+        self.assertEqual(ORIGIN, settings["MEMORYOS_OPENSEARCH_DASHBOARDS_PUBLIC_URL"])
+        self.assertEqual(ISSUER, settings["MEMORYOS_OPENSEARCH_OIDC_ISSUER"])
+        self.assertEqual("/srv/memoryos-inspection/secrets/opensearch", settings["MEMORYOS_OPENSEARCH_SECRET_DIRECTORY"])
+        with patch.dict(os.environ, settings, clear=True):
+            self.assertEqual(["admin", "dashboards", "node"], sorted(provision.leaf_certificates()))
+        with patch.dict(os.environ, {}, clear=True):
+            self.assertEqual(["admin", "node"], sorted(provision.leaf_certificates()))
+        self.assertIn("--renew-certificates", self.entry(cron))
+
+    def test_an_earlier_entry_without_the_configuration_is_replaced_and_other_lines_are_kept(self):
+        earlier = ("0 1 * * * /usr/local/bin/unrelated\n"
+                   "41 3 * * * /usr/bin/python3 /apps/memoryos/renew-internal-search-certificates.py "
+                   "--renew-certificates >> /apps/memoryos/internal-search-certificate-renewal.log 2>&1\n")
+        cron = installer.renewal_cron(earlier, ORIGIN, ISSUER, Path("/srv/memoryos-inspection/secrets/opensearch"))
+        self.assertIn("0 1 * * * /usr/local/bin/unrelated", cron.splitlines())
+        self.assertIn("MEMORYOS_OPENSEARCH_DASHBOARDS_PUBLIC_URL=", self.entry(cron))
+        self.assertEqual(cron, installer.renewal_cron(cron, ORIGIN, ISSUER, Path("/srv/memoryos-inspection/secrets/opensearch")))
+
+    def test_an_issuer_that_is_not_a_realm_is_refused(self):
+        for issuer in ("", "http://auth.inspection.example.test/realms/memoryos", "https://auth.inspection.example.test"):
+            with self.subTest(issuer=issuer), self.assertRaises(ValueError):
+                installer.renewal_cron("", ORIGIN, issuer, Path("/srv/memoryos-inspection/secrets/opensearch"))
 
 if __name__ == "__main__":
     unittest.main()

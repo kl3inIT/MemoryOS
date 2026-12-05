@@ -58,10 +58,18 @@ class AiUsageLimitController {
 
     @ApiResponse(responseCode = "200", description = "Updated", useReturnTypeSchema = true)
     @PutMapping(value = "/{limitId}", consumes = MediaType.APPLICATION_JSON_VALUE)
-    @Operation(operationId = "updateAiUsageLimit", summary = "Changes a limit's budgets, period or switch; who it applies to is fixed. Requires model management")
+    @Operation(operationId = "updateAiUsageLimit", summary = "Changes a limit's budgets, period or switch; who it applies to is fixed. A new budget keeps the current period and what was used; a new period or switching back on counts again from now at 0. Requires model management")
     AiUsageLimitResponse update(@CurrentActor IdentityContext identity,
                  @PathVariable UUID limitId, @RequestBody AiUsageLimitRequest request) {
         return AiUsageLimitResponse.from(limits.update(identity.actorId(), limitId, request.toLimit(limitId)));
+    }
+
+    @ApiResponse(responseCode = "200", description = "Counting again from now", useReturnTypeSchema = true)
+    @ApiResponse(responseCode = "404", description = "No such limit in the caller's Tenant")
+    @PostMapping("/{limitId}/recalculate")
+    @Operation(operationId = "recalculateAiUsageLimit", summary = "Starts a limit's count again from now at 0, and records it in the audit stream; requires model management")
+    AiUsageLimitResponse recalculate(@CurrentActor IdentityContext identity, @PathVariable UUID limitId) {
+        return AiUsageLimitResponse.from(limits.recalculate(identity.actorId(), limitId));
     }
 
     @ApiResponse(responseCode = "204", description = "Removed")

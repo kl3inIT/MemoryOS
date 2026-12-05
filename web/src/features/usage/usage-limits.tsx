@@ -1,10 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CircleAlert, Gauge, Plus, Trash2 } from "lucide-react";
+import { CircleAlert, Gauge, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { EmptyState } from "@/components/composites/empty-state";
 import { SectionHeader } from "@/components/composites/section-header";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { IconButton } from "@/components/ui/icon-button";
 import { Progress } from "@/components/ui/progress";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -18,14 +19,17 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { appText } from "@/i18n/app-text";
+import { formatUiMoment } from "@/i18n/format";
 import { useAppTranslation } from "@/i18n/use-app-translation";
 import {
   deleteAiUsageLimitMutation,
   listAiUsageLimitsOptions,
   listAiUsageLimitsQueryKey,
+  recalculateAiUsageLimitMutation,
   updateAiUsageLimitMutation,
 } from "@/lib/hey-api/@tanstack/react-query.gen";
 import type { AiUsageLimit } from "@/lib/hey-api/types.gen";
+import { actionErrorText } from "@/lib/action-errors";
 import { presentProblem } from "@/lib/problem-presentation";
 import { useProblemMessage } from "@/lib/use-problem-message";
 import { count, money, scopeLabels } from "./ai-costs";
@@ -45,7 +49,8 @@ function useUsageLimits() {
   const refresh = () => cache.invalidateQueries({ queryKey: listAiUsageLimitsQueryKey() });
   const update = useMutation({ ...updateAiUsageLimitMutation(), onSettled: refresh });
   const remove = useMutation({ ...deleteAiUsageLimitMutation(), onSuccess: refresh });
-  return { limits, refresh, update, remove };
+  const recalculate = useMutation({ ...recalculateAiUsageLimitMutation(), onSuccess: refresh });
+  return { limits, refresh, update, remove, recalculate };
 }
 
 /**
@@ -56,7 +61,8 @@ export function UsageLimits() {
   const ui = useAppTranslation();
   const problem = useProblemMessage();
   const [adding, setAdding] = useState(false);
-  const { limits, refresh, update, remove } = useUsageLimits();
+  const [recounting, setRecounting] = useState<AiUsageLimit>();
+  const { limits, refresh, update, remove, recalculate } = useUsageLimits();
   const list = limits.data ?? [];
   // The most recent failed change; the switch shows the saved state again once the list is reread.
   const failure = [update, remove]
@@ -110,9 +116,9 @@ export function UsageLimits() {
             <colgroup>
               <col className="w-2/7" />
               <col />
-              <col className="w-32" />
+              <col className="w-56" />
               <col className="w-28" />
-              <col className="w-16" />
+              <col className="w-24" />
             </colgroup>
             <TableHeader>
               <TableRow>
@@ -129,7 +135,7 @@ export function UsageLimits() {
                   {ui("Enforced")}
                 </TableHead>
                 <TableHead scope="col" className="h-11 px-4">
-                  <span className="sr-only">{ui("Remove")}</span>
+                  <span className="sr-only">{ui("Actions")}</span>
                 </TableHead>
               </TableRow>
             </TableHeader>
@@ -152,8 +158,17 @@ export function UsageLimits() {
                     <Spend limit={limit} />
                   </TableCell>
                   <TableCell className="px-4 py-3">
-                    <span className="font-secondary-body text-content-secondary tabular-nums">
+                    <span className="block font-secondary-body text-content-secondary tabular-nums">
                       {ui("{{days}} days", { days: limit.periodDays })}
+                    </span>
+                    {/* The count runs from the period's start and goes back to 0 at its end. */}
+                    <span className="block font-secondary-body text-content-muted tabular-nums">
+                      {ui(
+                        appText("Từ {{start}} · đặt lại {{end}}", {
+                          start: formatUiMoment(limit.periodStart),
+                          end: formatUiMoment(limit.resetsAt),
+                        }),
+                      )}
                     </span>
                   </TableCell>
                   <TableCell className="px-4 py-3">
@@ -176,14 +191,23 @@ export function UsageLimits() {
                     />
                   </TableCell>
                   <TableCell className="px-4 py-3">
-                    <IconButton
-                      aria-label={ui("Remove")}
-                      prominence="tertiary"
-                      pending={remove.isPending && remove.variables?.path.limitId === limit.id}
-                      onClick={() => remove.mutate({ path: { limitId: limit.id } })}
-                    >
-                      <Trash2 aria-hidden="true" />
-                    </IconButton>
+                    <span className="flex items-center gap-1">
+                      <IconButton
+                        aria-label={ui("Tính lại từ bây giờ")}
+                        prominence="tertiary"
+                        onClick={() => setRecounting(limit)}
+                      >
+                        <RotateCcw aria-hidden="true" />
+                      </IconButton>
+                      <IconButton
+                        aria-label={ui("Remove")}
+                        prominence="tertiary"
+                        pending={remove.isPending && remove.variables?.path.limitId === limit.id}
+                        onClick={() => remove.mutate({ path: { limitId: limit.id } })}
+                      >
+                        <Trash2 aria-hidden="true" />
+                      </IconButton>
+                    </span>
                   </TableCell>
                 </TableRow>
               ))}
@@ -191,6 +215,20 @@ export function UsageLimits() {
           </Table>
         </div>
       )}
+
+      <ConfirmDialog
+        open={recounting !== undefined}
+        onOpenChange={(open) => !open && setRecounting(undefined)}
+        title={ui("Tính lại từ bây giờ")}
+        description={ui("Số đã dùng về 0 và thay đổi được ghi vào nhật ký audit.")}
+        confirmLabel={ui("Tính lại từ bây giờ")}
+        pendingLabel={ui("Đang lưu…")}
+        confirmTone="default"
+        errorMessage={actionErrorText}
+        onConfirm={async () => {
+          if (recounting) await recalculate.mutateAsync({ path: { limitId: recounting.id } });
+        }}
+      />
 
       <AddLimitDialog open={adding} onOpenChange={setAdding} onCreated={() => void refresh()} />
     </section>

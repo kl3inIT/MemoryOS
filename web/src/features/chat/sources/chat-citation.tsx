@@ -5,20 +5,40 @@ import { InlineCitation } from "@/components/assistant-ui/elements/inline-citati
 import { SourceIcon } from "@/components/assistant-ui/elements/source-icon";
 import { DocumentSourceIcon } from "@/features/documents/document-source-icon";
 import { DocumentMeta } from "@/features/documents/provider-link";
-import { ChatPanelContext as PanelContext } from "@/features/chat/thread/chat-panel-context";
+import {
+  ChatPanelContext as PanelContext,
+  type CitationOccurrence,
+} from "@/features/chat/thread/chat-panel-context";
 import { fileArtifactUrl } from "@/features/library/content-urls";
 import type { ChatSource } from "./chat-evidence";
+import { occurrenceEvidence, type OccurrenceEvidence } from "./chat-citation-evidence";
 import { EvidenceContext } from "./chat-evidence-context";
 import { SourceExcerpt } from "./chat-source-excerpt";
 import { webDisplayUrl } from "./chat-source-meta";
 
-function Citation({ source }: { source: ChatSource }) {
+function Citation({
+  source,
+  occurrence,
+  evidence,
+  written,
+}: {
+  source: ChatSource;
+  occurrence?: CitationOccurrence;
+  /** What this occurrence's check found (#1006); its evidence is quoted in the hover card. */
+  evidence: OccurrenceEvidence;
+  /** The number the answer wrote, when the evidence is in another source than that one. */
+  written?: number;
+}) {
   const ui = useAppTranslation();
 
   const [open, setOpen] = useState(false);
   const { messageId } = use(EvidenceContext);
   const panel = use(PanelContext);
-  const active = panel.messageId === messageId && panel.citationId === source.citationId;
+  // The panel names the number the answer wrote; an occurrence opened from its mark is the one marked active.
+  const active =
+    panel.messageId === messageId &&
+    panel.citationId === (written ?? source.citationId) &&
+    (panel.occurrence === undefined || panel.occurrence.index === occurrence?.index);
   const webHost = source.web ? new URL(source.web.url).hostname.replace(/^www\./, "") : undefined;
   const icon = webHost ? (
     <SourceIcon domain={webHost} fallback="none" />
@@ -39,7 +59,7 @@ function Citation({ source }: { source: ChatSource }) {
       className={active ? "border-border-strong bg-surface-sunken text-content-primary" : undefined}
       onClick={(event) => {
         setOpen(false);
-        panel.open(messageId, event.currentTarget, source.citationId);
+        panel.open(messageId, event.currentTarget, written ?? source.citationId, occurrence);
       }}
       icon={icon}
       preview={
@@ -91,10 +111,12 @@ function Citation({ source }: { source: ChatSource }) {
               ) : null}
             </div>
           </div>
-          <SourceExcerpt
-            source={source}
-            className="mt-3 line-clamp-4 border-l-2 border-evidence-highlight-border pl-3"
-          />
+          {written !== undefined ? (
+            <p className="mt-2 text-xs leading-5 text-content-muted">
+              {ui("Câu trả lời ghi là nguồn {{number}}", { number: written })}
+            </p>
+          ) : null}
+          <SourceExcerpt source={source} evidence={evidence} className="mt-3 line-clamp-4" quote />
         </>
       }
     >
@@ -117,12 +139,33 @@ const INLINE_IMAGE = /\.(png|jpe?g|webp)$/i;
 
 export function ChatMarkdownLink({ href, children }: ComponentProps<"a">) {
   const ui = useAppTranslation();
-  const { sources } = use(EvidenceContext);
+  const { sources, evidence, marks } = use(EvidenceContext);
   const panel = use(PanelContext);
-  const citation = /^#citation-(\d{1,2})$/.exec(href ?? "");
+  // `#citation-n-k`: the k-th mark of the answer (`numberCitationMarks`); a mark rendered without its place has none.
+  const citation = /^#citation-(\d{1,2})(?:-(\d{1,4}))?$/.exec(href ?? "");
   if (citation) {
-    const source = sources.find((item) => item.citationId === Number(citation[1]));
-    return source ? <Citation source={source} /> : <span>{children}</span>;
+    const cited = sources.find((item) => item.citationId === Number(citation[1]));
+    if (!cited) return <span>{children}</span>;
+    const occurrence =
+      citation[2] !== undefined && marks !== undefined
+        ? { index: Number(citation[2]), marks }
+        : undefined;
+    const found = occurrence
+      ? occurrenceEvidence(evidence, occurrence.index, occurrence.marks)
+      : { state: "none" as const };
+    // #1006: evidence found only in another source of the turn: this occurrence shows and opens that source.
+    const moved =
+      found.state === "found" && found.moved
+        ? sources.find((item) => item.citationId === found.sourceCitationId)
+        : undefined;
+    return (
+      <Citation
+        source={moved ?? cited}
+        occurrence={occurrence}
+        evidence={found}
+        written={moved ? cited.citationId : undefined}
+      />
+    );
   }
   // Files that run_python generated are ours and are served from this origin; everything else
   // relative is model-written text, not a link.

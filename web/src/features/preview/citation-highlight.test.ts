@@ -217,6 +217,44 @@ describe("placeCitations", () => {
     const table = (...rows: string[]) => `<table>${rows.join("")}</table>`;
     const passage =
       "BAN KIỂM SOÁT\n\n- Bà Bùi Thị Như Quỳnh: - Ông Ngô Hòa\nTrưởng ban: Thành viên";
+
+    it("does not end a section at a heading styled inside a table cell", () => {
+      // Docling reads a heading in a cell as the table's content, so the table stays under "Sales".
+      const container = render(
+        `<h2>Sales</h2><table>${row("Name", "Qty")}${row("Alice", "10 20")}` +
+          `<tr><td><p class="docx_heading1"><span>Catalogue</span></p></td><td><p>5</p></td></tr>` +
+          `${row("Alice", "10 20")}</table>`,
+      );
+      const [placed] = placeCitations(container, ["Name: Alice\nQty: 10 20"], ["Sales"]);
+      expect(placed?.confidence).toBe("none");
+    });
+
+    it("tells two tables that read the same by the heading each stands under, in Markdown and Word", () => {
+      const board = table(
+        row("- Bà Bùi Thị Như Quỳnh", "Trưởng ban"),
+        row("- Ông Ngô Hòa", "Thành viên"),
+      );
+      const cells = "- Bà Bùi Thị Như Quỳnh: - Ông Ngô Hòa\nTrưởng ban: Thành viên";
+      // A Markdown heading is an `h2`; docx-preview renders a Word heading as a paragraph of its style's class.
+      for (const heading of [
+        (text: string) => `<h2>${text}</h2>`,
+        (text: string) => `<p class="docx_heading2"><span>${text}</span></p>`,
+      ]) {
+        const html = `${heading("NHIỆM KỲ 2020")}${board}${heading("NHIỆM KỲ 2025")}${board}`;
+        for (const [section, index] of [
+          ["NHIỆM KỲ 2020", 0],
+          ["NHIỆM KỲ 2025", 1],
+        ] as const) {
+          const container = render(html);
+          const [placed] = placeCitations(container, [cells], [`SVC > ${section}`]);
+          expect(placed?.confidence).toBe("approximate");
+          expect(placed?.range?.toString()).toBe("- Ông Ngô HòaThành viên");
+          const tables = container.querySelectorAll("table");
+          expect(placed?.range?.intersectsNode(tables[index]!)).toBe(true);
+          expect(placed?.range?.intersectsNode(tables[1 - index]!)).toBe(false);
+        }
+      }
+    });
     const place = (
       html: string,
       query: string,

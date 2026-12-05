@@ -74,12 +74,16 @@ export function MeetingActions({
         restoreFocusRef={trigger}
         title={ui("Xóa {{v1}}?", { v1: meeting.title })}
         description={ui(
-          "Transcript, biên bản, tên người nói và ghi chú của cuộc họp này sẽ bị xóa vĩnh viễn.",
+          "Bản ghi âm, transcript, biên bản, tên người nói và ghi chú của cuộc họp này sẽ bị xóa vĩnh viễn.",
         )}
         confirmLabel={ui("Xóa")}
         pendingLabel={ui("Đang xóa…")}
         confirmTone="danger"
-        errorMessage={(error) => presentProblem(error, "mutation").message}
+        errorMessage={(error) =>
+          presentProblem(error, "mutation", {
+            MEETING_DELETE_UNAVAILABLE: { key: "meetingDeleteUnavailable" },
+          }).message
+        }
         onConfirm={async () => {
           await onDelete();
         }}

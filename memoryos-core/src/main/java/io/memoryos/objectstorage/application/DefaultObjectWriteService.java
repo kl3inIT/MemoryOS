@@ -135,6 +135,15 @@ public class DefaultObjectWriteService implements ObjectWriteService {
     }
 
     @Override
+    public void retireAdopted(TenantId tenantId, StoredObjectId objectId) {
+        requireTransaction();
+        transactions.executeWithoutResult(_ -> {
+            if (!writes.retireAdopted(tenantId, objectId)) throw new IllegalStateException("raw object is not adopted");
+            objects.markDeletePending(tenantId, objectId);
+        });
+    }
+
+    @Override
     public int cleanup(int limit) {
         requireOutsideTransaction();
         if (limit < 1 || limit > 100) throw new IllegalArgumentException("cleanup limit must be between 1 and 100");

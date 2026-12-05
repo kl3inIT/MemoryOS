@@ -13,33 +13,23 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOW = (ROOT / ".github/workflows/deploy.yml").read_text(encoding="utf-8")
-STAGING_CALLER = (ROOT / ".github/workflows/deploy-staging.yml").read_text(encoding="utf-8")
 PRODUCTION_CALLER = (ROOT / ".github/workflows/deploy-production.yml").read_text(encoding="utf-8")
-CALLERS = (STAGING_CALLER, PRODUCTION_CALLER)
+CALLERS = (PRODUCTION_CALLER,)
 CI_WORKFLOW = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
 PUSH_ACTION = (ROOT / ".github/actions/push-release-images/action.yml").read_text(encoding="utf-8")
 SCRIPT = (ROOT / "infrastructure/deployment/deploy.sh").read_text(encoding="utf-8")
 PRUNE_SCRIPT = (ROOT / "infrastructure/deployment/prune-release-images.sh").read_text(encoding="utf-8")
 
 
-class StagingDeploymentPolicyTest(unittest.TestCase):
-    def test_commits_ci_ignores_do_not_make_an_automatic_release_stale(self):
-        resolve = WORKFLOW.split("- name: Resolve a successful main release", 1)[1].split("- name: Download preserved release", 1)[0]
-        ignored = re.compile(re.search(r"grep -Ev '([^']+)'", resolve).group(1))
-        for path in ("docs/runbooks/ci-cd.md", "AGENTS.md", "tools/visual-paradigm-mcp/mcp-server/build.gradle.kts"):
-            self.assertTrue(ignored.search(path), path)
-        for path in ("landing/src/content/page.md", "memoryos-core/src/main/java/io/memoryos/A.java", ".github/workflows/ci.yml", "openapi.yml"):
-            self.assertFalse(ignored.search(path), path)
-        # Staging staleness follows main push filtering. PRs always emit the gate check.
-        push_trigger = CI_WORKFLOW.split("  push:\n", 1)[1].split("  pull_request:", 1)[0]
-        for entry in ("'docs/**'", "'*.md'", "'tools/visual-paradigm-mcp/**'"):
-            self.assertIn(entry, push_trigger)
+class DeploymentPolicyTest(unittest.TestCase):
+    def test_pull_requests_always_report_the_gate(self):
+        # Main pushes skip what CI ignores; a pull request always runs, so its required check always reports.
         pr_trigger = CI_WORKFLOW.split("  pull_request:", 1)[1].split("\n  workflow_dispatch:", 1)[0]
         self.assertNotIn("paths:", pr_trigger)
         self.assertNotIn("paths-ignore:", pr_trigger)
 
     def test_delivery_does_not_require_business_test_tooling_or_accounts(self):
-        for removed in ("STAGING_SMOKE", "MEMORYOS_SMOKE", "test:staging", "playwright", "setup-node", "corepack", "pnpm"):
+        for removed in ("MEMORYOS_SMOKE", "playwright", "setup-node", "corepack", "pnpm"):
             for text in (WORKFLOW, *CALLERS):
                 self.assertNotIn(removed, text, removed)
 
@@ -93,12 +83,12 @@ class StagingDeploymentPolicyTest(unittest.TestCase):
                       "trap 'echo \"deploy.sh: failed at line $LINENO: $BASH_COMMAND\" >&2' ERR\n", SCRIPT)
 
     def test_environment_selects_configuration_instead_of_being_hardcoded(self):
-        # One script serves both environments; forking it would let the two drift apart.
-        self.assertIn('environment=${3:?staging or production}', SCRIPT)
-        self.assertIn('[[ "$environment" =~ ^(staging|production)$ ]]', SCRIPT)
+        # The environment stays an argument that selects the configuration; production is the only one accepted.
+        self.assertIn('environment=${3:?production}', SCRIPT)
+        self.assertIn('[[ "$environment" == production ]]', SCRIPT)
         self.assertIn('environment_file=$root/.env.$environment', SCRIPT)
         self.assertIn('compose.base.yaml "compose.$environment.yaml" "compose.search.$environment.yaml"', SCRIPT)
-        for hardcoded in (".env.staging", "compose.staging.yaml", "compose.search.staging.yaml"):
+        for hardcoded in (".env.production", "compose.production.yaml", "compose.search.production.yaml"):
             self.assertNotIn(hardcoded, SCRIPT, hardcoded)
         # The registry user moved behind the environment; a stale caller must not be read as one.
         self.assertIn('docker login ghcr.io --username "${4:?registry user}"', SCRIPT)
@@ -106,27 +96,30 @@ class StagingDeploymentPolicyTest(unittest.TestCase):
     def test_every_server_invocation_names_its_environment(self):
         for call in ("deploy '$RELEASE' '$DEPLOY_ENVIRONMENT'", "finish '$RELEASE' '$DEPLOY_ENVIRONMENT'", "finish '$RECOVERY_RELEASE' '$DEPLOY_ENVIRONMENT'"):
             self.assertIn(call, WORKFLOW, call)
-        self.assertIn('[[ "$DEPLOY_ENVIRONMENT" =~ ^(staging|production)$ ]]', WORKFLOW)
+        self.assertIn('[[ "$DEPLOY_ENVIRONMENT" == production ]]', WORKFLOW)
 
-    def test_a_release_predating_the_rename_can_only_reach_staging(self):
-        # Its script resolves staging paths and takes no environment argument, so production must
-        # select a newer release rather than silently deploy staging configuration.
-        rollout = WORKFLOW.split("- name: Back up, migrate and wait for readiness", 1)[1].split("- name: Finalize", 1)[0]
-        fallback = 'cp "${script%/*}/deploy-staging.sh" release/deploy.sh'
-        self.assertIn(fallback, rollout)
-        self.assertIn('[[ "$DEPLOY_ENVIRONMENT" == staging ]]', rollout)
-        self.assertLess(rollout.index('[[ "$DEPLOY_ENVIRONMENT" == staging ]]'), rollout.index(fallback))
-        self.assertIn("""call="deploy '$RELEASE' '$GITHUB_ACTOR'\"""", rollout)
+    def test_only_production_can_be_deployed(self):
+        # Staging was retired (#1028): no workflow deploys it, and the shared job refuses any other
+        # environment before it checks out code, reads a host or downloads a release.
+        workflows = ROOT / ".github/workflows"
+        self.assertFalse((workflows / "deploy-staging.yml").exists())
+        callers = [path.name for path in workflows.glob("*.yml")
+                   if "uses: ./.github/workflows/deploy.yml" in path.read_text(encoding="utf-8")]
+        self.assertEqual(["deploy-production.yml"], callers)
+        first = WORKFLOW.split("    steps:\n", 1)[1].split("\n\n", 1)[0]
+        self.assertIn("- name: Refuse an environment other than production", first)
+        self.assertIn('[[ "$DEPLOY_ENVIRONMENT" == production ]]', first)
+        # A release published before deploy.sh existed carried a staging-only script; nothing falls back to it.
+        self.assertNotIn("deploy-staging.sh", WORKFLOW)
+        self.assertIn("cp \"$RUNNER_TEMP/release-config/infrastructure/deployment/deploy.sh\" release/deploy.sh", WORKFLOW)
+        self.assertNotIn("staging", WORKFLOW.lower())
 
-    def test_both_environments_share_one_delivery_workflow(self):
-        # Forking the delivery logic per environment is what this split exists to prevent.
-        for caller in CALLERS:
-            self.assertIn("uses: ./.github/workflows/deploy.yml", caller)
-            self.assertNotIn("sudo -n bash", caller)
-            self.assertNotIn("sha256sum --check", caller)
-        self.assertIn("environment: staging", STAGING_CALLER)
+    def test_the_caller_delegates_to_the_delivery_workflow(self):
+        # The caller decides when production runs; what a deployment does lives in deploy.yml alone.
+        self.assertIn("uses: ./.github/workflows/deploy.yml", PRODUCTION_CALLER)
+        self.assertNotIn("sudo -n bash", PRODUCTION_CALLER)
+        self.assertNotIn("sha256sum --check", PRODUCTION_CALLER)
         self.assertIn("environment: production", PRODUCTION_CALLER)
-        self.assertIn("group: memoryos-staging", STAGING_CALLER)
         self.assertIn("group: memoryos-production", PRODUCTION_CALLER)
         self.assertIn("environment: ${{ inputs.environment }}", WORKFLOW)
 
@@ -137,22 +130,20 @@ class StagingDeploymentPolicyTest(unittest.TestCase):
         self.assertNotIn("AUTO_DEPLOY", executable)
         self.assertIn("workflow_dispatch", PRODUCTION_CALLER)
         self.assertIn("github.ref == 'refs/heads/main'", PRODUCTION_CALLER)
-        # Staging keeps its existing automatic promotion.
-        self.assertIn("vars.STAGING_AUTO_DEPLOY == 'true'", STAGING_CALLER)
+        # Nothing resolves a release from a triggering run: the operator always names the CI run.
+        self.assertNotIn("workflow_run", WORKFLOW)
+        self.assertRegex(WORKFLOW, r"ci_run_id:\n\s+description: [^\n]+\n\s+required: true")
 
-    def test_each_environment_carries_its_own_identity_and_trust(self):
+    def test_the_environment_carries_its_own_identity_and_trust(self):
         # Environment-scoped values are read inside the job that enters the environment. A caller
         # cannot read them: `with:` is evaluated before any environment is entered and yields empty
         # strings, which is how the first run of the split failed.
-        for prefix in ("STAGING", "PRODUCTION"):
-            for name in ("HOST", "USER", "KNOWN_HOSTS"):
-                self.assertIn("vars.%s_%s" % (prefix, name), WORKFLOW)
-            self.assertIn("secrets.%s_SSH_KEY" % prefix, WORKFLOW)
-        for caller in CALLERS:
-            self.assertNotIn("vars.STAGING_HOST", caller)
-            self.assertNotIn("vars.PRODUCTION_HOST", caller)
-            self.assertNotIn("SSH_KEY", caller)
-        self.assertIn("inputs.environment == 'production' && vars.PRODUCTION_HOST || vars.STAGING_HOST", WORKFLOW)
+        for name in ("HOST", "USER", "KNOWN_HOSTS"):
+            self.assertIn("vars.PRODUCTION_%s" % name, WORKFLOW)
+        self.assertIn("secrets.PRODUCTION_SSH_KEY", WORKFLOW)
+        self.assertNotIn("STAGING_", WORKFLOW)
+        self.assertNotIn("vars.PRODUCTION_HOST", PRODUCTION_CALLER)
+        self.assertNotIn("SSH_KEY", PRODUCTION_CALLER)
 
     def test_manual_rollback_checks_schema_before_restoring_images(self):
         rollback = SCRIPT.split('elif [[ "$mode" == rollback ]]', 1)[1].split('elif [[ "$mode" == finish ]]', 1)[0]
@@ -265,12 +256,11 @@ class StagingDeploymentPolicyTest(unittest.TestCase):
         self.assertIn("infrastructure/keycloak/smoke-test-image.sh", keycloak)
         self.assertIn('"memoryos-keycloak:sha-$GITHUB_SHA"', keycloak)
         deploy = SCRIPT.split('if [[ "$mode" == deploy ]]', 1)[1].split('elif [[ "$mode" == rollback ]]', 1)[0]
-        # No environment file names a Keycloak image: images.env is the only source, on staging too.
+        # No environment file names a Keycloak image: images.env is the only source.
         self.assertIn('cp "$tx/images.env" "$tx/candidate.env"', deploy)
         self.assertNotIn('grep -q "^$(image_key keycloak)=" "$environment_file"', deploy)
-        for host in ("staging", "production"):
-            example = (ROOT / f"infrastructure/deployment/{host}.env.example").read_text(encoding="utf-8")
-            self.assertNotRegex(example, r"(?m)^MEMORYOS_KEYCLOAK_IMAGE=", host)
+        example = (ROOT / "infrastructure/deployment/production.env.example").read_text(encoding="utf-8")
+        self.assertNotRegex(example, r"(?m)^MEMORYOS_KEYCLOAK_IMAGE=")
         # A Keycloak started by hand carries another revision; it joins the capture only once a release put it there.
         self.assertIn('has_keycloak "$state/current.env"', deploy)
         # Its database is dumped before a Keycloak that may migrate it starts.
@@ -292,8 +282,8 @@ class StagingDeploymentPolicyTest(unittest.TestCase):
         self.assertNotRegex(SCRIPT, r"chmod[^\n]*(\.env|\.dump|pending|current)")
 
     def test_only_production_rolls_out_the_serving_node(self):
-        # The serving node (MEM-192) holds production's GPU services. Staging has none, the release
-        # builds nothing for it, and the application host's script never reaches it.
+        # The serving node (MEM-192) holds production's GPU services. The release builds nothing for it,
+        # and the application host's script never reaches it.
         publish = CI_WORKFLOW.split("name: Publish verified release", 1)[1].split("publish-landing:", 1)[0]
         for text in (WORKFLOW, publish, SCRIPT):
             self.assertNotIn("inference", text)
@@ -301,7 +291,7 @@ class StagingDeploymentPolicyTest(unittest.TestCase):
             self.assertNotIn("serving", text)
         start = WORKFLOW.index("- name: Roll out the serving node")
         step = WORKFLOW[start:WORKFLOW.index("- name:", start + 1)]
-        self.assertIn("inputs.environment == 'production'", step)
+        self.assertLess(WORKFLOW.index("- name: Refuse an environment other than production"), start)
         self.assertIn("ProxyJump deploy-target", step)
         self.assertIn("StrictHostKeyChecking yes", step)
         self.assertLess(start, WORKFLOW.index("id: rollout"), "the worker starts against a serving node already rolled out")
@@ -393,7 +383,7 @@ class StagingDeploymentPolicyTest(unittest.TestCase):
 
         def container(name, transaction, revision="c" * 40, health="healthy"):
             files = ",".join(f"/apps/memoryos/deployments/{transaction}/source/infrastructure/deployment/{file}"
-                             for file in ("compose.base.yaml", "compose.staging.yaml"))
+                             for file in ("compose.base.yaml", "compose.production.yaml"))
             return {"Name": "/memoryos-" + name, "Image": "sha256:" + "0" * 64,
                     "State": {"Running": True, "Health": {"Status": health}},
                     "Config": {"Labels": {"org.opencontainers.image.revision": revision,
@@ -426,7 +416,7 @@ class StagingDeploymentPolicyTest(unittest.TestCase):
 
 @unittest.skipUnless(os.name == "posix" and all(shutil.which(tool) for tool in ("bash", "flock", "jq")),
                      "Deployment transactions require POSIX Bash, flock and jq")
-class StagingDeploymentContractTest(unittest.TestCase):
+class DeploymentContractTest(unittest.TestCase):
     def setUp(self):
         self.directory = tempfile.TemporaryDirectory()
         self.addCleanup(self.directory.cleanup)
@@ -511,7 +501,7 @@ else:
         docker.chmod(0o755)
         self.environment = {
             **{key: value for key, value in os.environ.items()
-               if not key.startswith(("STAGING_SMOKE", "MEMORYOS_SMOKE"))},
+               if not key.startswith("MEMORYOS_SMOKE")},
             "PATH": str(binaries) + os.pathsep + os.environ["PATH"],
             "MEMORYOS_TEST_ROOT": str(self.root),
         }
@@ -528,15 +518,19 @@ else:
             } for component in ("api", "worker", "web")
         }))
 
-    def operate(self, mode, environment="staging"):
+    def operate(self, mode, environment="production"):
         return subprocess.run(["bash", str(self.script), mode, self.release, environment],
                               env=self.environment, capture_output=True, text=True, timeout=10)
 
     def test_an_unknown_environment_is_refused_before_any_runtime_call(self):
-        result = self.operate("finish", environment="prod")
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn("Unknown environment: prod", result.stderr)
-        self.assertEqual(self.docker_calls(), [])
+        # The retired staging environment is as unknown as a misspelling.
+        for environment in ("prod", "staging"):
+            with self.subTest(environment=environment):
+                result = self.operate("finish", environment=environment)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("Unknown environment: " + environment, result.stderr)
+                self.assertEqual(self.docker_calls(), [])
+                self.assertEqual(self.pending.read_text().strip(), self.release)
 
     def test_an_unexpected_failure_names_its_line_and_command(self):
         # A failing Docker call is not one of the named assertions; the ERR trap still says where it stopped.
@@ -620,6 +614,36 @@ else:
         self.assertFalse(any("pg_restore" in call for call in self.docker_calls()))
         self.assertEqual((self.tx / "database.dump").read_bytes(), self.backup)
 
+    def test_a_reserved_release_goes_back_after_its_migration_once_its_dump_is_restored(self):
+        # The runbook's "Going back after a migration", before finish: the reservation still names this
+        # transaction. A redeployment of the older release cannot do this once the writers are stopped,
+        # because it captures the running api ("No running api to capture").
+        self.schema.write_text("1|123|t\n2|456|t\n")
+        calls = len(self.docker_calls())
+
+        # The writers stop, and the migrated history stops the rollback before any image is restored.
+        result = self.operate("rollback")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Schema changed: writers stopped", result.stderr)
+        stopped = self.docker_calls()[calls:]
+        self.assertTrue(any("stop" in call and "worker" in call for call in stopped))
+        self.assertTrue(any("stop" in call and "api" in call for call in stopped))
+        self.assertFalse(any("up" in call for call in stopped))
+        self.assertEqual(self.pending.read_text().strip(), self.release)
+
+        # The restore happens in PostgreSQL; here it puts the history back to what was captured before.
+        self.schema.write_bytes((self.tx / "schema.before").read_bytes())
+        self.set_runtime(target="previous")
+        result = self.operate("rollback")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        up = [call for call in self.docker_calls() if call[0] == "compose" and "up" in call]
+        self.assertIn(str(self.root / "previous.yaml"), up[-1])
+        result = self.operate("finish")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse(self.pending.exists())
+        self.assertEqual((self.state / "current.env").read_bytes(), (self.tx / "previous.env").read_bytes())
+        self.assertEqual((self.tx / "result").read_text().split(), [self.release, "previous"])
+        self.assertFalse(any("pg_restore" in arg for call in self.docker_calls() for arg in call))
 
 class VerifiedTreeReuseTest(unittest.TestCase):
     TEST_JOBS = {"infrastructure", "frontend-check", "frontend"}

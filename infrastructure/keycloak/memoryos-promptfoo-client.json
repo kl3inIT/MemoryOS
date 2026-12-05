@@ -1,7 +1,7 @@
 {
   "clientId": "memoryos-promptfoo",
   "name": "MemoryOS promptfoo",
-  "description": "Confidential Authorization Code client for the staging RAG benchmark viewer",
+  "description": "Confidential Authorization Code client for the RAG benchmark viewer",
   "enabled": true,
   "protocol": "openid-connect",
   "publicClient": false,

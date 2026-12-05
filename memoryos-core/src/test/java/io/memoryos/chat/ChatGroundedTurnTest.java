@@ -396,7 +396,7 @@ class ChatGroundedTurnTest {
                 null, null, null, null, null, null, null, null, null);
         var queued = new AtomicReference<Runnable>();
         try (var service = new ChatTurnService(persistence, model, limits, queued::set, streams, models, null, null, settings,
-                null, null, null, guardrails, new ChatTurnMetrics(meters), null, personas)) {
+                null, null, null, guardrails, new ChatTurnMetrics(meters), null, personas, null)) {
             service.command(actor, session, ChatCommand.builder(ChatCommand.Operation.SEND, parent, UUID.randomUUID(),
                     "Vợ bác Hồ là ai?").build(), draft, true);
             queued.get().run();

@@ -17,6 +17,7 @@ import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
 
@@ -161,6 +162,7 @@ class OpenApiContractTest {
             "/api/meetings/transcribers",
             "/api/meetings/{meetingId}/recording",
             "/api/meetings/{meetingId}/recording/finalize",
+            "/api/meetings/{meetingId}/recordings/{recordingId}",
             "/api/meetings/{meetingId}/shares",
             "/api/meetings/{meetingId}/library",
             "/api/ai-costs/summary",
@@ -170,6 +172,7 @@ class OpenApiContractTest {
             "/api/ai-costs/mine",
             "/api/ai-costs/limits",
             "/api/ai-costs/limits/{limitId}",
+            "/api/ai-costs/limits/{limitId}/recalculate",
             "/api/ai-costs/limits/mine",
             "/api/ai-costs/reports",
             "/api/audit/events",
@@ -228,6 +231,8 @@ class OpenApiContractTest {
             "/api/chat/sessions/archive-all",
             "/api/chat/sessions/{sessionId}/messages/{messageId}/branch",
             "/api/chat/sessions/{sessionId}/messages/{messageId}/follow-ups",
+            "/api/chat/sessions/{sessionId}/messages/{messageId}/citation-evidence",
+            "/api/chat/shared/{sessionId}/messages/{messageId}/citation-evidence",
             "/api/chat/retention",
             "/api/chat/retention/preview",
             "/api/chat/memory",
@@ -515,6 +520,21 @@ class OpenApiContractTest {
         for (String field : Set.of("ModelSettings.pricing", "ModelSettingsInput.pricing", "AvailableModel.pricing",
                 "Default.modelConfigurationId", "PersonaModel.modelConfigurationId", "ChatModelValidationResult.failureCode",
                 "ChatPersonaPage.nextCursor", "Change.value")) {
+            var parts = field.split("\\.");
+            assertTrue(acceptsNull(schemas.path(parts[0]).path("properties").path(parts[1])),
+                    field + " must accept an actual JSON null");
+        }
+        // A Chat citation reader answers null for a window that does not hold the cited passage (#1005). An enum
+        // beside a type array would still reject that null, so the null is a oneOf branch, as for the other enums.
+        var citation = schemas.path("ChatCitedDocument").path("properties").path("citation");
+        assertEquals("null", citation.path("oneOf").path(1).path("type").asText(), "ChatCitedDocument.citation must accept null");
+        assertEquals("[\"CITED\",\"UNCONFIRMED\",\"DOCUMENT_CHANGED\"]", citation.path("oneOf").path(0).path("enum").toString());
+        // A saved Chat source is written with Jackson's defaults, so a member without a value arrives as JSON null: a
+        // legacy citation's fingerprint (#1005), a file citation's character range, a Document citation's file fields.
+        for (String field : List.of("ChatSource.documentId", "ChatSource.generation", "ChatSource.matchingOrdinal",
+                "ChatSource.fileId", "ChatSource.fileLocation", "ChatSource.web", "ChatSource.mediaType",
+                "ChatSource.providerUrl", "Provenance.fingerprint", "FileLocation.offset", "FileLocation.count",
+                "FileLocation.generation", "FileLocation.ordinal", "FileLocation.fingerprint")) {
             var parts = field.split("\\.");
             assertTrue(acceptsNull(schemas.path(parts[0]).path("properties").path(parts[1])),
                     field + " must accept an actual JSON null");

@@ -1,6 +1,6 @@
 # The answer key
 
-One JSON file per benchmark meeting, `key/NN.json` beside `key/lines/NN.json`, kept on the staging server only. It
+One JSON file per benchmark meeting, `key/NN.json` beside `key/lines/NN.json`, kept on the benchmark host only. It
 says what a careful note-taker who heard the whole meeting would put in its minutes. The minutes MemoryOS writes are
 scored against it, so it must not copy any model's minutes: draft it from the transcript alone.
 

@@ -46,6 +46,16 @@ export function passageSection(content: string): string | undefined {
   return (lineBreak === -1 ? rest : rest.slice(0, lineBreak)).slice("Section: ".length).trim();
 }
 
+/**
+ * The passage body exactly as the server fingerprints it and counts offsets in (`DocumentChunk.body`): the `Title:`
+ * line and one `Section:` line removed. A citation's evidence (#1006) is a range of this text.
+ */
+export function chunkBody(content: string): string {
+  if (!content.startsWith("Title: ")) return content;
+  const body = afterFirstLine(content);
+  return body.startsWith("Section: ") ? afterFirstLine(body) : body;
+}
+
 function afterFirstLine(value: string): string {
   const lineBreak = value.indexOf("\n");
   return lineBreak === -1 ? "" : value.slice(lineBreak + 1);

@@ -107,10 +107,18 @@ public enum AuditAction {
     AI_LIMIT_CREATE("ai_limit.create", AuditEventClass.API_ACTIVITY, "scope", "group", "after"),
     AI_LIMIT_UPDATE("ai_limit.update", AuditEventClass.API_ACTIVITY, "scope", "group", "before", "after"),
     AI_LIMIT_DELETE("ai_limit.delete", AuditEventClass.API_ACTIVITY, "scope", "group", "before"),
+    /** A manager started a limit's count again from now at 0; the period set aside and what had been used in it. */
+    AI_LIMIT_RECALCULATE("ai_limit.recalculate", AuditEventClass.API_ACTIVITY, "scope", "group", "before", "after"),
 
     // Reading other people's questions (MEM-125); Onyx records nothing here.
     CHAT_HISTORY_READ("chat_history.read", AuditEventClass.API_ACTIVITY, "person", "email", "messages"),
     CHAT_HISTORY_EXPORT("chat_history.export", AuditEventClass.API_ACTIVITY, "from", "to", "rows"),
+
+    /**
+     * Listening to a meeting's kept audio, by its owner or a reader it is shared with: the recording and its track,
+     * at most once per person and recording every ten minutes, since one play reads the file in several ranges.
+     */
+    MEETING_AUDIO_READ("meeting_audio.read", AuditEventClass.API_ACTIVITY, "recording", "track"),
 
     // The audit stream's own reads that leave the system, and refused authority.
     AUDIT_EXPORT("audit.export", AuditEventClass.API_ACTIVITY, "from", "to", "rows"),

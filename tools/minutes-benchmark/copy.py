@@ -1,6 +1,6 @@
 """Copies the benchmark's meetings into the Minutes Benchmark account, once each.
 
-Runs on the staging host, which reaches PostgreSQL through `docker exec memoryos-postgres psql`. MemoryOS has
+Runs on the application host, which reaches PostgreSQL through `docker exec memoryos-postgres psql`. MemoryOS has
 no way to create a meeting from a transcript, so the rows are copied in one transaction per meeting: the
 meeting (ended, minutes not yet written), its speakers with the names they had, and its utterances in order.
 A copy's id is derived from its source's, so a second run finds it and copies nothing.

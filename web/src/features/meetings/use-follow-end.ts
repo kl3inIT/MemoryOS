@@ -1,4 +1,5 @@
 import { useCallback, useRef, useState } from "react";
+import { watchReaderScroll } from "./reader-scroll";
 
 /** How close to the end still counts as reading the end, so new lines keep the page following them. */
 const FOLLOW_SLACK = 48;
@@ -11,9 +12,6 @@ export function scrollerOf(element: HTMLElement): HTMLElement {
   }
   return document.documentElement;
 }
-
-/** Keys that move the page up, and so take the reader away from the end. */
-const BACK_KEYS = new Set(["ArrowUp", "PageUp", "Home"]);
 
 /**
  * Keeps the end of a growing list on screen by scrolling the page it is read in. Scrolling back stops the
@@ -51,87 +49,27 @@ export function useFollowEnd(enabled: boolean) {
         }
         opened = true;
       });
-      // A pointer held down while the page scrolls is the scrollbar being dragged; where a finger last was tells
-      // which way a touch moves the page.
-      let held = false;
-      let touchY: number | undefined;
-      let last = below();
       const back = () => {
         if (below() >= FOLLOW_SLACK) follow(false);
       };
-      // Only what moves this page counts: a panel that scrolls on its own takes the wheel first, and a page that
-      // fits its window has nowhere to go back to. The position is not asked: a passive listener runs after the
-      // browser has already scrolled.
-      const movesPageUp = (target: EventTarget | null) => {
-        if (scroller.scrollHeight <= scroller.clientHeight + 1) return false;
-        for (
-          let at = target instanceof Element ? target : null;
-          at && at !== scroller;
-          at = at.parentElement
-        ) {
-          const { overflowY } = getComputedStyle(at);
-          if (
-            (overflowY === "auto" || overflowY === "scroll") &&
-            at.scrollHeight > at.clientHeight + 1
-          )
-            return false;
-        }
-        return true;
-      };
-      const onWheel = (event: WheelEvent) => {
-        if (event.deltaY < 0 && movesPageUp(event.target)) follow(false);
-      };
-      const onKey = (event: KeyboardEvent) => {
-        // In a field the keys move the caret, not the page.
-        const field =
-          event.target instanceof Element &&
-          event.target.closest("input, textarea, select, [contenteditable]");
-        if (field) return;
-        const up = BACK_KEYS.has(event.key) || (event.key === " " && event.shiftKey);
-        if (up && movesPageUp(event.target)) follow(false);
-      };
-      const onTouchMove = (event: TouchEvent) => {
-        const y = event.touches[0]?.clientY;
-        // A finger moving down drags the page down, back towards what was said earlier.
-        const down = y !== undefined && touchY !== undefined && y > touchY;
-        if (down && movesPageUp(event.target)) follow(false);
-        touchY = y;
-      };
-      const onTouchEnd = () => {
-        touchY = undefined;
-      };
-      const onPointerDown = () => {
-        held = true;
-      };
-      const onPointerUp = () => {
-        held = false;
-      };
+      // The reader going back stops the following; dragging the scrollbar only once the end is out of reach.
+      const unwatch = watchReaderScroll(scroller, ({ direction, dragged }) => {
+        if (direction !== "up") return;
+        if (dragged) back();
+        else follow(false);
+      });
       const onScroll = () => {
-        const now = below();
-        if (now < FOLLOW_SLACK) follow(true);
-        else if (held && now > last) back();
-        last = now;
+        if (below() < FOLLOW_SLACK) follow(true);
       };
       observer.observe(content);
       // The document reports its own scrolling on the window, an element on itself.
       const source = scroller === document.documentElement ? window : scroller;
       source.addEventListener("scroll", onScroll, { passive: true });
-      window.addEventListener("wheel", onWheel, { passive: true });
-      window.addEventListener("keydown", onKey);
-      window.addEventListener("touchmove", onTouchMove, { passive: true });
-      window.addEventListener("touchend", onTouchEnd, { passive: true });
-      window.addEventListener("pointerdown", onPointerDown, { passive: true });
-      window.addEventListener("pointerup", onPointerUp, { passive: true });
       return () => {
         grown.current = null;
         observer.disconnect();
         source.removeEventListener("scroll", onScroll);
-        window.removeEventListener("wheel", onWheel);
-        window.removeEventListener("keydown", onKey);
-        window.removeEventListener("touchmove", onTouchMove);
-        window.removeEventListener("touchend", onTouchEnd);
-        window.removeEventListener("pointerdown", onPointerDown);
-        window.removeEventListener("pointerup", onPointerUp);
+        unwatch();
       };
     },
     [enabled, follow],

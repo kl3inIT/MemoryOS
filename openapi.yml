@@ -755,6 +755,12 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ApiProblem"
+        "503":
+          description: The meeting's audio could not be retired; try again
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ApiProblem"
         "400":
           description: Invalid meeting request
           content:
@@ -3326,6 +3332,7 @@ paths:
           - AGENT_BUILDER
           - MEETING_MINUTES
           - MEETING_CORRECTION
+          - CHAT_CITATION_CHECK
       requestBody:
         content:
           application/json:
@@ -6372,6 +6379,7 @@ paths:
           - AGENT_BUILDER
           - MEETING_MINUTES
           - MEETING_CORRECTION
+          - CHAT_CITATION_CHECK
       - name: modelConfigurationId
         in: query
         required: false
@@ -7340,7 +7348,8 @@ paths:
       tags:
       - AI costs
       summary: "Changes a limit's budgets, period or switch; who it applies to is\
-        \ fixed. Requires model management"
+        \ fixed. A new budget keeps the current period and what was used; a new period\
+        \ or switching back on counts again from now at 0. Requires model management"
       operationId: updateAiUsageLimit
       parameters:
       - name: X-MemoryOS-CSRF
@@ -15823,6 +15832,58 @@ paths:
       security:
       - bearerAuth: []
       - browserSession: []
+  /api/ai-costs/limits/{limitId}/recalculate:
+    post:
+      tags:
+      - AI costs
+      summary: "Starts a limit's count again from now at 0, and records it in the\
+        \ audit stream; requires model management"
+      operationId: recalculateAiUsageLimit
+      parameters:
+      - name: X-MemoryOS-CSRF
+        in: header
+        description: Same-origin non-simple request guard for browser-session mutations.
+        required: true
+        schema:
+          type: string
+          enum:
+          - "1"
+      - name: limitId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: Counting again from now
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AiUsageLimit"
+        "404":
+          description: No such limit in the caller's Tenant
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ApiProblem"
+        "400":
+          description: Invalid budget or period
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ApiProblem"
+        "403":
+          description: Model management requirement not met
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ApiProblem"
+        "401":
+          description: Authentication required
+      security:
+      - bearerAuth: []
+      - browserSession: []
   /api/chat/voice/settings:
     get:
       tags:
@@ -17487,6 +17548,74 @@ paths:
       security:
       - bearerAuth: []
       - browserSession: []
+  /api/meetings/{meetingId}/recordings/{recordingId}:
+    get:
+      tags:
+      - Meetings
+      summary: "Read the audio a meeting keeps for one track, to play a line of its\
+        \ transcript"
+      operationId: readMeetingRecording
+      parameters:
+      - name: meetingId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: recordingId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: Range
+        in: header
+        description: "One byte range, for example bytes=0-65535"
+        required: false
+        schema:
+          type:
+          - string
+          - "null"
+      responses:
+        "200":
+          description: "The recording, under the media type it was kept as"
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        "206":
+          description: Requested byte range of the recording
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        "404":
+          description: Meeting or recording not available
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ApiProblem"
+        "416":
+          description: Requested byte range starts beyond the recording
+        "400":
+          description: Invalid meeting request
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ApiProblem"
+        "403":
+          description: "Chat access, Tenant membership or CSRF requirement not met"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ApiProblem"
+        "401":
+          description: Authentication required
+      security:
+      - bearerAuth: []
+      - browserSession: []
   /api/meetings/transcribers:
     get:
       tags:
@@ -18737,6 +18866,63 @@ paths:
       security:
       - bearerAuth: []
       - browserSession: []
+  /api/chat/shared/{sessionId}/messages/{messageId}/citation-evidence:
+    get:
+      tags:
+      - Chat
+      summary: Read which passages support each citation of an answer in a shared
+        conversation
+      operationId: readSharedChatCitationEvidence
+      parameters:
+      - name: sessionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: messageId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "400":
+          description: Invalid chat request
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ApiProblem"
+        "403":
+          description: Tenant membership or CSRF requirement not met
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ApiProblem"
+        "404":
+          description: Chat resource not accessible
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ApiProblem"
+        "409":
+          description: Conversation is running or revision has changed
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ApiProblem"
+        "401":
+          description: Authentication required
+        "200":
+          description: The answer's citation check; CHECKING is read again until it
+            settles
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChatCitationEvidence"
+      security:
+      - bearerAuth: []
+      - browserSession: []
   /api/chat/sessions/{sessionId}:
     get:
       tags:
@@ -18829,6 +19015,63 @@ paths:
           description: Authentication required
         "204":
           description: No Content
+      security:
+      - bearerAuth: []
+      - browserSession: []
+  /api/chat/sessions/{sessionId}/messages/{messageId}/citation-evidence:
+    get:
+      tags:
+      - Chat
+      summary: Read which passages support each citation of an answer in an owned
+        conversation
+      operationId: readChatCitationEvidence
+      parameters:
+      - name: sessionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: messageId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "400":
+          description: Invalid chat request
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ApiProblem"
+        "403":
+          description: Tenant membership or CSRF requirement not met
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ApiProblem"
+        "404":
+          description: Chat resource not accessible
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ApiProblem"
+        "409":
+          description: Conversation is running or revision has changed
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ApiProblem"
+        "401":
+          description: Authentication required
+        "200":
+          description: The answer's citation check; CHECKING is read again until it
+            settles
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChatCitationEvidence"
       security:
       - bearerAuth: []
       - browserSession: []
@@ -21332,7 +21575,8 @@ paths:
     get:
       tags:
       - Chat
-      summary: Read current owner-private indexed file passages at a cited position
+      summary: "Read current owner-private indexed file passages at a cited position,\
+        \ and whether the cited passage still holds the cited text"
       operationId: readChatFilePassages
       parameters:
       - name: fileId
@@ -21354,6 +21598,24 @@ paths:
           type: integer
           format: int32
           default: 0
+      - name: ordinal
+        in: query
+        description: "The cited passage's ordinal, 0 to 9999"
+        required: false
+        schema:
+          type:
+          - integer
+          - "null"
+          format: int32
+      - name: fingerprint
+        in: query
+        description: "The SHA-256 of the cited passage's body saved with the citation,\
+          \ 64 lowercase hex characters"
+        required: false
+        schema:
+          type:
+          - string
+          - "null"
       responses:
         "400":
           description: Invalid file request
@@ -21388,11 +21650,11 @@ paths:
         "401":
           description: Authentication required
         "200":
-          description: Authorized file passages
+          description: Authorized file passages of the current generation
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/SearchDocument"
+                $ref: "#/components/schemas/ChatCitedDocument"
       security:
       - bearerAuth: []
       - browserSession: []
@@ -21808,7 +22070,8 @@ paths:
     get:
       tags:
       - Chat
-      summary: Read current document passages around a Chat citation
+      summary: "Read current document passages around a Chat citation, and whether\
+        \ the cited passage still holds the cited text"
       operationId: readChatDocumentPassages
       parameters:
       - name: documentId
@@ -21819,6 +22082,8 @@ paths:
           format: uuid
       - name: generation
         in: query
+        description: "The generation the citation was saved with; another one being\
+          \ served is reported, not refused"
         required: true
         schema:
           type: string
@@ -21830,6 +22095,24 @@ paths:
           type: integer
           format: int32
           default: 0
+      - name: ordinal
+        in: query
+        description: "The cited passage's ordinal, 0 to 9999"
+        required: false
+        schema:
+          type:
+          - integer
+          - "null"
+          format: int32
+      - name: fingerprint
+        in: query
+        description: "The SHA-256 of the cited passage's body saved with the citation,\
+          \ 64 lowercase hex characters"
+        required: false
+        schema:
+          type:
+          - string
+          - "null"
       responses:
         "400":
           description: Invalid passage window
@@ -21852,11 +22135,11 @@ paths:
         "401":
           description: Authentication required
         "200":
-          description: Authorized document passages
+          description: Authorized passages of the current generation
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/SearchDocument"
+                $ref: "#/components/schemas/ChatCitedDocument"
       security:
       - bearerAuth: []
       - browserSession: []
@@ -22355,6 +22638,7 @@ paths:
           - CHAT_GUARDRAIL
           - CHAT_COMPACTION
           - CHAT_FOLLOW_UPS
+          - CHAT_CITATION_CHECK
           - AGENT_BUILDER
           - DEEP_RESEARCH
           - EMBEDDING_QUERY
@@ -22618,6 +22902,7 @@ paths:
           - CHAT_GUARDRAIL
           - CHAT_COMPACTION
           - CHAT_FOLLOW_UPS
+          - CHAT_CITATION_CHECK
           - AGENT_BUILDER
           - DEEP_RESEARCH
           - EMBEDDING_QUERY
@@ -22715,6 +23000,7 @@ paths:
           - CHAT_GUARDRAIL
           - CHAT_COMPACTION
           - CHAT_FOLLOW_UPS
+          - CHAT_CITATION_CHECK
           - AGENT_BUILDER
           - DEEP_RESEARCH
           - EMBEDDING_QUERY
@@ -25466,6 +25752,7 @@ components:
           - AGENT_BUILDER
           - MEETING_MINUTES
           - MEETING_CORRECTION
+          - CHAT_CITATION_CHECK
         modelConfigurationId:
           type:
           - string
@@ -27132,8 +27419,9 @@ components:
       - scope
     AiUsageLimit:
       type: object
-      description: "A cap on AI spending. A model without a price adds tokens but\
-        \ no cost, so only a token budget binds it"
+      description: "A cap on AI spending, counted from when it was set in periods\
+        \ of periodDays whole UTC days. A model without a price adds tokens but no\
+        \ cost, so only a token budget binds it"
       properties:
         id:
           type: string
@@ -27162,15 +27450,27 @@ components:
         tokensUsed:
           type: integer
           format: int64
-          description: "Spent against this limit in its own window; for a per-person\
+          description: "Spent against this limit in its current period; for a per-person\
             \ limit, the busiest person's spend"
         costUsed:
           type: number
+        periodStart:
+          type: string
+          format: date-time
+          description: "When the current period's count started: the moment the limit\
+            \ was set or counted again from, or the UTC midnight a later period began"
+        resetsAt:
+          type: string
+          format: date-time
+          description: When the current period ends and the count starts again at
+            0
       required:
       - costUsed
       - enabled
       - id
       - periodDays
+      - periodStart
+      - resetsAt
       - scope
       - tokensUsed
     ReplaceUserGroupsRequest:
@@ -28222,6 +28522,32 @@ components:
       - provider
       - sizeBytes
       - status
+    MeetingRecording:
+      type: object
+      description: "Audio the meeting keeps for one track, from startMs to endMs\
+        \ of the meeting: one live socket's, or the uploaded recording's. A line\
+        \ can be played when a recording of its track covers it; its bytes are read\
+        \ from /api/meetings/{meetingId}/recordings/{id}, where time 0 is startMs."
+      properties:
+        id:
+          type: string
+          format: uuid
+        track:
+          type: string
+          enum:
+          - MIC
+          - TAB
+        startMs:
+          type: integer
+          format: int64
+        endMs:
+          type: integer
+          format: int64
+      required:
+      - endMs
+      - id
+      - startMs
+      - track
     MeetingBookmark:
       type: object
       description: A moment the caller marked while the meeting was running. Only
@@ -28327,6 +28653,12 @@ components:
           type: boolean
           description: Whether a correction pass is running on this meeting right
             now
+        recordings:
+          type: array
+          description: "The audio the meeting keeps, per track; a line no recording\
+            \ covers has none"
+          items:
+            $ref: "#/components/schemas/MeetingRecording"
       required:
       - audio
       - bookmarks
@@ -28343,6 +28675,7 @@ components:
       - participants
       - provider
       - readers
+      - recordings
       - revision
       - speakers
       - starred
@@ -32391,10 +32724,14 @@ components:
           type: integer
           format: int32
         documentId:
-          type: string
+          type:
+          - string
+          - "null"
           format: uuid
         generation:
-          type: string
+          type:
+          - string
+          - "null"
           format: uuid
         title:
           type: string
@@ -32405,7 +32742,9 @@ components:
           type: integer
           format: int32
         matchingOrdinal:
-          type: integer
+          type:
+          - integer
+          - "null"
           format: int32
           description: The passage search matched inside the cited range; null for
             file and Web citations and for answers saved before it was recorded
@@ -32414,14 +32753,22 @@ components:
           items:
             $ref: "#/components/schemas/Provenance"
         fileId:
-          type: string
+          type:
+          - string
+          - "null"
           format: uuid
         fileLocation:
-          $ref: "#/components/schemas/FileLocation"
+          oneOf:
+          - $ref: "#/components/schemas/FileLocation"
+          - type: "null"
         web:
-          $ref: "#/components/schemas/WebLocation"
+          oneOf:
+          - $ref: "#/components/schemas/WebLocation"
+          - type: "null"
         mediaType:
-          type: string
+          type:
+          - string
+          - "null"
         sourceTypes:
           type: array
           items:
@@ -32432,7 +32779,9 @@ components:
             - SHAREPOINT
             - LARK
         providerUrl:
-          type: string
+          type:
+          - string
+          - "null"
       required:
       - citationId
       - endOrdinal
@@ -32460,17 +32809,29 @@ components:
       type: object
       properties:
         offset:
-          type: integer
-          format: int32
+          oneOf:
+          - type: integer
+            format: int32
+          - type: "null"
         count:
-          type: integer
-          format: int32
+          oneOf:
+          - type: integer
+            format: int32
+          - type: "null"
         generation:
-          type: string
-          format: uuid
+          oneOf:
+          - type: string
+            format: uuid
+          - type: "null"
         ordinal:
-          type: integer
-          format: int32
+          oneOf:
+          - type: integer
+            format: int32
+          - type: "null"
+        fingerprint:
+          oneOf:
+          - type: string
+          - type: "null"
     GeneratedFileRef:
       type: object
       properties:
@@ -32536,6 +32897,12 @@ components:
           format: int32
         provenanceJson:
           type: string
+        fingerprint:
+          type:
+          - string
+          - "null"
+          description: "SHA-256 of the passage body the model read, 64 lowercase hex\
+            \ characters; null for answers saved before it was recorded"
       required:
       - ordinal
       - provenanceJson
@@ -32607,6 +32974,99 @@ components:
         retrievedAt:
           type: string
           format: date-time
+    ChatCitationEvidence:
+      type: object
+      properties:
+        status:
+          type: string
+          description: "NOT_CHECKED: no check was made (an answer from before checks,\
+            \ stopped, failed or without a Document citation); CHECKING: still running,\
+            \ read again; CHECKED: occurrences hold the result; FAILED: failed or\
+            \ timed out"
+          enum:
+          - NOT_CHECKED
+          - CHECKING
+          - CHECKED
+          - FAILED
+        occurrences:
+          type: array
+          description: "Every [n] mark of the answer in prose, in order; empty unless\
+            \ CHECKED"
+          items:
+            $ref: "#/components/schemas/ChatCitationOccurrence"
+      required:
+      - occurrences
+      - status
+    ChatCitationOccurrence:
+      type: object
+      properties:
+        index:
+          type: integer
+          format: int32
+          description: "The mark's place among the answer's marks, from 0"
+        citationId:
+          type: integer
+          format: int32
+          description: The number the answer wrote
+        outcome:
+          type: string
+          description: "SUPPORTED: in the cited source; MOVED: only in one other source,\
+            \ which it opens instead; SEVERAL: needs several sources or could belong\
+            \ to more than one; NONE: nothing found; UNCHECKED: not a Document citation"
+          enum:
+          - SUPPORTED
+          - MOVED
+          - SEVERAL
+          - NONE
+          - UNCHECKED
+        sourceCitationId:
+          type:
+          - integer
+          - "null"
+          format: int32
+          description: "The source this mark opens on: the cited one, or the other\
+            \ one when MOVED; null when UNCHECKED"
+        segments:
+          type: array
+          description: The segments to highlight; empty unless SUPPORTED or MOVED
+          items:
+            $ref: "#/components/schemas/ChatCitationSegment"
+      required:
+      - citationId
+      - index
+      - outcome
+      - segments
+      - sourceCitationId
+    ChatCitationSegment:
+      type: object
+      properties:
+        ordinal:
+          type: integer
+          format: int32
+          description: The passage's ordinal in the source document
+        fingerprint:
+          type: string
+          description: SHA-256 of the passage body the segment was found in
+          pattern: "^[0-9a-f]{64}$"
+        start:
+          type: integer
+          format: int32
+          description: "Start offset into the passage body, in UTF-16 code units"
+        end:
+          type: integer
+          format: int32
+          description: "End offset into the passage body, exclusive"
+        kind:
+          type: string
+          enum:
+          - SENTENCE
+          - ROW
+      required:
+      - end
+      - fingerprint
+      - kind
+      - ordinal
+      - start
     TextEvent:
       type: object
       properties:
@@ -33998,6 +34458,56 @@ components:
           type: string
         truncated:
           type: boolean
+    ChatCitedDocument:
+      type: object
+      properties:
+        documentId:
+          type: string
+          format: uuid
+        generation:
+          type: string
+          format: uuid
+          description: "The generation served, the current one; it is the cited one\
+            \ unless citation is DOCUMENT_CHANGED"
+        title:
+          type: string
+        mediaType:
+          type: string
+        passages:
+          type: array
+          items:
+            $ref: "#/components/schemas/Passage"
+        firstOrdinal:
+          type: integer
+          format: int32
+        totalChunks:
+          type: integer
+          format: int32
+        hasMore:
+          type: boolean
+        citation:
+          description: "CITED when the cited generation is served and the passage\
+            \ at the cited ordinal is the cited text; UNCONFIRMED when it is served\
+            \ but that passage's text differs or no fingerprint was given; DOCUMENT_CHANGED\
+            \ when another generation is served; null when no ordinal was given, or\
+            \ this window of the cited generation does not hold it"
+          oneOf:
+          - type: string
+            enum:
+            - CITED
+            - UNCONFIRMED
+            - DOCUMENT_CHANGED
+          - type: "null"
+      required:
+      - citation
+      - documentId
+      - firstOrdinal
+      - generation
+      - hasMore
+      - mediaType
+      - passages
+      - title
+      - totalChunks
     ChatFilePolicyResponse:
       type: object
       properties:
@@ -34354,7 +34864,7 @@ components:
     AiUsageStanding:
       type: object
       description: "The budget that binds the caller, and what they have spent against\
-        \ it"
+        \ it in its current period"
       properties:
         scope:
           type: string
@@ -34377,12 +34887,19 @@ components:
         periodDays:
           type: integer
           format: int32
+        periodStart:
+          type: string
+          format: date-time
+          description: When the current period's count started
         resetsAt:
           type: string
           format: date-time
+          description: When the current period ends and the count starts again at
+            0
       required:
       - costUsed
       - periodDays
+      - periodStart
       - resetsAt
       - scope
       - tokensUsed

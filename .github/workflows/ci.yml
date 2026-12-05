@@ -253,14 +253,18 @@ jobs:
           MEMORYOS_INITIAL_TENANT_CHANGE_REFERENCE: CI interpolation check
           MEMORYOS_RELEASE: config-check
         run: |
-          docker compose --env-file infrastructure/deployment/staging.env.example \
-            -f infrastructure/deployment/compose.base.yaml \
-            -f infrastructure/deployment/compose.staging.yaml \
-            -f infrastructure/deployment/compose.search.staging.yaml config --quiet
           docker compose --env-file infrastructure/deployment/production.env.example \
             -f infrastructure/deployment/compose.base.yaml \
             -f infrastructure/deployment/compose.production.yaml \
             -f infrastructure/deployment/compose.search.production.yaml config --quiet
+          # The opt-in inspection overlay, never loaded by a deployment, rendered on top of production
+          # with the synthetic values of its example file.
+          docker compose --env-file infrastructure/deployment/production.env.example \
+            --env-file infrastructure/deployment/inspection.env.example \
+            -f infrastructure/deployment/compose.base.yaml \
+            -f infrastructure/deployment/compose.production.yaml \
+            -f infrastructure/deployment/compose.search.production.yaml \
+            -f infrastructure/deployment/compose.inspection.yaml config --quiet
           docker compose --env-file infrastructure/deployment/serving.env.example \
             -f infrastructure/deployment/compose.serving.yaml config --quiet
           docker compose --env-file infrastructure/observability/observability.env.example \
@@ -279,7 +283,7 @@ jobs:
       - name: Verify Search administration and certificate renewal
         run: python3 -m unittest discover -s infrastructure/opensearch -p 'test_*.py'
 
-      - name: Verify staging deployment boundaries
+      - name: Verify deployment boundaries
         run: python3 -m unittest discover -s infrastructure/deployment -p 'test_*.py'
 
       - name: Verify off-host backup and retention

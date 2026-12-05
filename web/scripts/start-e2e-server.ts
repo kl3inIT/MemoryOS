@@ -21,7 +21,7 @@ if (!backendAddress || typeof backendAddress === "string") {
 process.env.MEMORYOS_API_URL = `http://${host}:${backendAddress.port}`;
 
 // MEMORYOS_E2E_PREVIEW=1 serves the production build with the deployment policy headers from nginx.conf
-// (Content-Security-Policy, Permissions-Policy, nosniff, framing), so specs are checked under the policy staging
+// (Content-Security-Policy, Permissions-Policy, nosniff, framing), so specs are checked under the policy production
 // enforces; the dev server cannot run under it.
 const previewMode = process.env.MEMORYOS_E2E_PREVIEW === "1";
 const vite = previewMode ? await startPreview() : await startDevServer();

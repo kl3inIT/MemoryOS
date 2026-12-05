@@ -37,6 +37,7 @@ import {
 } from "@/features/identity/application-session-context";
 import { server } from "@/test/msw";
 import { LibraryPage } from "./library-page";
+import { ASSISTANTS_SHOWN } from "@/lib/assistants-shown";
 import { librarySearchDefaults, librarySearchSchema } from "./library-search";
 
 /** A person without Search, so the library offers no organisation documents. */
@@ -297,6 +298,15 @@ it("opens the list the address names and keeps a changed order in it, leaving de
     expect(router.state.location.search).toEqual({ category: ["IMAGE"], sort: "LARGEST" }),
   );
 });
+
+it.skipIf(ASSISTANTS_SHOWN)(
+  "opens an old link narrowed to assistants' files unnarrowed",
+  async () => {
+    const kind = (value: string) => librarySearchSchema.parse({ view: "shared", kind: value }).kind;
+    expect(kind("MEETING")).toBe("MEETING");
+    expect(kind("AGENT_FILE")).toBeUndefined();
+  },
+);
 
 it("deletes each selected file through its own route and reports a refusal", async () => {
   const image = file({

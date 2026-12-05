@@ -25,8 +25,8 @@ public record PaddleOcrVlProperties(Duration timeout, int maxPages, String revis
     @ConstructorBinding
     public PaddleOcrVlProperties {
         // A scan runs 1.5-2.3 s a page on the RTX 4090 (spike, 2026-09-23): 200 pages is some eight
-        // minutes alone. Staging shares that GPU with production, so a request can take several
-        // times that once it is sent; waiting for a permit is not counted.
+        // minutes alone. Every worker shares that GPU, so a request can take several times that
+        // once it is sent; waiting for a permit is not counted.
         timeout = timeout == null ? Duration.ofMinutes(30) : timeout;
         maxPages = maxPages == 0 ? 200 : maxPages;
         maxConcurrentRequests = maxConcurrentRequests == null ? 2 : maxConcurrentRequests;

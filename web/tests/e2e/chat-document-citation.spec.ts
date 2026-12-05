@@ -217,10 +217,24 @@ for (const viewport of viewports) {
         await shot(page, testInfo, `${viewport.name}-${kind}-passages`);
         await closePanel(page, panel);
       }
-      // Every window read is the document's first, of the saved generation.
+      // Each citation, opened once, is checked once (#1005): one read naming its cited passage, from that passage's
+      // window, whose answer is not drawn. Every other read is the document's first window; all are of the saved
+      // generation.
       expect(reads.passages.length).toBeGreaterThan(0);
+      for (const kind of kinds) {
+        const source = sourceOf(kind);
+        const ordinal = source.matchingOrdinal ?? source.startOrdinal;
+        const checks = reads.passages.filter(
+          (url) =>
+            url.pathname.endsWith(`/${source.documentId}`) && url.searchParams.has("ordinal"),
+        );
+        expect(
+          checks.map((url) => [url.searchParams.get("ordinal"), url.searchParams.get("from")]),
+          `${kind}: one check of its cited passage`,
+        ).toEqual([[String(ordinal), String(Math.max(0, ordinal - 2))]]);
+      }
       for (const url of reads.passages) {
-        expect(url.searchParams.get("from")).toBe("0");
+        if (!url.searchParams.has("ordinal")) expect(url.searchParams.get("from")).toBe("0");
         expect(url.searchParams.get("generation")).toBe(citedGeneration);
       }
     });

@@ -26,6 +26,12 @@ public final class MeetingException extends BusinessException {
         return new MeetingException("MEETING_CONFLICT", FailureCategory.CONFLICT, "The meeting changed; reload it.");
     }
 
+    /** A delete that could not hand the meeting's audio to the cleanup this time; trying again finishes it. */
+    public static MeetingException deleteUnavailable() {
+        return new MeetingException("MEETING_DELETE_UNAVAILABLE", FailureCategory.SERVICE_UNAVAILABLE,
+                "The meeting could not be deleted just now; try again.");
+    }
+
     public static MeetingException tooLong() {
         return new MeetingException("MEETING_TOO_LONG", FailureCategory.VALIDATION,
                 "A meeting can record at most five hours per audio track.");

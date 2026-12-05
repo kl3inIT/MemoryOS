@@ -7,10 +7,19 @@ import urllib.parse
 import urllib.request
 
 
+def trusted_keycloak_host():
+    """The deployment's own Keycloak, as its environment file names it; there is no default host."""
+    configured = urllib.parse.urlsplit(os.environ.get("MEMORYOS_KEYCLOAK_HOSTNAME", "").rstrip("/"))
+    if configured.scheme != "https" or not configured.hostname or configured.path or configured.query \
+            or configured.fragment or configured.username is not None or configured.password is not None:
+        raise ValueError("MEMORYOS_KEYCLOAK_HOSTNAME must name the deployment's Keycloak HTTPS origin")
+    return configured.hostname
+
+
 def keycloak_origin(value):
     origin = value.rstrip("/")
     parsed = urllib.parse.urlsplit(origin)
-    if (parsed.scheme != "https" or parsed.hostname != "auth.kl3in.tech"
+    if (parsed.scheme != "https" or parsed.hostname != trusted_keycloak_host()
             or parsed.port not in (None, 443) or parsed.username is not None
             or parsed.password is not None or parsed.path or parsed.query or parsed.fragment):
         raise ValueError("expected the trusted MemoryOS Keycloak HTTPS origin")

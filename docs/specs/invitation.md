@@ -109,7 +109,7 @@ Invitation creation and rotation are globally single-flight in the browser. For 
 
 The invitation lifecycle APIs and public `/invite/{secret}` and `/invite/activate` routes remain production contracts. The former invitation-history administration page is removed without a redirect or compatibility alias.
 
-Plaintext secrets remain absent from MemoryOS persistence, logs, exceptions, browser sessions, directory/list responses and client mutation caches. Keycloak action emails contain no invitation secret or identifier. Staging Mailpit is the observable activation-delivery boundary; public-provider deliverability remains excluded.
+Plaintext secrets remain absent from MemoryOS persistence, logs, exceptions, browser sessions, directory/list responses and client mutation caches. Keycloak action emails contain no invitation secret or identifier. Production configures no mail server, so no deployed environment observes activation delivery; public-provider deliverability remains excluded.
 
 ## Exclusions
 

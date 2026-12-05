@@ -22,7 +22,7 @@ SERVICES = {
     "worker": ("memoryos-worker/src/main/resources", "memoryos-core/src/main/resources", *SOURCES),
 }
 
-ENVIRONMENTS = ("staging", "production")
+ENVIRONMENTS = ("production",)
 
 # The launcher stages the Redis authority as a file reference rather than its contents, so the
 # name it exports does not follow the <NAME>_FILE rule the loop applies to every other secret.
@@ -58,7 +58,7 @@ def service_block(text, service):
 
 def named_by_compose(service, environment):
     """What this service is given in this environment: the shared file plus that environment's
-    own overlays, and nothing from the other environment."""
+    own overlays, and nothing from any other file."""
     names = set()
     for overlay in ("compose.base.yaml", "compose.%s.yaml" % environment,
                     "compose.search.%s.yaml" % environment):
@@ -71,10 +71,10 @@ def named_by_compose(service, environment):
 
 class ConfigurationReachesTheContainerTest(unittest.TestCase):
     def test_every_required_value_is_named_by_the_service_in_every_environment(self):
-        # Per environment, not across all of them. Reading the overlays together let a value that
-        # only staging sets count as one production had: MEMORYOS_OTLP_BASE_URL was set in the
-        # staging overlay alone, and production would have stopped at bean definition, exactly as
-        # it did the first time the vault stopped supplying configuration.
+        # Per environment's own overlays. Reading another environment's overlay with them once let a
+        # value only that one set count as one production had: MEMORYOS_OTLP_BASE_URL was set in the
+        # retired staging overlay alone, and production would have stopped at bean definition, exactly
+        # as it did the first time the vault stopped supplying configuration.
         for environment in ENVIRONMENTS:
             for service, directories in SERVICES.items():
                 named = named_by_compose(service, environment)
@@ -107,7 +107,7 @@ class ConfigurationReachesTheContainerTest(unittest.TestCase):
         # A name missing here is a deployment that fails on the machine rather than in review.
         # The image names are the exception: CD writes them from the release bundle.
         base = (DEPLOYMENT / "compose.base.yaml").read_text(encoding="utf-8")
-        for environment in ("staging", "production"):
+        for environment in ENVIRONMENTS:
             overlay = (DEPLOYMENT / ("compose.%s.yaml" % environment)).read_text(encoding="utf-8")
             search = (DEPLOYMENT / ("compose.search.%s.yaml" % environment)).read_text(encoding="utf-8")
             demanded = set(re.findall(r"\$\{(MEMORYOS_[A-Z0-9_]*):\?", base + overlay + search))

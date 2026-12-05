@@ -13,11 +13,9 @@ from FILE uploads, Google Drive and SharePoint Sources; direct Search stays avai
 - [Architecture](ARCHITECTURE.md) — implemented system shape, runtime flows and data ownership.
 - [Vision](docs/vision.md) — product outcomes and principles.
 - [Roadmap](docs/roadmap.md) — delivered and active increments.
-- [Development runtime runbook](docs/runbooks/development-runtime.md) — environment variables, local runs and staging.
+- [Development runtime runbook](docs/runbooks/development-runtime.md) — environment variables and local runs.
 - [MCP endpoint runbook](docs/runbooks/mcp-endpoint.md) — Keycloak 26.8 with Client ID Metadata Documents, the realm
   scope and clients, and routing for the MemoryOS MCP endpoint.
-- [Shared PostgreSQL and Keycloak migration runbook](docs/runbooks/shared-runtime-migration.md) — backup, restore,
-  cutover, rollback and shared-realm verification.
 
 Capability contracts live under [docs/specs](docs/specs): [chat](docs/specs/chat.md),
 [identity](docs/specs/identity.md), [tenant](docs/specs/tenant.md), [invitation](docs/specs/invitation.md),
@@ -102,15 +100,18 @@ endpoints.
 
 API and worker images build from [`Dockerfile`](Dockerfile) and read their secrets from files mounted by Compose (every
 `MEMORYOS_<NAME>_FILE` becomes `MEMORYOS_<NAME>`) before Spring Boot starts; the browser image builds from [`web/Dockerfile`](web/Dockerfile). A deployment is composed from
-[`compose.base.yaml`](infrastructure/deployment/compose.base.yaml) plus a staging or production overlay: the base owns
+[`compose.base.yaml`](infrastructure/deployment/compose.base.yaml) plus the production overlay: the base owns
 PostgreSQL, private MinIO with its bucket bootstrap, the Keycloak runtime, TLS Redis, Docling, the
 code interpreter, API, worker and web.
-API and worker hold distinct file-mounted MinIO credentials. Staging adds Mailpit, read-only pgweb and Redis
-Insight behind SSO proxies and an owner-only MinIO Console; production adds no inspection surface.
+API and worker hold distinct file-mounted MinIO credentials. A deployment adds no inspection surface; Mailpit, pgweb,
+Redis Insight, promptfoo and OpenSearch Dashboards are an opt-in overlay, off by default
+([`compose.inspection.yaml`](infrastructure/deployment/compose.inspection.yaml), see the
+[development runtime runbook](docs/runbooks/development-runtime.md#opt-in-inspection-tools)).
 
-Staging runs at `https://memoryos.72-62-193-33.nip.io`. The configured object-storage origin routes directly to MinIO
-port `9000` and must match the presigning endpoint, the MinIO CORS allowlist and the web CSP. The
-[CI and staging runbook](docs/runbooks/ci-cd.md) owns the delivery pipeline, and the
+MemoryOS runs one environment, production, at `https://app.vadan.app`; there is no staging environment. The configured
+object-storage origin routes directly to MinIO port `9000` and must match the presigning endpoint, the MinIO CORS
+allowlist and the web CSP. The [CI and production delivery runbook](docs/runbooks/ci-cd.md) owns the delivery
+pipeline, and the
 [development runtime runbook](docs/runbooks/development-runtime.md) owns every environment variable, including the
 per-provider credential keys for Google Drive, SharePoint and MCP.
 
@@ -126,7 +127,7 @@ invalidates existing Spring Sessions, so browser users sign in again after that 
 - [Repository operating model](docs/guidelines/operating-model.md)
 - [Production-first persistence](docs/guidelines/persistence.md)
 - [Testing and verification](docs/guidelines/testing.md)
-- [CI and staging delivery](docs/runbooks/ci-cd.md)
+- [CI and production delivery](docs/runbooks/ci-cd.md)
 - [ADR 0013: server-authored audit evidence](docs/decisions/0013-server-authored-audit-evidence.md)
 
 Project skills live in `.skills/`; the entries under `.agents/skills/`, `.claude/skills/` and `.omp/skills/` are

@@ -2,7 +2,7 @@
 set -eu
 umask 077
 
-# Run as the deployment administrator on the Linux staging host.
+# Run as the deployment administrator on the application node.
 test "$(id -u)" = 0 || { echo "Run as root to set Grafana secret ownership" >&2; exit 1; }
 secret_directory=${MEMORYOS_GRAFANA_SECRET_DIRECTORY:-/apps/memoryos/secrets/grafana}
 test ! -L "$secret_directory" || { echo "Secret directory must not be a symlink" >&2; exit 1; }

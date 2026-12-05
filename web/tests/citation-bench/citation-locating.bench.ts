@@ -42,7 +42,7 @@ function required(name: string): string {
   return value;
 }
 
-const origin = new URL(process.env.MEMORYOS_BENCH_ORIGIN ?? "https://staging.vadan.app");
+const origin = new URL(required("ORIGIN"));
 const top = Number(process.env.MEMORYOS_BENCH_TOP ?? "5");
 const only = new Set((process.env.MEMORYOS_BENCH_ONLY ?? "").split(",").filter(Boolean));
 const QUESTIONS = join(import.meta.dirname, "../../../tools/rag-benchmark/corpus/questions.jsonl");

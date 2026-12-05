@@ -41,13 +41,17 @@ def main(argv: list[str] | None = None) -> int:
     )
     sign_in.add_argument(
         "--issuer",
-        default=os.environ.get("MEMORYOS_ISSUER", "https://auth.kl3in.tech/realms/memoryos"),
+        default=os.environ.get("MEMORYOS_ISSUER"),
+        required=not os.environ.get("MEMORYOS_ISSUER"),
+        help="the realm issuer of the MemoryOS under test (default: $MEMORYOS_ISSUER)",
     )
 
     build = commands.add_parser("provision", help="build the benchmark Sources, Groups and members")
     build.add_argument(
         "--origin",
-        default=os.environ.get("MEMORYOS_ORIGIN", "https://memoryos.72-62-193-33.nip.io"),
+        default=os.environ.get("MEMORYOS_ORIGIN"),
+        required=not os.environ.get("MEMORYOS_ORIGIN"),
+        help="the MemoryOS under test (default: $MEMORYOS_ORIGIN)",
     )
     build.add_argument(
         "--wait", type=float, default=3600, help="seconds to wait for indexing; 0 skips the wait"
@@ -64,7 +68,9 @@ def main(argv: list[str] | None = None) -> int:
     )
     check.add_argument(
         "--origin",
-        default=os.environ.get("MEMORYOS_ORIGIN", "https://memoryos.72-62-193-33.nip.io"),
+        default=os.environ.get("MEMORYOS_ORIGIN"),
+        required=not os.environ.get("MEMORYOS_ORIGIN"),
+        help="the MemoryOS under test (default: $MEMORYOS_ORIGIN)",
     )
 
     args = parser.parse_args(argv)

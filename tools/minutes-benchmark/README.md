@@ -2,16 +2,21 @@
 
 Measures the meeting minutes MemoryOS writes: how many of the decisions and actions a careful note-taker would
 record they find, how much of what they write is right, and whether each action's owner is the person who will do
-it. It runs on promptfoo on staging beside the [RAG benchmark](../rag-benchmark/README.md), whose login and API
+it. It runs on promptfoo beside the [RAG benchmark](../rag-benchmark/README.md), whose login and API
 client it uses. Design: [MEM-304](../../docs/increments/completed/mem-304-minutes-benchmark/design.md); baseline:
 [docs/tests/meeting.md](../../docs/tests/meeting.md#minutes-benchmark-baseline-mem-304-2026-11-02).
 
+> Staging, where the recorded runs ran, was retired on 2026-12-02
+> ([#1028](https://github.com/kl3inIT/MemoryOS/issues/1028)). The provider takes the deployment under test from
+> `MEMORYOS_ORIGIN`, with no default. promptfoo runs from the
+> [opt-in inspection overlay](../../docs/runbooks/development-runtime.md#opt-in-inspection-tools), off by default. The paths and commands below are those of the recorded runs.
+
 Transcripts, the answer key and results are private meeting content: they stay in
-`/apps/memoryos/promptfoo/minutes/` on the staging server (`/workspace/minutes` in the container) and never in git.
+`/apps/memoryos/promptfoo/minutes/` on the benchmark host (`/workspace/minutes` in the container) and never in git.
 
 | Path | Holds |
 | --- | --- |
-| `copy.py` | copies the source meetings into the *Minutes Benchmark* account, once each (staging host) |
+| `copy.py` | copies the source meetings into the *Minutes Benchmark* account, once each (application host) |
 | `export_lines.py` | the copies' numbered transcripts, for drafting and reviewing the key |
 | `KEY.md` | what the answer key holds and how an owner is decided |
 | `promptfoo/minutes_provider.py` | has MemoryOS write a copy's minutes again and returns them |
@@ -31,7 +36,7 @@ promptfoo export eval <eval id> -o /home/promptfoo/.promptfoo/<run>.json       #
 python3 summary.py /home/promptfoo/.promptfoo/<run>.json                       # in the container
 ```
 
-A change is measured after it is deployed to staging. The minutes are written with the Tenant's `MEETING_MINUTES`
+A change is measured after it is deployed. The minutes are written with the Tenant's `MEETING_MINUTES`
 model, so a model comparison sets that model for the run and says so with the result. Repeats of one meeting wait
 for each other (a file lock per meeting), and two runs at a time keep the writer and the judge, which share the
 9Router accounts, within their limits. A change to the scoring alone is measured on stored minutes with

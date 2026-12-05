@@ -20,8 +20,8 @@ from memoryos_bench.api import Api  # noqa: E402
 from memoryos_bench.auth import RoleSession, TokenStore  # noqa: E402
 from memoryos_bench.chat import ask  # noqa: E402
 from memoryos_bench.provision import corpus_problems  # noqa: E402
+from memoryos_bench import origin  # noqa: E402
 
-ORIGIN = os.environ.get("MEMORYOS_ORIGIN", "https://memoryos.72-62-193-33.nip.io")
 HOME = Path(os.environ.get("MEMORYOS_BENCH_HOME", Path.home() / ".memoryos-bench"))
 GROUNDED_AGENT = "Benchmark - grounded"
 RETRYABLE = {"CHAT_EXECUTION_FAILED"}
@@ -38,7 +38,7 @@ def _api(role: str) -> Api:
     with _lock:
         if role not in _sessions:
             _sessions[role] = RoleSession(TokenStore(HOME / "tokens.json"), role)
-        return Api(ORIGIN, _sessions[role])
+        return Api(origin(), _sessions[role])
 
 
 def _grounded_agent(api: Api, role: str) -> str:
@@ -71,7 +71,7 @@ def _corpus_problems() -> list[str]:
             manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
             layout = json.loads((root / "layout.json").read_text(encoding="utf-8"))
             api = Api(
-                ORIGIN, RoleSession(TokenStore(HOME / "tokens.json"), layout["administrator"])
+                origin(), RoleSession(TokenStore(HOME / "tokens.json"), layout["administrator"])
             )
             _corpus = corpus_problems(api, manifest, layout)
         return _corpus

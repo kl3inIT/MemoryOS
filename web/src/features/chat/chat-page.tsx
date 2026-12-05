@@ -281,6 +281,7 @@ function ChatConversationBody({
         </Alert>
       )}
       <ChatThread
+        citationSession={{ sessionId: controller.transport.session?.id }}
         sendDisabled={!conversation.persona}
         readOnly={conversation.personaGone}
         greeting={conversation.persona?.greeting}

@@ -23,9 +23,7 @@
   "include": [
     "vite.config.ts",
     "scripts/*.ts",
-    "playwright.staging.config.ts",
     "playwright.citation-bench.config.ts",
-    "tests/staging/**/*.ts",
     "tests/citation-bench/**/*.ts"
   ]
 }

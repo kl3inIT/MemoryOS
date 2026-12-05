@@ -9,7 +9,7 @@ do not upgrade the appender independently of its SDK/API/incubator dependencies.
 - Local console output is readable text and retains fluent key/value fields through
   Boot's `logging.pattern.level` (`%5p %kvp`). The correlation pattern includes
   trace/span and the existing operation, delivery and workload MDC values. Every
-  deployed environment (the `staging` or `production` profile) uses Boot Logstash
+  deployed environment (the `production` profile) uses Boot Logstash
   JSON plus one asynchronous OTLP log appender, exports metrics and traces to its own
   stack, and names itself through `MEMORYOS_ENVIRONMENT`. Never also tail
   stdout into Loki.
@@ -30,9 +30,9 @@ do not upgrade the appender independently of its SDK/API/incubator dependencies.
   logs these fields without attaching the stack trace. The audit SIEM line
   (`memoryos.audit.<class>`) stays one JSON message as the [audit contract](../specs/audit.md) defines it.
 - Use INFO by default. `MEMORYOS_LOG_LEVEL` may enable scoped `io.memoryos` DEBUG
-  during staging diagnosis. Do not enable broad Spring Security, HTTP wire, JDBC
+  during diagnosis. Do not enable broad Spring Security, HTTP wire, JDBC
   bind-value or provider payload DEBUG. JSON structure and credential protection
-  still apply on staging.
+  still apply in production.
 - Trace/span IDs belong to the active scope. Durable operations persist optional
   validated origin IDs; each publication/processing attempt starts a new bounded
   root span linked to that origin. Operation IDs are log/span attributes, never
@@ -45,7 +45,7 @@ do not upgrade the appender independently of its SDK/API/incubator dependencies.
   Route templates, error types and status codes remain available. This is not a
   general redactor for arbitrary log message content; application authors must
   still follow the log-content rules above.
-- Staging samples all traces initially; `MEMORYOS_TRACE_SAMPLING` can reduce this.
+- Production samples all traces initially; `MEMORYOS_TRACE_SAMPLING` can reduce this.
   Export timeouts, queues and batches are bounded. Collector/backend outages are
   never application readiness dependencies. Memory queues may drop telemetry on
   sustained outage or abrupt termination; rotated stdout remains a fallback.
@@ -54,7 +54,7 @@ do not upgrade the appender independently of its SDK/API/incubator dependencies.
   stack; verify names and units through Prometheus after dependency upgrades.
 
 Deployment, SSO, retention, health checks and rollback are described in the
-[staging observability runbook](../../infrastructure/observability/README.md).
+[observability runbook](../../infrastructure/observability/README.md).
 
 ## Instrumentation conventions
 
@@ -92,12 +92,12 @@ Four provisioned dashboards, linked by the `memoryos` tag: *overview* (the landi
 
 The bounded Docling client logs the validated `task_id` when submission is accepted, each task state on its first observation, result receipt and terminal observation failure/interruption. It emits no per-poll stream and does not resubmit after an uncertain submission/result. Its `elapsed_ms` starts before asynchronous submission, so `PENDING`/`STARTED` observations include HTTP/polling delay and do not measure exact remote queue/OCR duration. Result receipt is not content acceptance, and local timeout/interruption does not confirm remote cancellation. Financial assessment logs only bounded check/review counts, never values or filenames. No new metric labels are introduced.
 
-## Staging and future integrations
+## Production and future integrations
 
-- Keep structured logs, redaction rules, owner-gated Grafana SSO, private backend listeners, persistent storage and bounded retention on staging. Full sampling is useful initially; relaxed traffic volume does not justify logging secrets. Never copy demo credentials, all-Actuator exposure or `show-values=ALWAYS`.
+- Keep structured logs, redaction rules, owner-gated Grafana SSO, private backend listeners, persistent storage and bounded retention in production. Full sampling is useful initially; relaxed traffic volume does not justify logging secrets. Never copy demo credentials, all-Actuator exposure or `show-values=ALWAYS`.
 - Upgrade to the newest compatible, tested dependency train, not individual latest artifacts. Use current official documentation and the platform BOM; document required overrides and validate the complete OTLP path.
 - When Spring AI is introduced, default to model/provider identifiers, operation outcome, latency and token usage. Prompt, completion, retrieved document and tool argument/result content must remain disabled by default. Enabling content capture requires a concrete redaction, access and retention decision.
 - Grafana MCP is a separate integration: start with scoped read-only authority, separate credentials and an explicit decision about telemetry leaving the network for a model/provider. Do not reuse administrator credentials.
-- Continuous profiling is an opt-in follow-up with measured overhead and a reviewed privilege boundary. Do not copy privileged, host-PID demo agents into staging. Browser error monitoring is absent: Sentry Cloud was removed on 2026-09-28 (cost), and [MEM-200](https://linear.app/memory-os/issue/MEM-200) tracks a replacement, which needs its own internal-egress design.
+- Continuous profiling is an opt-in follow-up with measured overhead and a reviewed privilege boundary. Do not copy privileged, host-PID demo agents into production. Browser error monitoring is absent: Sentry Cloud was removed on 2026-09-28 (cost), and [MEM-200](https://linear.app/memory-os/issue/MEM-200) tracks a replacement, which needs its own internal-egress design.
 
-Reference reviewed for patterns, not staging defaults: [Spring Boot OpenTelemetry LGTM demo](https://github.com/timosalm/spring-boot-opentelemetry-lgtm/tree/099509cc75d4984a26e88de6547b933666494319). Metric APIs and histogram behavior follow the [Micrometer documentation](https://docs.micrometer.io/micrometer/reference/concepts/timers.html).
+Reference reviewed for patterns, not production defaults: [Spring Boot OpenTelemetry LGTM demo](https://github.com/timosalm/spring-boot-opentelemetry-lgtm/tree/099509cc75d4984a26e88de6547b933666494319). Metric APIs and histogram behavior follow the [Micrometer documentation](https://docs.micrometer.io/micrometer/reference/concepts/timers.html).

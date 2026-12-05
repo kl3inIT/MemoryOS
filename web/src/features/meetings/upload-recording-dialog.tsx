@@ -247,7 +247,9 @@ function UploadRecordingForm({ onClose }: { onClose: () => void }) {
             <form.AppField name="consent">
               {(field) => (
                 <field.CheckboxField
-                  label={ui("Những người trong bản ghi đã biết buổi họp được ghi lại.")}
+                  label={ui(
+                    "Những người trong bản ghi đã biết buổi họp được ghi âm và bản ghi âm sẽ được lưu.",
+                  )}
                 />
               )}
             </form.AppField>

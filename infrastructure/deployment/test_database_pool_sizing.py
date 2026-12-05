@@ -68,7 +68,7 @@ class PoolSizingTest(unittest.TestCase):
 
     def test_the_server_states_its_own_memory(self):
         # Every one of these was the stock default, on machines that have far more memory than the
-        # defaults assume. They stay modest here because one environment shares its host.
+        # defaults assume. The defaults stay modest; the environment file states what its node gives.
         base = (DEPLOYMENT / "compose.base.yaml").read_text(encoding="utf-8")
         for setting in ("shared_buffers", "effective_cache_size", "work_mem",
                         "maintenance_work_mem", "max_connections"):

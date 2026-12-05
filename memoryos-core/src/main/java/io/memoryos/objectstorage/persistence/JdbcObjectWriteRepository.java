@@ -76,6 +76,14 @@ public class JdbcObjectWriteRepository {
                 """).param("tenant", tenant.value()).param("id", id.value()).update() == 1;
     }
 
+    /** Turns an adopted object into one the cleanup deletes. */
+    public boolean retireAdopted(TenantId tenant, StoredObjectId id) {
+        return jdbc.sql("""
+                UPDATE object_writes SET status = 'DISCARDED', updated_at = CURRENT_TIMESTAMP
+                WHERE tenant_id = :tenant AND stored_object_id = :id AND status = 'ADOPTED' AND write_complete = TRUE
+                """).param("tenant", tenant.value()).param("id", id.value()).update() == 1;
+    }
+
     public List<CleanupWrite> claimCleanup(Instant now, Instant leaseUntil, UUID token, int limit) {
         return jdbc.sql("""
                 WITH candidates AS (

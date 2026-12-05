@@ -4,7 +4,7 @@ package io.memoryos.objectstorage;
 public enum ObjectUploadPurpose {
     BINARY(ObjectUploadSpecification.MAX_SIZE_BYTES),
     CHAT_FILE(250L * 1024 * 1024),
-    /** A meeting recording, held only until it has been transcribed. Soniox accepts five hours of audio. */
+    /** A meeting recording, kept with the meeting so its lines can be played. Soniox accepts five hours of audio. */
     MEETING_AUDIO(500L * 1024 * 1024);
 
     private final long maximumBytes;

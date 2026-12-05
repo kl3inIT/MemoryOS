@@ -1,7 +1,7 @@
 {
   "clientId": "memoryos-mailpit",
   "name": "MemoryOS Mailpit",
-  "description": "Confidential Authorization Code client for the protected staging mailbox",
+  "description": "Confidential Authorization Code client for the protected mailbox",
   "enabled": true,
   "protocol": "openid-connect",
   "publicClient": false,

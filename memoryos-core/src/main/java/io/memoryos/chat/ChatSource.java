@@ -2,6 +2,7 @@ package io.memoryos.chat;
 
 import io.memoryos.chat.web.WebHttp;
 import io.memoryos.connector.SourceType;
+import io.memoryos.document.DocumentChunk;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.time.Instant;
@@ -95,19 +96,31 @@ public record ChatSource(int citationId, @Nullable UUID documentId, @Nullable UU
         return new ChatSource(id, documentId, generation, title, startOrdinal, endOrdinal, matchingOrdinal, provenance, fileId,
                 fileLocation, web, mediaType, sourceTypes, providerUrl);
     }
+    /**
+     * Where a file citation points: a character range of the file's text, or an indexed passage of one generation.
+     * A passage keeps the {@link DocumentChunk#fingerprint} of its text when it was cited, so a reader can tell
+     * whether the passage now at {@code ordinal} is still that text; answers saved before it existed carry null.
+     */
     public record FileLocation(@Nullable Integer offset, @Nullable Integer count,
-                               @Nullable UUID generation, @Nullable Integer ordinal) {
+                               @Nullable UUID generation, @Nullable Integer ordinal, @Nullable String fingerprint) {
         public FileLocation {
-            boolean text = offset != null && count != null && generation == null && ordinal == null
+            boolean text = offset != null && count != null && generation == null && ordinal == null && fingerprint == null
                     && offset >= 0 && offset <= 2000000 && count > 0 && count <= 16000;
             boolean passage = offset == null && count == null && generation != null && ordinal != null
-                    && ordinal >= 0 && ordinal <= 9999;
+                    && ordinal >= 0 && ordinal <= 9999 && (fingerprint == null || DocumentChunk.isFingerprint(fingerprint));
             if (!text && !passage) throw new IllegalArgumentException("Invalid file citation location");
         }
     }
-    public record Provenance(int ordinal, String provenanceJson) {
+
+    /**
+     * One passage of a Document citation's window: where the extraction located it and the {@link
+     * DocumentChunk#fingerprint} of the text the model read, never the text itself, so a conversation does not keep
+     * document content its reader may lose access to. Answers saved before the fingerprint existed carry null.
+     */
+    public record Provenance(int ordinal, String provenanceJson, @Nullable String fingerprint) {
         public Provenance {
-            if (ordinal < 0 || provenanceJson == null || provenanceJson.length() > 8192)
+            if (ordinal < 0 || provenanceJson == null || provenanceJson.length() > 8192
+                    || fingerprint != null && !DocumentChunk.isFingerprint(fingerprint))
                 throw new IllegalArgumentException("Invalid Chat source provenance");
         }
         @Override public @NonNull String toString() { return "Provenance[redacted]"; }

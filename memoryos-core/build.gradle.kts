@@ -63,6 +63,8 @@ dependencies {
     implementation(libs.pdfbox)
     implementation(libs.poi.ooxml)
     implementation(libs.commons.csv)
+    // A meeting's live audio is kept as Ogg Opus; Concentus is a pure-Java port of libopus (BSD-3-Clause).
+    implementation(libs.concentus)
     // Search keeps recent query vectors, bounded in bytes and time (search-query-reuse increment).
     implementation(libs.caffeine)
     // Published as an AAR; its JAR carries the Java API and the native libraries for Linux, Windows and macOS. azure-core
@@ -97,6 +99,7 @@ dependencies {
     // In-process Streamable HTTP MCP servers for client tests.
     testImplementation(libs.tomcat.embed.core)
     testImplementation(libs.embabel.platform)
+    testImplementation(libs.embabel.byok)
     testImplementation(libs.spring.ai.model.tool)
     testImplementation(libs.testcontainers.junit.jupiter)
     testImplementation(libs.testcontainers.postgresql)

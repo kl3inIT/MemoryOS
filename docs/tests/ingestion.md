@@ -413,7 +413,7 @@ The real Orca Source flow was exercised against the deliberately stopped isolate
 | A claim reports which attempt of the budget it is | `PostgresSourceLifecycleTest.unexpectedProcessingFailureRetriesThenTerminatesDurably` |
 | PaddleOCR-VL: HTTP 429, 502, 503 and a connection dropped mid-request are `CONNECTION_FAILED`; 500 and 400 stay `INTERNAL`, a passed deadline stays `TIMEOUT` | `PaddleOcrVlClientTest` |
 
-Not yet run: stopping `paddleocr-vl-api` on staging during an upload of scanned PDFs and watching the files index after it returns.
+Not yet run (it was planned on the retired staging): stopping `paddleocr-vl-api` during an upload of scanned PDFs and watching the files index after it returns.
 
 ## PDF routing by page measured — #976, 2026-11-30
 

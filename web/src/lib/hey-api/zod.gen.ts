@@ -874,7 +874,8 @@ export const zModelFlow = z.object({
         'CHAT_COMPACTION',
         'AGENT_BUILDER',
         'MEETING_MINUTES',
-        'MEETING_CORRECTION'
+        'MEETING_CORRECTION',
+        'CHAT_CITATION_CHECK'
     ]),
     modelConfigurationId: z.uuid().nullable(),
     available: z.boolean(),
@@ -1540,7 +1541,7 @@ export const zAiUsageLimitRequest = z.object({
 });
 
 /**
- * A cap on AI spending. A model without a price adds tokens but no cost, so only a token budget binds it
+ * A cap on AI spending, counted from when it was set in periods of periodDays whole UTC days. A model without a price adds tokens but no cost, so only a token budget binds it
  */
 export const zAiUsageLimit = z.object({
     id: z.uuid(),
@@ -1556,7 +1557,9 @@ export const zAiUsageLimit = z.object({
     periodDays: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
     enabled: z.boolean(),
     tokensUsed: z.coerce.bigint().min(BigInt('-9223372036854775808'), { error: 'Invalid value: Expected int64 to be >= -9223372036854775808' }).max(BigInt('9223372036854775807'), { error: 'Invalid value: Expected int64 to be <= 9223372036854775807' }),
-    costUsed: z.number()
+    costUsed: z.number(),
+    periodStart: z.iso.datetime(),
+    resetsAt: z.iso.datetime()
 });
 
 export const zReplaceUserGroupsRequest = z.object({
@@ -1926,6 +1929,16 @@ export const zMeetingAudio = z.object({
 });
 
 /**
+ * Audio the meeting keeps for one track, from startMs to endMs of the meeting: one live socket's, or the uploaded recording's. A line can be played when a recording of its track covers it; its bytes are read from /api/meetings/{meetingId}/recordings/{id}, where time 0 is startMs.
+ */
+export const zMeetingRecording = z.object({
+    id: z.uuid(),
+    track: z.enum(['MIC', 'TAB']),
+    startMs: z.coerce.bigint().min(BigInt('-9223372036854775808'), { error: 'Invalid value: Expected int64 to be >= -9223372036854775808' }).max(BigInt('9223372036854775807'), { error: 'Invalid value: Expected int64 to be <= 9223372036854775807' }),
+    endMs: z.coerce.bigint().min(BigInt('-9223372036854775808'), { error: 'Invalid value: Expected int64 to be >= -9223372036854775808' }).max(BigInt('9223372036854775807'), { error: 'Invalid value: Expected int64 to be <= 9223372036854775807' })
+});
+
+/**
  * A moment the caller marked while the meeting was running. Only they see it.
  */
 export const zMeetingBookmark = z.object({
@@ -1981,7 +1994,8 @@ export const zMeetingDetail = z.object({
     readers: z.array(zMeetingReader),
     starred: z.array(z.uuid()),
     bookmarks: z.array(zMeetingBookmark),
-    correcting: z.boolean()
+    correcting: z.boolean(),
+    recordings: z.array(zMeetingRecording)
 });
 
 /**
@@ -3484,10 +3498,11 @@ export const zChatToolApp = z.object({
 });
 
 export const zFileLocation = z.object({
-    offset: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }).optional(),
-    count: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }).optional(),
-    generation: z.uuid().optional(),
-    ordinal: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }).optional()
+    offset: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }).nullish(),
+    count: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }).nullish(),
+    generation: z.uuid().nullish(),
+    ordinal: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }).nullish(),
+    fingerprint: z.string().nullish()
 });
 
 export const zGeneratedFileRef = z.object({
@@ -3513,7 +3528,8 @@ export const zInterval = z.object({
 
 export const zProvenance = z.object({
     ordinal: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
-    provenanceJson: z.string()
+    provenanceJson: z.string(),
+    fingerprint: z.string().nullish()
 });
 
 export const zReadingDocument = z.object({
@@ -3608,24 +3624,24 @@ export const zWebLocation = z.object({
 
 export const zChatSource = z.object({
     citationId: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
-    documentId: z.uuid().optional(),
-    generation: z.uuid().optional(),
+    documentId: z.uuid().nullish(),
+    generation: z.uuid().nullish(),
     title: z.string(),
     startOrdinal: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
     endOrdinal: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
-    matchingOrdinal: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }).optional(),
+    matchingOrdinal: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }).nullish(),
     provenance: z.array(zProvenance),
-    fileId: z.uuid().optional(),
-    fileLocation: zFileLocation.optional(),
-    web: zWebLocation.optional(),
-    mediaType: z.string().optional(),
+    fileId: z.uuid().nullish(),
+    fileLocation: zFileLocation.nullish(),
+    web: zWebLocation.nullish(),
+    mediaType: z.string().nullish(),
     sourceTypes: z.array(z.enum([
         'FILE',
         'GOOGLE_DRIVE',
         'SHAREPOINT',
         'LARK'
     ])),
-    providerUrl: z.string().optional()
+    providerUrl: z.string().nullish()
 });
 
 export const zChatMessage = z.object({
@@ -3655,6 +3671,38 @@ export const zChatMessage = z.object({
     refusalReason: z.string().nullable(),
     contextTokens: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }).nullable(),
     contextLimit: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }).nullable()
+});
+
+export const zChatCitationSegment = z.object({
+    ordinal: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+    fingerprint: z.string().regex(/^[0-9a-f]{64}$/),
+    start: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+    end: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+    kind: z.enum(['SENTENCE', 'ROW'])
+});
+
+export const zChatCitationOccurrence = z.object({
+    index: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+    citationId: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+    outcome: z.enum([
+        'SUPPORTED',
+        'MOVED',
+        'SEVERAL',
+        'NONE',
+        'UNCHECKED'
+    ]),
+    sourceCitationId: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }).nullable(),
+    segments: z.array(zChatCitationSegment)
+});
+
+export const zChatCitationEvidence = z.object({
+    status: z.enum([
+        'NOT_CHECKED',
+        'CHECKING',
+        'CHECKED',
+        'FAILED'
+    ]),
+    occurrences: z.array(zChatCitationOccurrence)
 });
 
 export const zTextEvent = z.object({
@@ -4235,6 +4283,22 @@ export const zChatSpreadsheetPreview = z.object({
     sheets: z.array(zChatSpreadsheetSheet).optional()
 });
 
+export const zChatCitedDocument = z.object({
+    documentId: z.uuid(),
+    generation: z.uuid(),
+    title: z.string(),
+    mediaType: z.string(),
+    passages: z.array(zPassage),
+    firstOrdinal: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+    totalChunks: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+    hasMore: z.boolean(),
+    citation: z.union([
+        z.literal('CITED'),
+        z.literal('UNCONFIRMED'),
+        z.literal('DOCUMENT_CHANGED')
+    ]).nullable()
+});
+
 export const zChatFilePolicyResponse = z.object({
     maxSizeBytes: z.coerce.bigint().min(BigInt('-9223372036854775808'), { error: 'Invalid value: Expected int64 to be >= -9223372036854775808' }).max(BigInt('9223372036854775807'), { error: 'Invalid value: Expected int64 to be <= 9223372036854775807' }).optional(),
     deploymentCeilingBytes: z.coerce.bigint().min(BigInt('-9223372036854775808'), { error: 'Invalid value: Expected int64 to be >= -9223372036854775808' }).max(BigInt('9223372036854775807'), { error: 'Invalid value: Expected int64 to be <= 9223372036854775807' }).optional()
@@ -4370,7 +4434,7 @@ export const zAiCostDetail = z.object({
 });
 
 /**
- * The budget that binds the caller, and what they have spent against it
+ * The budget that binds the caller, and what they have spent against it in its current period
  */
 export const zAiUsageStanding = z.object({
     scope: z.enum([
@@ -4384,6 +4448,7 @@ export const zAiUsageStanding = z.object({
     costBudgetUsd: z.number().optional(),
     costUsed: z.number(),
     periodDays: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }),
+    periodStart: z.iso.datetime(),
     resetsAt: z.iso.datetime()
 });
 
@@ -5079,7 +5144,8 @@ export const zSetSystemOneTaskPath = z.object({
         'CHAT_COMPACTION',
         'AGENT_BUILDER',
         'MEETING_MINUTES',
-        'MEETING_CORRECTION'
+        'MEETING_CORRECTION',
+        'CHAT_CITATION_CHECK'
     ])
 });
 
@@ -5601,7 +5667,8 @@ export const zSetChatModelFlowPath = z.object({
         'CHAT_COMPACTION',
         'AGENT_BUILDER',
         'MEETING_MINUTES',
-        'MEETING_CORRECTION'
+        'MEETING_CORRECTION',
+        'CHAT_CITATION_CHECK'
     ])
 });
 
@@ -7306,6 +7373,15 @@ export const zCreateAiUsageLimitBody = zAiUsageLimitRequest;
  */
 export const zCreateAiUsageLimitResponse = zAiUsageLimit;
 
+export const zRecalculateAiUsageLimitPath = z.object({
+    limitId: z.uuid()
+});
+
+/**
+ * Counting again from now
+ */
+export const zRecalculateAiUsageLimitResponse = zAiUsageLimit;
+
 /**
  * The current member's voice settings
  */
@@ -7732,6 +7808,20 @@ export const zExportMeetingTranscriptQuery = z.object({
  */
 export const zExportMeetingTranscriptResponse = z.string();
 
+export const zReadMeetingRecordingHeaders = z.object({
+    Range: z.string().nullish()
+});
+
+export const zReadMeetingRecordingPath = z.object({
+    meetingId: z.uuid(),
+    recordingId: z.uuid()
+});
+
+/**
+ * The recording, under the media type it was kept as
+ */
+export const zReadMeetingRecordingResponse = z.string();
+
 /**
  * Transcribers
  */
@@ -7954,6 +8044,16 @@ export const zGetSharedChatHistoryQuery = z.object({
  */
 export const zGetSharedChatHistoryResponse = z.array(zChatMessage);
 
+export const zReadSharedChatCitationEvidencePath = z.object({
+    sessionId: z.uuid(),
+    messageId: z.uuid()
+});
+
+/**
+ * The answer's citation check; CHECKING is read again until it settles
+ */
+export const zReadSharedChatCitationEvidenceResponse = zChatCitationEvidence;
+
 export const zDeleteChatSessionPath = z.object({
     sessionId: z.uuid()
 });
@@ -7971,6 +8071,16 @@ export const zGetChatSessionPath = z.object({
  * Owned session
  */
 export const zGetChatSessionResponse = zChatSession;
+
+export const zReadChatCitationEvidencePath = z.object({
+    sessionId: z.uuid(),
+    messageId: z.uuid()
+});
+
+/**
+ * The answer's citation check; CHECKING is read again until it settles
+ */
+export const zReadChatCitationEvidenceResponse = zChatCitationEvidence;
 
 export const zStreamChatMessageHeaders = z.object({
     'Last-Event-ID': z.string().nullish()
@@ -8398,13 +8508,15 @@ export const zReadChatFilePassagesPath = z.object({
 
 export const zReadChatFilePassagesQuery = z.object({
     generation: z.uuid(),
-    from: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }).optional().default(0)
+    from: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }).optional().default(0),
+    ordinal: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }).nullish(),
+    fingerprint: z.string().nullish()
 });
 
 /**
- * Authorized file passages
+ * Authorized file passages of the current generation
  */
-export const zReadChatFilePassagesResponse = zSearchDocument;
+export const zReadChatFilePassagesResponse = zChatCitedDocument;
 
 export const zDownloadChatFilePath = z.object({
     fileId: z.uuid()
@@ -8480,13 +8592,15 @@ export const zReadChatDocumentPassagesPath = z.object({
 
 export const zReadChatDocumentPassagesQuery = z.object({
     generation: z.uuid(),
-    from: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }).optional().default(0)
+    from: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }).optional().default(0),
+    ordinal: z.int().min(-2147483648, { error: 'Invalid value: Expected int32 to be >= -2147483648' }).max(2147483647, { error: 'Invalid value: Expected int32 to be <= 2147483647' }).nullish(),
+    fingerprint: z.string().nullish()
 });
 
 /**
- * Authorized document passages
+ * Authorized passages of the current generation
  */
-export const zReadChatDocumentPassagesResponse = zSearchDocument;
+export const zReadChatDocumentPassagesResponse = zChatCitedDocument;
 
 export const zReadChatDocumentSpreadsheetPath = z.object({
     documentId: z.uuid()
@@ -8601,6 +8715,7 @@ export const zGetAiCostSummaryQuery = z.object({
         'CHAT_GUARDRAIL',
         'CHAT_COMPACTION',
         'CHAT_FOLLOW_UPS',
+        'CHAT_CITATION_CHECK',
         'AGENT_BUILDER',
         'DEEP_RESEARCH',
         'EMBEDDING_QUERY',
@@ -8671,6 +8786,7 @@ export const zListAiCostDaysQuery = z.object({
         'CHAT_GUARDRAIL',
         'CHAT_COMPACTION',
         'CHAT_FOLLOW_UPS',
+        'CHAT_CITATION_CHECK',
         'AGENT_BUILDER',
         'DEEP_RESEARCH',
         'EMBEDDING_QUERY',
@@ -8708,6 +8824,7 @@ export const zListAiCostBreakdownQuery = z.object({
         'CHAT_GUARDRAIL',
         'CHAT_COMPACTION',
         'CHAT_FOLLOW_UPS',
+        'CHAT_CITATION_CHECK',
         'AGENT_BUILDER',
         'DEEP_RESEARCH',
         'EMBEDDING_QUERY',
