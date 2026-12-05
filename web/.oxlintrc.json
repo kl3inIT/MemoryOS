@@ -72,7 +72,7 @@
       "rules": { "react-hooks/exhaustive-deps": "off" }
     },
     {
-      "files": ["src/features/preview/csv-view.tsx"],
+      "files": ["src/features/preview/readers/sheet/csv-view.tsx"],
       "rules": { "react/incompatible-library": "off" }
     },
     {
@@ -133,7 +133,7 @@
         "src/features/library/image-cropper.tsx",
         "src/features/library/storage-meter.tsx",
         "src/features/meetings/meeting-transcript.tsx",
-        "src/features/preview/csv-view.tsx",
+        "src/features/preview/readers/sheet/csv-view.tsx",
         "src/features/preview/readers/image/image-view.tsx",
         "src/features/preview/pdf-view.tsx",
         "src/features/preview/surface/preview-surface.tsx",

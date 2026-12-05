@@ -19,13 +19,13 @@ import {
   revealRange,
   type CitationConfidence,
 } from "@/features/preview/paint/citation-highlight";
-import { CsvView } from "./csv-view";
-import { DocxView } from "./docx-view";
+import { CsvView } from "@/features/preview/readers/sheet/csv-view";
+import { DocxView } from "@/features/preview/readers/text/docx-view";
 import { DownloadView } from "@/features/preview/surface/download-view";
 import { HighlightLegend } from "@/features/preview/legend/highlight-legend";
 import { ImageControls, ImageView } from "@/features/preview/readers/image/image-view";
 import { LazyPdfView } from "./lazy-pdf-view";
-import { MarkdownView } from "./markdown-view";
+import { MarkdownView } from "@/features/preview/readers/text/markdown-view";
 import type { PdfHighlight } from "@/features/preview/geometry/pdf-pages";
 import type { PreviewContent } from "@/features/preview/content/preview-content";
 import {
@@ -44,8 +44,8 @@ import {
   sheetStatus,
   type SheetCitation,
 } from "@/features/preview/plan/sheet-citations";
-import { SheetView } from "./sheet-view";
-import { TextView } from "./text-view";
+import { SheetView } from "@/features/preview/readers/sheet/sheet-view";
+import { TextView } from "@/features/preview/readers/text/text-view";
 
 export type { CitationConfidence } from "@/features/preview/paint/citation-highlight";
 
