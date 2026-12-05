@@ -21,10 +21,10 @@ import {
   type PdfPageView,
   type PlacedOutline,
 } from "@/features/preview/geometry/pdf-pages";
-import { CitationRegion } from "./citation-region";
+import { CitationRegion } from "@/features/preview/scan-marks/citation-region";
 import { HighlightLegend } from "@/features/preview/legend/highlight-legend";
 import { measurePrinted, measureText } from "@/features/preview/geometry/measure-text";
-import { placedInkLines, placedWordSpans } from "./ink-outline";
+import { placedInkLines, placedWordSpans } from "@/features/preview/scan-marks/ink-outline";
 import {
   locatePdfPassage,
   markPdfPage,
@@ -48,7 +48,7 @@ import {
   wordCount,
   type NarrowedRegion,
   type ScanLine,
-} from "./scan-line-marks";
+} from "@/features/preview/scan-marks/scan-line-marks";
 import { BLOCK } from "./pdf-range-plan";
 import { openPdfOriginal, PdfReading } from "./pdf-range-source";
 import { useReaderWorker } from "./pdf-reader-worker";

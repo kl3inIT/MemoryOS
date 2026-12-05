@@ -7,7 +7,7 @@ import { TooltipIconButton } from "@/components/composites/tooltip-icon-button";
 import { Spinner } from "@/components/ui/spinner";
 import { DownloadView } from "@/features/preview/surface/download-view";
 import { FilePreview } from "@/features/preview/file-preview";
-import { ImageControls } from "@/features/preview/image-view";
+import { ImageControls } from "@/features/preview/readers/image/image-view";
 import { useObjectUrl } from "@/features/preview/surface/use-object-url";
 import {
   codeLanguage,

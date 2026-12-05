@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { i18n } from "@/i18n/index";
 import { ImageView } from "./image-view";
 import type { PdfHighlight } from "@/features/preview/geometry/pdf-pages";
-import type { ScanLine } from "./scan-line-marks";
+import type { ScanLine } from "@/features/preview/scan-marks/scan-line-marks";
 
 const blob = new Blob(["picture"], { type: "image/png" });
 // block_bbox [100, 300, 500, 900] of a picture the OCR read as 1000 x 2000.

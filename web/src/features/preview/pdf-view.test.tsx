@@ -5,7 +5,7 @@ import { i18n } from "@/i18n/index";
 import { FilePreview } from "./file-preview";
 import type { PdfHighlight } from "@/features/preview/geometry/pdf-pages";
 import type { MatchKind } from "@/features/preview/matching/preview-highlight";
-import type { ScanLine } from "./scan-line-marks";
+import type { ScanLine } from "@/features/preview/scan-marks/scan-line-marks";
 
 // jsdom runs neither pdf.js nor its worker, so the document and its pages stand in for them: the document opens with
 // two pages, or fails to open however it is read, and each page loads at 600 × 800 and is drawn at once.
@@ -64,7 +64,7 @@ vi.mock("react-pdf", () => ({
 vi.mock("./pdf-reader-worker", () => ({ useReaderWorker: () => ({}) }));
 // jsdom draws no pixels: what a block's canvas would be read as, one stroke a line, is given here.
 const ink = vi.hoisted(() => ({ strokes: undefined as [number, number][][] | undefined }));
-vi.mock("./ink-outline", () => ({
+vi.mock("@/features/preview/scan-marks/ink-outline", () => ({
   placedInkLines: () => ink.strokes,
   placedWordSpans: () => undefined,
 }));

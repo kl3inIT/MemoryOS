@@ -4,8 +4,8 @@ import { IconButton } from "@/components/ui/icon-button";
 import { useAppTranslation } from "@/i18n/use-app-translation";
 import { cn } from "@/lib/utils";
 import type { CitationConfidence } from "@/features/preview/paint/citation-highlight";
-import { CitationRegion } from "./citation-region";
-import { placedInkLines, placedWordSpans } from "./ink-outline";
+import { CitationRegion } from "@/features/preview/scan-marks/citation-region";
+import { placedInkLines, placedWordSpans } from "@/features/preview/scan-marks/ink-outline";
 import { measurePrinted } from "@/features/preview/geometry/measure-text";
 import {
   frameBoxRect,
@@ -25,7 +25,7 @@ import {
   wordCount,
   type NarrowedRegion,
   type ScanLine,
-} from "./scan-line-marks";
+} from "@/features/preview/scan-marks/scan-line-marks";
 import { useObjectUrl } from "@/features/preview/surface/use-object-url";
 
 type Layout = { left: number; top: number; width: number; height: number };

@@ -134,7 +134,7 @@
         "src/features/library/storage-meter.tsx",
         "src/features/meetings/meeting-transcript.tsx",
         "src/features/preview/csv-view.tsx",
-        "src/features/preview/image-view.tsx",
+        "src/features/preview/readers/image/image-view.tsx",
         "src/features/preview/pdf-view.tsx",
         "src/features/preview/surface/preview-surface.tsx",
         "src/features/usage/ai-costs-page.tsx",

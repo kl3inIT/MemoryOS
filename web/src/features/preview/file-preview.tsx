@@ -23,7 +23,7 @@ import { CsvView } from "./csv-view";
 import { DocxView } from "./docx-view";
 import { DownloadView } from "@/features/preview/surface/download-view";
 import { HighlightLegend } from "@/features/preview/legend/highlight-legend";
-import { ImageControls, ImageView } from "./image-view";
+import { ImageControls, ImageView } from "@/features/preview/readers/image/image-view";
 import { LazyPdfView } from "./lazy-pdf-view";
 import { MarkdownView } from "./markdown-view";
 import type { PdfHighlight } from "@/features/preview/geometry/pdf-pages";
@@ -33,7 +33,7 @@ import {
   type MatchKind,
   type QueryTerms,
 } from "@/features/preview/matching/preview-highlight";
-import type { ScanLine } from "./scan-line-marks";
+import type { ScanLine } from "@/features/preview/scan-marks/scan-line-marks";
 import { parseCsv, type Sheets } from "@/features/preview/content/preview-kind";
 import { PreviewCanvas } from "@/features/preview/surface/preview-surface";
 import { PreviewToolbar, ToolbarGroup } from "@/features/preview/surface/preview-toolbar";
