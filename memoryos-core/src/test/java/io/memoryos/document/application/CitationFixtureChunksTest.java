@@ -1,4 +1,4 @@
-package io.memoryos.document;
+package io.memoryos.document.application;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 

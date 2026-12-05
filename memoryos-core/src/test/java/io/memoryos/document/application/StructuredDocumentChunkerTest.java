@@ -1,9 +1,12 @@
-package io.memoryos.document;
+package io.memoryos.document.application;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.memoryos.document.DocumentChunk;
+import io.memoryos.document.DocumentContentException;
+import io.memoryos.document.ExtractedDocument;
 import io.memoryos.document.application.StructuredDocumentChunker;
 import java.util.ArrayList;
 import java.util.List;

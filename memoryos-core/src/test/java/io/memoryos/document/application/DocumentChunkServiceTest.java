@@ -1,4 +1,4 @@
-package io.memoryos.document;
+package io.memoryos.document.application;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -8,6 +8,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import io.memoryos.document.DocumentId;
 import io.memoryos.document.application.DocumentChunkService;
 import io.memoryos.document.application.StructuredDocumentChunker;
 import io.memoryos.document.persistence.JdbcDocumentChunkRepository;
