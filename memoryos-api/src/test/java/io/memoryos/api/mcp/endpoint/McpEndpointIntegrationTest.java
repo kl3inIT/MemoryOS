@@ -36,7 +36,7 @@ import io.memoryos.iam.McpClientPolicy;
 import io.memoryos.mcp.McpEndpointCallRetention;
 import io.memoryos.retrieval.DocumentSearchService;
 import io.memoryos.retrieval.SearchPage;
-import io.memoryos.retrieval.SearchRequest;
+import io.memoryos.retrieval.query.SearchRequest;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.swagger.v3.core.util.Json;
 import java.io.IOException;

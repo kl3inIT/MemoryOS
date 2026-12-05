@@ -1,6 +1,6 @@
 package io.memoryos.chat;
 
-import io.memoryos.retrieval.SearchFilters;
+import io.memoryos.retrieval.query.SearchFilters;
 import java.util.List;
 import java.util.UUID;
 import java.util.regex.Pattern;

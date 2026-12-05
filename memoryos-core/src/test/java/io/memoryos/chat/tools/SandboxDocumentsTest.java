@@ -14,7 +14,7 @@ import io.memoryos.objectstorage.ObjectKey;
 import io.memoryos.objectstorage.ObjectMetadata;
 import io.memoryos.objectstorage.StoredObjectId;
 import io.memoryos.objectstorage.StoredObjectReference;
-import io.memoryos.retrieval.DocumentOriginalService;
+import io.memoryos.retrieval.reading.DocumentOriginalService;
 import io.memoryos.retrieval.SearchHit;
 import java.time.Instant;
 import java.util.List;

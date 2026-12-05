@@ -38,7 +38,7 @@ import io.memoryos.ingestion.persistence.JdbcSearchWorkRepository;
 import io.memoryos.objectstorage.ObjectContent;
 import io.memoryos.objectstorage.ObjectMetadata;
 import io.memoryos.objectstorage.ObjectStorage;
-import io.memoryos.retrieval.SearchIndex;
+import io.memoryos.retrieval.indexing.SearchIndex;
 import io.memoryos.retrieval.SearchUnavailableException;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.io.ByteArrayInputStream;

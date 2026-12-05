@@ -1,6 +1,6 @@
 package io.memoryos.api.search.contract;
 
-import io.memoryos.retrieval.PassageSentences;
+import io.memoryos.retrieval.reading.PassageSentences;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 

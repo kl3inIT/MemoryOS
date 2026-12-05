@@ -1,6 +1,6 @@
 package io.memoryos.api.search.contract;
 
-import io.memoryos.retrieval.SearchDocument;
+import io.memoryos.retrieval.reading.SearchDocument;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 import java.util.UUID;

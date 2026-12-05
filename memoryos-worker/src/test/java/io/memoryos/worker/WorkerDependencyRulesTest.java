@@ -1,11 +1,16 @@
 package io.memoryos.worker;
 
+import static com.tngtech.archunit.base.DescribedPredicate.not;
+import static com.tngtech.archunit.core.domain.JavaClass.Predicates.belongToAnyOf;
+import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideInAPackage;
+import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideInAnyPackage;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
+import io.memoryos.retrieval.settings.SearchSettingsService;
 import java.util.Arrays;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
@@ -32,6 +37,19 @@ class WorkerDependencyRulesTest {
                         "io.memoryos..persistence.."
                 )
                 .because("the Worker may depend only on what a module publishes")
+                .check(workerClasses);
+    }
+
+    @Test
+    void theWorkerUsesSearchOnlyThroughItsRoot() {
+        noClasses()
+                .that().resideInAPackage("io.memoryos.worker..")
+                .should().dependOnClassesThat(resideInAPackage("io.memoryos.retrieval..")
+                        .and(not(resideInAnyPackage("io.memoryos.retrieval")))
+                        // Temporary (ADR 0035): the generation cleanup and rebuild tasks call the settings service
+                        // until Search publishes an administration facade.
+                        .and(not(belongToAnyOf(SearchSettingsService.class))))
+                .because("Search reads stay with the API, and the Worker runs only what retrieval publishes for it")
                 .check(workerClasses);
     }
 

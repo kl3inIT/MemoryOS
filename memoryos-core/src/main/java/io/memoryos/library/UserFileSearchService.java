@@ -1,8 +1,8 @@
 package io.memoryos.library;
 
 import io.memoryos.library.persistence.JdbcUserFileRepository;
-import io.memoryos.retrieval.CitedDocument;
-import io.memoryos.retrieval.CitedPassage;
+import io.memoryos.retrieval.reading.CitedDocument;
+import io.memoryos.retrieval.reading.CitedPassage;
 import io.memoryos.shared.ActorId;
 import io.memoryos.iam.TenantAccessResolver;
 import io.memoryos.shared.TenantId;

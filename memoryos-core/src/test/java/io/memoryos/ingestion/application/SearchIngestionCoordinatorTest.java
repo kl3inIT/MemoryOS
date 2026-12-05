@@ -17,7 +17,7 @@ import io.memoryos.ingestion.IngestionCoordinator;
 import io.memoryos.shared.TenantId;
 import io.memoryos.ingestion.OperationDelivery;
 import io.memoryos.ingestion.persistence.JdbcSearchWorkRepository;
-import io.memoryos.retrieval.SearchIndex;
+import io.memoryos.retrieval.indexing.SearchIndex;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Instant;
 import java.util.List;

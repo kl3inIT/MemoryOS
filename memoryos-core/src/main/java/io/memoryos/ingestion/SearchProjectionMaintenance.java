@@ -9,7 +9,7 @@ import io.memoryos.document.DocumentId;
 import io.memoryos.document.DocumentIndexState;
 import io.memoryos.ingestion.application.SearchIngestionCoordinator;
 import io.memoryos.ingestion.persistence.JdbcSearchWorkRepository;
-import io.memoryos.retrieval.SearchIndex;
+import io.memoryos.retrieval.indexing.SearchIndex;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.util.Map;
 import java.util.concurrent.ScheduledExecutorService;

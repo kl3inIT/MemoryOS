@@ -7,7 +7,7 @@ import io.memoryos.chat.ChatToolEvent;
 import io.memoryos.chat.ChatSource;
 import io.memoryos.chat.web.WebConnectionService;
 import io.memoryos.chat.web.WebProviderClient;
-import io.memoryos.retrieval.SearchFilters;
+import io.memoryos.retrieval.query.SearchFilters;
 import io.memoryos.retrieval.SearchTasks;
 import java.io.IOException;
 import java.time.Duration;

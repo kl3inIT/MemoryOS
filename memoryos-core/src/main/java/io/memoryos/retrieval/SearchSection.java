@@ -1,5 +1,6 @@
 package io.memoryos.retrieval;
 
+import io.memoryos.retrieval.query.SearchRequestException;
 import java.util.List;
 
 /** Adjacent authorized chunks, with the best ranked chunk retained as the selection anchor. */

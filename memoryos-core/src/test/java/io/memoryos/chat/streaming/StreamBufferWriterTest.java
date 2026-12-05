@@ -13,7 +13,7 @@ import io.memoryos.chat.ChatMessage.Status;
 import io.memoryos.chat.ChatResearchEvent;
 import io.memoryos.chat.ChatSource;
 import io.memoryos.chat.ChatToolEvent;
-import io.memoryos.retrieval.SearchFilters;
+import io.memoryos.retrieval.query.SearchFilters;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;

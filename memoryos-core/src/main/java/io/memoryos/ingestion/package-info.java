@@ -1,7 +1,7 @@
 @ApplicationModule(
         displayName = "Ingestion",
         type = ApplicationModule.Type.CLOSED,
-        allowedDependencies = {"shared", "connector", "document", "objectstorage", "retrieval", "library"}
+        allowedDependencies = {"shared", "connector", "document", "objectstorage", "retrieval::indexing", "library"}
 )
 @NullMarked
 package io.memoryos.ingestion;
