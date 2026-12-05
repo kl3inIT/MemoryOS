@@ -1,6 +1,6 @@
 package io.memoryos.api.search.contract;
 
-import io.memoryos.retrieval.SearchRequestException;
+import io.memoryos.retrieval.query.SearchRequestException;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.UUID;
 

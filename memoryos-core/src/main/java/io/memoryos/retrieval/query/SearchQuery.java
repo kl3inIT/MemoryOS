@@ -1,4 +1,4 @@
-package io.memoryos.retrieval;
+package io.memoryos.retrieval.query;
 
 import org.jspecify.annotations.NonNull;
 

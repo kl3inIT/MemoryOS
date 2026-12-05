@@ -5,7 +5,7 @@ import io.memoryos.document.DocumentContentException;
 import io.memoryos.ingestion.IngestionCoordinator;
 import io.memoryos.ingestion.OperationDelivery;
 import io.memoryos.ingestion.persistence.JdbcSearchWorkRepository;
-import io.memoryos.retrieval.SearchIndex;
+import io.memoryos.retrieval.indexing.SearchIndex;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.util.Objects;
 import java.util.Optional;

@@ -8,6 +8,7 @@ import io.memoryos.iam.IamAuthorization;
 import io.memoryos.iam.IamCapability;
 import io.memoryos.iam.TenantAccessResolver;
 import io.memoryos.retrieval.opensearch.OpenSearchIndexService;
+import io.memoryos.retrieval.query.SearchRequestException;
 import io.memoryos.shared.ActorId;
 import io.memoryos.shared.Sha256;
 import io.memoryos.shared.TenantId;

@@ -1,7 +1,7 @@
 package io.memoryos.chat;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
-import io.memoryos.retrieval.SearchFilters;
+import io.memoryos.retrieval.query.SearchFilters;
 import java.time.Instant;
 import java.util.List;
 import java.util.Objects;

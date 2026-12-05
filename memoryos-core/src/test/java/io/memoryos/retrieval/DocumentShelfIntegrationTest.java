@@ -25,6 +25,7 @@ import io.memoryos.iam.TenantAccessResolver;
 import io.memoryos.retrieval.ShelfDocument.Access;
 import io.memoryos.retrieval.ShelfQuery.Sort;
 import io.memoryos.retrieval.opensearch.OpenSearchIndexService;
+import io.memoryos.retrieval.query.SearchRequestException;
 import io.memoryos.shared.ActorId;
 import io.memoryos.shared.TenantId;
 import io.memoryos.connector.sync.SourceSyncAdapters;

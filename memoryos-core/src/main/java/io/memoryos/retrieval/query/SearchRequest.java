@@ -1,4 +1,4 @@
-package io.memoryos.retrieval;
+package io.memoryos.retrieval.query;
 
 import io.memoryos.connector.SourceType;
 import java.time.Instant;

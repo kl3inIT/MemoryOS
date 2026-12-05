@@ -1,6 +1,7 @@
 package io.memoryos.retrieval;
 
 import io.memoryos.document.DocumentChunk;
+import io.memoryos.retrieval.query.SearchRequestException;
 import org.jspecify.annotations.Nullable;
 
 /**

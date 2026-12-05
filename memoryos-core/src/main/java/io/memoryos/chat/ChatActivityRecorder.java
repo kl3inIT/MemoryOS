@@ -1,6 +1,6 @@
 package io.memoryos.chat;
 
-import io.memoryos.retrieval.SearchFilters;
+import io.memoryos.retrieval.query.SearchFilters;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.ArrayList;

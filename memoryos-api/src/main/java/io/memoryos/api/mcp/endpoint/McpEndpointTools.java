@@ -11,7 +11,7 @@ import io.memoryos.mcp.McpEndpointProperties;
 import io.memoryos.retrieval.DocumentSearchService;
 import io.memoryos.retrieval.SearchDocument;
 import io.memoryos.retrieval.SearchPage;
-import io.memoryos.retrieval.SearchRequest;
+import io.memoryos.retrieval.query.SearchRequest;
 import io.memoryos.shared.ActorId;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.net.URI;

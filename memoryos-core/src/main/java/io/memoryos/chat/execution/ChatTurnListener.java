@@ -6,7 +6,7 @@ import io.memoryos.chat.ChatEvidence;
 import io.memoryos.chat.ChatReasoningDelta;
 import io.memoryos.chat.ChatSource;
 import io.memoryos.chat.ChatToolEvent;
-import io.memoryos.retrieval.SearchFilters;
+import io.memoryos.retrieval.query.SearchFilters;
 import java.time.Instant;
 import java.util.List;
 import java.util.Set;

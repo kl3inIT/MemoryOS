@@ -1,4 +1,4 @@
-package io.memoryos.retrieval;
+package io.memoryos.retrieval.indexing;
 
 import io.memoryos.document.DocumentChunkSet;
 import io.memoryos.document.DocumentId;
