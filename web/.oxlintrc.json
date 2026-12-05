@@ -144,6 +144,162 @@
       "rules": {
         "shadcn/no-inline-styles": "off"
       }
+    },
+    {
+      // The Search and preview folders import each other one way only.
+      "files": ["src/features/preview/**", "src/features/search/**"],
+      "rules": { "import/no-cycle": "error" }
+    },
+    {
+      // Other features open files through the preview kit's entry points; the readers are its inside, except the
+      // image reader's controls, which the library's preview modal places in its own toolbar.
+      "files": ["src/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "@/features/preview/readers/**",
+                  "!@/features/preview/readers/image/image-view"
+                ],
+                "message": "Open a file through the preview kit's entry points, not a reader."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      // oxlint 1.90 merges every "group" of one rule into a single gitignore list, so a "!" entry would re-allow the
+      // other groups' matches: in the preview overrides below only the feature boundary is a group, and the rest are regexes.
+      "files": ["src/features/preview/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["@/features/*/**", "!@/features/preview/**"],
+                "message": "The preview kit imports no other feature."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      // matching/ and plan/ decide where marks land; they draw nothing, so they reach no React and no drawing folder.
+      // plan/ still names paint's CitationConfidence type until that type moves to plan/.
+      "files": ["src/features/preview/matching/**", "src/features/preview/plan/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              { "name": "react", "message": "matching/ and plan/ do not render." },
+              { "name": "react-dom", "message": "matching/ and plan/ do not render." },
+              { "name": "react-pdf", "message": "matching/ and plan/ do not render." }
+            ],
+            "patterns": [
+              {
+                "regex": "^@/features/preview/([^/]+$|(legend|surface|scan-marks|geometry|readers)/)",
+                "message": "matching/ and plan/ import only matching/ and content/."
+              },
+              {
+                "regex": "^@/features/preview/paint/",
+                "allowTypeImports": true,
+                "message": "matching/ and plan/ import only matching/ and content/."
+              },
+              {
+                "group": ["@/features/*/**", "!@/features/preview/**"],
+                "message": "The preview kit imports no other feature."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/features/preview/readers/text/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "regex": "^@/features/preview/readers/(sheet|image|pdf)/",
+                "message": "A reader never imports another reader."
+              },
+              {
+                "group": ["@/features/*/**", "!@/features/preview/**"],
+                "message": "The preview kit imports no other feature."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/features/preview/readers/sheet/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "regex": "^@/features/preview/readers/(text|image|pdf)/",
+                "message": "A reader never imports another reader."
+              },
+              {
+                "group": ["@/features/*/**", "!@/features/preview/**"],
+                "message": "The preview kit imports no other feature."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/features/preview/readers/image/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "regex": "^@/features/preview/readers/(text|sheet|pdf)/",
+                "message": "A reader never imports another reader."
+              },
+              {
+                "group": ["@/features/*/**", "!@/features/preview/**"],
+                "message": "The preview kit imports no other feature."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/features/preview/readers/pdf/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "regex": "^@/features/preview/readers/(text|sheet|image)/",
+                "message": "A reader never imports another reader."
+              },
+              {
+                "group": ["@/features/*/**", "!@/features/preview/**"],
+                "message": "The preview kit imports no other feature."
+              }
+            ]
+          }
+        ]
+      }
     }
   ]
 }
