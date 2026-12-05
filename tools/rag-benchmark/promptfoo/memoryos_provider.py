@@ -25,8 +25,8 @@ from memoryos_bench import origin  # noqa: E402
 HOME = Path(os.environ.get("MEMORYOS_BENCH_HOME", Path.home() / ".memoryos-bench"))
 GROUNDED_AGENT = "Benchmark - grounded"
 RETRYABLE = {"CHAT_EXECUTION_FAILED"}
-# 35 s outlasts the lock 9Router puts on a model after one upstream error; the longer waits outlast the
-# Codex usage limit, which locked both accounts for about 10 minutes on 2026-10-07.
+# 35 s outlasts a model's short rest after one upstream error; the longer waits outlast a Codex usage limit,
+# which held the shared accounts for about 10 minutes on 2026-10-07.
 RETRY_WAITS = (35, 70, 300, 600)
 
 _lock = threading.Lock()

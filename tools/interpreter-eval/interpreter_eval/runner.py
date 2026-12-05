@@ -36,6 +36,8 @@ class Model:
     base_url: str
     api_key: str
     name: str
+    # Retries after a failed call. A trial sets 0: one request per call, so the first refusal ends it.
+    retries: int = 3
 
     def __post_init__(self) -> None:
         if not self.base_url.startswith(("https://", "http://")):
@@ -44,7 +46,7 @@ class Model:
     def chat(self, messages: list[dict[str, str]]) -> str:
         # Reasoning models such as gpt-6-luna accept only their default temperature, so none is sent.
         body = json.dumps({"model": self.name, "stream": False, "messages": messages}).encode()
-        for attempt in range(4):
+        for attempt in range(self.retries + 1):
             try:
                 request = urllib.request.Request(  # noqa: S310 - the scheme is checked in __post_init__
                     self.base_url.rstrip("/") + "/chat/completions",
@@ -54,7 +56,7 @@ class Model:
                 with urllib.request.urlopen(request, timeout=300) as response:  # noqa: S310 - the scheme is checked in __post_init__
                     return json.load(response)["choices"][0]["message"]["content"]
             except Exception:  # noqa: BLE001 - gateways fail transiently; the last failure propagates
-                if attempt == 3:
+                if attempt == self.retries:
                     raise
                 time.sleep(5 * (attempt + 1))
         raise AssertionError("unreachable")
@@ -132,7 +134,9 @@ def executor_python() -> Path:
     venv = REPOSITORY / "memoryos-interpreter" / "executor" / ".venv"
     python = venv / ("Scripts/python.exe" if sys.platform == "win32" else "bin/python")
     if not python.exists():
-        raise SystemExit(f"{python} is missing: run `uv sync --directory memoryos-interpreter/executor --frozen --no-dev`")
+        raise SystemExit(
+            f"{python} is missing: run `uv sync --directory memoryos-interpreter/executor --frozen --no-dev`"
+        )
     return python
 
 

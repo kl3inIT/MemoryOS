@@ -26,7 +26,7 @@ from memoryos_bench import origin  # noqa: E402
 
 HOME = Path(os.environ.get("MEMORYOS_BENCH_HOME", Path.home() / ".memoryos-bench"))
 ROLE = "minutes"
-# The worker writes long meetings in a few minutes; a model that is busy or locked by 9Router takes longer.
+# The worker writes long meetings in a few minutes; a model that is busy or resting on a limit takes longer.
 TIMEOUT_SECONDS = 900
 POLL_SECONDS = 5
 WRITING = {"PENDING", "RUNNING"}

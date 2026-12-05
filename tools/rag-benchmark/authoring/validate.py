@@ -27,7 +27,7 @@ from pathlib import Path
 
 # The OpenAI-compatible endpoint the validators call. It has no default: the operator names it.
 BASE_URL = os.environ.get("MEMORYOS_JUDGE_BASE_URL", "")
-VALIDATORS = ("cx/gpt-6-luna", "cx/gpt-6-sol")
+VALIDATORS = ("codex-subscription/gpt-6-luna", "codex-subscription/gpt-6-sol")
 PAGES = Path.home() / ".memoryos-bench" / "pages"
 # Enough for an annual report's text layer; a longer document is cut and the cut is recorded.
 DOCUMENT_CHARS = 400_000
@@ -67,8 +67,8 @@ def chat(model: str, system: str, user: str, key: str) -> str:
         except (urllib.error.URLError, TimeoutError, KeyError) as error:
             if attempt == 5:
                 raise
-            # The Codex accounts behind 9Router lock for about a minute and a half on a rate limit, and
-            # other services share them: wait the lock out instead of hammering it.
+            # A rate limit rests the Codex accounts behind the gateway (about a minute and a half when the
+            # questions were validated), and other services share them: wait the rest out instead of hammering it.
             limited = isinstance(error, urllib.error.HTTPError) and error.code in (429, 503)
             time.sleep(100 if limited else 5 * (attempt + 1))
     raise AssertionError("unreachable")
@@ -196,7 +196,7 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("drafts", nargs="+", type=Path)
     parser.add_argument("--out", type=Path, required=True)
-    # Two at a time: the Codex accounts behind 9Router are shared and lock on a rate limit.
+    # Two at a time: the Codex accounts behind the gateway are shared and rest on a rate limit.
     parser.add_argument("--workers", type=int, default=2)
     args = parser.parse_args()
     key = os.environ["MEMORYOS_JUDGE_API_KEY"]

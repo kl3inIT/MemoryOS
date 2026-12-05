@@ -16,8 +16,8 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-JUDGE_MODEL = os.environ.get("MINUTES_JUDGE_MODEL", "cx/gpt-6-luna")
-# The same waits as the RAG provider: 35 s outlasts a 9Router model lock, the longer ones a Codex usage limit.
+JUDGE_MODEL = os.environ.get("MINUTES_JUDGE_MODEL", "codex-subscription/gpt-6-luna")
+# The same waits as the RAG provider: 35 s outlasts a model's short rest, the longer ones a Codex usage limit.
 RETRY_WAITS = (35, 70, 300)
 
 ALIGN = """You compare the minutes of a Vietnamese meeting with an answer key a person wrote for it.

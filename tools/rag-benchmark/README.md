@@ -61,7 +61,9 @@ python promptfoo/build_config.py --mode grounded --only cross-039 --out promptfo
 ```
 
 On the recorded runs' host the workspace was `/apps/memoryos/promptfoo/bench`, mounted in the `memoryos-promptfoo` container at
-`/workspace/bench`. The judge is `cx/gpt-6-luna` through 9Router, its key read from the viewer's secret:
+`/workspace/bench`. The judge is `codex-subscription/gpt-6-luna` on the Hypomnema gateway, an OpenAI-compatible `/v1`
+endpoint: promptfoo reads its URL from `OPENAI_BASE_URL` and its key from `OPENAI_API_KEY`, here the viewer's secret
+(the recorded runs reached the same model as `cx/gpt-6-luna` through 9Router):
 
 ```bash
 docker exec -w /workspace/bench/promptfoo -e MEMORYOS_BENCH_HOME=/home/promptfoo/.promptfoo/memoryos \
@@ -69,8 +71,8 @@ docker exec -w /workspace/bench/promptfoo -e MEMORYOS_BENCH_HOME=/home/promptfoo
   promptfoo eval -c grounded.yaml -j 2 --no-cache --no-progress-bar --no-table'
 ```
 
-Keep 2 concurrent turns: Chat and the judge share the two Codex accounts behind 9Router, and 3 or more lock both
-(MEM-231). Results open in the viewer at `MEMORYOS_PROMPTFOO_PUBLIC_URL`, behind OAuth2 Proxy and the
+Keep 2 concurrent turns: Chat and the judge share Codex subscription accounts, and on the recorded runs 3 or more
+hit their per-minute limit (MEM-231). Results open in the viewer at `MEMORYOS_PROMPTFOO_PUBLIC_URL`, behind OAuth2 Proxy and the
 `memoryos-inspector` role.
 
 ## Re-grading without new turns
@@ -86,11 +88,28 @@ MEMORYOS_REPLAY=/home/promptfoo/.promptfoo/replay.json promptfoo eval -c replay-
 Re-grading unchanged replies moves a single check by up to 5 rows; read smaller differences between runs as judge
 noise.
 
+## Judge trial
+
+`promptfoo/trial.py` checks that the judge endpoint and both judge models answer, with no MemoryOS server. It
+re-grades 1 to 5 rows of a recorded run on the stage checks: per row, one reference-judge call (completeness) and
+two second-judge calls (correctness and completeness). Rows run one at a time and each judge has `maxRetries: 0`.
+promptfoo reaches the endpoint only through a local gate on 127.0.0.1. The gate forwards one request at a time and
+counts the POSTs that reach the endpoint. After the first 403 or 429, it answers every later request itself without
+forwarding it, so no further call goes out and the trial exits non-zero. It prints each row's verdicts and the calls
+made; everything it writes stays in `--work`. `tests/test_trial.py` runs the real promptfoo against a fake endpoint
+when `MEMORYOS_TRIAL_PROMPTFOO` names it (such as `npx -y promptfoo@0.125.1`).
+
+```bash
+OPENAI_BASE_URL=https://gateway.example.test/v1 OPENAI_API_KEY=... \
+  python promptfoo/trial.py results/baseline-v3-grounded.jsonl --rows 2 --work "$TMPDIR/judge-trial" \
+    --promptfoo "npx -y promptfoo@0.125.1"
+```
+
 ## Stage metrics
 
 Each stage of the pipeline on its own ([design](../../docs/increments/active/mem-230-rag-bench-promptfoo/design.md#stage-metrics)).
 `--checks stage` re-grades stored replies on what the model read (context recall and precision), completeness, and
-correctness and completeness by a second judge (`cx/gpt-6-sol`). `--mode retrieval` searches each question once as
+correctness and completeness by a second judge (`codex-subscription/gpt-6-sol`). `--mode retrieval` searches each question once as
 `exec`, without Chat, and scores extraction coverage, recall@10/@50, nDCG@10, MRR@10 and passage recall@10;
 `--label` names the search the API runs (hybrid, or keyword or vector on a probe build).
 

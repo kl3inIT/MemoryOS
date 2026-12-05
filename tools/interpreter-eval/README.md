@@ -23,8 +23,10 @@ uv sync --directory memoryos-interpreter/executor --frozen --no-dev   # the exec
 cp tools/interpreter-eval/.env.example tools/interpreter-eval/.env   # fill it; never commit values
 ```
 
-The model is any OpenAI-compatible chat endpoint. The default model, `cx/gpt-6-luna`, takes only its default
-temperature, so none is sent, and replies are not streamed.
+The model is any OpenAI-compatible chat endpoint, by default the Hypomnema gateway's `/v1` named by
+`INTERPRETER_EVAL_BASE_URL`, with its key in `INTERPRETER_EVAL_API_KEY`. The default model,
+`codex-subscription/gpt-6-luna` (`INTERPRETER_EVAL_MODEL`), takes only its default temperature, so none is sent, and
+replies are not streamed. The recorded results below reached the same model as `cx/gpt-6-luna` through 9Router.
 
 ## Run
 
@@ -46,13 +48,24 @@ On Windows the Python is `..\..\memoryos-interpreter\executor\.venv\Scripts\pyth
 table of correct first runs / correct after one fix per task and arm, and the count of answers that were wrong without
 an error. Compare runs only under the same model: a different model moves the scores more than most prompt changes.
 
+A trial checks the endpoint and model before a run. It runs one arm, at most two tasks and one repeat, by calling
+the same `runner.trial` a run calls: one script call per task, plus one fix call when the script fails. Calls go out
+one at a time with no retry, and the first failed call, a 403 or 429 included, ends the trial. It prints the calls
+made and each task's outcome, and writes no results file:
+
+```bash
+../../memoryos-interpreter/executor/.venv/bin/python -m interpreter_eval.trial --arm WORKTREE \
+  --task monthly --task hourly --sandbox local
+```
+
 ## Tests
 
 ```bash
 python -m unittest discover -s tools/interpreter-eval/tests -t tools/interpreter-eval
 ```
 
-They cover scoring and reading the arms, and need only the standard library. CI runs them in the `infrastructure` job.
+They cover scoring, reading the arms and the trial's stop at the first failed call, and need only the standard
+library. CI runs them in the `infrastructure` job.
 
 ## Results
 
