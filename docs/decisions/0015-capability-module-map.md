@@ -160,6 +160,8 @@ The same pull request then removed that dependency; `features/library` imports n
 - **Chat's part of the library is handed in.** `LibraryPage`, its settings panel and `StoragePage` take a `LibraryChat` (`features/library/library-chat.ts`): asking about a file, the model picker, the add-to-Project dialog, taking an upload out of a Project, and the retention section. Without it they offer only the library's own commands. `chat/library/chat-library.tsx` composes `ChatLibraryPage` and `ChatStoragePage`, which the routes render, and the tests of Chat's part moved beside it.
 - Still importing Chat and left for later: `agents`, `document-sets`, `search` and `meetings` read `chat-workspace-api` (agents, document sets, people), and `identity` reads `chat-api`, `chat-models` and Chat's settings sections. `meeting` does not depend on `chat` on the backend, so `meetings → chat-workspace-api` (`personLabel`, `AgentRef`) is the one against the module direction.
 
+A later move folded `features/search-settings` into `features/search/settings`: the Search page and its admin settings are both the UI of the backend `retrieval` module, so they share one feature folder, as `/admin/chat` lives in `chat/settings`. `search` therefore also imports `models`, and the `search-settings → identity, models` row of the step 4 table now belongs to `search`. The route `/admin/search-settings` did not change.
+
 ## Step 4 — chat, ai, library
 
 `chat`, `ai` and `library` follow the internal layout above; `voice` already did after step 2 (root API, package-private provider clients, `voice.persistence`) and did not change.
