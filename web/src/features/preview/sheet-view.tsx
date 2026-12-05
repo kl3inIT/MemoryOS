@@ -2,8 +2,8 @@ import { useState } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAppTranslation } from "@/i18n/use-app-translation";
 import { CsvView } from "./csv-view";
-import type { QueryTerms } from "./preview-highlight";
-import type { Sheets } from "./preview-kind";
+import type { QueryTerms } from "@/features/preview/matching/preview-highlight";
+import type { Sheets } from "@/features/preview/content/preview-kind";
 import type { SheetPlacement } from "./sheet-citations";
 
 const NONE: readonly number[] = [];

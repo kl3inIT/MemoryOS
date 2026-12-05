@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { PdfHighlight, PlacedOutline } from "./pdf-pages";
+import type { PdfHighlight, PlacedOutline } from "@/features/preview/geometry/pdf-pages";
 import {
   bandTones,
   lineMarks,

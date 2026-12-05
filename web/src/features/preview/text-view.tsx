@@ -1,6 +1,6 @@
 import { HighlightedCode } from "@/components/assistant-ui/elements/code-renderers.aui";
 import { useAppTranslation } from "@/i18n/use-app-translation";
-import { codeLanguage, type PreviewKind } from "./preview-kind";
+import { codeLanguage, type PreviewKind } from "@/features/preview/content/preview-kind";
 
 /** Source and plain text read as highlighted source; JSON is reformatted when it was read whole. */
 export function TextView({

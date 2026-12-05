@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { i18n } from "@/i18n/index";
 import { ImageView } from "./image-view";
-import type { PdfHighlight } from "./pdf-pages";
+import type { PdfHighlight } from "@/features/preview/geometry/pdf-pages";
 import type { ScanLine } from "./scan-line-marks";
 
 const blob = new Blob(["picture"], { type: "image/png" });

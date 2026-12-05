@@ -1,11 +1,11 @@
-import type { PdfHighlight } from "./pdf-pages";
+import type { PdfHighlight } from "@/features/preview/geometry/pdf-pages";
 import {
   locatePassage,
   markQuery,
   normalizeForMatch,
   sentenceAround,
   type QueryTerms,
-} from "./preview-highlight";
+} from "@/features/preview/matching/preview-highlight";
 
 /**
  * The question's marks inside a cited region of a PDF page, found in the page's own text rather than drawn as

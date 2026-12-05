@@ -1,7 +1,7 @@
 import { Spinner } from "@/components/ui/spinner";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useAppTranslation } from "@/i18n/use-app-translation";
-import { sanitizeDocxInPlace } from "./preview-kind";
+import { sanitizeDocxInPlace } from "@/features/preview/content/preview-kind";
 
 /**
  * A Word document rendered by docx-preview, sanitized before it reaches the page. The pages stay on

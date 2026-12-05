@@ -5,8 +5,8 @@ import {
   wordsExpected,
   type MatchKind,
   type QueryTerms,
-} from "./preview-highlight";
-import { MAX_TABLE_ROWS, type Sheets } from "./preview-kind";
+} from "@/features/preview/matching/preview-highlight";
+import { MAX_TABLE_ROWS, type Sheets } from "@/features/preview/content/preview-kind";
 
 /** The lines of a sheet, its header first. */
 type Rows = readonly (readonly string[])[];

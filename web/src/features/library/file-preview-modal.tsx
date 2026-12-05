@@ -16,7 +16,7 @@ import {
   previewKind,
   previewSize,
   type PreviewKind,
-} from "@/features/preview/preview-kind";
+} from "@/features/preview/content/preview-kind";
 import { uiLocale } from "@/i18n/format";
 import { useAppTranslation } from "@/i18n/use-app-translation";
 import { cn } from "@/lib/utils";

@@ -5,7 +5,7 @@
  * cannot be trusted gives no bands, so the caller draws the outline as before.
  */
 
-import type { PlacedOutline } from "./pdf-pages";
+import type { PlacedOutline } from "@/features/preview/geometry/pdf-pages";
 
 export type Point = [number, number];
 /** An RGBA image, as `ImageData` holds it. */

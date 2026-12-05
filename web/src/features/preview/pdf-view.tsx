@@ -15,10 +15,10 @@ import {
   type PdfHighlight,
   type PdfPageView,
   type PlacedOutline,
-} from "./pdf-pages";
+} from "@/features/preview/geometry/pdf-pages";
 import { CitationRegion } from "./citation-region";
 import { HighlightLegend } from "./highlight-legend";
-import { measurePrinted, measureText } from "./measure-text";
+import { measurePrinted, measureText } from "@/features/preview/geometry/measure-text";
 import { placedInkLines, placedWordSpans } from "./ink-outline";
 import {
   locatePdfPassage,
@@ -30,7 +30,11 @@ import {
   type Rect,
 } from "./pdf-text-marks";
 import type { CitationConfidence } from "./citation-highlight";
-import { wordsExpected, type MatchKind, type QueryTerms } from "./preview-highlight";
+import {
+  wordsExpected,
+  type MatchKind,
+  type QueryTerms,
+} from "@/features/preview/matching/preview-highlight";
 import {
   lineMarks,
   linesInBox,

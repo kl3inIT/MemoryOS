@@ -11,8 +11,8 @@ import {
 import { IconButton } from "@/components/ui/icon-button";
 import type { CitationConfidence } from "@/features/preview/file-preview";
 import { LazyOriginalView } from "@/features/preview/lazy-original-view";
-import type { MatchKind, QueryTerms } from "@/features/preview/preview-highlight";
-import { downloadOnly, previewKind, previewSize } from "@/features/preview/preview-kind";
+import type { MatchKind, QueryTerms } from "@/features/preview/matching/preview-highlight";
+import { downloadOnly, previewKind, previewSize } from "@/features/preview/content/preview-kind";
 import { warmOriginal } from "@/features/preview/warm-original";
 import { useAppTranslation } from "@/i18n/use-app-translation";
 import { CitationRail } from "./citation-rail";

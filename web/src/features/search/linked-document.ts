@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { getRouteApi } from "@tanstack/react-router";
 import type { DocumentSelection } from "@/features/documents/document-preview-dialog";
-import { downloadOnly, previewKind } from "@/features/preview/preview-kind";
+import { downloadOnly, previewKind } from "@/features/preview/content/preview-kind";
 import { getSearchDocumentOptions } from "@/lib/hey-api/@tanstack/react-query.gen";
 import { queryTerms } from "@/features/search/results/search-presentation";
 

@@ -16,8 +16,8 @@ import {
   wordsOnly,
   type CitationPlacement,
 } from "./citation-highlight";
-import type { QueryTerms } from "./preview-highlight";
-import { MAX_TABLE_ROWS, parseCsv } from "./preview-kind";
+import type { QueryTerms } from "@/features/preview/matching/preview-highlight";
+import { MAX_TABLE_ROWS, parseCsv } from "@/features/preview/content/preview-kind";
 
 /**
  * Every cell is one truncated line but those that hold a marked word, which show their whole text, so a row is this

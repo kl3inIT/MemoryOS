@@ -6,7 +6,7 @@ import {
   normalizeForMatch,
   type MatchKind,
   type QueryTerms,
-} from "@/features/preview/preview-highlight";
+} from "@/features/preview/matching/preview-highlight";
 import type { Section } from "@/lib/hey-api/types.gen";
 
 type HighlightPart = {

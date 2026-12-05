@@ -26,11 +26,15 @@ import { HighlightLegend } from "./highlight-legend";
 import { ImageControls, ImageView } from "./image-view";
 import { LazyPdfView } from "./lazy-pdf-view";
 import { MarkdownView } from "./markdown-view";
-import type { PdfHighlight } from "./pdf-pages";
-import type { PreviewContent } from "./preview-content";
-import { wordsExpected, type MatchKind, type QueryTerms } from "./preview-highlight";
+import type { PdfHighlight } from "@/features/preview/geometry/pdf-pages";
+import type { PreviewContent } from "@/features/preview/content/preview-content";
+import {
+  wordsExpected,
+  type MatchKind,
+  type QueryTerms,
+} from "@/features/preview/matching/preview-highlight";
 import type { ScanLine } from "./scan-line-marks";
-import { parseCsv, type Sheets } from "./preview-kind";
+import { parseCsv, type Sheets } from "@/features/preview/content/preview-kind";
 import { PreviewCanvas } from "./preview-surface";
 import { PreviewToolbar, ToolbarGroup } from "./preview-toolbar";
 import {

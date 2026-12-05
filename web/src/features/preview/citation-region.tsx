@@ -1,5 +1,5 @@
 import { useId, type CSSProperties, type RefObject } from "react";
-import type { PlacedOutline } from "./pdf-pages";
+import type { PlacedOutline } from "@/features/preview/geometry/pdf-pages";
 import type { QuestionMark } from "./scan-line-marks";
 
 /** The strength of the lines holding the question inside the viewer's 55% layer: 25% of the highlighter. */

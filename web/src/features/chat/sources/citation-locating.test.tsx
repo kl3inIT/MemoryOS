@@ -9,8 +9,8 @@ import { passageBody, passageSection } from "@/features/documents/passage";
 import { readSourceLocation } from "@/features/documents/source-provenance";
 import { placeCitations } from "@/features/preview/citation-highlight";
 import { FilePreview, type CitationConfidence } from "@/features/preview/file-preview";
-import type { PreviewContent } from "@/features/preview/preview-content";
-import type { Sheets } from "@/features/preview/preview-kind";
+import type { PreviewContent } from "@/features/preview/content/preview-content";
+import type { Sheets } from "@/features/preview/content/preview-kind";
 import { i18n } from "@/i18n/index";
 
 /*

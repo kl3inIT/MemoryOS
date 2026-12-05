@@ -1,5 +1,5 @@
 import type { OriginalReader } from "@/features/preview/original-view";
-import { sheetsSchema } from "@/features/preview/preview-kind";
+import { sheetsSchema } from "@/features/preview/content/preview-kind";
 import { client } from "@/lib/hey-api/client.gen";
 import {
   readChatDocumentOriginal,

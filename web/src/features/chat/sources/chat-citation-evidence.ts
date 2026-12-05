@@ -2,7 +2,7 @@ import { useQueries } from "@tanstack/react-query";
 import { passageWindow } from "@/features/documents/document-reading";
 import { createContext, use } from "react";
 import type { DocumentSelection } from "@/features/documents/document-preview-dialog";
-import { previewKind } from "@/features/preview/preview-kind";
+import { previewKind } from "@/features/preview/content/preview-kind";
 import {
   readChatCitationEvidenceOptions,
   readSharedChatCitationEvidenceOptions,

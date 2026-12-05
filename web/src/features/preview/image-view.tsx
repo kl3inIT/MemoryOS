@@ -6,9 +6,17 @@ import { cn } from "@/lib/utils";
 import type { CitationConfidence } from "./citation-highlight";
 import { CitationRegion } from "./citation-region";
 import { placedInkLines, placedWordSpans } from "./ink-outline";
-import { measurePrinted } from "./measure-text";
-import { frameBoxRect, type PdfHighlight, type PlacedOutline } from "./pdf-pages";
-import { wordsExpected, type MatchKind, type QueryTerms } from "./preview-highlight";
+import { measurePrinted } from "@/features/preview/geometry/measure-text";
+import {
+  frameBoxRect,
+  type PdfHighlight,
+  type PlacedOutline,
+} from "@/features/preview/geometry/pdf-pages";
+import {
+  wordsExpected,
+  type MatchKind,
+  type QueryTerms,
+} from "@/features/preview/matching/preview-highlight";
 import {
   lineMarks,
   linesInBox,

@@ -1,6 +1,10 @@
-import type { PdfHighlight, PlacedOutline } from "./pdf-pages";
+import type { PdfHighlight, PlacedOutline } from "@/features/preview/geometry/pdf-pages";
 import { alignWords, tokens, words, type Word } from "./scan-line-align";
-import { markQuery, normalizeForMatch, type QueryTerms } from "./preview-highlight";
+import {
+  markQuery,
+  normalizeForMatch,
+  type QueryTerms,
+} from "@/features/preview/matching/preview-highlight";
 
 /**
  * One text line the OCR located in a cited block of a scan: its page, its text as the OCR read it (or with the

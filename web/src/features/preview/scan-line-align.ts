@@ -1,4 +1,4 @@
-import { normalizeForMatch } from "./preview-highlight";
+import { normalizeForMatch } from "@/features/preview/matching/preview-highlight";
 
 /** A word of a text: where it stands in it, composed and case folded, and that without its diacritics. */
 export type Word = { start: number; end: number; text: string; folded: string };

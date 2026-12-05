@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseCsv } from "./preview-kind";
+import { parseCsv } from "@/features/preview/content/preview-kind";
 import {
   placeCsvCitations,
   placeSheetCitations,

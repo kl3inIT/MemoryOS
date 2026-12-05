@@ -9,7 +9,7 @@ import {
   type MatchKind,
   type NormalizedText,
   type QueryTerms,
-} from "./preview-highlight";
+} from "@/features/preview/matching/preview-highlight";
 
 export type CitationPlacement = {
   confidence: "exact" | "approximate" | "none";

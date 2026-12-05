@@ -3,8 +3,8 @@ import { useEffect, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { i18n } from "@/i18n/index";
 import { FilePreview } from "./file-preview";
-import type { PdfHighlight } from "./pdf-pages";
-import type { MatchKind } from "./preview-highlight";
+import type { PdfHighlight } from "@/features/preview/geometry/pdf-pages";
+import type { MatchKind } from "@/features/preview/matching/preview-highlight";
 import type { ScanLine } from "./scan-line-marks";
 
 // jsdom runs neither pdf.js nor its worker, so the document and its pages stand in for them: the document opens with
