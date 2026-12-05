@@ -1,0 +1,73 @@
+{
+  "label": "before-979-4b5a6a6e",
+  "fallback": false,
+  "overall": {
+    "citations": 1676,
+    "passages": 1048,
+    "exact": 0,
+    "approximate": 0,
+    "unmatched": 0,
+    "outlined": 0,
+    "none": 1,
+    "drawn": 0,
+    "withTruth": 701,
+    "pageAccuracy": {
+      "n": 701,
+      "mean": 0
+    },
+    "precision": {
+      "n": 0
+    },
+    "recall": {
+      "n": 701,
+      "mean": 0
+    },
+    "unplacedWords": 0
+  },
+  "byFormat": {
+    "pdf-scan": {
+      "citations": 901,
+      "passages": 567,
+      "exact": 0,
+      "approximate": 0,
+      "unmatched": 0,
+      "outlined": 0,
+      "none": 1,
+      "drawn": 0,
+      "withTruth": 0,
+      "pageAccuracy": {
+        "n": 0
+      },
+      "precision": {
+        "n": 0
+      },
+      "recall": {
+        "n": 0
+      },
+      "unplacedWords": 0
+    },
+    "pdf-text": {
+      "citations": 775,
+      "passages": 481,
+      "exact": 0,
+      "approximate": 0,
+      "unmatched": 0,
+      "outlined": 0,
+      "none": 1,
+      "drawn": 0,
+      "withTruth": 701,
+      "pageAccuracy": {
+        "n": 701,
+        "mean": 0
+      },
+      "precision": {
+        "n": 0
+      },
+      "recall": {
+        "n": 701,
+        "mean": 0
+      },
+      "unplacedWords": 0
+    }
+  }
+}

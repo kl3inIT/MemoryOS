@@ -12,12 +12,13 @@ run's file name.
 ## Which reader a run measured
 
 A run measures the reader deployed when it ran, and its rows say only what that reader showed. The committed runs
-measured readers older than the current main:
+measured these readers; the first two are older than main d981c4ac1:
 
-| Run                                          | Web reader                                     |
-| -------------------------------------------- | ---------------------------------------------- |
-| `citation-locating-2026-11-29-before-probe`  | release 2384b420                               |
-| `citation-locating-2026-11-30-after-reindex` | release 45f6aa6c, then bd2b7b74 from 04:10 UTC |
+| Run                                          | Web reader                                                       |
+| -------------------------------------------- | ---------------------------------------------------------------- |
+| `citation-locating-2026-11-29-before-probe`  | release 2384b420                                                 |
+| `citation-locating-2026-11-30-after-reindex` | release 45f6aa6c, then bd2b7b74 from 04:10 UTC                   |
+| `citation-locating-2026-11-30-main-d981c4ac` | main d981c4ac1 (current reader: #979, #985, #1000, #1001, #1003) |
 
 The harness that scored them also placed every word of a pdf.js text item at the item's centre;
 words are now placed on their own (step 4), so a rectangle covering part of an item scores differently. Neither

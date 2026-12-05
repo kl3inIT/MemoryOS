@@ -1,0 +1,66 @@
+{
+  "label": "tmain",
+  "fallback": false,
+  "overall": {
+    "citations": 1751,
+    "passages": 1100,
+    "exact": 0,
+    "approximate": 0,
+    "none": 1,
+    "drawn": 0,
+    "withTruth": 730,
+    "pageAccuracy": {
+      "n": 730,
+      "mean": 0
+    },
+    "precision": {
+      "n": 0
+    },
+    "recall": {
+      "n": 730,
+      "mean": 0
+    }
+  },
+  "byFormat": {
+    "pdf-scan": {
+      "citations": 948,
+      "passages": 590,
+      "exact": 0,
+      "approximate": 0,
+      "none": 1,
+      "drawn": 0,
+      "withTruth": 4,
+      "pageAccuracy": {
+        "n": 4,
+        "mean": 0
+      },
+      "precision": {
+        "n": 0
+      },
+      "recall": {
+        "n": 4,
+        "mean": 0
+      }
+    },
+    "pdf-text": {
+      "citations": 803,
+      "passages": 510,
+      "exact": 0,
+      "approximate": 0,
+      "none": 1,
+      "drawn": 0,
+      "withTruth": 726,
+      "pageAccuracy": {
+        "n": 726,
+        "mean": 0
+      },
+      "precision": {
+        "n": 0
+      },
+      "recall": {
+        "n": 726,
+        "mean": 0
+      }
+    }
+  }
+}
