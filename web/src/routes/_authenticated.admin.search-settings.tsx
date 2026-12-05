@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { mayWarmAdminPage } from "@/components/app-shell/admin-prefetch";
-import { SearchSettingsPage } from "@/features/search-settings/search-settings-page";
+import { SearchSettingsPage } from "@/features/search/settings/search-settings-page";
 import {
   getSearchSettingsOptions,
   listEmbeddingModelPresetsOptions,

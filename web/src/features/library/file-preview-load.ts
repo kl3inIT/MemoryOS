@@ -1,6 +1,9 @@
 import { queryOptions } from "@tanstack/react-query";
-import { readPreviewContent, type PreviewContent } from "@/features/preview/preview-content";
-import { previewKind, sheetsSchema, type Sheets } from "@/features/preview/preview-kind";
+import {
+  readPreviewContent,
+  type PreviewContent,
+} from "@/features/preview/content/preview-content";
+import { previewKind, sheetsSchema, type Sheets } from "@/features/preview/content/preview-kind";
 import {
   downloadChatFile,
   getChatFileArtifact,

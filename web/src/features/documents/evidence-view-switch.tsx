@@ -1,8 +1,8 @@
 import { FileText, TextQuote } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
-import type { PdfHighlight } from "@/features/preview/pdf-pages";
+import type { PdfHighlight } from "@/features/preview/geometry/pdf-pages";
 import type { CitationConfidence } from "@/features/preview/file-preview";
-import type { SheetCitation } from "@/features/preview/sheet-citations";
+import type { SheetCitation } from "@/features/preview/plan/sheet-citations";
 import { LazyOriginalView } from "@/features/preview/lazy-original-view";
 import { warmOriginal } from "@/features/preview/warm-original";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";

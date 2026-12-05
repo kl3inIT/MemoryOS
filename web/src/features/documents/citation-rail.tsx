@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import type { CitationConfidence } from "@/features/preview/file-preview";
-import { formatPages } from "@/features/preview/pdf-pages";
-import type { MatchKind } from "@/features/preview/preview-highlight";
+import { formatPages } from "@/features/preview/geometry/pdf-pages";
+import type { MatchKind } from "@/features/preview/matching/preview-highlight";
 import { useAppTranslation } from "@/i18n/use-app-translation";
 import { cn } from "@/lib/utils";
 import { MatchKindBadge } from "./match-kind-badge";

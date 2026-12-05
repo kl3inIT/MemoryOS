@@ -2,7 +2,7 @@
 
 ## Steps
 
-1. **The algorithm** — `web/src/features/preview/ink-outline.ts`: `inkLines` on an RGBA array and an outline,
+1. **The algorithm** — `web/src/features/preview/scan-marks/ink-outline.ts`: `inkLines` on an RGBA array and an outline,
    the fallbacks of the design, and `inkLinesFrom` reading a drawn source under the outline's bounds.
 2. **The region draws bands** — `CitationRegion` takes the lines as fractions of its rectangle and draws one
    polygon per line.

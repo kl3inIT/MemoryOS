@@ -1,10 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
 import { useAppTranslation } from "@/i18n/use-app-translation";
-import { DownloadView } from "./download-view";
+import { DownloadView } from "@/features/preview/surface/download-view";
 import { FilePreview, type PreviewCitations } from "./file-preview";
-import { readPreviewContent, type PreviewContent } from "./preview-content";
-import { downloadOnly, previewKind, type Sheets } from "./preview-kind";
-import { PreviewCanvas, PreviewSkeleton } from "./preview-surface";
+import {
+  readPreviewContent,
+  type PreviewContent,
+} from "@/features/preview/content/preview-content";
+import { downloadOnly, previewKind, type Sheets } from "@/features/preview/content/preview-kind";
+import { PreviewCanvas, PreviewSkeleton } from "@/features/preview/surface/preview-surface";
 
 /** The three ways a reader reaches one stored original; a surface supplies the routes its authority allows. */
 export type OriginalReader = {

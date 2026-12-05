@@ -10,8 +10,12 @@ import {
   revealRange,
   type CitationConfidence,
   type CitationPlacement,
-} from "@/features/preview/citation-highlight";
-import { matchKind, normalizeForMatch, wordsExpected } from "@/features/preview/preview-highlight";
+} from "@/features/preview/paint/citation-highlight";
+import {
+  matchKind,
+  normalizeForMatch,
+  wordsExpected,
+} from "@/features/preview/matching/preview-highlight";
 import { Button } from "@/components/ui/button";
 import type { DocumentReading } from "./document-reading";
 import { passageBody, withoutColumnLabels } from "./passage";

@@ -18,7 +18,7 @@ import { Field, FieldError, FieldLabel, FieldLegend, FieldSet } from "@/componen
 import { NativeSelect } from "@/components/ui/native-select";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { LazyPdfView } from "@/features/preview/lazy-pdf-view";
-import { PreviewCanvas, PreviewSkeleton } from "@/features/preview/preview-surface";
+import { PreviewCanvas, PreviewSkeleton } from "@/features/preview/surface/preview-surface";
 import { useAppTranslation } from "@/i18n/use-app-translation";
 import {
   exportMeetingMinutesMutation,

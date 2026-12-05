@@ -1,4 +1,4 @@
-import type { PdfHighlight } from "@/features/preview/pdf-pages";
+import type { PdfHighlight } from "@/features/preview/geometry/pdf-pages";
 
 /** What the PDF reader highlights; provenance is where MemoryOS records it. */
 type ProvenanceBox = PdfHighlight;

@@ -1,6 +1,6 @@
 import type { ComponentProps } from "react";
-import type { PdfView } from "./pdf-view";
-import { PreviewCanvas, PreviewSkeleton } from "./preview-surface";
+import type { PdfView } from "@/features/preview/readers/pdf/pdf-view";
+import { PreviewCanvas, PreviewSkeleton } from "@/features/preview/surface/preview-surface";
 import { pdfReader } from "./readers";
 
 /** The pdf.js reader, with page-shaped placeholders while its code arrives. */

@@ -18,32 +18,36 @@ import {
   placeQuery,
   revealRange,
   type CitationConfidence,
-} from "./citation-highlight";
-import { CsvView } from "./csv-view";
-import { DocxView } from "./docx-view";
-import { DownloadView } from "./download-view";
-import { HighlightLegend } from "./highlight-legend";
-import { ImageControls, ImageView } from "./image-view";
+} from "@/features/preview/paint/citation-highlight";
+import { CsvView } from "@/features/preview/readers/sheet/csv-view";
+import { DocxView } from "@/features/preview/readers/text/docx-view";
+import { DownloadView } from "@/features/preview/surface/download-view";
+import { HighlightLegend } from "@/features/preview/legend/highlight-legend";
+import { ImageControls, ImageView } from "@/features/preview/readers/image/image-view";
 import { LazyPdfView } from "./lazy-pdf-view";
-import { MarkdownView } from "./markdown-view";
-import type { PdfHighlight } from "./pdf-pages";
-import type { PreviewContent } from "./preview-content";
-import { wordsExpected, type MatchKind, type QueryTerms } from "./preview-highlight";
-import type { ScanLine } from "./scan-line-marks";
-import { parseCsv, type Sheets } from "./preview-kind";
-import { PreviewCanvas } from "./preview-surface";
-import { PreviewToolbar, ToolbarGroup } from "./preview-toolbar";
+import { MarkdownView } from "@/features/preview/readers/text/markdown-view";
+import type { PdfHighlight } from "@/features/preview/geometry/pdf-pages";
+import type { PreviewContent } from "@/features/preview/content/preview-content";
+import {
+  wordsExpected,
+  type MatchKind,
+  type QueryTerms,
+} from "@/features/preview/matching/preview-highlight";
+import type { ScanLine } from "@/features/preview/scan-marks/scan-line-marks";
+import { parseCsv, type Sheets } from "@/features/preview/content/preview-kind";
+import { PreviewCanvas } from "@/features/preview/surface/preview-surface";
+import { PreviewToolbar, ToolbarGroup } from "@/features/preview/surface/preview-toolbar";
 import {
   placeCsvCitations,
   placeSheetCitations,
   renderedRows,
   sheetStatus,
   type SheetCitation,
-} from "./sheet-citations";
-import { SheetView } from "./sheet-view";
-import { TextView } from "./text-view";
+} from "@/features/preview/plan/sheet-citations";
+import { SheetView } from "@/features/preview/readers/sheet/sheet-view";
+import { TextView } from "@/features/preview/readers/text/text-view";
 
-export type { CitationConfidence } from "./citation-highlight";
+export type { CitationConfidence } from "@/features/preview/paint/citation-highlight";
 
 /** The cited passages to show in the file, in the order the citation rail lists them. */
 export type PreviewCitations = {

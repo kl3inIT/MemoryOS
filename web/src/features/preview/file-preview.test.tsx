@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type * as CodeRenderers from "@/components/assistant-ui/elements/code-renderers.aui";
 import { i18n } from "@/i18n/index";
 import { FilePreview, type PreviewCitations } from "./file-preview";
-import type { PreviewContent } from "./preview-content";
+import type { PreviewContent } from "@/features/preview/content/preview-content";
 
 // jsdom runs neither pdf.js nor its worker. The PDF reader's own frame and toolbar are what is rendered here;
 // the end-to-end cases draw the pages.
@@ -13,7 +13,9 @@ vi.mock("react-pdf", () => ({
   Page: () => null,
   pdfjs: { version: "0", PDFDataRangeTransport: class {} },
 }));
-vi.mock("./pdf-reader-worker", () => ({ useReaderWorker: () => undefined }));
+vi.mock("@/features/preview/readers/pdf/loading/pdf-reader-worker", () => ({
+  useReaderWorker: () => undefined,
+}));
 // Source is drawn plain and then again as other markup of the same text, as the syntax highlighter does once
 // it has loaded; here the second rendering arrives on a timer instead of with a grammar.
 vi.mock("@/components/assistant-ui/elements/code-renderers.aui", async (importOriginal) => {

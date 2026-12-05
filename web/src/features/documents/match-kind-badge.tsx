@@ -1,6 +1,6 @@
 import { Check, Heading, Sparkles, TextSearch } from "lucide-react";
 import { StatusBadge } from "@/components/ui/status-badge";
-import type { MatchKind } from "@/features/preview/preview-highlight";
+import type { MatchKind } from "@/features/preview/matching/preview-highlight";
 import { useAppTranslation } from "@/i18n/use-app-translation";
 import { cn } from "@/lib/utils";
 

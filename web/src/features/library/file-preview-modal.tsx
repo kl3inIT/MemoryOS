@@ -5,10 +5,10 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { TooltipIconButton } from "@/components/composites/tooltip-icon-button";
 import { Spinner } from "@/components/ui/spinner";
-import { DownloadView } from "@/features/preview/download-view";
+import { DownloadView } from "@/features/preview/surface/download-view";
 import { FilePreview } from "@/features/preview/file-preview";
-import { ImageControls } from "@/features/preview/image-view";
-import { useObjectUrl } from "@/features/preview/use-object-url";
+import { ImageControls } from "@/features/preview/readers/image/image-view";
+import { useObjectUrl } from "@/features/preview/surface/use-object-url";
 import {
   codeLanguage,
   lineCount,
@@ -16,7 +16,7 @@ import {
   previewKind,
   previewSize,
   type PreviewKind,
-} from "@/features/preview/preview-kind";
+} from "@/features/preview/content/preview-kind";
 import { uiLocale } from "@/i18n/format";
 import { useAppTranslation } from "@/i18n/use-app-translation";
 import { cn } from "@/lib/utils";
