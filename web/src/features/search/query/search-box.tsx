@@ -9,10 +9,13 @@ import { useVoiceAvailability } from "@/features/voice/use-voice-availability";
 import { RecordingControls } from "@/features/voice/recording-controls";
 import { useDictationInput } from "@/features/voice/use-dictation-input";
 import { cn } from "@/lib/utils";
-import { SearchFilterMenu, type SearchFilterOption } from "./search-filter-menu";
-import { SearchUpdatedFilter } from "./search-updated-filter";
-import { voiceStatusMessage, withResultFileTypes } from "./search-options";
-import type { SearchSourceOption } from "./search-source-rail";
+import {
+  SearchFilterMenu,
+  type SearchFilterOption,
+} from "@/features/search/filters/search-filter-menu";
+import { SearchUpdatedFilter } from "@/features/search/filters/search-updated-filter";
+import { voiceStatusMessage, withResultFileTypes } from "@/features/search/filters/search-options";
+import type { SearchSourceOption } from "@/features/search/filters/search-source-rail";
 import type { DocumentSearch } from "./use-document-search";
 
 /**

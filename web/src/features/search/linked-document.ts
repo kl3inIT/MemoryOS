@@ -4,7 +4,7 @@ import { getRouteApi } from "@tanstack/react-router";
 import type { DocumentSelection } from "@/features/documents/document-preview-dialog";
 import { downloadOnly, previewKind } from "@/features/preview/preview-kind";
 import { getSearchDocumentOptions } from "@/lib/hey-api/@tanstack/react-query.gen";
-import { queryTerms } from "./search-presentation";
+import { queryTerms } from "@/features/search/results/search-presentation";
 
 const searchRoute = getRouteApi("/_authenticated/search");
 

@@ -15,7 +15,7 @@ import type { Result as SearchResult, Section } from "@/lib/hey-api/types.gen";
 import { cn } from "@/lib/utils";
 import { SearchMarkLegend } from "./search-mark-legend";
 import { SearchResultCard } from "./search-result-card";
-import { PAGE_SIZE, type DocumentSearch } from "./use-document-search";
+import { PAGE_SIZE, type DocumentSearch } from "@/features/search/query/use-document-search";
 
 /** Every state of the question on screen: its loader, its failure, nothing found, or a page of results. */
 export function SearchResults({

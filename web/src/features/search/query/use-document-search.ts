@@ -10,7 +10,7 @@ import {
 } from "@/lib/hey-api/@tanstack/react-query.gen";
 import type { SearchRequest } from "@/lib/hey-api/types.gen";
 import { clearRecentSearches, readRecentSearches, rememberRecentSearch } from "./recent-searches";
-import { updatedWindow, type SearchTimeRange } from "./search-options";
+import { updatedWindow, type SearchTimeRange } from "@/features/search/filters/search-options";
 import { MAX_SEARCH_PAGES, type SearchPageSearch } from "./search-params";
 
 export const PAGE_SIZE = 10;

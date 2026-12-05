@@ -4,7 +4,7 @@ import type { RefObject } from "react";
 import { Button } from "@/components/ui/button";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { DocumentSourceIcon } from "@/features/documents/document-source-icon";
-import { FILE_TYPE_OPTIONS } from "./search-options";
+import { FILE_TYPE_OPTIONS } from "@/features/search/filters/search-options";
 import type { DocumentSearch } from "./use-document-search";
 
 /**

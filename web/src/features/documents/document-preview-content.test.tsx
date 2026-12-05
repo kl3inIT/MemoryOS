@@ -1,6 +1,6 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { queryTerms } from "@/features/search/search-presentation";
+import { queryTerms } from "@/features/search/results/search-presentation";
 import { DocumentPreviewContent } from "./document-preview-content";
 import type { DocumentSelection } from "./document-preview-dialog";
 import type { DocumentReading } from "./document-reading";

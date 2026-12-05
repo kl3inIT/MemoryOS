@@ -11,13 +11,20 @@ import type { Result as SearchResult, Section } from "@/lib/hey-api/types.gen";
 import { cn } from "@/lib/utils";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { useLinkedDocument } from "./linked-document";
-import { matchingChunkProvenance, queryTerms, sectionMatchKind } from "./search-presentation";
-import { SearchBox } from "./search-box";
-import { SearchLanding } from "./search-landing";
-import { searchSourceOptions, searchStatus } from "./search-options";
-import { SearchResults } from "./search-results";
-import { SearchSourceRail } from "./search-source-rail";
-import { useDocumentSearch, type DocumentSearch } from "./use-document-search";
+import {
+  matchingChunkProvenance,
+  queryTerms,
+  sectionMatchKind,
+} from "@/features/search/results/search-presentation";
+import { SearchBox } from "@/features/search/query/search-box";
+import { SearchLanding } from "@/features/search/query/search-landing";
+import { searchSourceOptions, searchStatus } from "@/features/search/filters/search-options";
+import { SearchResults } from "@/features/search/results/search-results";
+import { SearchSourceRail } from "@/features/search/filters/search-source-rail";
+import {
+  useDocumentSearch,
+  type DocumentSearch,
+} from "@/features/search/query/use-document-search";
 
 export function SearchPage() {
   const ui = useAppTranslation();

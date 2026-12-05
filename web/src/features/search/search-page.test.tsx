@@ -16,7 +16,7 @@ import type * as VoiceDictationModule from "@/features/voice/voice-dictation";
 import { AppShell } from "@/components/app-shell/app-shell";
 import { ActionNotifications } from "@/components/ui/action-notifications";
 import { SearchPage } from "./search-page";
-import { searchPageSearchSchema } from "./search-params";
+import { searchPageSearchSchema } from "@/features/search/query/search-params";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { HttpResponse } from "msw";
 import {
