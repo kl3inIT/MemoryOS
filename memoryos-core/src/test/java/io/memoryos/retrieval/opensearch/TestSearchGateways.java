@@ -1,5 +1,6 @@
 package io.memoryos.retrieval.opensearch;
 
+import io.memoryos.retrieval.config.SearchProperties;
 import org.opensearch.client.transport.OpenSearchTransport;
 import tools.jackson.databind.ObjectMapper;
 

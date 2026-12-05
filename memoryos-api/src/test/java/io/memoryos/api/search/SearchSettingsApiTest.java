@@ -25,7 +25,7 @@ import io.memoryos.iam.IdentityContext;
 import io.memoryos.iam.TenantAccessResolver;
 import io.memoryos.shared.TenantId;
 import io.memoryos.retrieval.opensearch.OpenSearchIndexService;
-import io.memoryos.retrieval.settings.EmbeddingProbe;
+import io.memoryos.retrieval.settings.provider.EmbeddingProbe;
 import io.memoryos.retrieval.settings.SearchGenerations;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;

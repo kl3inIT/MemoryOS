@@ -16,6 +16,7 @@ import io.memoryos.document.DocumentChunkPort;
 import io.memoryos.retrieval.SearchFilters;
 import io.memoryos.retrieval.SearchQuery;
 import io.memoryos.retrieval.SearchTimings;
+import io.memoryos.retrieval.config.SearchProperties;
 import io.memoryos.retrieval.embedding.ValidatedEmbeddingService;
 import io.memoryos.retrieval.settings.SearchGeneration;
 import io.memoryos.retrieval.settings.SearchGenerations;

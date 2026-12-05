@@ -1,6 +1,6 @@
 package io.memoryos.api.search.contract;
 
-import io.memoryos.retrieval.settings.EmbeddingModelPreset;
+import io.memoryos.retrieval.settings.provider.EmbeddingModelPreset;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 /** A known model whose dimensions and prefixes the page fills in. */

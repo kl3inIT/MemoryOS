@@ -1,4 +1,4 @@
-package io.memoryos.retrieval.settings;
+package io.memoryos.retrieval.settings.provider;
 
 import io.memoryos.retrieval.SearchUnavailableException;
 import java.nio.charset.StandardCharsets;

@@ -1,4 +1,4 @@
-package io.memoryos.retrieval.opensearch;
+package io.memoryos.retrieval.config;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertThrows;

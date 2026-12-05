@@ -2,6 +2,7 @@ package io.memoryos.retrieval.opensearch;
 
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
+import io.memoryos.retrieval.config.SearchProperties;
 import io.memoryos.shared.ActorId;
 import io.memoryos.document.DocumentChunk;
 import io.memoryos.connector.SourceSearchService;

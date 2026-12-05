@@ -1,7 +1,7 @@
 package io.memoryos.retrieval.settings.persistence;
 
-import io.memoryos.retrieval.settings.EmbeddingProvider;
 import io.memoryos.retrieval.settings.SearchGeneration;
+import io.memoryos.retrieval.settings.provider.EmbeddingProvider;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Types;

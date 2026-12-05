@@ -1,9 +1,9 @@
-package io.memoryos.retrieval.settings;
+package io.memoryos.retrieval.settings.provider;
 
 import com.openai.errors.OpenAIIoException;
 import com.openai.errors.OpenAIServiceException;
+import io.memoryos.retrieval.config.SearchProperties;
 import io.memoryos.retrieval.embedding.OpenAiCompatibleEmbeddings;
-import io.memoryos.retrieval.opensearch.SearchProperties;
 import io.micrometer.observation.ObservationRegistry;
 import java.time.Duration;
 import java.util.List;

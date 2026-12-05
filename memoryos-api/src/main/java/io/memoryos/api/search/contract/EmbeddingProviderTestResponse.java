@@ -1,6 +1,6 @@
 package io.memoryos.api.search.contract;
 
-import io.memoryos.retrieval.settings.EmbeddingProbe;
+import io.memoryos.retrieval.settings.provider.EmbeddingProbe;
 import io.swagger.v3.oas.annotations.media.Schema;
 import org.jspecify.annotations.Nullable;
 

@@ -1,8 +1,8 @@
 package io.memoryos.api.search.contract;
 
-import io.memoryos.retrieval.settings.EmbeddingProvider;
 import io.memoryos.retrieval.settings.SearchGeneration;
 import io.memoryos.retrieval.settings.SearchSettingsService;
+import io.memoryos.retrieval.settings.provider.EmbeddingProvider;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
 import java.util.UUID;

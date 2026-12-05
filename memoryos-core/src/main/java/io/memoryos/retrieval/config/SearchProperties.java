@@ -1,4 +1,4 @@
-package io.memoryos.retrieval.opensearch;
+package io.memoryos.retrieval.config;
 
 import java.net.URI;
 import java.time.Duration;

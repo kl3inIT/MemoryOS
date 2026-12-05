@@ -1,4 +1,4 @@
-package io.memoryos.retrieval;
+package io.memoryos.retrieval.embedding;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -9,6 +9,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import io.memoryos.retrieval.SearchUnavailableException;
 import io.memoryos.retrieval.embedding.ValidatedEmbeddingService;
 import io.memoryos.usage.AiUsage;
 import io.memoryos.usage.AiUsageFlow;

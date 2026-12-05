@@ -1,4 +1,4 @@
-package io.memoryos.retrieval.opensearch;
+package io.memoryos.retrieval.embedding;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;

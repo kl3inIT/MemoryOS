@@ -9,6 +9,7 @@ import io.memoryos.retrieval.SearchDocumentUnavailableException;
 import io.memoryos.retrieval.SearchIndex;
 import io.memoryos.retrieval.SearchPage;
 import io.memoryos.retrieval.SearchTimings;
+import io.memoryos.retrieval.config.SearchProperties;
 import io.memoryos.retrieval.settings.SearchGeneration;
 import io.memoryos.shared.Sha256;
 import io.memoryos.shared.ActorId;

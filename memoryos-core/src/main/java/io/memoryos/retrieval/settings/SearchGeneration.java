@@ -1,5 +1,6 @@
 package io.memoryos.retrieval.settings;
 
+import io.memoryos.retrieval.settings.provider.EmbeddingProvider;
 import java.time.Instant;
 import java.util.Objects;
 import java.util.UUID;

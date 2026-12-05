@@ -1,4 +1,4 @@
-package io.memoryos.retrieval.settings;
+package io.memoryos.retrieval.settings.provider;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;

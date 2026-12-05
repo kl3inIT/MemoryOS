@@ -1,5 +1,6 @@
 package io.memoryos.retrieval.opensearch;
 
+import io.memoryos.retrieval.config.SearchProperties;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;

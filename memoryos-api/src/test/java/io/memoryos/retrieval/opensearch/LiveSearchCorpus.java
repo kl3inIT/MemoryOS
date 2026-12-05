@@ -9,6 +9,7 @@ import io.memoryos.connector.SourceSearchService;
 import io.memoryos.connector.SourceType;
 import io.memoryos.document.DocumentChunk;
 import io.memoryos.document.DocumentChunkPort;
+import io.memoryos.retrieval.config.SearchProperties;
 import io.memoryos.shared.TenantId;
 import io.memoryos.retrieval.SearchTimings;
 import io.memoryos.retrieval.embedding.OpenAiCompatibleEmbeddings;

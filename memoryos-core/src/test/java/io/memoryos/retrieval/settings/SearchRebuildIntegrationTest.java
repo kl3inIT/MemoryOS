@@ -1,6 +1,9 @@
 package io.memoryos.retrieval.settings;
 
 import io.memoryos.connector.SourceSearchMocks;
+import io.memoryos.retrieval.settings.provider.EmbeddingProbe;
+import io.memoryos.retrieval.settings.provider.EmbeddingProvider;
+import io.memoryos.retrieval.settings.provider.EmbeddingProviderCredentials;
 import io.memoryos.shared.Sha256;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -60,7 +63,7 @@ import io.memoryos.retrieval.opensearch.OpenSearchGateway;
 import io.memoryos.retrieval.opensearch.OpenSearchIndexService;
 import io.memoryos.retrieval.opensearch.TestOpenSearch;
 import io.memoryos.retrieval.opensearch.TestSearchGateways;
-import io.memoryos.retrieval.opensearch.SearchProperties;
+import io.memoryos.retrieval.config.SearchProperties;
 import io.memoryos.retrieval.settings.persistence.JdbcSearchSettingsRepository;
 import io.memoryos.usage.AiUsageRecorder;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
