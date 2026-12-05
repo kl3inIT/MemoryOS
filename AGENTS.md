@@ -13,6 +13,17 @@ The repository is the system of record. Chat, Linear, pull-request comments and 
 - Why a decision was made: accepted ADRs under [docs/decisions/](docs/decisions/).
 - Product intent: [docs/vision.md](docs/vision.md). Operating procedures: [docs/runbooks/](docs/runbooks/).
 
+## Internals
+
+Deep cross-cutting invariants and traps split out of `ARCHITECTURE.md`:
+
+| Topic | Document |
+| --- | --- |
+| Capability dependency matrix, inversion ports, `WorkerComponents`, `memoryos-sources` isolation, adapter registries | [docs/internals/module-boundaries.md](docs/internals/module-boundaries.md) |
+| Durable work relay, `SourceSyncEngine`, Drive ACLs, OCR routing, Search generations & post-IO authz | [docs/internals/ingestion-and-search.md](docs/internals/ingestion-and-search.md) |
+| In-API Chat turns, Redis SSE replay, `AgentAccessSql`, Deep research, `memoryos-interpreter`, AI leases, Voice WS tickets | [docs/internals/chat-ai-voice.md](docs/internals/chat-ai-voice.md) |
+| `SignInAdmission`, System Groups, Source-Group scoping, Flyway traps, Compose overlays, MinIO & OTel boundaries | [docs/internals/identity-and-data.md](docs/internals/identity-and-data.md) |
+
 ## Area guides
 
 - Frontend work in `web/`: follow [web/AGENTS.md](web/AGENTS.md).
@@ -21,6 +32,7 @@ The repository is the system of record. Chat, Linear, pull-request comments and 
 ## Operating rules
 
 - Classify knowledge before writing it: current implementation in `ARCHITECTURE.md` or `docs/specs/`; product intent in `docs/vision.md`; cross-cutting engineering policy in `docs/conventions.md` or `docs/guidelines/`; change-local reasoning in the active increment; planned work only in the roadmap or an increment, never as a current fact.
+- Comments and living docs: default to no code comment; write only 1–4 line `why`/`invariant`/`From` comments when code alone cannot carry the reason. Never append PR summaries or field/endpoint/migration catalogs to `ARCHITECTURE.md` — keep `ARCHITECTURE.md` a concise system map and put durable cross-cutting invariants in `docs/internals/*.md`.
 - Reuse before building: inspect project and library components, hooks and framework behavior first ([component and library reuse](docs/conventions.md#component-and-library-reuse), [reference-based design and scope control](docs/conventions.md#reference-based-design-and-scope-control)).
 - `core` is capability implementation, not a framework-free domain layer: Spring, `JdbcClient`, transactions and JPA are fine where they reduce real complexity. Forbid dependency inversion violations and speculative layers, not framework use.
 - Keep `core` limited to implemented capabilities; never predeclare empty capability or provider packages. The module list and boundaries are in [ARCHITECTURE.md](ARCHITECTURE.md#code-and-capability-boundaries).
