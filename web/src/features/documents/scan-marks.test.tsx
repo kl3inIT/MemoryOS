@@ -36,7 +36,9 @@ vi.mock("react-pdf", () => ({
   },
   pdfjs: { version: "0", PDFDataRangeTransport: class {} },
 }));
-vi.mock("@/features/preview/pdf-reader-worker", () => ({ useReaderWorker: () => ({}) }));
+vi.mock("@/features/preview/readers/pdf/loading/pdf-reader-worker", () => ({
+  useReaderWorker: () => ({}),
+}));
 
 let takeBack: () => void;
 beforeEach(async () => {

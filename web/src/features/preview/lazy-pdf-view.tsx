@@ -1,5 +1,5 @@
 import type { ComponentProps } from "react";
-import type { PdfView } from "./pdf-view";
+import type { PdfView } from "@/features/preview/readers/pdf/pdf-view";
 import { PreviewCanvas, PreviewSkeleton } from "@/features/preview/surface/preview-surface";
 import { pdfReader } from "./readers";
 

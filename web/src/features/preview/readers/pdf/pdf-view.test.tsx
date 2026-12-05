@@ -2,7 +2,7 @@ import { act, fireEvent, render, waitFor } from "@testing-library/react";
 import { useEffect, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { i18n } from "@/i18n/index";
-import { FilePreview } from "./file-preview";
+import { FilePreview } from "@/features/preview/file-preview";
 import type { PdfHighlight } from "@/features/preview/geometry/pdf-pages";
 import type { MatchKind } from "@/features/preview/matching/preview-highlight";
 import type { ScanLine } from "@/features/preview/scan-marks/scan-line-marks";
@@ -61,7 +61,9 @@ vi.mock("react-pdf", () => ({
   },
   pdfjs: { version: "0", PDFDataRangeTransport: class {} },
 }));
-vi.mock("./pdf-reader-worker", () => ({ useReaderWorker: () => ({}) }));
+vi.mock("@/features/preview/readers/pdf/loading/pdf-reader-worker", () => ({
+  useReaderWorker: () => ({}),
+}));
 // jsdom draws no pixels: what a block's canvas would be read as, one stroke a line, is given here.
 const ink = vi.hoisted(() => ({ strokes: undefined as [number, number][][] | undefined }));
 vi.mock("@/features/preview/scan-marks/ink-outline", () => ({

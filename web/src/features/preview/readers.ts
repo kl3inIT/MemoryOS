@@ -12,4 +12,6 @@ export const originalReader = loadable(() =>
 
 // pdf.js is the heaviest code the app ships, so its reader loads only when a PDF is opened; every surface
 // reaches it through `LazyPdfView`, never through a static import of `pdf-view`.
-export const pdfReader = loadable(() => import("./pdf-view").then((module) => module.PdfView));
+export const pdfReader = loadable(() =>
+  import("@/features/preview/readers/pdf/pdf-view").then((module) => module.PdfView),
+);

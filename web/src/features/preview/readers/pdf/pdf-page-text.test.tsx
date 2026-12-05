@@ -2,7 +2,7 @@ import { act, cleanup, render, waitFor } from "@testing-library/react";
 import { useEffect, useRef, type ReactNode } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { i18n } from "@/i18n/index";
-import { FilePreview } from "./file-preview";
+import { FilePreview } from "@/features/preview/file-preview";
 
 /*
  * A PDF citation that recorded its page and no region is found in that page's text. jsdom runs neither pdf.js nor its
@@ -84,7 +84,9 @@ vi.mock("react-pdf", () => {
     pdfjs: { version: "0", PDFDataRangeTransport: class {} },
   };
 });
-vi.mock("./pdf-reader-worker", () => ({ useReaderWorker: () => ({}) }));
+vi.mock("@/features/preview/readers/pdf/loading/pdf-reader-worker", () => ({
+  useReaderWorker: () => ({}),
+}));
 
 const file = new Blob(["%PDF-"], { type: "application/pdf" });
 

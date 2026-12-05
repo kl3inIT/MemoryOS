@@ -84,7 +84,9 @@ vi.mock("react-pdf", async () => {
     pdfjs: { version: "0", PDFDataRangeTransport: class {} },
   };
 });
-vi.mock("@/features/preview/pdf-reader-worker", () => ({ useReaderWorker: () => undefined }));
+vi.mock("@/features/preview/readers/pdf/loading/pdf-reader-worker", () => ({
+  useReaderWorker: () => undefined,
+}));
 
 type Chunk = { ordinal: number; content: string; provenanceJson: string };
 type Citations = { texts: string[]; sections: (string | undefined)[]; provenance: string[][] };

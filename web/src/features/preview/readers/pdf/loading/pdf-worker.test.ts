@@ -11,7 +11,7 @@ const manifest = (path: string) =>
 
 describe("the PDF worker", () => {
   it("is the pdfjs-dist react-pdf runs, since pdf.js refuses a worker of another version", () => {
-    const app = manifest(fileURLToPath(new URL("../../../package.json", import.meta.url)));
+    const app = manifest(fileURLToPath(new URL("../../../../../../package.json", import.meta.url)));
     const reactPdf = manifest(require.resolve("react-pdf/package.json"));
 
     expect(app.dependencies?.["pdfjs-dist"]).toBe(reactPdf.dependencies?.["pdfjs-dist"]);

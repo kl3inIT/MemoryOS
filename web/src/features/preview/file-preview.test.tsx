@@ -13,7 +13,9 @@ vi.mock("react-pdf", () => ({
   Page: () => null,
   pdfjs: { version: "0", PDFDataRangeTransport: class {} },
 }));
-vi.mock("./pdf-reader-worker", () => ({ useReaderWorker: () => undefined }));
+vi.mock("@/features/preview/readers/pdf/loading/pdf-reader-worker", () => ({
+  useReaderWorker: () => undefined,
+}));
 // Source is drawn plain and then again as other markup of the same text, as the syntax highlighter does once
 // it has loaded; here the second rendering arrives on a timer instead of with a grammar.
 vi.mock("@/components/assistant-ui/elements/code-renderers.aui", async (importOriginal) => {

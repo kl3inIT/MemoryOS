@@ -135,7 +135,7 @@
         "src/features/meetings/meeting-transcript.tsx",
         "src/features/preview/readers/sheet/csv-view.tsx",
         "src/features/preview/readers/image/image-view.tsx",
-        "src/features/preview/pdf-view.tsx",
+        "src/features/preview/readers/pdf/pdf-view.tsx",
         "src/features/preview/surface/preview-surface.tsx",
         "src/features/usage/ai-costs-page.tsx",
         "src/features/usage/my-usage-page.tsx",

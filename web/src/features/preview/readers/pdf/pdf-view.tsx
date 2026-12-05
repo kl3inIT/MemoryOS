@@ -49,9 +49,12 @@ import {
   type NarrowedRegion,
   type ScanLine,
 } from "@/features/preview/scan-marks/scan-line-marks";
-import { BLOCK } from "./pdf-range-plan";
-import { openPdfOriginal, PdfReading } from "./pdf-range-source";
-import { useReaderWorker } from "./pdf-reader-worker";
+import { BLOCK } from "@/features/preview/readers/pdf/loading/pdf-range-plan";
+import {
+  openPdfOriginal,
+  PdfReading,
+} from "@/features/preview/readers/pdf/loading/pdf-range-source";
+import { useReaderWorker } from "@/features/preview/readers/pdf/loading/pdf-reader-worker";
 
 // A same-origin original is read by HTTP range through `PdfReading`, which answers the blocks pdf.js asks for.
 // Image decoders (JBIG2, JPEG 2000) for scanned originals, copied from pdfjs-dist by vite.config.ts. The CSP does not
