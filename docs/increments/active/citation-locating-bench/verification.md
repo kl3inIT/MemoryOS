@@ -41,6 +41,7 @@ So the "before" is recorded two ways, as agreed with the coordinator on 2026-11-
 | Before, measured probe | 2026-11-29 ~19:20 | web 2384b420, API `pr969-ab9f439c` | 4 | 48 | `citation-locating-2026-11-29-before-probe` |
 | After the reindex, before the page-text fallback | 2026-11-30 03:53–04:58 | release 45f6aa6c, then bd2b7b74 from 04:10 (below) | 120 | 1,753 (1,101 passages), 1 result lost | `citation-locating-2026-11-30-after-reindex` |
 | Before, derived estimate | from the run above | | 120 | 1,753, of which 590 into the reindexed PDFs | `citation-locating-2026-11-30-before-derived` |
+| Main d981c4ac1, the current reader | 2026-11-30 22:42–23:29 | main d981c4ac1 (api, worker and web), chunk convention v6 | 120 | 1,678 (1,049 passages), no error | `citation-locating-2026-11-30-main-d981c4ac` |
 
 Files are in `tools/rag-benchmark/results/`. During the after run, Deploy staging released bd2b7b74 at 04:09–04:10
 (the workflow does not take the lock). Its changes over 45f6aa6c are a backend test date (#992) and keeping a Word
@@ -111,8 +112,18 @@ after run's truth.
   their words on another, text page (all four drawn on the recorded scan page); like every scan citation they count
   in the rail's shares and the drawn share only.
 
+### Main d981c4ac1 (2026-11-30, the current reader)
+
+The run on a staging that runs main d981c4ac1 is the new baseline. Its per-format numbers, staging checks and the
+wrong or missing drawings it shows are in
+[the page-text fallback's verification](../pdf-page-text-fallback/verification.md#staging-run-of-the-benchmark-on-main-d981c4ac).
+On PDF text it reports 98.7% exact and 1.3% outlined, draws on 97.0%, is on the right page for 94.0% (701), with
+precision 82.6% (679) and recall 72.0% (701). It is not a before and after of the table above: the reader, the
+harness's word placement, the chunks (v6 against v5) and the ranking all differ. Today's reader draws only the
+sentences it lights for the question, and hides a region holding none of it, so its recall counts less of a passage
+than a whole region would. Today's `summarize.ts` on the after-reindex rows gives the same aggregates as written;
+those rows keep no rectangles, so they cannot be rescored with the per-word placement.
+
 ## Open
 
-- A run on a staging that runs the current main (with the PDF page-text fallback, #979): `pnpm bench:citations` with a
-  new label, inside the staging lock, its numbers added to the table above. It is the new baseline; the runs above
-  measured an older reader.
+- None for the staging baseline: the run on main d981c4ac1 above is it.

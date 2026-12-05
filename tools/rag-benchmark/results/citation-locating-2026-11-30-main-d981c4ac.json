@@ -1,0 +1,126 @@
+{
+  "label": "Main d981c4ac1 (with #979, #1003, #1009), after the reindex",
+  "date": "2026-11-30",
+  "origin": "https://staging.vadan.app",
+  "build": "main d981c4ac1: api sha256:3a79125f, worker sha256:4aa74329, web sha256:4ca4f22c; chunk convention structured-cl100k-768-v6; run inside the staging benchmark lock",
+  "account": "Benchmark Exec",
+  "questions": 120,
+  "top": 5,
+  "minutes": 47,
+  "started": "2026-11-30T22:42:51Z",
+  "ended": "2026-11-30T23:29:37Z",
+  "staging": {
+    "lock": "took /home/dat/.memoryos-bench.lock on zm with flock -n at 22:41:59Z, released 23:31:44Z",
+    "checks": "no CI run on main and no Deploy staging running at the start; the running api, worker and web digests are the ones /apps/memoryos/deployments/current.env names, before and after",
+    "atStart": {
+      "api": "sha256:3a79125fb1d0 (main d981c4ac1, org.opencontainers.image.revision d981c4ac14e7, started 21:52:29Z)",
+      "worker": "sha256:4aa74329548b (main d981c4ac1, revision d981c4ac14e7, started 21:52:56Z)",
+      "web": "sha256:4ca4f22c6859 (main d981c4ac1, revision d981c4ac14e7, started 21:52:56Z)",
+      "documents": "151, all ELIGIBLE, structured-cl100k-768-v6 and searchable (searchable_generation = chunk_generation), latest updated_at 2026-11-30T11:21:37Z; no open search_index_operations or index_attempts",
+      "at": "2026-11-30T22:42:04Z"
+    },
+    "atEnd": {
+      "api": "sha256:3a79125fb1d0 (main d981c4ac1, org.opencontainers.image.revision d981c4ac14e7, started 21:52:29Z)",
+      "worker": "sha256:4aa74329548b (main d981c4ac1, revision d981c4ac14e7, started 21:52:56Z)",
+      "web": "sha256:4ca4f22c6859 (main d981c4ac1, revision d981c4ac14e7, started 21:52:56Z)",
+      "documents": "151, all ELIGIBLE, structured-cl100k-768-v6 and searchable (searchable_generation = chunk_generation), latest updated_at 2026-11-30T11:21:37Z; no open search_index_operations or index_attempts",
+      "at": "2026-11-30T23:29:41Z"
+    }
+  },
+  "rows": "The .jsonl keeps every row without its document title (documentId identifies the document).",
+  "errors": [],
+  "overall": {
+    "citations": 1678,
+    "passages": 1049,
+    "exact": 0.9630512514898689,
+    "approximate": 0.0011918951132300357,
+    "unmatched": 0.027413587604290822,
+    "outlined": 0.00834326579261025,
+    "none": 0,
+    "drawn": 0.9821215733015495,
+    "withTruth": 703,
+    "pageAccuracy": {
+      "n": 701,
+      "mean": 0.9400855920114123
+    },
+    "precision": {
+      "n": 681,
+      "mean": 0.8264360911659977
+    },
+    "recall": {
+      "n": 703,
+      "mean": 0.720735195478766
+    },
+    "unplacedWords": 0
+  },
+  "byFormat": {
+    "docx": {
+      "citations": 2,
+      "passages": 1,
+      "exact": 0,
+      "approximate": 1,
+      "unmatched": 0,
+      "outlined": 0,
+      "none": 0,
+      "drawn": 1,
+      "withTruth": 2,
+      "pageAccuracy": {
+        "n": 0
+      },
+      "precision": {
+        "n": 2,
+        "mean": 0.9450721649484536
+      },
+      "recall": {
+        "n": 2,
+        "mean": 0.8267716535433071
+      },
+      "unplacedWords": 0
+    },
+    "pdf-scan": {
+      "citations": 901,
+      "passages": 567,
+      "exact": 0.9445061043285239,
+      "approximate": 0,
+      "unmatched": 0.051054384017758046,
+      "outlined": 0.004439511653718091,
+      "none": 0,
+      "drawn": 0.9922308546059934,
+      "withTruth": 0,
+      "pageAccuracy": {
+        "n": 0
+      },
+      "precision": {
+        "n": 0
+      },
+      "recall": {
+        "n": 0
+      },
+      "unplacedWords": 0
+    },
+    "pdf-text": {
+      "citations": 775,
+      "passages": 481,
+      "exact": 0.9870967741935484,
+      "approximate": 0,
+      "unmatched": 0,
+      "outlined": 0.012903225806451613,
+      "none": 0,
+      "drawn": 0.9703225806451613,
+      "withTruth": 701,
+      "pageAccuracy": {
+        "n": 701,
+        "mean": 0.9400855920114123
+      },
+      "precision": {
+        "n": 679,
+        "mean": 0.826086647649702
+      },
+      "recall": {
+        "n": 701,
+        "mean": 0.7204326663544733
+      },
+      "unplacedWords": 0
+    }
+  }
+}
