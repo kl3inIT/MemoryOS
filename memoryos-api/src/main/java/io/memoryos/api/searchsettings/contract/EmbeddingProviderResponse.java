@@ -1,4 +1,4 @@
-package io.memoryos.api.search.contract;
+package io.memoryos.api.searchsettings.contract;
 
 import io.memoryos.retrieval.settings.SearchSettingsService;
 import io.memoryos.retrieval.settings.provider.EmbeddingProvider;

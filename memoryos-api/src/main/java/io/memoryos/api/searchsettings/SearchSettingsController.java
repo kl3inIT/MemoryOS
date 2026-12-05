@@ -1,14 +1,14 @@
-package io.memoryos.api.search;
+package io.memoryos.api.searchsettings;
 
+import io.memoryos.api.searchsettings.contract.EmbeddingModelPresetResponse;
+import io.memoryos.api.searchsettings.contract.EmbeddingProviderRequest;
+import io.memoryos.api.searchsettings.contract.EmbeddingProviderResponse;
+import io.memoryos.api.searchsettings.contract.EmbeddingProviderTestRequest;
+import io.memoryos.api.searchsettings.contract.EmbeddingProviderTestResponse;
+import io.memoryos.api.searchsettings.contract.SearchGenerationRequest;
+import io.memoryos.api.searchsettings.contract.SearchGenerationResponse;
+import io.memoryos.api.searchsettings.contract.SearchSettingsResponse;
 import io.memoryos.api.security.CurrentActor;
-import io.memoryos.api.search.contract.EmbeddingModelPresetResponse;
-import io.memoryos.api.search.contract.EmbeddingProviderRequest;
-import io.memoryos.api.search.contract.EmbeddingProviderResponse;
-import io.memoryos.api.search.contract.EmbeddingProviderTestRequest;
-import io.memoryos.api.search.contract.EmbeddingProviderTestResponse;
-import io.memoryos.api.search.contract.SearchGenerationRequest;
-import io.memoryos.api.search.contract.SearchGenerationResponse;
-import io.memoryos.api.search.contract.SearchSettingsResponse;
 import io.memoryos.iam.IdentityContext;
 import io.memoryos.retrieval.settings.SearchSettingsService;
 import io.swagger.v3.oas.annotations.Operation;

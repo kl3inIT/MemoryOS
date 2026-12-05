@@ -1,4 +1,4 @@
-package io.memoryos.api.search.contract;
+package io.memoryos.api.searchsettings.contract;
 
 import io.memoryos.retrieval.settings.provider.EmbeddingProbe;
 import io.swagger.v3.oas.annotations.media.Schema;

@@ -1,4 +1,4 @@
-package io.memoryos.api.search;
+package io.memoryos.api.searchsettings;
 
 import static org.hamcrest.Matchers.hasSize;
 import static org.mockito.ArgumentMatchers.any;
