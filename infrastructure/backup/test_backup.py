@@ -4,6 +4,8 @@ Until this existed, production had no backup at all: a dump script nobody schedu
 backups directory, and the pre-migration dumps the deployment writes onto the same disk.
 """
 
+import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -17,6 +19,7 @@ BACKUP = (HERE / "backup.sh").read_text(encoding="utf-8")
 # What the script runs, without the comments that explain it.
 COMMANDS = "\n".join(line for line in BACKUP.splitlines() if not line.lstrip().startswith("#"))
 LINUX = sys.platform != "win32" and shutil.which("bash") is not None
+LINUX_BACKUP_TOOLS = LINUX and shutil.which("flock") is not None
 
 
 class ArchiveContentsTest(unittest.TestCase):
@@ -108,6 +111,130 @@ class RetentionTest(unittest.TestCase):
 
     def test_an_empty_target_is_not_an_error(self):
         self.assertIn("No archives", self.prune())
+
+
+@unittest.skipUnless(LINUX_BACKUP_TOOLS, "executes backup.sh with GNU tools")
+class MinioVolumeTest(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(tempfile.mkdtemp())
+        (self.root / "secrets").mkdir()
+        (self.root / "tools").mkdir()
+        self.minio_dir = self.root / "minio-data"
+        self.minio_dir.mkdir()
+
+        self.config = self.root / "backup.conf"
+        self.config.write_text(
+            'BACKUP_RECIPIENT="age1testrecipient"\n'
+            'BACKUP_REMOTES=""\n'
+            f'PROXY_ROOT="{self.root / "proxy"}"\n',
+            encoding="utf-8",
+        )
+
+        # Relax only the root-user precondition in the temporary copy so backup.sh runs unprivileged.
+        source = (HERE / "backup.sh").read_text(encoding="utf-8")
+        precondition = "[[ $EUID == 0 ]]"
+        if source.count(precondition) != 1:
+            raise RuntimeError("Backup root precondition changed")
+        self.script = self.root / "backup.sh"
+        self.script.write_text(
+            source.replace(precondition, '[[ -d "$MEMORYOS_ROOT" ]]', 1),
+            encoding="utf-8",
+        )
+
+        binaries = self.root / "bin"
+        binaries.mkdir()
+        docker = binaries / "docker"
+        docker.write_text(
+            f"#!{sys.executable}\n"
+            + """import json, os, sys
+from pathlib import Path
+root = Path(os.environ["BACKUP_TEST_ROOT"])
+args = sys.argv[1:]
+with (root / "docker-calls.jsonl").open("a", encoding="utf-8") as calls:
+    calls.write(json.dumps(args) + "\\n")
+if args[:2] == ["volume", "inspect"]:
+    print(root / "minio-data")
+elif args[:1] == ["inspect"]:
+    print("postgres:18")
+elif args[:1] == ["run"]:
+    pass
+else:
+    sys.exit("unexpected docker call " + repr(args))
+""",
+            encoding="utf-8",
+        )
+        docker.chmod(0o755)
+
+        zstd = binaries / "zstd"
+        zstd.write_text("#!/bin/sh\ncat\n", encoding="utf-8")
+        zstd.chmod(0o755)
+
+        age = binaries / "age"
+        age.write_text(
+            f"#!{sys.executable}\n"
+            + """import sys
+out = sys.argv[sys.argv.index("--output") + 1]
+with open(out, "wb") as handle:
+    handle.write(sys.stdin.buffer.read())
+""",
+            encoding="utf-8",
+        )
+        age.chmod(0o755)
+
+        self.base_env = {
+            k: v for k, v in os.environ.items() if k != "MEMORYOS_MINIO_VOLUME"
+        }
+        self.base_env.update({
+            "PATH": str(binaries) + os.pathsep + os.environ["PATH"],
+            "BACKUP_TEST_ROOT": str(self.root),
+            "MEMORYOS_ROOT": str(self.root),
+            "MEMORYOS_BACKUP_CONFIG": str(self.config),
+            "MEMORYOS_BACKUP_TOOLS": str(self.root / "tools"),
+        })
+
+    def tearDown(self):
+        shutil.rmtree(self.root, ignore_errors=True)
+
+    def run_backup(self, env_file_text, extra_env=None):
+        (self.root / ".env.production").write_text(env_file_text, encoding="utf-8")
+        calls_file = self.root / "docker-calls.jsonl"
+        if calls_file.exists():
+            calls_file.unlink()
+        env = dict(self.base_env)
+        if extra_env:
+            env.update(extra_env)
+        result = subprocess.run(
+            ["bash", str(self.script), "production"],
+            env=env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(result.returncode, 0, msg=result.stderr)
+        calls = [
+            json.loads(line)
+            for line in calls_file.read_text(encoding="utf-8").splitlines()
+        ]
+        return [args[-1] for args in calls if args[:2] == ["volume", "inspect"]]
+
+    def test_reads_minio_volume_from_environment_file(self):
+        volumes = self.run_backup(
+            "MEMORYOS_POSTGRES_ADMIN_PASSWORD=test-pw\n"
+            "MEMORYOS_MINIO_VOLUME=memoryos-minio-data-custom\n"
+        )
+        self.assertEqual(volumes, ["memoryos-minio-data-custom"])
+
+    def test_process_environment_overrides_environment_file_minio_volume(self):
+        volumes = self.run_backup(
+            "MEMORYOS_POSTGRES_ADMIN_PASSWORD=test-pw\n"
+            "MEMORYOS_MINIO_VOLUME=memoryos-minio-data-from-file\n",
+            extra_env={"MEMORYOS_MINIO_VOLUME": "memoryos-minio-data-from-env"},
+        )
+        self.assertEqual(volumes, ["memoryos-minio-data-from-env"])
+
+    def test_defaults_minio_volume_when_unset_everywhere(self):
+        volumes = self.run_backup("MEMORYOS_POSTGRES_ADMIN_PASSWORD=test-pw\n")
+        self.assertEqual(volumes, ["memoryos-minio-data"])
 
 
 if __name__ == "__main__":

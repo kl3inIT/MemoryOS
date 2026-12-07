@@ -66,7 +66,8 @@ docker run --rm --network "${MEMORYOS_INTERNAL_NETWORK:-memoryos-internal}" \
     -c 'export PGUSER="${PGUSER:-memoryos_platform}"; exec /bin/sh /backup-tools/backup-databases.sh'
 
 echo "=== Object storage ==="
-minio=$(docker volume inspect --format '{{.Mountpoint}}' "${MEMORYOS_MINIO_VOLUME:-memoryos-minio-data}")
+minio_volume=${MEMORYOS_MINIO_VOLUME:-$(read_env MEMORYOS_MINIO_VOLUME || true)}
+minio=$(docker volume inspect --format '{{.Mountpoint}}' "${minio_volume:-memoryos-minio-data}")
 # Objects are written to a temporary name and renamed into place, so a file copy never sees half an
 # object. Uploads still in progress live under .minio.sys/tmp and .minio.sys/multipart; a restore
 # would discard them anyway.
