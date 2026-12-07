@@ -231,7 +231,10 @@ Production OCR (PaddleOCR-VL-1.6) runs on a dedicated AWS `g4dn.xlarge` instance
 * **Tesla T4 notes.** Compute capability 7.5 (Turing): no native `bf16` and no FlashAttention 2. Set `MEMORYOS_PADDLEOCR_VLM_GPU_MEMORY_UTILIZATION=0.55` (uses about 4.8 GB VRAM; `0.35` fails on the T4 because vLLM computes a negative KV-cache size and restarts in a loop).
 * **Access.** AWS Systems Manager (SSM) Session Manager only (`aws ssm start-session --target <instance-id> --region ap-southeast-1`). Port 22 is closed; there is no SSH access and no `ProxyJump` from the application node.
 * **Network boundary and TLS.** `compose.serving.yaml` runs the two digest-pinned PaddleOCR-VL containers (`paddleocr-vlm-server` with no published port, `paddleocr-vl-api` bound to `127.0.0.1:18080`, memory limits 7g/4g, `shm_size: 2g`) behind a digest-pinned Caddy container (`serving.Caddyfile`) serving HTTPS on 443. PaddleOCR-VL authenticates no caller; both the AWS security group and Caddy's `remote_ip` matcher admit only `<app-node-public-ip>` (`MEMORYOS_OCR_ALLOWED_IP`) and abort every other connection. HTTPS restricted to that one IP is used instead of a private tunnel (SSH or WireGuard), because any tunnel would also need a port open to that same IP without being stricter while adding moving parts.
-* **Certificate.** Caddy obtains and renews a Let's Encrypt certificate for `<ocr-host>` (`MEMORYOS_OCR_HOST`). Keep port 80 closed in the AWS security group during normal operation and open it briefly only when HTTP-01 renewal is due (after the thesis defence).
+* **Certificate.** Caddy stores its Let's Encrypt account and certificate for `<ocr-host>` (`MEMORYOS_OCR_HOST`) in `/data` (`memoryos-serving_caddy-data` volume). Keep port 80 closed in the AWS security group during normal operation.
+  * **Existing host or migration.** Keep the `caddy-data` volume across updates (never run `docker compose down -v`). When migrating from an existing Caddy installation (such as a host service under `/var/lib/caddy/.local/share/caddy` or an older `caddy-data` volume), copy its `caddy/acme` and `caddy/certificates` directories into the new stack's `caddy-data` volume (`/data/caddy/`) before starting Caddy so the existing certificate is served without a new ACME challenge.
+  * **Fresh host (initial issuance).** With an empty `caddy-data` volume, Caddy's default ACME challenges require the Let's Encrypt CA to reach `<ocr-host>` from the public internet. Point DNS for `<ocr-host>` at the instance, temporarily open TCP port 80 to `0.0.0.0/0` in the AWS security group (leaving port 443 restricted to `<app-node-public-ip>` — Caddy serves HTTP-01 challenges on `:80` automatically, independent of the `:443` `remote_ip` allowlist in `serving.Caddyfile`), start the stack, wait until Caddy logs certificate issuance and `https://<ocr-host>/layout-parsing` succeeds from the application node, then close port 80 again.
+  * **Renewal.** Reopen TCP port 80 to `0.0.0.0/0` briefly only when HTTP-01 renewal is due (after the thesis defence), then close it again.
 * **Schedule.** A 4-hour auto-stop schedule exists in AWS but is disabled so the instance runs around the clock.
 * **Application configuration.** Production configures OCR in **AI Provider › OCR** as a `PADDLEOCR_VL` connection pointing at `https://<ocr-host>`. No code or deployment variable holds the URL.
 
@@ -239,7 +242,7 @@ Production OCR (PaddleOCR-VL-1.6) runs on a dedicated AWS `g4dn.xlarge` instance
 
 1. Start an SSM session on `<instance-id>` and copy the updated [`compose.serving.yaml`](../../infrastructure/deployment/compose.serving.yaml) and [`serving.Caddyfile`](../../infrastructure/deployment/serving.Caddyfile) into `/apps/memoryos-serving/`.
 2. Keep `/apps/memoryos-serving/.env.serving` (root, mode `0600`, from [`serving.env.example`](../../infrastructure/deployment/serving.env.example)) with the real `MEMORYOS_OCR_HOST` and `MEMORYOS_OCR_ALLOWED_IP`.
-3. Pull the pinned digests and recreate:
+3. Pull the pinned digests, apply changes, and force-recreate `caddy` so edits to the file-backed `serving.Caddyfile` take effect (Docker Compose hashes the `configs:` declaration, not the file's contents, so a plain `up -d` leaves `caddy` running with the old config; `--no-deps` avoids restarting the GPU containers):
 
 ```sh
 cd /apps/memoryos-serving
@@ -247,6 +250,8 @@ sudo docker compose --project-name memoryos-serving --env-file /apps/memoryos-se
   -f compose.serving.yaml pull
 sudo docker compose --project-name memoryos-serving --env-file /apps/memoryos-serving/.env.serving \
   -f compose.serving.yaml up -d --wait
+sudo docker compose --project-name memoryos-serving --env-file /apps/memoryos-serving/.env.serving \
+  -f compose.serving.yaml up -d --force-recreate --no-deps --wait caddy
 ```
 
 4. Verify locally via `curl -sS -o /dev/null -w '%{http_code}\n' -X POST http://127.0.0.1:18080/layout-parsing` (an empty request answers 4xx) and from the application node via `https://<ocr-host>/layout-parsing`.

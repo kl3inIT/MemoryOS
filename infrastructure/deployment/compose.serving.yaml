@@ -136,6 +136,7 @@ volumes:
   caddy-config:
 
 configs:
+  # File-backed configs are not content-hashed by Compose; recreate caddy (--force-recreate --no-deps) after edits.
   serving-caddyfile:
     file: ./serving.Caddyfile
   paddleocr-vlm:
