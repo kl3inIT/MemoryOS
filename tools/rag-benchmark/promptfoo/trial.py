@@ -1,11 +1,12 @@
 """A capped trial of the judges on stored replies: a few rows of a recorded run, re-graded with no retry.
 
-    python promptfoo/trial.py results/baseline-v3-grounded.jsonl --rows 2 --work <dir> \\
+    python promptfoo/trial.py results/baseline-v3-grounded.jsonl --rows 1 --work <dir> \\
         [--promptfoo "npx -y promptfoo@0.125.1"]
 
 It checks that the judge endpoint (`OPENAI_BASE_URL`, `OPENAI_API_KEY`) and both judge models answer, without asking
 MemoryOS: each row's stored answer and documents are replayed through `replay_provider.py` and graded on the stage
-checks, which call the reference judge once (completeness) and the second judge twice (correctness and completeness).
+completeness check, graded once by each judge: the reference judge (`completeness`) and the second judge
+(`completeness_sol`). The stage checks' other model-graded check (`correctness_sol`) is left out, so a row is two calls.
 Rows run one at a time and each judge has `maxRetries: 0`. promptfoo reaches the endpoint only through a local gate
 on 127.0.0.1 (`Gate`): it forwards one request at a time, counts each POST that reaches the endpoint, and refuses every
 request after the first 403 or 429 without forwarding it, so no further call goes out and the trial stops with a
@@ -34,6 +35,8 @@ import build_config
 HERE = Path(__file__).resolve().parent
 MAX_ROWS = 5
 MODEL_GRADED = {"llm-rubric", "factuality"}
+# One model-graded check a judge: the reference judge grades completeness, the second judge the same rubric.
+TRIAL_METRICS = {"completeness", "completeness_sol"}
 REFUSED = (403, 429)
 # How promptfoo 0.125.1 reports a refused or rate-limited judge call on the grading it could not make: "API error: 403
 # Forbidden", "Rate limit exceeded: HTTP 429 Too Many Requests (code: 429)", "API call error: HttpRateLimitError: …",
@@ -81,7 +84,11 @@ def absolute(reference: str) -> str:
 
 def config(row: dict, question: dict) -> dict:
     """One row's stage re-grade: the reply replayed, every judge without retry, one call at a time."""
-    checks = build_config.stage_assertions(question, question["expectations"][row["role"]])
+    checks = [
+        check
+        for check in build_config.stage_assertions(question, question["expectations"][row["role"]])
+        if check["type"] not in MODEL_GRADED or check["metric"] in TRIAL_METRICS
+    ]
     for check in checks:
         check["value"] = absolute(check["value"])
         if check.get("provider") == build_config.SECOND_JUDGE:
@@ -223,7 +230,7 @@ def main() -> None:
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     parser.add_argument("results", type=Path, help="a recorded run under results/")
-    parser.add_argument("--rows", type=int, default=2)
+    parser.add_argument("--rows", type=int, default=1)
     parser.add_argument("--work", type=Path, required=True, help="where configs and outputs go")
     parser.add_argument("--promptfoo", default="promptfoo", help="the command that runs promptfoo")
     args = parser.parse_args()

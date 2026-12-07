@@ -38,11 +38,6 @@ def output(reason: str = "ok", error: str = "") -> dict:
             "reason": "ok",
         },
         {
-            "assertion": {"type": "factuality", "metric": "correctness_sol"},
-            "pass": False,
-            "reason": reason,
-        },
-        {
             "assertion": {"type": "llm-rubric", "metric": "completeness_sol"},
             "pass": True,
             "reason": "ok",
@@ -77,8 +72,14 @@ def test_each_row_is_one_test_with_no_retry_for_either_judge_and_one_call_at_a_t
     assert built["defaultTest"]["options"]["provider"]["config"]["maxRetries"] == 0
     [test] = built["tests"]
     assert (test["vars"]["id"], test["vars"]["role"]) == (row["id"], row["role"])
-    second = [c["provider"] for c in test["assert"] if isinstance(c.get("provider"), dict)]
-    assert second and all(p == trial.no_retry(build_config.SECOND_JUDGE) for p in second)
+    graded = {
+        c["metric"]: c.get("provider") for c in test["assert"] if c["type"] in trial.MODEL_GRADED
+    }
+    # Each judge model once: the reference judge by default, the second judge named on its check.
+    assert graded == {
+        "completeness": None,
+        "completeness_sol": trial.no_retry(build_config.SECOND_JUDGE),
+    }
     files = [c["value"] for c in test["assert"] if c["value"].startswith("file://")]
     files.append(built["providers"][0]["id"])
     assert all(f.startswith("file:///") and Path(f[7:].split(":")[0]).exists() for f in files)
@@ -153,8 +154,8 @@ def judge(url: str) -> int:
         return error.code
 
 
-class ThreeJudges:
-    """Stands in for promptfoo: a row sends three judge calls through the gate, then its output."""
+class Judges:
+    """Stands in for promptfoo: one gate call per model-graded check, then the output."""
 
     def __init__(self, gate: trial.Gate) -> None:
         self.gate = gate
@@ -163,7 +164,9 @@ class ThreeJudges:
 
     def __call__(self, path: Path, out: Path) -> None:
         self.rows += 1
-        self.statuses += [judge(self.gate.url) for _ in range(3)]
+        [test] = json.loads(path.read_text(encoding="utf-8"))["tests"]
+        graded = [c for c in test["assert"] if c["type"] in trial.MODEL_GRADED]
+        self.statuses += [judge(self.gate.url) for _ in graded]
         out.write_text(json.dumps(output()), encoding="utf-8")
 
 
@@ -172,15 +175,12 @@ def test_the_gate_forwards_and_counts_every_call_while_none_is_refused(
     tmp_path: Path, endpoint: Endpoint
 ) -> None:
     with trial.Gate(endpoint.url) as gate:
-        fake = ThreeJudges(gate)
-        outcome = trial.grade(stored(2), trial.questions(), tmp_path, fake, gate)
+        fake = Judges(gate)
+        outcome = trial.grade(stored(1), trial.questions(), tmp_path, fake, gate)
 
-    assert (outcome.calls, endpoint.posts, fake.rows, outcome.stopped) == (6, 6, 2, "")
-    assert outcome.rows[0]["verdicts"] == {
-        "completeness": True,
-        "correctness_sol": False,
-        "completeness_sol": True,
-    }
+    # One row: one call to each judge model.
+    assert (outcome.calls, endpoint.posts, fake.rows, outcome.stopped) == (2, 2, 1, "")
+    assert outcome.rows[0]["verdicts"] == {"completeness": True, "completeness_sol": True}
 
 
 @pytest.mark.parametrize("endpoint", [403, 429], indirect=True)
@@ -188,12 +188,12 @@ def test_the_gate_forwards_nothing_after_the_first_refusal(
     tmp_path: Path, endpoint: Endpoint
 ) -> None:
     with trial.Gate(endpoint.url) as gate:
-        fake = ThreeJudges(gate)
+        fake = Judges(gate)
         outcome = trial.grade(stored(3), trial.questions(), tmp_path, fake, gate)
 
-    # The row's other two calls are answered by the gate; the endpoint sees one POST.
+    # The row's other call is answered by the gate; the endpoint sees one POST.
     assert endpoint.posts == 1
-    assert fake.statuses == [endpoint.status, 403, 403]
+    assert fake.statuses == [endpoint.status, 403]
     assert (outcome.calls, fake.rows) == (1, 1)
     assert outcome.stopped == f"row 1: refused (HTTP {endpoint.status})"
 
@@ -227,7 +227,7 @@ def run_trial(tmp_path: Path, url: str) -> subprocess.CompletedProcess[str]:
         "PROMPTFOO_DISABLE_REMOTE_GENERATION": "true",
     }
     command = [sys.executable, str(ROOT / "promptfoo" / "trial.py"), str(RESULTS)]
-    command += ["--rows", "2", "--work", str(tmp_path / "work"), "--promptfoo"]
+    command += ["--rows", "1", "--work", str(tmp_path / "work"), "--promptfoo"]
     command.append(str(PROMPTFOO))
     return subprocess.run(  # noqa: S603 - this repository's script and the operator's promptfoo
         command, env=environment, capture_output=True, text=True, timeout=600, check=False
@@ -253,9 +253,9 @@ def test_real_promptfoo_sends_one_post_and_fails_on_a_refusal(
 
 @pytest.mark.skipif(not PROMPTFOO, reason="needs promptfoo: set MEMORYOS_TRIAL_PROMPTFOO")
 @pytest.mark.parametrize("endpoint", [200], indirect=True)
-def test_real_promptfoo_sends_three_judge_calls_a_row(tmp_path: Path, endpoint: Endpoint) -> None:
+def test_real_promptfoo_calls_each_judge_once_a_row(tmp_path: Path, endpoint: Endpoint) -> None:
     run = run_trial(tmp_path, endpoint.url)
 
     assert run.returncode == 0, run.stdout + run.stderr
-    assert endpoint.posts == 6
-    assert summary(run) == {"rows": 2, "calls": 6, "stopped": ""}
+    assert endpoint.posts == 2
+    assert summary(run) == {"rows": 1, "calls": 2, "stopped": ""}

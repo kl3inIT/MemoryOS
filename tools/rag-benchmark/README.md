@@ -91,8 +91,8 @@ noise.
 ## Judge trial
 
 `promptfoo/trial.py` checks that the judge endpoint and both judge models answer, with no MemoryOS server. It
-re-grades 1 to 5 rows of a recorded run on the stage checks: per row, one reference-judge call (completeness) and
-two second-judge calls (correctness and completeness). Rows run one at a time and each judge has `maxRetries: 0`.
+re-grades 1 to 5 rows of a recorded run on the stage completeness rubric, graded once by each judge: per row, one
+call to the reference judge (`completeness`) and one to the second judge (`completeness_sol`). Rows run one at a time and each judge has `maxRetries: 0`.
 promptfoo reaches the endpoint only through a local gate on 127.0.0.1. The gate forwards one request at a time and
 counts the POSTs that reach the endpoint. After the first 403 or 429, it answers every later request itself without
 forwarding it, so no further call goes out and the trial exits non-zero. It prints each row's verdicts and the calls
@@ -101,7 +101,7 @@ when `MEMORYOS_TRIAL_PROMPTFOO` names it (such as `npx -y promptfoo@0.125.1`).
 
 ```bash
 OPENAI_BASE_URL=https://gateway.example.test/v1 OPENAI_API_KEY=... \
-  python promptfoo/trial.py results/baseline-v3-grounded.jsonl --rows 2 --work "$TMPDIR/judge-trial" \
+  python promptfoo/trial.py results/baseline-v3-grounded.jsonl --rows 1 --work "$TMPDIR/judge-trial" \
     --promptfoo "npx -y promptfoo@0.125.1"
 ```
 
