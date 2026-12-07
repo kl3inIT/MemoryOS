@@ -25,9 +25,16 @@ Transcripts, the answer key and results are private meeting content: they stay i
 
 ## Run
 
+The judge (`promptfoo/assertions.py`) calls the Hypomnema gateway, an OpenAI-compatible `/v1` endpoint, at
+`$OPENAI_BASE_URL/chat/completions` with the key in `OPENAI_API_KEY`. Its model is `MINUTES_JUDGE_MODEL`, by default
+`codex-subscription/gpt-6-luna`. Both the URL and the key come only from the environment. The inspection overlay sets
+`OPENAI_BASE_URL` from `MEMORYOS_PROMPTFOO_OPENAI_BASE_URL` and reads the key from its secret file. Elsewhere, pass the
+URL yourself; the one below is a placeholder.
+
 ```bash
 docker exec -w /workspace/minutes/promptfoo -e MEMORYOS_BENCH_TOOLS=/workspace/bench \
-  -e MEMORYOS_BENCH_HOME=/home/promptfoo/.promptfoo/memoryos memoryos-promptfoo sh -c '
+  -e MEMORYOS_BENCH_HOME=/home/promptfoo/.promptfoo/memoryos \
+  -e OPENAI_BASE_URL=https://gateway.example.test/v1 memoryos-promptfoo sh -c '
   python3 build_config.py --copies /workspace/minutes/copies.json --keys /workspace/minutes/key \
     --label "<what changed>" --out /tmp/minutes.json &&
   OPENAI_API_KEY=$(cat /run/secrets/promptfoo_judge_api_key) \
@@ -38,9 +45,11 @@ python3 summary.py /home/promptfoo/.promptfoo/<run>.json                       #
 
 A change is measured after it is deployed. The minutes are written with the Tenant's `MEETING_MINUTES`
 model, so a model comparison sets that model for the run and says so with the result. Repeats of one meeting wait
-for each other (a file lock per meeting), and two runs at a time keep the writer and the judge, which share the
-9Router accounts, within their limits. A change to the scoring alone is measured on stored minutes with
-`regrade.py`, without new writings.
+for each other (a file lock per meeting), and two runs at a time keep the writer and the judge, which share Codex
+subscription accounts, within their limits. A change to the scoring alone is measured on stored minutes with
+`regrade.py`, without new writings. `regrade.py <run.json> <out.json> --trial` checks the judge endpoint and model
+on the first 5 rows of a stored export: one judge call per row, one row at a time, no retry. The first 403 or 429
+stops it before another call, and it prints the calls made and each row's scores.
 
 The corpus fingerprint is in `copies.json` and the key's in `KEYS`; results on another fingerprint are not
 comparable. Meetings 07 and 12 are left out as the same meetings as 06 and the first half of 13.

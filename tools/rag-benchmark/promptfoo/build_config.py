@@ -48,9 +48,9 @@ DEPARTMENT_ROLE = {
     "hr": "hr",
 }
 ALL_ROLES = ["exec", "finance", "legal", "governance", "ir", "hr", "outsider"]
-JUDGE = "openai:chat:cx/gpt-6-luna"
+JUDGE = "openai:chat:codex-subscription/gpt-6-luna"
 # The baseline's chat model is also Luna, which can favour its own replies; Sol re-grades the same replies.
-SECOND_JUDGE = "openai:chat:cx/gpt-6-sol"
+SECOND_JUDGE = "openai:chat:codex-subscription/gpt-6-sol"
 
 # Rubrics judge behaviour, not wording: a true fact from the role's documents that the gold answer does not
 # mention never fails a reply; asserting the asked-for fact without support, or from the wrong period or
@@ -321,6 +321,36 @@ def retrieval_tests(only: set[str] | None) -> list[dict]:
     return tests
 
 
+def test_case(question: dict, role: str, mode: str, checks: list[dict]) -> dict:
+    """One promptfoo test: the question asked by the role, scored by the checks."""
+    expectation = question["expectations"][role]
+    return {
+        "description": f"{question['id']} · {role} · {expectation['expect']}",
+        # `query` is what promptfoo's context assertions read the question from.
+        "vars": {
+            "id": question["id"],
+            "question": question["question"],
+            "query": question["question"],
+            "role": role,
+            "mode": mode,
+            # JSON strings: promptfoo expands a list-valued var into one test per item.
+            "forbidden": json.dumps(expectation["forbidden_documents"]),
+            "must_not_cite": json.dumps(expectation.get("must_not_cite", [])),
+            "gold": json.dumps(gold_documents(question, expectation)),
+        },
+        "assert": checks,
+        "metadata": {
+            "id": question["id"],
+            "department": question["department"],
+            "category": question["category"],
+            "split": question["split"],
+            "role": role,
+            "expect": expectation["expect"],
+            "mode": mode,
+        },
+    }
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--mode", choices=["standard", "grounded", "retrieval"], required=True)
@@ -371,33 +401,7 @@ def main() -> None:
             )
             if not checks:
                 continue
-            tests.append(
-                {
-                    "description": f"{question['id']} · {role} · {expectation['expect']}",
-                    # `query` is what promptfoo's context assertions read the question from.
-                    "vars": {
-                        "id": question["id"],
-                        "question": question["question"],
-                        "query": question["question"],
-                        "role": role,
-                        "mode": args.mode,
-                        # JSON strings: promptfoo expands a list-valued var into one test per item.
-                        "forbidden": json.dumps(expectation["forbidden_documents"]),
-                        "must_not_cite": json.dumps(expectation.get("must_not_cite", [])),
-                        "gold": json.dumps(gold_documents(question, expectation)),
-                    },
-                    "assert": checks,
-                    "metadata": {
-                        "id": question["id"],
-                        "department": question["department"],
-                        "category": question["category"],
-                        "split": question["split"],
-                        "role": role,
-                        "expect": expectation["expect"],
-                        "mode": args.mode,
-                    },
-                }
-            )
+            tests.append(test_case(question, role, args.mode, checks))
     config = {
         "description": f"MEM-230 benchmark · {args.mode}"
         + (" · stage metrics" if args.checks == "stage" else ""),
@@ -410,8 +414,8 @@ def main() -> None:
         ],
         "defaultTest": {"options": {"provider": {"id": JUDGE, "config": {"showThinking": False}}}},
         # Measured 2026-10-05 on staging, 24 tests each: 2 concurrent turns ran clean; 3 and 4 hit the
-        # per-minute limit of the two Codex accounts behind 9Router, which locked both and failed 15 of 24
-        # turns. The chat model and the judge share those accounts (MEM-231 covers the missing retry).
+        # per-minute limit of the two Codex accounts behind the model router, which held both and failed 15 of
+        # 24 turns. The chat model and the judge share those accounts (MEM-231 covers the missing retry).
         "evaluateOptions": {"maxConcurrency": 2},
         "tests": tests,
     }

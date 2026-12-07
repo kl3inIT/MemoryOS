@@ -40,7 +40,7 @@ def main() -> None:
     model = runner.Model(
         base_url=os.environ.get("INTERPRETER_EVAL_BASE_URL") or parser.error("INTERPRETER_EVAL_BASE_URL is not set"),
         api_key=os.environ.get("INTERPRETER_EVAL_API_KEY") or parser.error("INTERPRETER_EVAL_API_KEY is not set"),
-        name=os.environ.get("INTERPRETER_EVAL_MODEL", "cx/gpt-6-luna"),
+        name=os.environ.get("INTERPRETER_EVAL_MODEL", "codex-subscription/gpt-6-luna"),
     )
     sandboxes = {
         arm: runner.Sandbox(args.sandbox, sources.RUNTIMES[runtime], images[arm]) for arm, runtime in runtimes.items()
