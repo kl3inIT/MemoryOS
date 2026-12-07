@@ -281,94 +281,63 @@ class DeploymentPolicyTest(unittest.TestCase):
         self.assertIn("\numask 077\n", SCRIPT)
         self.assertNotRegex(SCRIPT, r"chmod[^\n]*(\.env|\.dump|pending|current)")
 
-    def test_only_production_rolls_out_the_serving_node(self):
-        # The serving node (MEM-192) holds production's GPU services. The release builds nothing for it,
-        # and the application host's script never reaches it.
+    def test_production_deploy_touches_only_the_application_node(self):
+        # OCR moved to a dedicated AWS GPU host updated manually through SSM (#1044). The delivery
+        # workflow and release bundle no longer touch any serving host.
         publish = CI_WORKFLOW.split("name: Publish verified release", 1)[1].split("publish-landing:", 1)[0]
         for text in (WORKFLOW, publish, SCRIPT):
             self.assertNotIn("inference", text)
-        for text in (publish, SCRIPT):
-            self.assertNotIn("serving", text)
-        start = WORKFLOW.index("- name: Roll out the serving node")
-        step = WORKFLOW[start:WORKFLOW.index("- name:", start + 1)]
-        self.assertLess(WORKFLOW.index("- name: Refuse an environment other than production"), start)
-        self.assertIn("ProxyJump deploy-target", step)
-        self.assertIn("StrictHostKeyChecking yes", step)
-        self.assertLess(start, WORKFLOW.index("id: rollout"), "the worker starts against a serving node already rolled out")
-        # The step's own leading comment belongs to it.
-        outside = WORKFLOW[:WORKFLOW.rfind("\n\n", 0, start)] + WORKFLOW[WORKFLOW.index("- name:", start + 1):]
-        self.assertEqual(["serving-key"], sorted(set(re.findall(r"serving[\w-]*", outside))))
+            self.assertNotIn("serving", text.lower())
+        for removed in ("ProxyJump", "PRODUCTION_SERVING", "deploy-serving.sh"):
+            self.assertNotIn(removed, WORKFLOW, removed)
+        deployment = ROOT / "infrastructure/deployment"
+        for removed in (
+            deployment / "deploy-serving.sh",
+            deployment / "serving-firewall.sh",
+            deployment / "systemd/memoryos-serving-firewall.service",
+            deployment / "tei/download-model.sh",
+        ):
+            self.assertFalse(removed.exists(), str(removed))
         self.assertIn("sha256sum configuration.tar images.env > SHA256SUMS", publish)
         self.assertIn("{manifest.json,configuration.tar,images.env,SHA256SUMS}", SCRIPT)
 
-    def test_the_serving_firewall_guards_docker_without_being_restarted_by_a_deployment(self):
-        deployment = ROOT / "infrastructure/deployment"
-        unit = (deployment / "systemd/memoryos-serving-firewall.service").read_text(encoding="utf-8")
-        directives = [line.strip() for line in unit.splitlines() if line.strip() and not line.startswith("#")]
-        # At boot the rule exists before any container publishes a port, and a failed rule keeps Docker down.
-        self.assertIn("Before=docker.service", directives)
-        self.assertIn("RequiredBy=docker.service", directives)
-        for directive in directives:
-            self.assertNotRegex(directive, r"^(After|Requires|PartOf|WantedBy)=.*docker")
-        serving = (deployment / "deploy-serving.sh").read_text(encoding="utf-8")
-        # Docker requires the unit, so restarting it would restart every container.
-        self.assertNotRegex(serving, r"systemctl\s+(re)?start\s+memoryos-serving-firewall")
-        applied = serving.index('/usr/local/sbin/memoryos-serving-firewall "$allowed" "${ports[@]}"')
-        checked = serving.index("A published port is missing from MEMORYOS_SERVING_PORTS")
-        self.assertLess(checked, applied, "a port the firewall would not filter stops the deployment first")
-        self.assertLess(checked, serving.index("compose up"))
-        self.assertLess(applied, serving.index("compose up"), "the rule is current before containers publish")
-        # Images are pinned by digest; one already present is not fetched again from its registry.
-        self.assertIn("compose pull --quiet --policy missing", serving)
-
-    def test_the_embedding_service_is_pinned_private_filtered_and_keyed_from_a_file(self):
-        # MEM-135: TEI serves Qwen3-Embedding-4B to the api and worker from the serving node.
+    def test_the_serving_compose_is_ocr_only_pinned_loopback_and_guarded_by_caddy(self):
+        # #1044: one AWS g4dn.xlarge runs PaddleOCR-VL behind Caddy (no TEI/embedding service).
         deployment = ROOT / "infrastructure/deployment"
         compose = (deployment / "compose.serving.yaml").read_text(encoding="utf-8")
+        caddyfile = (deployment / "serving.Caddyfile").read_text(encoding="utf-8")
         environment = (deployment / "serving.env.example").read_text(encoding="utf-8")
-        serving = (deployment / "deploy-serving.sh").read_text(encoding="utf-8")
         services = compose.split("\nservices:\n", 1)[1].split("\nvolumes:\n", 1)[0]
 
         def block(name):
             return re.search(r"\n  %s:\n(.*?)(?=\n  [a-z-]+:\n|\Z)" % re.escape(name), "\n" + services, re.S).group(1)
 
-        tei, download = block("tei"), block("tei-model-download")
-        # Every image on the node is pinned by digest, the embedding server and its downloader included.
+        service_names = re.findall(r"(?m)^  ([a-z0-9-]+):$", services)
+        self.assertEqual(["paddleocr-vlm-server", "paddleocr-vl-api", "caddy"], service_names)
+        self.assertNotIn("tei", compose.lower())
         for image in re.findall(r"image: \$\{[A-Z_]+:-([^}]+)\}", compose):
             self.assertRegex(image, r"@sha256:[0-9a-f]{64}$", image)
-        self.assertIn("text-embeddings-inference:89-1.9.4@sha256:"
-                      "1a284d9ca1adcc20b78c261d4d052c06057f0a3cb49a15c5d2c00930f710fce2", tei)
-        # The model is one pinned revision downloaded once; TEI itself never reaches Hugging Face.
-        self.assertIn("MODEL_REVISION: 5cf2132abc99cad020ac570b19d031efec650f2b", download)
-        self.assertIn('restart: "no"', download)
-        self.assertRegex(tei, r"tei-model-download:\n\s+condition: service_completed_successfully")
-        self.assertIn('HF_HUB_OFFLINE: "1"', tei)
-        self.assertIn("tei-models:/models:ro", tei)
-        # The served name is what /v1/embeddings reports, which the embedding client checks against its generation.
-        for flag in ("--max-client-batch-size 32", "--auto-truncate", "--port 8080", "--served-model-name Qwen/Qwen3-Embedding-4B"):
-            self.assertIn(flag, tei)
-        self.assertIn("memory: ${MEMORYOS_TEI_MEMORY_LIMIT:-6g}", tei)
-        # Published on the private address only, on a port the firewall filters.
-        published = re.findall(r"- (\$\{[^}]+\}):\$\{MEMORYOS_TEI_PORT:-(\d+)\}:8080", tei)
-        self.assertEqual([("${MEMORYOS_SERVING_PRIVATE_ADDRESS:?the serving node private address}", "18090")], published)
-        ports = re.search(r"(?m)^MEMORYOS_SERVING_PORTS=(.*)$", environment).group(1).split()
-        for port in re.findall(r"_PORT:-(\d+)\}:", compose):
-            self.assertIn(port, ports, "every published port is one the firewall filters")
-        self.assertIn("MEMORYOS_TEI_PORT=18090", environment)
-        # The key is a file on the node that reaches TEI as a variable, never as an argument ps shows.
-        self.assertIn("/apps/memoryos-serving/secrets/tei/api-key.txt", compose)
-        self.assertIn('API_KEY="$$(cat /run/secrets/tei_api_key)"', tei)
-        self.assertNotIn("--api-key", compose)
-        # The health check fails when the server stops refusing a request without the key.
-        self.assertIn('/v1/embeddings)" = 401', tei)
-        # A missing key file stops the rollout before anything starts, and only its path is printed.
-        checked = serving.index("Missing Compose secret file: $file")
-        self.assertLess(checked, serving.index("compose up"))
-        self.assertLess(checked, serving.index('/usr/local/sbin/memoryos-serving-firewall "$allowed"'))
-        # The exited one-shot download counts only when it succeeded; every other service must be healthy.
-        self.assertIn('.Service == "tei-model-download" and .State == "exited" and .ExitCode == 0', serving)
-        self.assertNotRegex(serving, r"cat [^\n]*secret")
-        self.assertNotIn("set -x", serving)
+
+        vlm, api, caddy = block("paddleocr-vlm-server"), block("paddleocr-vl-api"), block("caddy")
+        self.assertNotIn("ports:", vlm)
+        self.assertIn("- 127.0.0.1:${MEMORYOS_PADDLEOCR_VL_PORT:-18080}:8080", api)
+        self.assertIn("gpu-memory-utilization: ${MEMORYOS_PADDLEOCR_VLM_GPU_MEMORY_UTILIZATION:-0.55}", compose)
+        self.assertIn("MEMORYOS_OCR_HOST: ${MEMORYOS_OCR_HOST:?", caddy)
+        self.assertIn("MEMORYOS_OCR_ALLOWED_IP: ${MEMORYOS_OCR_ALLOWED_IP:?", caddy)
+        self.assertIn("NET_BIND_SERVICE", caddy)
+
+        self.assertIn("{$MEMORYOS_OCR_HOST}", caddyfile)
+        self.assertIn("@allowed remote_ip {$MEMORYOS_OCR_ALLOWED_IP}", caddyfile)
+        self.assertIn("reverse_proxy paddleocr-vl-api:8080", caddyfile)
+        self.assertIn("abort", caddyfile)
+
+        # Public repository: placeholders only, never a real host or IP.
+        self.assertIn("MEMORYOS_OCR_HOST=ocr.example.test", environment)
+        self.assertIn("MEMORYOS_OCR_ALLOWED_IP=198.51.100.10", environment)
+        for forbidden in ("172.24.244.79", "172.24.244.120", "vadan.app"):
+            self.assertNotIn(forbidden, compose)
+            self.assertNotIn(forbidden, caddyfile)
+            self.assertNotIn(forbidden, environment)
 
     def test_one_release_from_two_transactions_is_not_a_mixed_runtime(self):
         # Staging, 2026-09-23: redeploying the running release recreated only the api; worker, web and

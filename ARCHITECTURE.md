@@ -106,7 +106,7 @@ Flyway migrations live in `memoryos-core/src/main/resources/db/migration/` and e
 
 ## Deployment and operations
 
-Deployment uses explicit Docker Compose overlays under `infrastructure/deployment/` (`compose.base.yaml`, `compose.search.<env>.yaml`, `compose.production.yaml`, GPU `compose.serving.yaml` on a separate serving node behind `DOCKER-USER`, and opt-in `compose.inspection.yaml`). MemoryOS runs a single production environment with no staging and no public inspection surface. Telemetry flows via OpenTelemetry to an external LGTM stack. The public `vadan.app` landing site (`landing/`) deploys independently.
+Deployment uses explicit Docker Compose overlays under `infrastructure/deployment/` (`compose.base.yaml`, `compose.search.<env>.yaml`, `compose.production.yaml`, GPU `compose.serving.yaml` for OCR on a dedicated AWS host behind Caddy and an IP allowlist, and opt-in `compose.inspection.yaml`). MemoryOS runs a single production environment with no staging and no public inspection surface. Telemetry flows via OpenTelemetry to an external LGTM stack. The public `vadan.app` landing site (`landing/`) deploys independently.
 
 Exact procedures and verification gates live in [docs/internals/identity-and-data.md](docs/internals/identity-and-data.md#deployment-overlay-and-runtime-traps), the [CI/CD runbook](docs/runbooks/ci-cd.md) and the [delivery matrix](docs/tests/delivery.md).
 

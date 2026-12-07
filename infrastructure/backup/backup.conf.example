@@ -5,12 +5,15 @@
 # password manager.
 BACKUP_RECIPIENT=age1...
 
-# Space-separated rsync targets. Each is a restricted account whose authorized_keys entry runs
-# `rrsync -wo <directory>`: this host may add a backup there but not read or delete one.
-BACKUP_REMOTES="memoryos-backup@172.24.244.79"
+# Space-separated rsync targets (for example "memoryos-backup@backup.example.test"). Each is a
+# restricted account whose authorized_keys entry runs `rrsync -wo <directory>`: this host may add
+# a backup there but not read or delete one.
+# Off-host backup has no target until the owner picks one; leaving this empty keeps only the local
+# copies on the application node (BACKUP_LOCAL_KEEP).
+BACKUP_REMOTES=""
 
 # Private key this host uses to reach the targets.
 BACKUP_SSH_KEY=/root/.ssh/memoryos-backup
 
-# Archives kept on this host for a fast restore; the history lives on the targets.
+# Archives kept on this host for a fast restore; off-host history lives on the targets once set.
 BACKUP_LOCAL_KEEP=3
