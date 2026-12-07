@@ -228,10 +228,7 @@ jobs:
           tar -xzf "$RUNNER_TEMP/actionlint.tar.gz" -C "$RUNNER_TEMP" actionlint
           "$RUNNER_TEMP/actionlint"
           bash -n infrastructure/deployment/deploy.sh
-          bash -n infrastructure/deployment/deploy-serving.sh
-          sh -n infrastructure/deployment/serving-firewall.sh
-          shellcheck -x infrastructure/deployment/deploy.sh memoryos-api/src/main/docker/application-launcher.sh memoryos-api/src/main/docker/api-entrypoint.sh             infrastructure/keycloak/smoke-test-image.sh \
-            infrastructure/deployment/deploy-serving.sh infrastructure/deployment/serving-firewall.sh \
+          shellcheck -x infrastructure/deployment/deploy.sh memoryos-api/src/main/docker/application-launcher.sh memoryos-api/src/main/docker/api-entrypoint.sh infrastructure/keycloak/smoke-test-image.sh \
             .github/scripts/check-migration-order.sh
 
       - name: Verify deployment and monitoring configuration

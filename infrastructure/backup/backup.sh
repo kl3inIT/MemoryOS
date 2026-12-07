@@ -31,7 +31,7 @@ tools=${MEMORYOS_BACKUP_TOOLS:-/usr/local/lib/memoryos-backup}
 # shellcheck source=/dev/null
 . "$config"
 : "${BACKUP_RECIPIENT:?BACKUP_RECIPIENT, the age public key, is required}"
-: "${BACKUP_REMOTES:?BACKUP_REMOTES, one or more user@host targets, is required}"
+: "${BACKUP_REMOTES:=}"
 : "${BACKUP_SSH_KEY:=/root/.ssh/memoryos-backup}"
 : "${BACKUP_LOCAL_KEEP:=3}"
 : "${PROXY_ROOT:=/apps/proxy}"
@@ -97,12 +97,16 @@ echo "  $(basename "$archive") $(du -h "$archive" | cut -f1)"
 echo "=== Send ==="
 # The target accepts writes only (rrsync -wo): this host can add a backup but cannot read or
 # delete one, so whoever takes this host cannot take its history with it.
-for remote in $BACKUP_REMOTES; do
-    rsync --archive --partial --timeout=300 \
-        -e "ssh -i $BACKUP_SSH_KEY -o BatchMode=yes -o StrictHostKeyChecking=yes" \
-        "$archive" "$archive.sha256" "$remote:"
-    echo "  sent to $remote"
-done
+if [[ -z "${BACKUP_REMOTES// }" ]]; then
+    echo "  no off-host target configured; keeping local copies only"
+else
+    for remote in $BACKUP_REMOTES; do
+        rsync --archive --partial --timeout=300 \
+            -e "ssh -i $BACKUP_SSH_KEY -o BatchMode=yes -o StrictHostKeyChecking=yes" \
+            "$archive" "$archive.sha256" "$remote:"
+        echo "  sent to $remote"
+    done
+fi
 
 # Keep the newest few here for a fast restore; the history lives on the targets.
 ls -1t "$local_directory"/memoryos-"$environment"-*.tar.zst.age 2>/dev/null \

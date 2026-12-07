@@ -1,0 +1,12 @@
+# HTTPS front for PaddleOCR-VL on the AWS GPU host.
+# PaddleOCR-VL has no authentication; the AWS security group and this remote_ip allowlist admit
+# only the production application node's public IP and abort every other connection.
+{$MEMORYOS_OCR_HOST} {
+	@allowed remote_ip {$MEMORYOS_OCR_ALLOWED_IP}
+	handle @allowed {
+		reverse_proxy paddleocr-vl-api:8080
+	}
+	handle {
+		abort
+	}
+}

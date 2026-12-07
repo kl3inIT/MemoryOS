@@ -35,8 +35,8 @@ These are external prerequisites, not evidence that the workflow has already dep
 
 | Location | Required value |
 | --- | --- |
-| Environment variables | `PRODUCTION_HOST`, `PRODUCTION_USER`, `PRODUCTION_KNOWN_HOSTS` (host key verified through the existing trusted SSH connection), and the serving node's values listed under [Serving node](#serving-node) |
-| Environment secrets | `PRODUCTION_SSH_KEY`, `PRODUCTION_SERVING_SSH_KEY` |
+| Environment variables | `PRODUCTION_HOST`, `PRODUCTION_USER`, `PRODUCTION_KNOWN_HOSTS` (host key verified through the existing trusted SSH connection) |
+| Environment secrets | `PRODUCTION_SSH_KEY` |
 | Server | Docker/Compose with `--wait`, Bash, jq, flock, coreutils, tar; `/apps/memoryos/.env.production` must be a root-only regular file with mode `0600` |
 | Server identity | SSH/SFTP access to its private `/apps/memoryos/incoming` directory and noninteractive sudo to run the reviewed deployment script; disable SSH forwarding and interactive terminals for this dedicated key |
 
@@ -128,12 +128,14 @@ index is rebuilt from PostgreSQL, and Redis holds only queues.
 
 The archive is compressed and encrypted with `age` to a public key before it leaves the host. The
 **private key is not on any server**: it is kept in the team's password manager, because a key
-that lived on the host would be lost with it. The archive is sent by rsync to
-`memoryos-backup@<target>:`, an account whose `authorized_keys` entry runs `rrsync -wo`, so the
-sending host can add a backup but cannot read, list or delete one. Retention runs on the target
-(`memoryos-backup-prune.timer`, 05:00): the newest 14 archives, plus the oldest of each of the
-last six months. The sending host keeps its newest three for a fast restore and writes
-`backups/last-success` only after every target has the archive.
+that lived on the host would be lost with it. When `BACKUP_REMOTES` names one or more targets, the
+archive is sent by rsync to `memoryos-backup@<target>:`, an account whose `authorized_keys` entry
+runs `rrsync -wo`, so the sending host can add a backup but cannot read, list or delete one, and
+retention runs on the target (`memoryos-backup-prune.timer`, 05:00): the newest 14 archives, plus
+the oldest of each of the last six months. Off-host backup currently has no target until the owner
+picks one (the old serving node was retired); leaving `BACKUP_REMOTES=""` keeps only the newest
+`BACKUP_LOCAL_KEEP` (default 3) encrypted copies on the application node and writes
+`backups/last-success` after the local archive is sealed.
 
 Prove a backup rather than assume one:
 
@@ -224,30 +226,35 @@ memoryos-ci ALL=(root) NOPASSWD: /usr/bin/bash /apps/memoryos/incoming/*/deploy.
 
 ### Serving node
 
-`hn-fci-k8s-aioffice-serving` (172.24.244.79, 8 vCPU, 15 GiB, RTX 4090 24 GB) has no public address; reach it with `ProxyJump` through the application node. It holds the off-host backups and is where GPU services run ([MEM-192](../increments/completed/mem-192-ocr-gpu/design.md), [MEM-135](../increments/completed/mem-135-embedding-settings/design.md)). Prepared on 2026-09-23:
+Production OCR (PaddleOCR-VL-1.6) runs on a dedicated AWS `g4dn.xlarge` instance in `ap-southeast-1` (Ubuntu 24.04 Deep Learning Base OSS Nvidia Driver GPU AMI, Tesla T4 15 GB / 16 GB class, NVIDIA driver 620.70.06, 150 GB disk). This host serves **OCR only**: there is no TEI or self-hosted embedding service (production uses OpenAI embeddings with `MEMORYOS_EMBEDDING_ENDPOINT` empty), and it does not store off-host backups.
 
-* **Firmware.** Legacy BIOS boot, so there is no Secure Boot and no module signing step.
-* **Driver.** `ubuntu-drivers install --gpgpu nvidia:580-server-open` plus `nvidia-utils-580-server`: driver 580.178.04, CUDA 13.0, prebuilt modules for kernel `6.8.0-142-generic`, no DKMS. The driver packages **and** `linux-generic`, `linux-image-generic` and `linux-headers-generic` are held. Holding only the driver lets unattended-upgrades install a kernel with no matching module, and the GPU disappears at the next reboot. Upgrade both together by hand: release the holds, upgrade, reboot, confirm `nvidia-smi`, hold again.
-* **Containers.** Docker 29.8.1 and Compose v5.5.1 from Docker's repository, and NVIDIA Container Toolkit 1.20.1 configured with `nvidia-ctk runtime configure --runtime=docker`. `/etc/docker/daemon.json` also sets `"ip": "127.0.0.1"`, so a port published without an address binds to loopback, and caps `json-file` logs at 50 MB × 5. A service meant for the application node must publish on `172.24.244.79:<port>` explicitly.
-* **Firewall.** `ufw` denies incoming by default and allows only 22/tcp from `172.24.244.120`, which carries both the jump host and the backup account. Open a service port for that address only; `ufw` cannot filter a port Docker publishes, so the bind address remains the real boundary.
-* **Backups.** `memoryos-backup` accepts writes through `rrsync -wo /srv/memoryos-backups`; the application node sends at 02:10 and `memoryos-backup-prune.timer` runs here at 05:00. Reboot outside that window, and after any SSH or firewall change confirm that the backup key still authenticates.
-* **Open.** `PasswordAuthentication` and `PermitRootLogin` are still `yes`; disabling them was deferred on 2026-09-23.
+* **Tesla T4 notes.** Compute capability 7.5 (Turing): no native `bf16` and no FlashAttention 2. Set `MEMORYOS_PADDLEOCR_VLM_GPU_MEMORY_UTILIZATION=0.55` (uses about 4.8 GB VRAM; `0.35` fails on the T4 because vLLM computes a negative KV-cache size and restarts in a loop).
+* **Access.** AWS Systems Manager (SSM) Session Manager only (`aws ssm start-session --target <instance-id> --region ap-southeast-1`). Port 22 is closed; there is no SSH access and no `ProxyJump` from the application node.
+* **Network boundary and TLS.** `compose.serving.yaml` runs the two digest-pinned PaddleOCR-VL containers (`paddleocr-vlm-server` with no published port, `paddleocr-vl-api` bound to `127.0.0.1:18080`, memory limits 7g/4g, `shm_size: 2g`) behind a digest-pinned Caddy container (`serving.Caddyfile`) serving HTTPS on 443. PaddleOCR-VL authenticates no caller; both the AWS security group and Caddy's `remote_ip` matcher admit only `<app-node-public-ip>` (`MEMORYOS_OCR_ALLOWED_IP`) and abort every other connection. HTTPS restricted to that one IP is used instead of a private tunnel (SSH or WireGuard), because any tunnel would also need a port open to that same IP without being stricter while adding moving parts.
+* **Certificate.** Caddy stores its Let's Encrypt account and certificate for `<ocr-host>` (`MEMORYOS_OCR_HOST`) in `/data` (`memoryos-serving_caddy-data` volume). Keep port 80 closed in the AWS security group during normal operation.
+  * **Existing host or migration.** Keep the `caddy-data` volume across updates (never run `docker compose down -v`). When migrating from an existing Caddy installation (such as a host service under `/var/lib/caddy/.local/share/caddy` or an older `caddy-data` volume), copy its `caddy/acme` and `caddy/certificates` directories into the new stack's `caddy-data` volume (`/data/caddy/`) before starting Caddy so the existing certificate is served without a new ACME challenge.
+  * **Fresh host (initial issuance).** With an empty `caddy-data` volume, Caddy's default ACME challenges require the Let's Encrypt CA to reach `<ocr-host>` from the public internet. Point DNS for `<ocr-host>` at the instance, temporarily open TCP port 80 to `0.0.0.0/0` in the AWS security group (leaving port 443 restricted to `<app-node-public-ip>` — Caddy serves HTTP-01 challenges on `:80` automatically, independent of the `:443` `remote_ip` allowlist in `serving.Caddyfile`), start the stack, wait until Caddy logs certificate issuance and `https://<ocr-host>/layout-parsing` succeeds from the application node, then close port 80 again.
+  * **Renewal.** Reopen TCP port 80 to `0.0.0.0/0` briefly only when HTTP-01 renewal is due (after the thesis defence), then close it again.
+* **Schedule.** A 4-hour auto-stop schedule exists in AWS but is disabled so the instance runs around the clock.
+* **Application configuration.** Production configures OCR in **AI Provider › OCR** as a `PADDLEOCR_VL` connection pointing at `https://<ocr-host>`. No code or deployment variable holds the URL.
 
-**Rollout.** The production deployment rolls this node out before the application node, because the worker it is about to start reads scanned documents through it. The step connects with `ProxyJump` through the application node, copies the release bundle and `deploy-serving.sh` to `/apps/memoryos-serving/incoming/<release>/`, and runs that script under one sudo rule. The script checks the bundle, installs and restarts `memoryos-serving-firewall.service` **before** any port is published, then pulls the digest-pinned images and runs `docker compose up --wait` on `compose.serving.yaml`. A release without `deploy-serving.sh` skips the step. Nothing on this node is built by the release; the release only decides which configuration runs.
+**Manual updates through SSM.** The GitHub `deploy.yml` workflow deploys only the application node and never touches the AWS OCR host. To update the serving stack:
 
-What the node must already have, beyond the list above:
+1. Start an SSM session on `<instance-id>` and copy the updated [`compose.serving.yaml`](../../infrastructure/deployment/compose.serving.yaml) and [`serving.Caddyfile`](../../infrastructure/deployment/serving.Caddyfile) into `/apps/memoryos-serving/`.
+2. Keep `/apps/memoryos-serving/.env.serving` (root, mode `0600`, from [`serving.env.example`](../../infrastructure/deployment/serving.env.example)) with the real `MEMORYOS_OCR_HOST` and `MEMORYOS_OCR_ALLOWED_IP`.
+3. Pull the pinned digests, apply changes, and force-recreate `caddy` so edits to the file-backed `serving.Caddyfile` take effect (Docker Compose hashes the `configs:` declaration, not the file's contents, so a plain `up -d` leaves `caddy` running with the old config; `--no-deps` avoids restarting the GPU containers):
 
-| Item | Value |
-| --- | --- |
-| Tree | `/apps/memoryos-serving` root-owned `0755`; `/apps/memoryos-serving/incoming` owned by `memoryos-ci`, `0770`, because the workflow creates each release directory as that user, as on the application node |
-| Environment | `/apps/memoryos-serving/.env.serving`, root, `0600`, from [`serving.env.example`](../../infrastructure/deployment/serving.env.example); it holds no secret |
-| Embedding key | `/apps/memoryos-serving/secrets/tei/api-key.txt`, root, `0600`, generated on the node: `install -d -m 0700 /apps/memoryos-serving/secrets/tei && (umask 077; openssl rand -hex 32 > /apps/memoryos-serving/secrets/tei/api-key.txt)`. `deploy-serving.sh` refuses the rollout while it is missing or empty and prints only its path. The same value is entered once as the key of the serving embedding provider on the Search settings page; it never leaves the two nodes |
-| Deployment user | `memoryos-ci`, password locked, not in `docker`, key only, with `memoryos-ci ALL=(root) NOPASSWD: /usr/bin/bash /apps/memoryos-serving/incoming/*/deploy-serving.sh *` checked by `visudo -c` |
-| GitHub `production` environment | variables `PRODUCTION_SERVING_HOST` (`172.24.244.79`) and `PRODUCTION_SERVING_USER`, secret `PRODUCTION_SERVING_SSH_KEY` (its own key, not the application node's), and the node's host key appended to `PRODUCTION_KNOWN_HOSTS` under `172.24.244.79` |
+```sh
+cd /apps/memoryos-serving
+sudo docker compose --project-name memoryos-serving --env-file /apps/memoryos-serving/.env.serving \
+  -f compose.serving.yaml pull
+sudo docker compose --project-name memoryos-serving --env-file /apps/memoryos-serving/.env.serving \
+  -f compose.serving.yaml up -d --wait
+sudo docker compose --project-name memoryos-serving --env-file /apps/memoryos-serving/.env.serving \
+  -f compose.serving.yaml up -d --force-recreate --no-deps --wait caddy
+```
 
-**Embedding service ([MEM-135](../increments/completed/mem-135-embedding-settings/design.md)).** `tei` runs Text Embeddings Inference 1.9.4 (Ada Lovelace image, pinned by digest) serving `Qwen/Qwen3-Embedding-4B` at revision `5cf2132abc99cad020ac570b19d031efec650f2b`, published on `172.24.244.79:18090` (`MEMORYOS_TEI_PORT`), which must be in `MEMORYOS_SERVING_PORTS`. The one-shot `tei-model-download` puts that revision in the `tei-models` volume (one `model.safetensors`, or every shard its `model.safetensors.index.json` names) before every start and exits at once when it is already there, so only the first rollout needs to reach `huggingface.co`; `tei` itself runs with `HF_HUB_OFFLINE=1` and mounts the volume read-only. The key reaches TEI as its `API_KEY` variable, read from the secret file at start, never as a command-line argument. The health check passes only while `/health` answers with the key **and** `/v1/embeddings` refuses a request without it (401), so a server that stopped requiring the key fails the rollout. Memory is capped at 6 GiB (`MEMORYOS_TEI_MEMORY_LIMIT`); measured use is 4.6 GiB RAM after loading (5.9 GiB peak while loading) and about 8.4 GB VRAM, 18.1 GB for the whole GPU beside PaddleOCR-VL. The api and worker call `http://172.24.244.79:18090/v1` through the embedding provider configured on the Search settings page, not through deployment variables. To rotate the key, replace the file, run `docker compose ... up -d --force-recreate tei` with the accepted configuration, then update the provider's key on the Search settings page; searches fail in between.
-
-The jump is an SSH forward through the application node's deployment user. That user's `memoryos-ci` authorized key on the application node carries `restrict,port-forwarding,permitopen="172.24.244.79:22"`: it may forward to the serving node's SSH port and nowhere else, which is all `ProxyJump` needs, and it gets no other rights there. The firewall reads `MEMORYOS_SERVING_ALLOWED_SOURCE` and `MEMORYOS_SERVING_PORTS` from the same environment file; after changing them, restart the unit and confirm that the application node still reaches the port and another address does not. On 2026-09-23 the rule admitted the application node (HTTP 200), refused it once another source was configured, and left one rule after two runs.
+4. Verify locally via `curl -sS -o /dev/null -w '%{http_code}\n' -X POST http://127.0.0.1:18080/layout-parsing` (an empty request answers 4xx) and from the application node via `https://<ocr-host>/layout-parsing`.
 
 ### MinIO images
 
@@ -283,7 +290,7 @@ The workflow verifies same-repository main-push provenance, successful CI and pu
 
 Before SSH or changing containers, the workflow validates the release bundle and the SSH configuration. It does not run an application-login preflight or alter identity bindings and permissions.
 
-**During the deployment.** The deployment backs up both databases before anything migrates, rolls the serving node out first, then Keycloak, the api (which runs Flyway), the worker, web and the interpreter, and finalizes only when every component is healthy and carries the release's revision (below).
+**During the deployment.** The deployment backs up both databases before anything migrates, then rolls out Keycloak, the api (which runs Flyway), the worker, web and the interpreter, and finalizes only when every component is healthy and carries the release's revision (below).
 
 **After deploying.** The owner signs in to the application through the normal identity path and exercises what the release changed, plus Search and Chat on an existing document. That test is the business acceptance; a green deployment does not claim it. If it fails, decide between a forward fix and going back, as below.
 

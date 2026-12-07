@@ -48,6 +48,12 @@ class ArchiveContentsTest(unittest.TestCase):
     def test_success_is_recorded_only_at_the_end(self):
         self.assertGreater(BACKUP.index("last-success"), BACKUP.index("sent to $remote"))
 
+    def test_example_names_no_retired_remote_and_script_allows_local_only(self):
+        example = (HERE / "backup.conf.example").read_text(encoding="utf-8")
+        self.assertNotIn("172.24.244.79", example)
+        self.assertIn('BACKUP_REMOTES=""', example)
+        self.assertIn(': "${BACKUP_REMOTES:=}"', BACKUP)
+
 
 @unittest.skipUnless(LINUX, "executes the retention script")
 class RetentionTest(unittest.TestCase):

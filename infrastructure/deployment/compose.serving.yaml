@@ -1,11 +1,11 @@
 name: memoryos-serving
 
-# The GPU services of the serving node (hn-fci-k8s-aioffice-serving). Only the application node
-# calls them. PaddleX serving has no API key, so for OCR the boundary is the network alone; the
-# embedding service also requires a key generated on this node. A port is published on the node's
-# private address only, and the memoryos-serving-firewall unit admits the application node alone in
-# DOCKER-USER, because ufw cannot filter a port Docker publishes. See
-# docs/increments/completed/mem-192-ocr-gpu/design.md and docs/increments/active/mem-135-embedding-settings/design.md.
+# OCR serving stack (PaddleOCR-VL + Caddy) for the dedicated AWS g4dn.xlarge GPU host.
+# PaddleX serving has no API key, so the boundary is the network: vLLM publishes no port, the
+# layout API binds 127.0.0.1 only, and Caddy serves HTTPS (443) behind the AWS security group and
+# a remote_ip allowlist that admits only the production application node's public IP and aborts
+# every other connection. Updated manually through AWS SSM, not by deploy.yml.
+# See docs/runbooks/ci-cd.md#serving-node.
 
 x-service-defaults: &service-defaults
   restart: unless-stopped
@@ -83,7 +83,7 @@ services:
       paddleocr-vlm-server:
         condition: service_healthy
     ports:
-      - ${MEMORYOS_SERVING_PRIVATE_ADDRESS:?the serving node private address}:${MEMORYOS_PADDLEOCR_VL_PORT:-18080}:8080
+      - 127.0.0.1:${MEMORYOS_PADDLEOCR_VL_PORT:-18080}:8080
     shm_size: 2g
     deploy:
       resources:
@@ -97,91 +97,52 @@ services:
       retries: 20
       start_period: 120s
 
-  # Downloads the pinned embedding model into the models volume once. Compose runs it before every
-  # start of tei; it finds the revision already there and exits, so only the first deployment needs
-  # the network, and tei itself never reaches Hugging Face (HF_HUB_OFFLINE).
-  tei-model-download:
-    image: ${MEMORYOS_TEI_IMAGE:-ghcr.io/huggingface/text-embeddings-inference:89-1.9.4@sha256:1a284d9ca1adcc20b78c261d4d052c06057f0a3cb49a15c5d2c00930f710fce2}
-    <<: *service-defaults
-    restart: "no"
-    entrypoint:
-      - /bin/sh
-      - /bootstrap/download-model.sh
-    environment:
-      MODEL_REPOSITORY: Qwen/Qwen3-Embedding-4B
-      MODEL_REVISION: 5cf2132abc99cad020ac570b19d031efec650f2b
-      MODEL_DIRECTORY: /models/Qwen3-Embedding-4B
-    configs:
-      - source: tei-download-model
-        target: /bootstrap/download-model.sh
-    volumes:
-      - tei-models:/models
-
-  # Qwen3-Embedding-4B behind Text Embeddings Inference, the OpenAI-compatible /v1/embeddings the
-  # api and worker call; it reports the served name back as the model, which the client checks. The
-  # key is a file generated on this node; it reaches TEI as its API_KEY
-  # variable, never as a command-line argument that ps would show. The health check proves both
-  # that the server answers with the key and that it refuses a request without one.
-  tei:
-    image: ${MEMORYOS_TEI_IMAGE:-ghcr.io/huggingface/text-embeddings-inference:89-1.9.4@sha256:1a284d9ca1adcc20b78c261d4d052c06057f0a3cb49a15c5d2c00930f710fce2}
+  # Sole ingress to PaddleOCR-VL: terminates Let's Encrypt HTTPS on 443, admits only the production
+  # application node's public IP and aborts every other connection. Port 80 is published for
+  # Let's Encrypt HTTP-01 renewal when the AWS security group opens it briefly.
+  caddy:
+    image: ${MEMORYOS_CADDY_IMAGE:-caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0}
     <<: *service-defaults
     cap_add:
-      - DAC_OVERRIDE
-    entrypoint:
-      - /bin/sh
-      - -c
-      - >-
-        API_KEY="$$(cat /run/secrets/tei_api_key)"
-        && export API_KEY
-        && exec text-embeddings-router
-        --model-id /models/Qwen3-Embedding-4B
-        --served-model-name Qwen/Qwen3-Embedding-4B
-        --hostname 0.0.0.0
-        --port 8080
-        --max-client-batch-size 32
-        --auto-truncate
+      - NET_BIND_SERVICE
     environment:
-      HF_HUB_OFFLINE: "1"
-    secrets:
-      - tei_api_key
+      MEMORYOS_OCR_HOST: ${MEMORYOS_OCR_HOST:?the OCR public host name}
+      MEMORYOS_OCR_ALLOWED_IP: ${MEMORYOS_OCR_ALLOWED_IP:?the allowed application node public IP}
+    configs:
+      - source: serving-caddyfile
+        target: /etc/caddy/Caddyfile
     depends_on:
-      tei-model-download:
-        condition: service_completed_successfully
+      paddleocr-vl-api:
+        condition: service_healthy
     ports:
-      - ${MEMORYOS_SERVING_PRIVATE_ADDRESS:?the serving node private address}:${MEMORYOS_TEI_PORT:-18090}:8080
+      - "80:80"
+      - "443:443"
     volumes:
-      - tei-models:/models:ro
+      - caddy-data:/data
+      - caddy-config:/config
     deploy:
       resources:
         limits:
-          memory: ${MEMORYOS_TEI_MEMORY_LIMIT:-6g}
-        reservations: *gpu
+          memory: ${MEMORYOS_CADDY_MEMORY_LIMIT:-256m}
     healthcheck:
-      test:
-        - CMD-SHELL
-        - >-
-          printf 'header = "Authorization: Bearer %s"\n' "$$(cat /run/secrets/tei_api_key)"
-          | curl -fsS -o /dev/null -K - http://127.0.0.1:8080/health
-          && test "$$(curl -s -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json'
-          -d '{"input":"health"}' http://127.0.0.1:8080/v1/embeddings)" = 401
+      test: [CMD-SHELL, wget -q --spider http://127.0.0.1:2019/config/ || exit 1]
       interval: 15s
       timeout: 5s
-      retries: 20
-      start_period: 300s
+      retries: 10
+      start_period: 30s
 
 volumes:
-  tei-models:
-
-secrets:
-  # Generated on this node and never leaving it; deploy-serving.sh refuses to start without it.
-  tei_api_key:
-    file: ${MEMORYOS_TEI_API_KEY_SECRET_FILE:-/apps/memoryos-serving/secrets/tei/api-key.txt}
+  caddy-data:
+  caddy-config:
 
 configs:
-  tei-download-model:
-    file: ./tei/download-model.sh
+  # File-backed configs are not content-hashed by Compose; recreate caddy (--force-recreate --no-deps) after edits.
+  serving-caddyfile:
+    file: ./serving.Caddyfile
   paddleocr-vlm:
     content: |
-      gpu-memory-utilization: ${MEMORYOS_PADDLEOCR_VLM_GPU_MEMORY_UTILIZATION:-0.35}
+      # 0.55 uses ~4.8 GB on a Tesla T4 16 GB; 0.35 fails there because the KV cache comes out
+      # negative and vLLM restarts in a loop.
+      gpu-memory-utilization: ${MEMORYOS_PADDLEOCR_VLM_GPU_MEMORY_UTILIZATION:-0.55}
       max-num-seqs: 32
       mm-processor-cache-gb: 0

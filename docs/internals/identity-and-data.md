@@ -24,7 +24,7 @@ Cross-cutting security, persistence and runtime traps. Full contracts live in [I
   - `compose.base.yaml`: PostgreSQL, private MinIO (with one-shot bucket/policy/sentinel bootstrap), Keycloak (read-only theme bind mount), TLS Redis, Docling, `memoryos-interpreter`, API, Worker and Web.
   - `compose.search.<environment>.yaml`: OpenSearch.
   - `compose.production.yaml`: production profiles, no inspection exposure, no MinIO OIDC.
-  - `compose.serving.yaml`: GPU services (PaddleOCR-VL) on a separate serving node, published on its private address and restricted to the app node via `DOCKER-USER`; deployed before the app node.
+  - `compose.serving.yaml`: OCR-only stack (PaddleOCR-VL and Caddy) on a dedicated AWS GPU host, with the API bound to `127.0.0.1` and HTTPS restricted to the production app node's public IP via the AWS security group and Caddy allowlist; updated manually through AWS SSM (not by `deploy.yml`).
   - `compose.inspection.yaml`: opt-in inspection tools (Mailpit, pgweb, Redis Insight, promptfoo, OpenSearch Dashboards), off by default and never loaded by `deploy.sh`.
 - **Single production environment:** MemoryOS runs one environment (no staging) with no public inspection surface.
 - **MinIO signing vs inspection:** MinIO uses distinct least-privilege API and Worker identities from mounted secret files. The API signs presigned URLs against the browser-reachable endpoint while inspecting objects over the internal service endpoint.
