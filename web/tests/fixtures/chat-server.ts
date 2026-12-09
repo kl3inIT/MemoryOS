@@ -754,6 +754,11 @@ export async function handleChatFixture(
   if (segments[5] === "sharing") {
     if (request.method === "PUT") {
       const input = await body(request);
+      // As ChatCollaborationService.share: a temporary conversation leaves no history to link to.
+      if (input.enabled === true && state.session.temporary) {
+        json(response, { status: 400, code: "CHAT_INVALID_REQUEST" }, 400);
+        return true;
+      }
       if (input.revision !== state.sharing.revision) {
         json(response, {}, 409);
         return true;
