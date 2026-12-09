@@ -1,4 +1,5 @@
 import type { BrowserContext, Page } from "@playwright/test";
+import { expectNoSeriousA11yViolations } from "./axe";
 import { expect, test } from "./deployment-policy";
 
 /**
@@ -42,16 +43,6 @@ async function signIn(context: BrowserContext, identity: object) {
   await context.route("**/api/identity/me", (route) => route.fulfill({ json: identity }));
 }
 
-/** A browser of its own for another person, on the same server. */
-async function personBrowser(page: Page, identity: object) {
-  const context = await page.context().browser()!.newContext({
-    baseURL: test.info().project.use.baseURL,
-    locale: "vi-VN",
-  });
-  await signIn(context, identity);
-  return context;
-}
-
 /** A named screenshot of a step, kept in the test's output folder as evidence of the flow. */
 async function shot(page: Page, name: string) {
   await page.screenshot({ path: test.info().outputPath(`${name}.png`) });
@@ -67,7 +58,14 @@ async function ask(page: Page, question: string) {
 
 test("UC-14: a shared link shows the owner's selected branch read-only until it is revoked", async ({
   page,
+  newPersonContext,
 }) => {
+  /** A browser of its own for another person, signed in as `identity`. */
+  const personBrowser = async (identity: object) => {
+    const context = await newPersonContext();
+    await signIn(context, identity);
+    return context;
+  };
   // Two browsers, two branches and four people in one scenario.
   test.slow();
   await signIn(page.context(), owner);
@@ -76,7 +74,7 @@ test("UC-14: a shared link shows the owner's selected branch read-only until it 
   ).json();
   const ownUrl = `/chat/${session.id}`;
   const sharedUrl = `/shared/${session.id}`;
-  const readerBrowser = await personBrowser(page, reader);
+  const readerBrowser = await personBrowser(reader);
   const readerPage = await readerBrowser.newPage();
 
   await test.step("the owner turns sharing on for the organization", async () => {
@@ -92,6 +90,7 @@ test("UC-14: a shared link shows the owner's selected branch read-only until it 
     );
     await expect(dialog).toContainText(/Đã sao chép liên kết\.|Chưa sao chép được/);
     await shot(page, "uc14-01-owner-shares");
+    await expectNoSeriousA11yViolations(page, '[role="dialog"]');
     await dialog.getByRole("button", { name: "Đóng", exact: true }).click();
   });
 
@@ -112,6 +111,7 @@ test("UC-14: a shared link shows the owner's selected branch read-only until it 
     await expect(readerPage.getByRole("button", { name: "Chỉnh sửa câu hỏi" })).toHaveCount(0);
     await expect(readerPage.getByRole("button", { name: "Tạo lại câu trả lời" })).toHaveCount(0);
     await shot(readerPage, "uc14-02-reader-read-only");
+    await expectNoSeriousA11yViolations(readerPage);
   });
 
   const followUp = "Có được chuyển ngày phép sang năm sau không?";
@@ -169,6 +169,12 @@ test("UC-14: a shared link shows the owner's selected branch read-only until it 
   });
 
   await test.step("nobody outside the organization or without Chat permission opens the link", async () => {
+    // The unavailable state is not axe-checked until the app defect below is fixed (no app change here).
+    test.info().annotations.push({
+      type: "issue",
+      description:
+        "Hội thoại không khả dụng: the alert text fails axe color-contrast (serious) on /shared/{id}.",
+    });
     // As the API answers: another organization does not find the conversation, and a member without
     // CHAT_READ is refused.
     const others = [
@@ -176,7 +182,7 @@ test("UC-14: a shared link shows the owner's selected branch read-only until it 
       { identity: withoutChat, status: 403, code: "IAM_ACCESS_DENIED", name: "uc14-09-no-chat" },
     ];
     for (const other of others) {
-      const context = await personBrowser(page, other.identity);
+      const context = await personBrowser(other.identity);
       await context.route(`**/api/chat/shared/${session.id}**`, (route) =>
         route.fulfill({
           status: other.status,
@@ -189,11 +195,13 @@ test("UC-14: a shared link shows the owner's selected branch read-only until it 
       await expect(otherPage.getByRole("heading", { name: "Quy trình nghỉ phép" })).toHaveCount(0);
       await expect(otherPage.getByText(followUp, { exact: true })).toHaveCount(0);
       await shot(otherPage, other.name);
-      await context.close();
     }
   });
 
   await test.step("revoking reaches the open reader page within the 30-second check", async () => {
+    // Held still from here, the reader's access check runs only when the test moves the clock. A check due within
+    // the one-second jump still runs before the revocation, while the link is shared.
+    await readerPage.clock.pauseAt(await readerPage.evaluate(() => Date.now() + 1000));
     await page.goto(ownUrl);
     await page.getByRole("button", { name: "Chia sẻ", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "Chia sẻ hội thoại" });
@@ -214,6 +222,8 @@ test("UC-14: a shared link shows the owner's selected branch read-only until it 
     );
     await readerPage.clock.fastForward(31_000);
     await (await denied).finished();
+    // The page renders the refusal on its own timers.
+    await readerPage.clock.resume();
     await expect(readerPage.getByRole("alert")).toContainText(
       "Hội thoại không khả dụng. Liên kết có thể đã bị thu hồi hoặc bạn không thuộc tổ chức được chia sẻ.",
     );
@@ -221,5 +231,4 @@ test("UC-14: a shared link shows the owner's selected branch read-only until it 
     await expect(readerPage.getByText(followUp, { exact: true })).toHaveCount(0);
     await shot(readerPage, "uc14-11-reader-blocked");
   });
-  await readerBrowser.close();
 });

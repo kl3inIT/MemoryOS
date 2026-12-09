@@ -1,4 +1,5 @@
 import type { BrowserContext, Page, Route } from "@playwright/test";
+import { expectNoSeriousA11yViolations } from "./axe";
 import { expect, test } from "./deployment-policy";
 
 /**
@@ -411,6 +412,15 @@ async function serve(context: BrowserContext, org: Directory, actorId: () => str
         .map(({ id, name, systemKey }) => ({ id, name, systemKey })),
     });
   });
+  // The audit log of the inherited permission: no event recorded yet.
+  await context.route("**/api/audit/**", (route) =>
+    json(
+      route,
+      new URL(route.request().url()).pathname === "/api/audit/catalog"
+        ? { actions: [] }
+        : { items: [], nextCursor: null },
+    ),
+  );
   await context.route("**/api/search", (route) => {
     const request = route.request().postDataJSON();
     const results = org.readable(actorId()).map(searchResult);
@@ -450,15 +460,13 @@ async function saveGroup(admin: Page) {
 
 test("BF-01: an invited person reads a team's Private Source only while in its group", async ({
   page: admin,
+  newPersonContext,
 }) => {
   // Two browsers through invitation, three Group changes and three searches.
   test.slow();
   const org = directory();
   await serve(admin.context(), org, () => ADMIN_ID);
-  const personBrowser = await admin.context().browser()!.newContext({
-    baseURL: test.info().project.use.baseURL,
-    locale: "vi-VN",
-  });
+  const personBrowser = await newPersonContext();
   await serve(personBrowser, org, () => PERSON_ID);
   const person = await personBrowser.newPage();
 
@@ -473,6 +481,7 @@ test("BF-01: an invited person reads a team's Private Source only while in its g
     await expect(link).toHaveValue(/\/invite\/demo-invitation$/);
     invitationLink = new URL(await link.inputValue()).pathname;
     await shot(admin, "bf01-01-admin-invites");
+    await expectNoSeriousA11yViolations(admin, '[role="dialog"]');
     await admin.getByRole("dialog").getByRole("button", { name: "Xong" }).click();
     await expect(admin.getByRole("row").filter({ hasText: PERSON_EMAIL })).toBeVisible();
   });
@@ -481,6 +490,7 @@ test("BF-01: an invited person reads a team's Private Source only while in its g
     await person.goto(invitationLink);
     await expect(person.getByRole("heading", { name: "Tham gia Công ty Mẫu" })).toBeVisible();
     await shot(person, "bf01-02-invitation-landing");
+    await expectNoSeriousA11yViolations(person);
     await person.getByRole("link", { name: "Tiếp tục đăng nhập" }).click();
     await expect(person).toHaveURL(/\/$/);
     await search(person);
@@ -496,6 +506,7 @@ test("BF-01: an invited person reads a team's Private Source only while in its g
     await members.getByRole("button", { name: /Thêm \d|Thêm người đã chọn/ }).click();
     await expect(members.getByText(PERSON_EMAIL)).toBeVisible();
     await shot(admin, "bf01-04-admin-adds-member");
+    await expectNoSeriousA11yViolations(admin);
     await saveGroup(admin);
     expect(org.groupsOf(PERSON_ID).map((group) => group.name)).toEqual(["Basic", "Phòng Nhân sự"]);
   });
@@ -526,6 +537,12 @@ test("BF-01: an invited person reads a team's Private Source only while in its g
     await search(person);
     await expect(person.getByRole("button", { name: PRIVATE_TITLE, exact: true })).toBeVisible();
     await shot(person, "bf01-08-member-finds-private-document");
+    // The results page is not axe-checked until the app defect below is fixed (no app change here).
+    test.info().annotations.push({
+      type: "issue",
+      description:
+        "Search in Vietnamese: the Source filter buttons and the best-match buttons fail axe label-content-name-mismatch (serious).",
+    });
   });
 
   await test.step("UC-18: removed from the group, the person loses it on the next search", async () => {
@@ -538,7 +555,9 @@ test("BF-01: an invited person reads a team's Private Source only while in its g
     await shot(person, "bf01-09-removed-member-loses-access");
     // The permission came from the group too, so it goes with it.
     await person.goto("/admin/audit");
+    await expect(
+      person.getByRole("heading", { name: "Bạn không có quyền truy cập khu vực này." }),
+    ).toBeVisible();
     await expect(person.getByRole("link", { name: "Nhật ký audit" })).toHaveCount(0);
   });
-  await personBrowser.close();
 });
