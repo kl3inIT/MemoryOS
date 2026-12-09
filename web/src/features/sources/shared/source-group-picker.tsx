@@ -11,6 +11,7 @@ import {
   CommandList,
 } from "@/components/ui/command";
 import { IconButton } from "@/components/ui/icon-button";
+import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useAppTranslation } from "@/i18n/use-app-translation";
 import { listSourceGroupOptionsOptions } from "@/lib/hey-api/@tanstack/react-query.gen";
@@ -75,32 +76,37 @@ export function SourceGroupPicker({
         {label}
       </span>
       {/* cmdk labels its input from this text; without it the field is nameless whatever the placeholder says. */}
-      <Command label={label} shouldFilter={false} className="relative overflow-visible">
-        <div className="flex h-10 items-center gap-2 rounded-xl border border-border-default bg-surface-raised px-3 focus-within:border-border-strong">
-          <Search aria-hidden="true" className="size-4 shrink-0 text-content-disabled" />
-          <CommandPrimitive.Input
-            value={search}
-            disabled={disabled || full}
-            aria-labelledby={labelId}
-            onValueChange={(next) => {
-              setSearch(next);
-              setOpen(true);
-            }}
-            onFocus={() => setOpen(true)}
-            onBlur={() => setOpen(false)}
-            onKeyDown={(event) => {
-              if (event.key === "Escape") setOpen(false);
-            }}
-            placeholder={full ? ui("Group limit reached.") : placeholder}
-            className="h-full min-w-0 flex-1 bg-transparent font-main-ui-body outline-none placeholder:text-content-muted disabled:cursor-not-allowed"
-          />
-        </div>
-        {open && !full ? (
-          // The list floats under the field; a press inside it must not blur the field and close it.
-          <div
-            role="presentation"
+      <Command label={label} shouldFilter={false} className="overflow-visible">
+        {/* The list renders in a portal, so a Card's overflow-hidden cannot clip it; the field's blur and Escape close it. */}
+        <Popover open={open && !full}>
+          <PopoverAnchor asChild>
+            <div className="flex h-10 items-center gap-2 rounded-xl border border-border-default bg-surface-raised px-3 focus-within:border-border-strong">
+              <Search aria-hidden="true" className="size-4 shrink-0 text-content-disabled" />
+              <CommandPrimitive.Input
+                value={search}
+                disabled={disabled || full}
+                aria-labelledby={labelId}
+                onValueChange={(next) => {
+                  setSearch(next);
+                  setOpen(true);
+                }}
+                onFocus={() => setOpen(true)}
+                onBlur={() => setOpen(false)}
+                onKeyDown={(event) => {
+                  if (event.key === "Escape") setOpen(false);
+                }}
+                placeholder={full ? ui("Group limit reached.") : placeholder}
+                className="h-full min-w-0 flex-1 bg-transparent font-main-ui-body outline-none placeholder:text-content-muted disabled:cursor-not-allowed"
+              />
+            </div>
+          </PopoverAnchor>
+          {/* A press inside the list must not blur the field and close it. */}
+          <PopoverContent
+            align="start"
+            onOpenAutoFocus={(event) => event.preventDefault()}
+            onCloseAutoFocus={(event) => event.preventDefault()}
             onMouseDown={(event) => event.preventDefault()}
-            className="absolute top-full left-0 z-50 mt-1 w-full rounded-xl border border-border-subtle bg-surface-overlay p-1 shadow-md"
+            className="w-(--radix-popover-trigger-width)"
           >
             <CommandList>
               {options.isPending ? (
@@ -134,8 +140,8 @@ export function SourceGroupPicker({
                 </>
               )}
             </CommandList>
-          </div>
-        ) : null}
+          </PopoverContent>
+        </Popover>
       </Command>
       {selected.size > 0 ? (
         <ClampedList
