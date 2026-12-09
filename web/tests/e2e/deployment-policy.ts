@@ -1,4 +1,4 @@
-import { expect, test as base } from "@playwright/test";
+import { expect, test as base, type BrowserContext } from "@playwright/test";
 
 /**
  * Specs that import `test` from here fail on any Content-Security-Policy or Permissions-Policy violation the
@@ -37,34 +37,57 @@ const ACCEPTED: { reason: string; matches: (violation: Violation) => boolean }[]
 
 const REPORT = "memoryos-policy-violation:";
 
-export const test = base.extend<{ deploymentPolicy: void }>({
+/** Reports the policy violations of every page of `context` into the returned list. */
+async function watchPolicy(context: BrowserContext) {
+  await context.addInitScript((prefix) => {
+    document.addEventListener("securitypolicyviolation", (event) => {
+      const style = event.target instanceof HTMLStyleElement ? event.target.textContent : "";
+      const violation = {
+        directive: event.effectiveDirective,
+        source: event.sourceFile,
+        style,
+      };
+      console.info(prefix + JSON.stringify(violation));
+    });
+  }, REPORT);
+  const violations: string[] = [];
+  context.on("console", (message) => {
+    const text = message.text();
+    if (text.startsWith(REPORT)) {
+      const violation = JSON.parse(text.slice(REPORT.length)) as Violation;
+      if (!ACCEPTED.some((accepted) => accepted.matches(violation)))
+        violations.push(`${violation.directive} from ${violation.source} ${violation.style}`);
+    } else if (/permissions policy/i.test(text)) violations.push(text);
+  });
+  return violations;
+}
+
+export const test = base.extend<{
+  deploymentPolicy: void;
+  /** Opens another person's browser on the same server, held to the same policy and closed with the test. */
+  newPersonContext: () => Promise<BrowserContext>;
+}>({
   deploymentPolicy: [
     async ({ context }, use) => {
-      await context.addInitScript((prefix) => {
-        document.addEventListener("securitypolicyviolation", (event) => {
-          const style = event.target instanceof HTMLStyleElement ? event.target.textContent : "";
-          const violation = {
-            directive: event.effectiveDirective,
-            source: event.sourceFile,
-            style,
-          };
-          console.info(prefix + JSON.stringify(violation));
-        });
-      }, REPORT);
-      const violations: string[] = [];
-      context.on("console", (message) => {
-        const text = message.text();
-        if (text.startsWith(REPORT)) {
-          const violation = JSON.parse(text.slice(REPORT.length)) as Violation;
-          if (!ACCEPTED.some((accepted) => accepted.matches(violation)))
-            violations.push(`${violation.directive} from ${violation.source} ${violation.style}`);
-        } else if (/permissions policy/i.test(text)) violations.push(text);
-      });
+      const violations = await watchPolicy(context);
       await use();
       expect(violations, "the deployment policy refused something the page needed").toEqual([]);
     },
     { auto: true },
   ],
+  newPersonContext: async ({ browser, baseURL, locale }, provide) => {
+    const opened: { context: BrowserContext; violations: string[] }[] = [];
+    await provide(async () => {
+      const context = await browser.newContext({ baseURL, locale });
+      opened.push({ context, violations: await watchPolicy(context) });
+      return context;
+    });
+    for (const { context } of opened) await context.close();
+    expect(
+      opened.flatMap(({ violations }) => violations),
+      "the deployment policy refused something the page needed",
+    ).toEqual([]);
+  },
 });
 
 export { expect };
