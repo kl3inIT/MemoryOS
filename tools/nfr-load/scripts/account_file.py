@@ -12,6 +12,10 @@ def username(number: int) -> str:
     return f"{PREFIX}{number:03d}@{DOMAIN}"
 
 
+def number_of(name: str) -> int:
+    return int(name[len(PREFIX):name.index("@")])
+
+
 def parse(text: str) -> list[tuple[str, str]]:
     accounts = []
     for number, raw in enumerate(text.splitlines(), start=1):

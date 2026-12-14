@@ -27,3 +27,14 @@ test("reads the login form action whatever the attribute order", () => {
   assert.equal(loginFormAction('<form action="/a" id="kc-form-login">'), "/a");
   assert.equal(loginFormAction("<form id=other action=/a>"), null);
 });
+
+test("reads the terminal status of a chat stream", async () => {
+  const { terminalStatus } = await import("../k6/lib/sse.js");
+  const stream = (status) =>
+    `event: delta\ndata: {"text":"hi"}\n\nevent: outcome\nid: 3\ndata: {"status":"${status}","failureCode":null}\n\n`;
+  assert.equal(terminalStatus(stream("COMPLETED")), "COMPLETED");
+  assert.equal(terminalStatus(stream("FAILED")), "FAILED");
+  assert.equal(terminalStatus("event: delta\ndata: {\"status\":\"COMPLETED\"}\n\n"), null);
+  assert.equal(terminalStatus("event: outcome\n\ndata: {\"status\":\"COMPLETED\"}\n\n"), null);
+  assert.equal(terminalStatus(""), null);
+});

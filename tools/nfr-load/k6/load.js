@@ -5,6 +5,7 @@ import { sleep } from "k6";
 import { Counter, Rate, Trend } from "k6/metrics";
 import { parseAccounts } from "./lib/accounts.js";
 import { signIn } from "./lib/login.js";
+import { terminalStatus } from "./lib/sse.js";
 
 const BASE = (__ENV.BASE_URL || "").replace(/\/+$/, "");
 if (!BASE) throw new Error("BASE_URL is required, e.g. https://app.example.test");
@@ -48,33 +49,31 @@ export const options = {
     },
   },
   thresholds: {
-    // Report targets (P-06 error rate, P-03 search, P-02 list and save). The 10% rule stops the run.
-    "http_req_failed{scenario:mix}": [
-      "rate<0.01",
-      { threshold: "rate<0.10", abortOnFail: true, delayAbortEval: "30s" },
-    ],
-    "http_req_duration{kind:search}": ["p(95)<2000"],
-    "http_req_duration{kind:list}": ["p(95)<1000"],
-    "http_req_duration{kind:save}": ["p(95)<1000"],
+    // P-06: fewer than 1% errors. Above 10% the run stops at once (rate<=0.10 passes exactly 10%).
+    // `errors` counts every API call that answered 4xx/5xx or not at all, and every chat stream that did not end COMPLETED.
+    errors: ["rate<0.01", { threshold: "rate<=0.10", abortOnFail: true }],
+    // P-03 search p95 ≤ 2 s; P-02 list and save p95 ≤ 1 s.
+    "http_req_duration{kind:search}": ["p(95)<=2000"],
+    "http_req_duration{kind:list}": ["p(95)<=1000"],
+    "http_req_duration{kind:save}": ["p(95)<=1000"],
     // No target; listed so the summary reports them.
     "http_req_duration{kind:chat}": ["max>=0"],
     chat_stream_ms: ["max>=0"],
-    chat_incomplete: ["rate<0.10"],
   },
 };
 
+const errors = new Rate("errors");
 const reauth = new Counter("reauth");
 const chatStream = new Trend("chat_stream_ms", true);
-const chatIncomplete = new Rate("chat_incomplete");
 
+// Only pages a MEMBER holding the Basic Group may read (SEARCH_READ, CHAT_READ, or membership alone); no Source or Group management.
 const LISTS = [
   "/api/chat/sessions?limit=20",
   "/api/chat/library?limit=20",
+  "/api/chat/library/sources",
   "/api/chat/assistants",
   "/api/chat/projects",
   "/api/ai-costs/limits/mine",
-  "/api/sources/page?page=0&size=20",
-  "/api/groups?page=0&size=20",
   "/api/chat/models",
 ];
 
@@ -126,6 +125,7 @@ function call(index, method, path, body, kind, name, extra = {}) {
     renew(index);
     res = http.request(method, `${BASE}${path}`, payload, params);
   }
+  if (!extra.deferError) errors.add(res.status === 0 || res.status >= 400);
   // k6 reports a request that timed out or never connected as status 0.
   if (res.status === 0) {
     stalled += 1;
@@ -176,7 +176,7 @@ function save(index) {
 
 function chat(index) {
   const created = call(index, "POST", "/api/chat/sessions", { title: "nfr-load" }, "chat", "/api/chat/sessions");
-  if (created.status !== 201) return chatIncomplete.add(true);
+  if (created.status !== 201) return;
   const session = created.json();
   const sent = call(
     index, "POST", `/api/chat/sessions/${session.id}/messages`,
@@ -187,12 +187,10 @@ function chat(index) {
     const stream = call(
       index, "GET", `/api/chat/sessions/${session.id}/messages/${sent.json().assistantMessageId}/events`,
       null, "chat", "/api/chat/sessions/{id}/messages/{id}/events",
-      { headers: { Accept: "text/event-stream" }, timeout: "180s" },
+      { headers: { Accept: "text/event-stream" }, timeout: "180s", deferError: true },
     );
     chatStream.add(stream.timings.duration);
-    chatIncomplete.add(!(stream.status === 200 && /event:\s*outcome/.test(String(stream.body))));
-  } else {
-    chatIncomplete.add(true);
+    errors.add(!(stream.status === 200 && terminalStatus(String(stream.body)) === "COMPLETED"));
   }
   call(index, "DELETE", `/api/chat/sessions/${session.id}`, null, "chat", "/api/chat/sessions/{id}");
 }

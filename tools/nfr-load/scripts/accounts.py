@@ -5,8 +5,8 @@ create: for each number, an administrator invites the address (POST /api/invitat
         user), the provisioner service account sets a random password and marks the address verified, and the new
         user follows the invitation link and signs in once, which admits them as a Tenant member.
 delete: for each number, an administrator deactivates the member (or revokes a pending invitation), and the
-        provisioner service account deletes the Keycloak user. MemoryOS has no member-delete operation: the
-        deactivated Actor row stays, with no way to sign in.
+        provisioner service account deletes the Keycloak user. MemoryOS has no way to remove a membership: the
+        `INACTIVE` membership row and the Actor row stay (the owner decides about them).
 
 Credentials come from files, never arguments:
   --admin-file          `username:password` of a Tenant administrator who may manage Users (mode 0600)
@@ -107,6 +107,11 @@ def provisioner_token(keycloak: str, secret: str) -> str:
     return json.loads(text)["access_token"]
 
 
+def activation_fields(number: int) -> dict:
+    """What a new user needs to skip Keycloak's Verify Profile step: the invitation creates only username and email."""
+    return {"emailVerified": True, "requiredActions": [], "firstName": "NFR", "lastName": f"Load {number:03d}"}
+
+
 class Keycloak:
     def __init__(self, base: str, secret: str):
         self.session = Session(base)
@@ -136,8 +141,7 @@ class Keycloak:
         user = self.find(name)
         if not user:
             raise Failure("the invitation did not create the Keycloak user")
-        user["emailVerified"] = True
-        user["requiredActions"] = []
+        user.update(activation_fields(account_file.number_of(name)))
         self._call("PUT", f"/users/{user['id']}", user)
         self._call("PUT", f"/users/{user['id']}/reset-password", {"type": "password", "value": password, "temporary": False})
 

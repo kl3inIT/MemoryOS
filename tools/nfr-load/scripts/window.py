@@ -1,6 +1,7 @@
 """Window maths shared by the host-side report: no I/O."""
 from __future__ import annotations
 
+import json
 from datetime import datetime, timezone
 
 
@@ -47,3 +48,26 @@ def cpu_busy_fraction(before: list[int], after: list[int]) -> float:
     idle = (after[3] + after[4]) - (before[3] + before[4])
     total = sum(after[:8]) - sum(before[:8])
     return 0.0 if total <= 0 else 1 - idle / total
+
+
+def summarize_events(lines: list[str], start: float, end: float) -> dict[str, dict[str, int]]:
+    """Per container, the OOM kills, deaths and starts in `docker events --format '{{json .}}'` lines inside the window.
+
+    Docker clears a container's OOMKilled flag when its restart policy starts it again, so the events are the only
+    record of an OOM kill that the container recovered from.
+    """
+    counts: dict[str, dict[str, int]] = {}
+    for line in lines:
+        line = line.strip()
+        if not line:
+            continue
+        event = json.loads(line)
+        if event.get("Type") != "container" or not start <= event.get("time", 0) <= end:
+            continue
+        kind = {"oom": "oom_kills", "die": "deaths", "start": "starts"}.get(event.get("Action"))
+        if kind is None:
+            continue
+        name = event.get("Actor", {}).get("Attributes", {}).get("name", event.get("id", "unknown"))
+        entry = counts.setdefault(name, {"oom_kills": 0, "deaths": 0, "starts": 0})
+        entry[kind] += 1
+    return counts

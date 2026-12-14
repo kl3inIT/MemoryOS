@@ -5,8 +5,8 @@ Run it on the host that runs the stack, after the load test:
   prom_report.py --prometheus-url http://127.0.0.1:9090 --start 2026-01-01T10:00:00Z --end 2026-01-01T10:20:00Z
 
 Prometheus holds only what the services push over OTLP (JVM and process metrics per `service_name`); it has no
-node-exporter or cAdvisor series. Host CPU of the Java services comes from `system_cpu_usage`; restarts and
-OOM kills of every container come from `docker inspect`.
+node-exporter or cAdvisor series. Host CPU of the Java services comes from `system_cpu_usage`; state of every container comes from `docker inspect`, and OOM kills, deaths and starts inside the window from
+`docker events` (inspect alone loses the OOM flag when a restart policy starts the container again).
 """
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ import sys
 import urllib.parse
 import urllib.request
 
-from window import count_restarts, iso, parse_instant, started_inside, summarize
+from window import count_restarts, iso, parse_instant, started_inside, summarize, summarize_events
 
 CPU_LIMIT = 0.80
 
@@ -84,6 +84,16 @@ def docker_section(start: float, end: float) -> list[dict]:
     return sorted(rows, key=lambda row: row["name"])
 
 
+def docker_events_section(start: float, end: float) -> dict[str, dict[str, int]]:
+    """OOM kills, deaths and starts per container in the window, from the Docker daemon's event history."""
+    out = subprocess.run(
+        ["docker", "events", "--since", str(int(start)), "--until", str(int(end) + 1), "--filter", "type=container",
+         "--filter", "event=oom", "--filter", "event=die", "--filter", "event=start", "--format", "{{json .}}"],
+        check=True, capture_output=True, text=True,
+    ).stdout
+    return summarize_events(out.splitlines(), start, end)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--prometheus-url", required=True)
@@ -101,6 +111,9 @@ def main() -> int:
     }
     if not args.no_docker:
         report["containers"] = docker_section(start, end)
+        events = docker_events_section(start, end)
+        report["container_events"] = events
+        report["oom_kills_in_window"] = sum(entry["oom_kills"] for entry in events.values())
     json.dump(report, sys.stdout, indent=2)
     print()
     return 0
