@@ -1,0 +1,125 @@
+{
+  "version": 1,
+  "note": "Public annual reports. PDFs are downloaded and checked against sha256; they are not stored in Git. box is [x0, y0, x1, y1] in PDF points from the page's top-left corner. page is 1-based. Every value in truth is printed on the crop (data label or axis label); none is read off an axis, so nothing is marked estimate.",
+  "documents": {
+    "hut-ar-2025-vn": {
+      "url": "https://cafef1.mediacdn.vn/download/280426/hut-bao-cao-thuong-nien-2025-2-611416.pdf",
+      "sha256": "815c731aa74acbfc7eeffcb07d0d1dc35f6d2053f8ff24ee0952cd838676e40f",
+      "title": "Tasco (HUT) annual report 2025, Vietnamese, published 2026-04-28 on HNX"
+    },
+    "vic-ar-2025-en": {
+      "url": "https://ircdn.vingroup.net/storage/Uploads/0_Bao%20cao%20thuong%20nien/2025/ENG%20Vingroup%20AR25.pdf",
+      "sha256": "b20ce7922630d7f2ffc5f4a31d1094056984ca23eeb8196b346c66eb0118a30d",
+      "title": "Vingroup annual report 2025, English"
+    }
+  },
+  "cases": [
+    {
+      "id": "hut-line-gdp-cpi",
+      "document": "hut-ar-2025-vn",
+      "page": 22,
+      "box": [817, 213, 1140, 520],
+      "kind": "line",
+      "failed_on_2026-09-24": true,
+      "truth": {
+        "title": "Tăng trưởng GDP & CPI",
+        "unit": "%",
+        "series": {
+          "Tăng trưởng (GDP, light blue)": {"2021": "2,6", "2022": "8,0", "2023": "5,1", "2024": "7,1", "2025": "8,0"},
+          "Tăng trưởng CPI (dark navy)": {"2021": "1,8", "2022": "3,2", "2023": "3,3", "2024": "3,7", "2025": "3,3"}
+        },
+        "source": "data labels on the chart; the legend text reads 'Tăng trưởng' and 'GDP Tăng trưởng CPI'"
+      }
+    },
+    {
+      "id": "hut-bars-trade",
+      "document": "hut-ar-2025-vn",
+      "page": 22,
+      "box": [650, 523, 1140, 790],
+      "kind": "bar-grouped",
+      "failed_on_2026-09-24": true,
+      "truth": {
+        "title": "Quy mô xuất nhập khẩu của Việt Nam",
+        "unit": "not printed on the chart",
+        "series": {
+          "Xuất khẩu (first bar of each year)": {"2021": "336,25", "2022": "371,5", "2023": "354,67", "2024": "405,53", "2025": "475,04"},
+          "Nhập khẩu (second bar)": {"2021": "332,3", "2022": "360,5", "2023": "326", "2024": "380,76", "2025": "455,01"},
+          "Xuất/nhập siêu (third bar)": {"2021": "3,95", "2022": "11", "2023": "28,67", "2024": "24,77", "2025": "20,03"}
+        },
+        "source": "data labels on the chart. The legend swatch colours do not match the bar colours; the series are assigned by position, and export minus import equals the third value in every year"
+      }
+    },
+    {
+      "id": "hut-photo",
+      "document": "hut-ar-2025-vn",
+      "page": 22,
+      "box": [57, 161, 539, 461],
+      "kind": "not-a-chart",
+      "truth": {"title": null, "unit": null, "series": {}, "source": "night photo of a highway interchange; no chart, no printed number"}
+    },
+    {
+      "id": "hut-org-diagram",
+      "document": "hut-ar-2025-vn",
+      "page": 12,
+      "box": [20, 60, 1170, 800],
+      "kind": "not-a-chart",
+      "truth": {"title": "Cơ cấu tổ chức, mô hình quản trị", "unit": null, "series": {}, "source": "organisation diagram with box labels; no chart, no number"}
+    },
+    {
+      "id": "vic-bar-net-revenue",
+      "document": "vic-ar-2025-en",
+      "page": 16,
+      "box": [30, 205, 553, 335],
+      "kind": "bar-stacked",
+      "truth": {
+        "title": "Net revenue*",
+        "unit": "VND trillion",
+        "series": {
+          "Recurring revenue (green)": {"2021": "46.2", "2022": "46.9", "2023": "67.1", "2024": "95.9", "2025": "151.1"},
+          "Revenue from sales of inventory properties (light)": {"2021": "79.5", "2022": "54.9", "2023": "94.4", "2024": "93.2", "2025": "180.7"},
+          "Total (printed at the end of each bar)": {"2021": "125.7", "2022": "101.8", "2023": "161.4", "2024": "189.1", "2025": "331.8"}
+        },
+        "source": "data labels on the chart"
+      }
+    },
+    {
+      "id": "vic-bar-total-assets",
+      "document": "vic-ar-2025-en",
+      "page": 16,
+      "box": [30, 360, 553, 470],
+      "kind": "bar",
+      "truth": {
+        "title": "Total assets",
+        "unit": "VND trillion",
+        "series": {"Total assets": {"2021": "428.4", "2022": "577.4", "2023": "667.7", "2024": "836.6", "2025": "1,118.6"}},
+        "source": "data labels on the chart"
+      }
+    },
+    {
+      "id": "vic-bar-hotel-nights",
+      "document": "vic-ar-2025-en",
+      "page": 16,
+      "box": [633, 340, 1160, 460],
+      "kind": "bar",
+      "truth": {
+        "title": "Number of hotel room nights sold across the Vinpearl system",
+        "unit": "million nights",
+        "series": {"Hotel room nights sold": {"2021": "0.7", "2022": "1.0", "2023": "1.5", "2024": "1.9", "2025": "2.3"}},
+        "source": "data labels on the chart"
+      }
+    },
+    {
+      "id": "vic-donut-shareholders",
+      "document": "vic-ar-2025-en",
+      "page": 91,
+      "box": [31, 94, 563, 335],
+      "kind": "pie",
+      "truth": {
+        "title": "Shareholding Structure as of December 31, 2025",
+        "unit": "%",
+        "series": {"Share of shares": {"Major shareholders": "52.48", "Other shareholders": "46.81", "Founding shareholders": "0.36", "Preference shareholders": "0.35"}},
+        "source": "data labels on the chart; the same report's shareholder table gives the same four percentages"
+      }
+    }
+  ]
+}
