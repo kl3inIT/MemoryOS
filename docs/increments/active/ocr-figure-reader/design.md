@@ -11,10 +11,22 @@ Contract: the "Step 2 plan" comment on [#1055](https://github.com/kl3inIT/Memory
 - **Failure.** "Not a chart", an empty answer, a refusal, a failed call, an unrenderable or oversized crop, and figures past 20 a document leave the block exactly as before; the reason is logged and counted. The document never fails for a figure.
 - `useChartRecognition` stays `false`.
 
+## Native chart data and Docling pictures (owner, 15 Dec)
+
+Contract: the owner's "làm đi" on 15 Dec for the round-3 design on [#1055](https://github.com/kl3inIT/MemoryOS/issues/1055), from the reference comparison comment (Docling reads native charts without a model into `meta.tabular_chart`; LightRAG, RAG-Anything and RAGFlow add a model's text and keep the document when it fails).
+
+- **Native chart data, for every Tenant.** A Word or PowerPoint chart's `chart_data` becomes a `TABLE` at the picture's index and locations, within a per-document budget of 10,000 cells, 1,000 data rows and 300,000 labelled characters, all or nothing a chart; a malformed table stays a picture. `charts=native-v1`.
+- **Docling pictures, with the connection's figure model.** The same model and rules as PaddleOCR-VL's blocks (`FigureReading`, renamed from `PaddleOcrVlFigures`), with the picture Docling embedded instead of a crop. `figures=<model id>-v1`.
+- **Optional parts never cost the document.** Chart tables and figure text are each kept only when publish and Search's chunker (`DocumentChunkPort.chunkRefusal`, under `DocumentContent.storedTitle()`) accept the document with them: figure text and charts, then charts alone, then the blocks as before through publish alone. The two core edits were needed because the chunker is in `core` and `sources` may not import `application`; the coordinator approved them.
+- **Engine revision.** The three `engine-revision` defaults follow the pinned `docling-serve-cpu:v1.38.2` image, whose Docling writes `tabular_chart`.
+
 ## Left out (thesis deadline 2026-12-15)
 
 - The LightRAG and RAG-Anything reading the issue asks to cite.
 - A chart-question result in the RAG benchmark and the live check with a real model (the coordinator runs it).
-- Figures for the `MODEL` and `AIHAY` readers, which return page text without blocks.
+- Figures for the `MODEL` and `AIHAY` readers, which return page text without blocks, and Docling pictures for a Tenant without a PaddleOCR-VL figure model.
+- XLSX charts, picture classification before the call, number formats of chart values, and dropping chart tables one by one when Search refuses the document with all of them.
+- The UI hint that the figure model also reads Docling pictures (`web/`, outside this change).
+- The PaddleOCR-VL route publishes figure text without the chunk check (`PaddleOcrVlExtractor`), as it did since #1057.
 - Concurrency across a document's figures; they are read one after another.
 - EXIF orientation of a JPEG image input: the crop uses the frame as ImageIO decodes it, without the orientation OpenCV applies.

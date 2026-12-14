@@ -16,6 +16,7 @@ import io.memoryos.document.ExtractionException;
 import io.memoryos.document.ExtractionFailure;
 import io.memoryos.document.application.StructuredDocumentChunker;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.net.ConnectException;
@@ -25,10 +26,12 @@ import java.net.http.HttpConnectTimeoutException;
 import java.net.http.HttpTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Stream;
+import javax.imageio.ImageIO;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.encryption.AccessPermission;
@@ -459,6 +462,162 @@ class DoclingSourceContentExtractorTest {
         }
     }
 
+    @Test
+    void readsARasterPictureWithTheTenantsFigureModelAndLeavesTheChartsToTheirData() throws Exception {
+        var document = wordDocument(1, chart(5, 3), false);
+        document.withArray("pictures").add(picture(1, null, true).set("image", image()));
+        ((ObjectNode) document.withArray("pictures").get(1)).putArray("captions").addObject().put("$ref", "#/texts/1");
+        document.withArray("texts").addObject().put("self_ref", "#/texts/1").put("label", "caption").put("text", "Hình 2: Doanh thu");
+        var children = document.withObject("body").withArray("children");
+        children.addObject().put("$ref", "#/texts/1");
+        children.addObject().put("$ref", "#/pictures/1");
+        var calls = new ArrayList<String>();
+        when(client.convertDocument(any())).thenReturn(response(document, "", "success"));
+        try (var extractor = extractor()) {
+            var result = word(extractor, figures((picture, mediaType, caption) -> {
+                calls.add(mediaType + " " + caption + " " + picture.length);
+                return "Kind: bar chart\nValues: 2023: 355,5";
+            }));
+            var json = mapper.readTree(result.structuredJson());
+            assertEquals("TABLE", json.at("/blocks/2/kind").asString());
+            var figure = json.at("/blocks/4");
+            assertEquals("PARAGRAPH", figure.path("kind").asString());
+            assertEquals("Hình 2: Doanh thu\nKind: bar chart\nValues: 2023: 355,5", figure.path("text").asString());
+            assertEquals(2, figure.at("/locations/0/page_no").asInt());
+            assertEquals(List.of("image/png Hình 2: Doanh thu " + png().length), calls);
+            assertTrue(result.normalizedText().contains("2023: 355,5"));
+            assertTrue(result.metadata().get("parser_configuration").endsWith(";charts=native-v1;figures=fixture-model-v1"));
+        }
+    }
+
+    @Test
+    void leavesAPictureTheModelFailsOnOrCallsNoChartEmpty() throws Exception {
+        var document = wordDocument(1, null, false);
+        ((ObjectNode) document.withArray("pictures").get(0)).set("image", image());
+        when(client.convertDocument(any())).thenReturn(response(document, "", "success"));
+        try (var extractor = extractor(); var logs = new Logs()) {
+            assertEquals("IMAGE", mapper.readTree(word(extractor, figures((picture, mediaType, caption) -> {
+                throw new IllegalStateException("provider down");
+            })).structuredJson()).at("/blocks/2/kind").asString());
+            assertEquals("IMAGE", mapper.readTree(word(extractor, figures((picture, mediaType, caption) ->
+                    "Kind: not a chart")).structuredJson()).at("/blocks/2/kind").asString());
+            assertEquals(List.of("FAILED", "NOT_A_CHART"), logs.values("docling.figure.unread", "reason"));
+        }
+    }
+
+    @Test
+    void dropsTheFigureTextButKeepsTheChartsWhenTheTextWouldPassItsLimit() throws Exception {
+        var document = wordDocument(1, chart(5, 3), false);
+        ((ObjectNode) document.withArray("pictures").get(0)).set("image", image());
+        document.withArray("pictures").add(picture(1, null, false).set("image", image()));
+        document.withObject("body").withArray("children").addObject().put("$ref", "#/pictures/1");
+        when(client.convertDocument(any())).thenReturn(response(document, "", "success"));
+        DocumentContent charts;
+        try (var extractor = extractor()) {
+            int length = word(extractor).normalizedText().length();
+            ((ObjectNode) document.withArray("texts").get(0)).put("text",
+                    "x".repeat(2_000_000 - length + "Revenue grew in every region.".length()));
+            charts = word(extractor);
+            assertEquals(2_000_000, charts.normalizedText().length());
+        }
+        var calls = new ArrayList<String>();
+        try (var extractor = extractor(); var logs = new Logs()) {
+            var result = word(extractor, figures((picture, mediaType, caption) -> {
+                calls.add(mediaType);
+                return "2023: 355,5";
+            }));
+            assertEquals(charts.structuredJson(), result.structuredJson());
+            assertEquals(charts.normalizedText(), result.normalizedText());
+            assertEquals(1, calls.size());
+            assertEquals(List.of("WRITE_LIMIT"), logs.values("docling.figures.dropped", "error_code"));
+            assertEquals(List.of(), logs.values("docling.charts.dropped", "error_code"));
+        }
+    }
+
+    @Test
+    void publishesTheBlocksAsBeforeWhenNeitherTheChartsNorTheFigureTextFit() throws Exception {
+        var withParts = wordDocument(1, chart(5, 3), false);
+        withParts.withArray("pictures").add(picture(1, null, false).set("image", image()));
+        withParts.withObject("body").withArray("children").addObject().put("$ref", "#/pictures/1");
+        var plain = withParts.deepCopy();
+        ((ObjectNode) plain.withArray("pictures").get(0)).remove("meta");
+        DocumentContent expected;
+        when(client.convertDocument(any())).thenReturn(response(plain, "", "success"));
+        try (var extractor = extractor()) {
+            int length = word(extractor).normalizedText().length();
+            String body = "x".repeat(2_000_000 - 5 - length + "Revenue grew in every region.".length());
+            ((ObjectNode) plain.withArray("texts").get(0)).put("text", body);
+            ((ObjectNode) withParts.withArray("texts").get(0)).put("text", body);
+            expected = word(extractor);
+        }
+        when(client.convertDocument(any())).thenReturn(response(withParts, "", "success"));
+        try (var extractor = extractor(); var logs = new Logs()) {
+            var result = word(extractor, figures((picture, mediaType, caption) -> "2023: 355,5"));
+            assertEquals(expected.structuredJson(), result.structuredJson());
+            assertEquals(expected.normalizedText(), result.normalizedText());
+            assertEquals(List.of("WRITE_LIMIT"), logs.values("docling.figures.dropped", "error_code"));
+            assertEquals(List.of("WRITE_LIMIT"), logs.values("docling.charts.dropped", "error_code"));
+        }
+    }
+
+    @Test
+    void dropsTheFigureTextWhenSearchWouldRefuseTheDocumentWithIt() throws Exception {
+        // The paragraph and 9,999 rows are 10,000 passages; the figure's text would be one more.
+        var document = wordDocument(9_999, null, false);
+        ((ObjectNode) document.withArray("pictures").get(0)).set("image", image());
+        when(client.convertDocument(any())).thenReturn(response(document, "", "success"));
+        try (var extractor = extractor(); var logs = new Logs()) {
+            var expected = word(extractor);
+            var result = word(extractor, figures((picture, mediaType, caption) -> "2023: 355,5"));
+            assertEquals(expected.structuredJson(), result.structuredJson());
+            assertEquals(10_000, new StructuredDocumentChunker(mapper).chunk(result.storedTitle(), result.structuredJson()).size());
+            assertEquals(List.of("SEARCH_INDEX_CONTENT_LIMIT"), logs.values("docling.figures.dropped", "error_code"));
+        }
+    }
+
+    @Test
+    void citesAWordFigureWithoutAPlace() throws Exception {
+        var document = wordDocument(1, null, false);
+        ((ObjectNode) document.withArray("pictures").get(0)).set("image", image());
+        when(client.convertDocument(any())).thenReturn(response(document, "", "success"));
+        try (var extractor = extractor()) {
+            var result = word(extractor, figures((picture, mediaType, caption) -> "2023: 355,5"));
+            var passage = new StructuredDocumentChunker(mapper).chunk(result.storedTitle(), result.structuredJson()).stream()
+                    .filter(chunk -> chunk.content().contains("2023: 355,5")).findFirst().orElseThrow();
+            assertTrue(List.of("null", "[null,null]").contains(passage.provenanceJson()), passage.provenanceJson());
+        }
+    }
+
+    private DocumentContent word(DoclingSourceContentExtractor extractor, OcrReader ocr) throws Exception {
+        return extractor.extract("docx".getBytes(StandardCharsets.UTF_8), "report.docx", DOCX,
+                SourceInputDescriptor.binary(), ocr);
+    }
+
+    /** A Tenant's PaddleOCR-VL reader as Docling sees it: one that names a figure model and reads no Word file. */
+    private static OcrReader figures(FigureReading.FigureText model) {
+        var figureModel = new FigureReading.FigureModel("fixture-model", model);
+        return new OcrReader() {
+            @Override public boolean readsImage(String mediaType) { return false; }
+            @Override public @Nullable DocumentContent read(PaddleOcrVlClient.Input input, @Nullable PdfLayout layout,
+                    String filename, String mediaType, long maxInput, boolean lines) {
+                throw new AssertionError("Docling reads a Word file");
+            }
+            @Override public FigureReading.FigureModel figureModel() { return figureModel; }
+            @Override public void close() {}
+        };
+    }
+
+    private ObjectNode image() throws Exception {
+        return mapper.createObjectNode().put("mimetype", "image/png").put("dpi", 72)
+                .put("uri", "data:image/png;base64," + Base64.getEncoder().encodeToString(png()));
+    }
+
+    private static byte[] png() throws Exception {
+        var out = new ByteArrayOutputStream();
+        ImageIO.write(new BufferedImage(8, 6, BufferedImage.TYPE_INT_RGB), "png", out);
+        return out.toByteArray();
+    }
+
     private static final String DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
     private DocumentContent word(DoclingSourceContentExtractor extractor) throws Exception {
@@ -526,7 +685,7 @@ class DoclingSourceContentExtractorTest {
     private static final class Logs implements AutoCloseable {
         private final ListAppender<ILoggingEvent> appender = new ListAppender<>();
         private final List<Logger> loggers = List.of((Logger) LoggerFactory.getLogger(DoclingSourceContentExtractor.class),
-                (Logger) LoggerFactory.getLogger(DoclingCharts.class));
+                (Logger) LoggerFactory.getLogger(DoclingCharts.class), (Logger) LoggerFactory.getLogger(FigureReading.class));
 
         private final List<Level> levels = new ArrayList<>();
 

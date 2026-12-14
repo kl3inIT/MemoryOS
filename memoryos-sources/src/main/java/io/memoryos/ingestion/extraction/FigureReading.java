@@ -25,95 +25,104 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Reads the chart and picture blocks of a PaddleOCR-VL layout with the vision model the connection names (#1055). Each
- * block is cropped from its page as the service read it and sent in one call, a block after another, never retried. A
- * block the model reads as a chart becomes a paragraph at the same position, page and box, its caption first, so it is
- * chunked and cited like any other passage. A block the model calls "not a chart", answers nothing for, refuses or fails
- * on, or one past {@link #MAX_FIGURES}, stays the empty picture block it was, and the reason is logged and counted.
+ * Reads a layout's chart and picture blocks with the vision model the Tenant's PaddleOCR-VL connection names (#1055):
+ * PaddleOCR-VL's blocks cropped from their page as the service read it, and Docling's pictures as Docling embedded
+ * them. Each is sent in one call, a block after another, never retried. A block the model reads as a chart becomes a
+ * paragraph at the same position, page and box, its caption first, so it is chunked and cited like any other passage.
+ * A block the model calls "not a chart", answers nothing for, refuses or fails on, or one past {@link #MAX_FIGURES},
+ * stays the empty picture block it was, and the reason is logged and counted.
  */
-final class PaddleOcrVlFigures {
-    /** The model's reading of one cropped block. */
+final class FigureReading {
+    /** The model's reading of one picture. */
     @FunctionalInterface
     interface FigureText {
         String read(byte[] picture, String mediaType, @Nullable String caption);
     }
 
+    /** A connection's figure model and what names it in {@code parser_configuration}. */
+    record FigureModel(String name, FigureText text) {}
+
+    /** A picture block to read: its index, its page from 1 for the logs (0 when it has none) and its caption. */
+    record Figure(int block, int page, @Nullable String caption) {}
+
+    /** The picture of a figure as sent to the model. */
+    record Picture(byte[] bytes, String mediaType) {}
+
+    /** Each figure's picture, by its place in the list; null when it cannot be had. */
+    interface Pictures extends AutoCloseable {
+        @Nullable Picture picture(int at) throws IOException;
+        @Override default void close() {}
+    }
+
+    /** The blocks with every figure the model read in place of its picture, and how many it read. */
+    record Read(List<Block> blocks, int count) {}
+
     /** Why a figure block stays without text. */
     enum Unread { NOT_A_CHART, EMPTY, REFUSED, FAILED, TOO_LARGE, UNRENDERABLE, CAP }
 
-    private static final Logger LOG = LoggerFactory.getLogger(PaddleOcrVlFigures.class);
+    private static final Logger LOG = LoggerFactory.getLogger(FigureReading.class);
     /** The most figure blocks one document sends to the model; a report has a few dozen charts at most. */
     static final int MAX_FIGURES = 20;
     /** Enough for a chart's smallest label at the sizes reports print them. */
     private static final float DPI = 200;
     /** Providers refuse or resize a picture beyond a few megabytes. */
-    private static final int MAX_PICTURE_BYTES = 4_194_304;
+    static final int MAX_PICTURE_BYTES = 4_194_304;
     private static final Pattern KIND = Pattern.compile("(?im)^[^a-z\\n]*kind\\s*:(.*)$");
 
-    private PaddleOcrVlFigures() {}
+    private FigureReading() {}
 
-    /**
-     * @param input the document as sent to the service: a PDF when {@code pdf}, otherwise the image
-     * @return the blocks with each figure the model read in place of its empty picture block
-     */
-    static List<Block> read(List<Block> blocks, List<PaddleOcrVlDocument.Figure> figures, PaddleOcrVlClient.Input input,
-            boolean pdf, FigureText model) throws ExtractionException {
-        if (figures.isEmpty()) return blocks;
+    /** @param provider the event prefix of the provider's logs, such as {@code docling} */
+    static Read read(List<Block> blocks, List<Figure> figures, Pictures pictures, FigureText model, String provider)
+            throws ExtractionException {
+        if (figures.isEmpty()) return new Read(blocks, 0);
         var result = new ArrayList<>(blocks);
         var unread = new EnumMap<Unread, Integer>(Unread.class);
         int read = 0;
-        // Figures come in page order, so only the page of the last one is kept rendered.
-        int renderedPage = -1;
-        BufferedImage rendered = null;
-        try (var pageSource = PageSource.open(input, pdf)) {
+        try (pictures) {
             for (int at = 0; at < figures.size(); at++) {
                 var figure = figures.get(at);
                 if (at >= MAX_FIGURES) {
-                    skip(unread, Unread.CAP, figure);
+                    skip(unread, Unread.CAP, figure, provider);
                     continue;
                 }
                 if (Thread.currentThread().isInterrupted()) throw DocumentAssembly.failure(ExtractionFailure.TIMEOUT);
-                byte[] picture;
+                Picture picture;
                 try {
-                    if (figure.page() != renderedPage) {
-                        renderedPage = figure.page();
-                        rendered = pageSource.render(renderedPage);
-                    }
-                    picture = rendered == null ? null : crop(rendered, figure);
+                    picture = pictures.picture(at);
                 } catch (IOException | RuntimeException unrenderable) {
                     picture = null;
                 }
                 if (picture == null) {
-                    skip(unread, Unread.UNRENDERABLE, figure);
+                    skip(unread, Unread.UNRENDERABLE, figure, provider);
                     continue;
                 }
-                if (picture.length > MAX_PICTURE_BYTES) {
-                    skip(unread, Unread.TOO_LARGE, figure);
+                if (picture.bytes().length > MAX_PICTURE_BYTES) {
+                    skip(unread, Unread.TOO_LARGE, figure, provider);
                     continue;
                 }
                 String answer;
                 try {
-                    answer = model.read(picture, "image/png", figure.caption());
+                    answer = model.read(picture.bytes(), picture.mediaType(), figure.caption());
                 } catch (AiException refused) {
-                    LOG.atWarn().addKeyValue("event", "paddleocr_vl.figure.refused").addKeyValue("error_code", refused.code())
+                    LOG.atWarn().addKeyValue("event", provider + ".figure.refused").addKeyValue("error_code", refused.code())
                             .log("The OCR connection's figure model cannot read a block");
-                    skip(unread, Unread.REFUSED, figure);
+                    skip(unread, Unread.REFUSED, figure, provider);
                     continue;
                 } catch (RuntimeException failed) {
                     if (Thread.currentThread().isInterrupted()) throw DocumentAssembly.failure(ExtractionFailure.TIMEOUT);
-                    LOG.atWarn().addKeyValue("event", "paddleocr_vl.figure.failed")
+                    LOG.atWarn().addKeyValue("event", provider + ".figure.failed")
                             .addKeyValue("error_type", failed.getClass().getName())
                             .log("The OCR connection's figure model did not read a block");
-                    skip(unread, Unread.FAILED, figure);
+                    skip(unread, Unread.FAILED, figure, provider);
                     continue;
                 }
-                String text = answer.strip();
+                String text = answer == null ? "" : answer.strip();
                 if (text.isEmpty()) {
-                    skip(unread, Unread.EMPTY, figure);
+                    skip(unread, Unread.EMPTY, figure, provider);
                     continue;
                 }
                 if (notAChart(text)) {
-                    skip(unread, Unread.NOT_A_CHART, figure);
+                    skip(unread, Unread.NOT_A_CHART, figure, provider);
                     continue;
                 }
                 var block = result.get(figure.block());
@@ -123,14 +132,14 @@ final class PaddleOcrVlFigures {
                 read++;
             }
         }
-        var log = LOG.atInfo().addKeyValue("event", "paddleocr_vl.figures.read").addKeyValue("figure_count", figures.size())
+        var log = LOG.atInfo().addKeyValue("event", provider + ".figures.read").addKeyValue("figure_count", figures.size())
                 .addKeyValue("read_count", read);
         for (var reason : Unread.values()) {
             log = log.addKeyValue("unread_" + reason.name().toLowerCase(Locale.ROOT) + "_count",
                     unread.getOrDefault(reason, 0));
         }
-        log.log("PaddleOCR-VL figure blocks read by the figure model");
-        return List.copyOf(result);
+        log.log("Figure blocks read by the figure model");
+        return new Read(List.copyOf(result), read);
     }
 
     /** The model's own verdict on its Kind line; an answer without one is a chart only if it never says otherwise. */
@@ -140,10 +149,40 @@ final class PaddleOcrVlFigures {
         return verdict.toLowerCase(Locale.ROOT).contains("not a chart");
     }
 
-    private static void skip(Map<Unread, Integer> unread, Unread reason, PaddleOcrVlDocument.Figure figure) {
+    private static void skip(Map<Unread, Integer> unread, Unread reason, Figure figure, String provider) {
         unread.merge(reason, 1, Integer::sum);
-        LOG.atInfo().addKeyValue("event", "paddleocr_vl.figure.unread").addKeyValue("reason", reason.name())
-                .addKeyValue("page", figure.page() + 1).log("A PaddleOCR-VL figure block is left without text");
+        LOG.atInfo().addKeyValue("event", provider + ".figure.unread").addKeyValue("reason", reason.name())
+                .addKeyValue("page", figure.page()).log("A figure block is left without text");
+    }
+
+    /**
+     * PaddleOCR-VL's figures cropped from each page as the service read it: a PDF page rendered as displayed, or one
+     * frame of the image. Figures come in page order, so only the page of the last one is kept rendered.
+     *
+     * @param input the document as sent to the service: a PDF when {@code pdf}, otherwise the image
+     */
+    static Pictures pageCrops(List<PaddleOcrVlDocument.Figure> figures, PaddleOcrVlClient.Input input, boolean pdf) {
+        var pages = PageSource.open(input, pdf);
+        return new Pictures() {
+            private int renderedPage = -1;
+            private @Nullable BufferedImage rendered;
+
+            @Override public @Nullable Picture picture(int at) throws IOException {
+                var figure = figures.get(at);
+                if (figure.page() != renderedPage) {
+                    renderedPage = figure.page();
+                    rendered = pages.render(renderedPage);
+                }
+                return rendered == null ? null : new Picture(crop(rendered, figure), "image/png");
+            }
+
+            @Override public void close() { pages.close(); }
+        };
+    }
+
+    /** The figures of a PaddleOCR-VL layout as this reader takes them. */
+    static List<Figure> figures(List<PaddleOcrVlDocument.Figure> figures) {
+        return figures.stream().map(figure -> new Figure(figure.block(), figure.page() + 1, figure.caption())).toList();
     }
 
     private static byte[] crop(BufferedImage page, PaddleOcrVlDocument.Figure figure) throws IOException {

@@ -31,5 +31,8 @@ interface OcrReader extends AutoCloseable {
         return content;
     }
 
+    /** The connection's figure model, which also reads the pictures of the documents Docling reads; null for none. */
+    default FigureReading.@Nullable FigureModel figureModel() { return null; }
+
     @Override void close();
 }

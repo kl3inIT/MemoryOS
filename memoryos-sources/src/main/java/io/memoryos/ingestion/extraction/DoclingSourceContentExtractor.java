@@ -152,7 +152,7 @@ public final class DoclingSourceContentExtractor implements AutoCloseable {
         ExtractionException serviceFailure;
         try {
             var result = bounded.convertDocument(request);
-            return canonical(result, filename, mediaType, ObjectUploadSpecification.MAX_SIZE_BYTES, ocr == null);
+            return canonical(result, filename, mediaType, ObjectUploadSpecification.MAX_SIZE_BYTES, ocr);
         } catch (ExtractionException e) {
             serviceFailure = e;
         } catch (RuntimeException e) {
@@ -195,7 +195,7 @@ public final class DoclingSourceContentExtractor implements AutoCloseable {
         ExtractionException serviceFailure;
         try {
             var result = bounded.convertFile(file, FORMATS.get(mediaType), properties, ocr == null);
-            return canonical(result, filename, mediaType, 262_144_000, ocr == null);
+            return canonical(result, filename, mediaType, 262_144_000, ocr);
         } catch (ExtractionException e) {
             serviceFailure = e;
         } catch (IOException transport) {
@@ -256,29 +256,84 @@ public final class DoclingSourceContentExtractor implements AutoCloseable {
                 content.structuredJson(), null);
     }
 
+    /**
+     * @param ocr the Tenant's OCR reader; without one Docling ran its own OCR, and with a figure model its pictures are
+     *        read by that model
+     */
     private DocumentContent canonical(BoundedDoclingClient.CanonicalResponse result, String filename, String mediaType,
-            long maxInput, boolean doclingOcr) throws ExtractionException {
+            long maxInput, @Nullable OcrReader ocr) throws ExtractionException {
             if (result == null || !"success".equals(result.status()) || result.errors() == null
                     || !result.errors().isEmpty() || result.document() == null
                     || !result.document().path("json_content").isObject()) throw failure(ExtractionFailure.MALFORMED);
             JsonNode document = result.document().path("json_content");
             if (document.path("pages").size() > properties.maxPages()) throw failure(ExtractionFailure.WRITE_LIMIT);
             var blocks = new ArrayList<Block>();
-            var charts = new ArrayList<DoclingCharts.Chart>();
-            visit(document, document.path("body"), blocks, charts, new HashSet<>(), 0);
+            var pictures = new ArrayList<PictureNode>();
+            visit(document, document.path("body"), blocks, pictures, new HashSet<>(), 0);
             JsonNode orientation = document.path("body").path("meta").path("memoryos__orientation");
             var pages = pages(document.path("pages"));
+            var figureModel = ocr == null ? null : ocr.figureModel();
             var metadata = Map.of("parser", "docling", "parser_configuration",
-                    properties.parserConfiguration(maxInput, doclingOcr));
+                    properties.parserConfiguration(maxInput, ocr == null)
+                            + (figureModel == null ? "" : ";figures=" + figureModel.name() + "-v1"));
             Publication publication = candidate -> DocumentAssembly.publish(mapper, candidate, pages,
                     orientation.isObject() ? orientation : null, mediaType, filename, metadata, "docling");
+            var charts = new ArrayList<DoclingCharts.Chart>();
+            for (var picture : pictures) {
+                JsonNode chart = picture.node().path("meta").path("tabular_chart").path("chart_data");
+                if (chart.isObject()) charts.add(new DoclingCharts.Chart(picture.block(), table(chart)));
+            }
             var charted = DoclingCharts.apply(blocks, charts);
+            if (figureModel != null) {
+                var figures = new ArrayList<FigureReading.Figure>();
+                var images = new ArrayList<JsonNode>();
+                for (var picture : pictures) {
+                    JsonNode image = picture.node().path("image").path("uri");
+                    if (charted.tables().contains(picture.block()) || !image.isString()) continue;
+                    figures.add(new FigureReading.Figure(picture.block(), page(picture.node()),
+                            caption(document, picture.node())));
+                    images.add(image);
+                }
+                var read = FigureReading.read(charted.blocks(), figures, at -> embedded(images.get(at).asString()),
+                        figureModel.text(), "docling");
+                if (read.count() > 0) {
+                    var content = optional(publication, read.blocks(), "docling.figures.dropped", "figure_count",
+                            read.count());
+                    if (content != null) return content;
+                }
+            }
             if (!charted.tables().isEmpty()) {
                 var content = optional(publication, charted.blocks(), "docling.charts.dropped", "chart_count",
                         charted.tables().size());
                 if (content != null) return content;
             }
             return publication.publish(blocks);
+    }
+
+    /** A picture Docling wrote, with the index of its block. */
+    private record PictureNode(int block, JsonNode node) {}
+
+    /** Docling embeds each picture it keeps as a base64 data URI (image_export_mode=embedded). */
+    private static FigureReading.@Nullable Picture embedded(String uri) {
+        int comma = uri.indexOf(',');
+        if (!uri.startsWith("data:") || comma < 0 || !uri.substring(0, comma).endsWith(";base64")) return null;
+        String mediaType = uri.substring("data:".length(), comma - ";base64".length());
+        if (!Set.of("image/png", "image/jpeg", "image/webp").contains(mediaType)) return null;
+        return new FigureReading.Picture(Base64.getDecoder().decode(uri.substring(comma + 1)), mediaType);
+    }
+
+    /** The picture's first page, from 1, or 0 when it has none (a Word document). */
+    private static int page(JsonNode picture) {
+        JsonNode page = picture.path("prov").path(0).path("page_no");
+        return page.isIntegralNumber() && page.canConvertToInt() ? page.asInt() : 0;
+    }
+
+    /** The text of the picture's first caption, which Docling also keeps as its own text block before it. */
+    private static @Nullable String caption(JsonNode document, JsonNode picture) {
+        String ref = picture.path("captions").path(0).path("$ref").asString("");
+        if (!ref.startsWith("#/")) return null;
+        String text = document.at(ref.substring(1)).path("text").asString("").strip();
+        return text.isEmpty() ? null : text;
     }
 
     @FunctionalInterface
@@ -345,7 +400,7 @@ public final class DoclingSourceContentExtractor implements AutoCloseable {
             throw new IllegalStateException("Docling request failed");
     }
 
-    private void visit(JsonNode document, JsonNode node, List<Block> blocks, List<DoclingCharts.Chart> charts,
+    private void visit(JsonNode document, JsonNode node, List<Block> blocks, List<PictureNode> pictures,
             Set<String> visited, int depth) throws ExtractionException {
         if (depth > 100 || blocks.size() > 100_000) throw failure(ExtractionFailure.WRITE_LIMIT);
         if (node.has("$ref")) {
@@ -364,13 +419,12 @@ public final class DoclingSourceContentExtractor implements AutoCloseable {
                 case "list_item" -> Kind.LIST_ITEM;
                 default -> Kind.PARAGRAPH;
             };
-            JsonNode chart = node.path("meta").path("tabular_chart").path("chart_data");
-            if (kind == Kind.IMAGE && chart.isObject()) charts.add(new DoclingCharts.Chart(blocks.size(), table(chart)));
+            if (kind == Kind.IMAGE) pictures.add(new PictureNode(blocks.size(), node));
             blocks.add(new Block(blocks.size(), kind, node.path("text").asString(""),
                     node.has("level") ? node.path("level").asInt() : null, locations(node.path("prov")),
                     node.has("data") ? table(node.path("data")) : null, null, node.has("image") ? node.get("image") : null));
         }
-        for (JsonNode child : node.path("children")) visit(document, child, blocks, charts, visited, depth + 1);
+        for (JsonNode child : node.path("children")) visit(document, child, blocks, pictures, visited, depth + 1);
     }
 
     /** Docling `prov` items keep their page and box; `charspan` and other Docling keys are dropped. */
