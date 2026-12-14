@@ -203,6 +203,7 @@ export const zOcrConnectionRequest = z.object({
     credentialValue: z.string().min(0).max(8192).optional(),
     dataBoundary: z.enum(['INTERNAL', 'EXTERNAL']).optional(),
     modelConfigurationId: z.uuid().optional(),
+    figureModelConfigurationId: z.uuid().optional(),
     revision: z.coerce.bigint().gte(BigInt(0)).max(BigInt('9223372036854775807'), { error: 'Invalid value: Expected int64 to be <= 9223372036854775807' }).optional()
 });
 
@@ -216,6 +217,7 @@ export const zOcrConnectionResponse = z.object({
     credentialConfigured: z.boolean().optional(),
     dataBoundary: z.enum(['INTERNAL', 'EXTERNAL']),
     modelConfigurationId: z.uuid().optional(),
+    figureModelConfigurationId: z.uuid().optional(),
     active: z.boolean().optional(),
     revision: z.coerce.bigint().min(BigInt('-9223372036854775808'), { error: 'Invalid value: Expected int64 to be >= -9223372036854775808' }).max(BigInt('9223372036854775807'), { error: 'Invalid value: Expected int64 to be <= 9223372036854775807' }).optional()
 });
@@ -3073,6 +3075,7 @@ export const zOcrProviderResponse = z.object({
     ]),
     requiresKey: z.boolean().optional(),
     usesModel: z.boolean().optional(),
+    readsFigures: z.boolean().optional(),
     dataBoundary: z.enum(['INTERNAL', 'EXTERNAL']),
     defaultEndpoint: z.string().optional()
 });

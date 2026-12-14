@@ -37,7 +37,7 @@ class ModelOcrReaderTest {
     private final ObjectMapper mapper = new ObjectMapper();
     private final OcrPageReader pages = mock(OcrPageReader.class);
     private final OcrConnectionService.Connection connection = new OcrConnectionService.Connection(UUID.randomUUID(),
-            UUID.randomUUID(), OcrProvider.MODEL, "", null, DataBoundary.EXTERNAL, UUID.randomUUID(), 1);
+            UUID.randomUUID(), OcrProvider.MODEL, "", null, DataBoundary.EXTERNAL, UUID.randomUUID(), null, 1);
     private final OcrReader reader = new ModelOcrAdapter(pages, mapper).reader(connection, "");
 
     @Test

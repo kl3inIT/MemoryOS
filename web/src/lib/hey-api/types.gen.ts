@@ -220,6 +220,7 @@ export type OcrConnectionRequest = {
     credentialValue?: string;
     dataBoundary?: 'INTERNAL' | 'EXTERNAL';
     modelConfigurationId?: string;
+    figureModelConfigurationId?: string;
     revision?: number;
 };
 
@@ -232,6 +233,10 @@ export type OcrConnectionResponse = {
      * The catalog model a model connection reads with
      */
     modelConfigurationId?: string;
+    /**
+     * The catalog model that reads chart and picture blocks; null leaves them unread
+     */
+    figureModelConfigurationId?: string;
     active?: boolean;
     revision?: number;
 };
@@ -3180,6 +3185,7 @@ export type OcrProviderResponse = {
     provider: 'PADDLEOCR_VL' | 'MODEL' | 'AIHAY';
     requiresKey?: boolean;
     usesModel?: boolean;
+    readsFigures?: boolean;
     dataBoundary: 'INTERNAL' | 'EXTERNAL';
     defaultEndpoint?: string;
 };

@@ -7,7 +7,7 @@ import {
   ConnectionDialog,
   ConnectionForm,
 } from "@/components/composites/connection-form";
-import { Field, FieldLabel } from "@/components/ui/field";
+import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import {
   Select,
   SelectContent,
@@ -36,6 +36,8 @@ const names = {
   AIHAY: "AI Hay",
   MODEL: "Model AI",
 } as const satisfies Record<OcrProvider, string>;
+/** A Select item cannot have an empty value; this one turns the figure reading step off. */
+const OFF = "off";
 const logos: Record<OcrProvider, typeof Cloud> = {
   PADDLEOCR_VL: ScanText,
   AIHAY: Cloud,
@@ -131,6 +133,7 @@ function OcrConnectionDialog({
       key: "",
       dataBoundary: connection?.dataBoundary ?? provider.dataBoundary,
       model: connection?.modelConfigurationId ?? "",
+      figureModel: connection?.figureModelConfigurationId ?? OFF,
     },
     onSubmit: async ({ value }) => {
       test.reset();
@@ -150,6 +153,10 @@ function OcrConnectionDialog({
                 revision: connection?.revision ?? 0,
                 credentialAction: value.key ? "REPLACE" : "KEEP",
                 credentialValue: value.key || undefined,
+                figureModelConfigurationId:
+                  provider.readsFigures && value.figureModel !== OFF
+                    ? value.figureModel
+                    : undefined,
               },
         });
         onClose();
@@ -203,7 +210,13 @@ function OcrConnectionDialog({
         {provider.usesModel ? (
           <form.Field name="model">
             {(field) => (
-              <ModelField models={models} value={field.state.value} onChange={field.handleChange} />
+              <ModelField
+                id="ocr-model"
+                label={ui("Model")}
+                models={models}
+                value={field.state.value}
+                onChange={field.handleChange}
+              />
             )}
           </form.Field>
         ) : (
@@ -237,6 +250,23 @@ function OcrConnectionDialog({
                 <DataBoundaryField value={field.state.value} onChange={field.handleChange} />
               )}
             </form.Field>
+            {provider.readsFigures && (
+              <form.Field name="figureModel">
+                {(field) => (
+                  <ModelField
+                    id="ocr-figure-model"
+                    label={ui("Model đọc biểu đồ")}
+                    description={ui(
+                      "Đọc biểu đồ và hình trong bản scan; ảnh cắt được gửi tới nhà cung cấp của model.",
+                    )}
+                    off={ui("Tắt")}
+                    models={models}
+                    value={field.state.value}
+                    onChange={field.handleChange}
+                  />
+                )}
+              </form.Field>
+            )}
           </>
         )}
       </ConnectionForm>
@@ -244,12 +274,22 @@ function OcrConnectionDialog({
   );
 }
 
-/** The model a connection reads with, among the models that read images, grouped by their provider. */
+/**
+ * A model among those that read images, grouped by their provider; with {@code off}, a first item that chooses none.
+ */
 function ModelField({
+  id,
+  label,
+  description,
+  off,
   models,
   value,
   onChange,
 }: {
+  id: string;
+  label: string;
+  description?: string;
+  off?: string;
   models: VisionModel[];
   value: string;
   onChange: (value: string) => void;
@@ -258,12 +298,13 @@ function ModelField({
   const providers = [...new Set(models.map((model) => model.providerName))];
   return (
     <Field>
-      <FieldLabel htmlFor="ocr-model">{ui("Model")}</FieldLabel>
+      <FieldLabel htmlFor={id}>{label}</FieldLabel>
       <Select value={value} onValueChange={onChange}>
-        <SelectTrigger id="ocr-model" aria-label={ui("Model")} className="w-full">
+        <SelectTrigger id={id} aria-label={label} className="w-full">
           <SelectValue placeholder={ui("Chọn model đọc được ảnh")} />
         </SelectTrigger>
         <SelectContent>
+          {off && <SelectItem value={OFF}>{off}</SelectItem>}
           {providers.map((provider) => (
             <SelectGroup key={provider}>
               <SelectLabel>{provider}</SelectLabel>
@@ -278,6 +319,7 @@ function ModelField({
           ))}
         </SelectContent>
       </Select>
+      {description && <FieldDescription>{description}</FieldDescription>}
     </Field>
   );
 }

@@ -20,7 +20,7 @@ final class OcrAdapterRegistry {
 
     static OcrAdapterRegistry installed(PaddleOcrVlProperties paddle, OcrPageReader pages, OcrServiceUsage usage,
             ObjectMapper mapper) {
-        return new OcrAdapterRegistry(List.of(new PaddleOcrVlOcrAdapter(paddle, mapper), new ModelOcrAdapter(pages, mapper),
+        return new OcrAdapterRegistry(List.of(new PaddleOcrVlOcrAdapter(paddle, pages, mapper), new ModelOcrAdapter(pages, mapper),
                 new AiHayOcrAdapter(usage, PAGE_TIMEOUT, mapper)));
     }
 

@@ -73,7 +73,7 @@ class OcrConnectionServiceTest {
 
     private OcrConnectionEntity stored() {
         var entity = new OcrConnectionEntity(tenant.value(), OcrProvider.PADDLEOCR_VL);
-        entity.configure(SERVICE, null, DataBoundary.INTERNAL, null);
+        entity.configure(SERVICE, null, DataBoundary.INTERNAL, null, null);
         when(connections.findByTenantIdAndProvider(tenant.value(), OcrProvider.PADDLEOCR_VL)).thenReturn(Optional.of(entity));
         when(connections.findByTenantIdOrderByProvider(tenant.value())).thenReturn(List.of(entity));
         return entity;
@@ -82,7 +82,7 @@ class OcrConnectionServiceTest {
     @Test
     void aSavedConnectionKeepsItsServiceAndBoundaryWithoutBecomingTheReader() {
         var view = service.save(actor, OcrProvider.PADDLEOCR_VL,
-                new OcrConnectionService.Input(" " + SERVICE + " ", KEEP, DataBoundary.INTERNAL, null, 0));
+                new OcrConnectionService.Input(" " + SERVICE + " ", KEEP, DataBoundary.INTERNAL, null, null, 0));
 
         assertEquals(SERVICE, view.endpoint());
         assertEquals(DataBoundary.INTERNAL, view.dataBoundary());
@@ -94,7 +94,7 @@ class OcrConnectionServiceTest {
     void aConnectionNeedsAnHttpServiceAddress() {
         for (var endpoint : List.of("", "ftp://ocr:1", "http://user@ocr:1", "http://ocr:1/?q=1")) {
             assertThrows(AiException.class, () -> service.save(actor, OcrProvider.PADDLEOCR_VL,
-                    new OcrConnectionService.Input(endpoint, KEEP, DataBoundary.INTERNAL, null, 0)), endpoint);
+                    new OcrConnectionService.Input(endpoint, KEEP, DataBoundary.INTERNAL, null, null, 0)), endpoint);
         }
         verify(connections, never()).saveAndFlush(any());
     }
@@ -140,7 +140,7 @@ class OcrConnectionServiceTest {
         var model = model(true);
 
         var view = service.save(actor, OcrProvider.MODEL,
-                new OcrConnectionService.Input("", KEEP, null, model.id(), 0));
+                new OcrConnectionService.Input("", KEEP, null, model.id(), null, 0));
 
         assertEquals(model.id(), view.modelConfigurationId());
         assertEquals("", view.endpoint());
@@ -155,14 +155,57 @@ class OcrConnectionServiceTest {
         var blind = model(false);
 
         assertThrows(AiException.class, () -> service.save(actor, OcrProvider.MODEL,
-                new OcrConnectionService.Input("", KEEP, null, blind.id(), 0)), "the model does not read images");
+                new OcrConnectionService.Input("", KEEP, null, blind.id(), null, 0)), "the model does not read images");
         assertThrows(AiException.class, () -> service.save(actor, OcrProvider.MODEL,
-                new OcrConnectionService.Input("", KEEP, null, null, 0)), "no model is named");
+                new OcrConnectionService.Input("", KEEP, null, null, null, 0)), "no model is named");
         assertThrows(AiException.class, () -> service.save(actor, OcrProvider.MODEL,
-                new OcrConnectionService.Input("", KEEP, null, UUID.randomUUID(), 0)), "the model is not this Tenant's");
+                new OcrConnectionService.Input("", KEEP, null, UUID.randomUUID(), null, 0)), "the model is not this Tenant's");
         assertThrows(AiException.class, () -> service.save(actor, OcrProvider.PADDLEOCR_VL,
-                new OcrConnectionService.Input(SERVICE, KEEP, DataBoundary.INTERNAL, blind.id(), 0)),
+                new OcrConnectionService.Input(SERVICE, KEEP, DataBoundary.INTERNAL, blind.id(), null, 0)),
                 "a service connection names no model");
+        verify(connections, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void aPaddleConnectionMayNameAFigureModelThatReadsImagesAndTheReaderCarriesIt() {
+        var model = model(true);
+        var entity = stored();
+
+        var view = service.save(actor, OcrProvider.PADDLEOCR_VL,
+                new OcrConnectionService.Input(SERVICE, KEEP, DataBoundary.INTERNAL, null, model.id(), 0));
+
+        assertEquals(model.id(), view.figureModelConfigurationId());
+        assertNull(view.modelConfigurationId());
+        assertEquals(DataBoundary.INTERNAL, view.dataBoundary(), "the layout service still says where pages go");
+        entity.select(true);
+        when(connections.findByTenantIdAndActiveTrue(tenant.value())).thenReturn(Optional.of(entity));
+        var reader = service.reader(tenant);
+        assertEquals(model.id(), reader.figureModelConfigurationId());
+        assertEquals(model.id(), service.figureModel(reader).model().id());
+
+        var off = service.save(actor, OcrProvider.PADDLEOCR_VL,
+                new OcrConnectionService.Input(SERVICE, KEEP, DataBoundary.INTERNAL, null, null, 0));
+        assertNull(off.figureModelConfigurationId(), "clearing the setting turns the step off");
+        assertNull(service.figureModel(service.reader(tenant)));
+    }
+
+    @Test
+    void aFigureModelMustReadImagesAndOnlyALayoutReaderTakesOne() {
+        var blind = model(false);
+        var seeing = model(true);
+
+        assertThrows(AiException.class, () -> service.save(actor, OcrProvider.PADDLEOCR_VL,
+                new OcrConnectionService.Input(SERVICE, KEEP, DataBoundary.INTERNAL, null, blind.id(), 0)),
+                "the figure model does not read images");
+        assertThrows(AiException.class, () -> service.save(actor, OcrProvider.PADDLEOCR_VL,
+                new OcrConnectionService.Input(SERVICE, KEEP, DataBoundary.INTERNAL, null, UUID.randomUUID(), 0)),
+                "the figure model is not this Tenant's");
+        assertThrows(AiException.class, () -> service.save(actor, OcrProvider.MODEL,
+                new OcrConnectionService.Input("", KEEP, null, seeing.id(), seeing.id(), 0)),
+                "a page model reads no layout blocks");
+        assertThrows(AiException.class, () -> service.save(actor, OcrProvider.AIHAY,
+                new OcrConnectionService.Input("https://api.ai-hay.vn", KEEP, DataBoundary.EXTERNAL, null, seeing.id(), 0)),
+                "a page service reads no layout blocks");
         verify(connections, never()).saveAndFlush(any());
     }
 }

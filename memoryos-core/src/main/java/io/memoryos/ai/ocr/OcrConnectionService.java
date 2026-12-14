@@ -38,19 +38,23 @@ public class OcrConnectionService {
     }
 
     public record View(OcrProvider provider, String endpoint, boolean credentialConfigured, DataBoundary dataBoundary,
-                       @Nullable UUID modelConfigurationId, boolean active, long revision) {}
+                       @Nullable UUID modelConfigurationId, @Nullable UUID figureModelConfigurationId, boolean active,
+                       long revision) {}
     /**
      * @param endpoint the service address; empty for a connection that names a model
      * @param dataBoundary where a service's data goes; a model's connection takes its provider's instead
+     * @param figureModelConfigurationId the catalog model that reads chart and picture blocks; null leaves them unread
      */
     public record Input(String endpoint, ProviderCredentials.@Nullable Change credential,
-                        @Nullable DataBoundary dataBoundary, @Nullable UUID modelConfigurationId, long revision) {
+                        @Nullable DataBoundary dataBoundary, @Nullable UUID modelConfigurationId,
+                        @Nullable UUID figureModelConfigurationId, long revision) {
         @Override public @NonNull String toString() { return "OcrConnectionInput[redacted]"; }
     }
     /** A connection to call, read in a transaction and used outside it. */
     public record Connection(@Nullable UUID id, UUID tenantId, OcrProvider provider, String endpoint,
                              @Nullable String encryptedCredential, DataBoundary dataBoundary,
-                             @Nullable UUID modelConfigurationId, long revision) {
+                             @Nullable UUID modelConfigurationId, @Nullable UUID figureModelConfigurationId,
+                             long revision) {
         @Override public @NonNull String toString() { return "OcrConnection[redacted]"; }
     }
     /** Unsaved connection details to test; a missing credentialValue falls back to the stored key. */
@@ -87,14 +91,18 @@ public class OcrConnectionService {
                 entity.credential(), input.credential(), AiException::conflict);
         if (provider.usesModel()) {
             var selection = selection(tenant, input.modelConfigurationId());
-            entity.configure("", null, selection.provider().dataBoundary(), selection.model().id());
+            if (input.figureModelConfigurationId() != null) throw AiException.invalid("Invalid OCR connection.");
+            entity.configure("", null, selection.provider().dataBoundary(), selection.model().id(), null);
         } else {
             if (input.dataBoundary() == null || input.modelConfigurationId() != null)
                 throw AiException.invalid("Invalid OCR connection.");
+            UUID figures = input.figureModelConfigurationId();
+            if (figures != null && !provider.readsFigures()) throw AiException.invalid("Invalid OCR connection.");
+            if (figures != null) selection(tenant, figures);
             // The reader keeps a key its type requires; removing it would stop reading scans unseen.
             if (entity.active() && !admin.usable(provider.requiresKey(), credential))
                 throw AiException.invalid("The OCR connection in use requires its key.");
-            entity.configure(endpoint(input.endpoint()), credential, input.dataBoundary(), null);
+            entity.configure(endpoint(input.endpoint()), credential, input.dataBoundary(), null, figures);
         }
         var saved = connections.saveAndFlush(entity);
         audit(tenant, actor, provider, "CONFIGURE", ProviderConnections.credentialChange(input.credential()));
@@ -134,7 +142,7 @@ public class OcrConnectionService {
         if (provider.usesModel()) {
             var selection = selection(tenant, input.modelConfigurationId());
             return new Probe(new Connection(id, tenant, provider, "", null, selection.provider().dataBoundary(),
-                    selection.model().id(), revision), null);
+                    selection.model().id(), null, revision), null);
         }
         var endpoint = endpoint(input.endpoint());
         String key = input.credentialValue();
@@ -144,7 +152,7 @@ public class OcrConnectionService {
             throw AiException.invalid("An API key is required to test this provider.");
         var connection = new Connection(id, tenant, provider, endpoint,
                 override || stored == null ? null : stored.credential(),
-                stored == null ? provider.dataBoundary() : stored.dataBoundary(), null, revision);
+                stored == null ? provider.dataBoundary() : stored.dataBoundary(), null, null, revision);
         return new Probe(connection, override ? key.strip() : null);
     }
 
@@ -163,6 +171,17 @@ public class OcrConnectionService {
     public ModelSelection model(Connection connection) {
         if (connection.modelConfigurationId() == null) throw AiException.providerUnavailable();
         return selection(connection.tenantId(), connection.modelConfigurationId());
+    }
+
+    /**
+     * The model that reads a connection's chart and picture blocks, as it is now; null when the connection names none.
+     *
+     * @throws AiException when the named model is gone, no longer reads images, or its provider is disabled
+     */
+    @Transactional(readOnly = true)
+    public @Nullable ModelSelection figureModel(Connection connection) {
+        var figures = connection.figureModelConfigurationId();
+        return figures == null ? null : selection(connection.tenantId(), figures);
     }
 
     /** The plaintext key of a connection, empty when it has none. */
@@ -199,11 +218,11 @@ public class OcrConnectionService {
     /** A model's connection shows its provider's boundary as it is now, not as it was when the connection was saved. */
     private View view(OcrConnectionEntity c) {
         return new View(c.provider(), c.endpoint(), admin.configured(c.credential()), boundary(c),
-                c.modelConfigurationId(), c.active(), c.revision());
+                c.modelConfigurationId(), c.figureModelConfigurationId(), c.active(), c.revision());
     }
     private Connection snapshot(OcrConnectionEntity c) {
         return new Connection(c.id(), c.tenantId(), c.provider(), c.endpoint(), c.credential(), boundary(c),
-                c.modelConfigurationId(), c.revision());
+                c.modelConfigurationId(), c.figureModelConfigurationId(), c.revision());
     }
     private DataBoundary boundary(OcrConnectionEntity c) {
         if (c.modelConfigurationId() == null) return c.dataBoundary();

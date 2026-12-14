@@ -51,6 +51,6 @@ class OcrReadersTest {
 
     private OcrConnectionService.Connection connection(long revision) {
         return new OcrConnectionService.Connection(id, tenant.value(), OcrProvider.PADDLEOCR_VL, "http://ocr.internal:8080",
-                null, DataBoundary.INTERNAL, null, revision);
+                null, DataBoundary.INTERNAL, null, null, revision);
     }
 }
