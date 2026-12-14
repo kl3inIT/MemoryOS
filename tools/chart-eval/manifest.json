@@ -3,9 +3,9 @@
   "note": "Public annual reports. PDFs are downloaded and checked against sha256; they are not stored in Git. box is [x0, y0, x1, y1] in PDF points from the page's top-left corner. page is 1-based. Every value in truth is printed on the crop (data label or axis label); none is read off an axis, so nothing is marked estimate.",
   "documents": {
     "hut-ar-2025-vn": {
-      "url": "https://cafef1.mediacdn.vn/download/280426/hut-bao-cao-thuong-nien-2025-2-611416.pdf",
-      "sha256": "815c731aa74acbfc7eeffcb07d0d1dc35f6d2053f8ff24ee0952cd838676e40f",
-      "title": "Tasco (HUT) annual report 2025, Vietnamese, published 2026-04-28 on HNX"
+      "url": "https://dash.tasco.com.vn/wp-content/uploads/2026/04/HUT.CBTT_BaoCaoThuongNien_2025-6.pdf",
+      "sha256": "bcb359755bae1389eb155e7850645673d7e0a230fb60eea8f8c09a027155aca8",
+      "title": "Tasco (HUT) annual report 2025, Vietnamese, from the issuer investor-relations site (same content as the HNX filing of 2026-04-28)"
     },
     "vic-ar-2025-en": {
       "url": "https://ircdn.vingroup.net/storage/Uploads/0_Bao%20cao%20thuong%20nien/2025/ENG%20Vingroup%20AR25.pdf",
@@ -64,6 +64,22 @@
       "box": [20, 60, 1170, 800],
       "kind": "not-a-chart",
       "truth": {"title": "Cơ cấu tổ chức, mô hình quản trị", "unit": null, "series": {}, "source": "organisation diagram with box labels; no chart, no number"}
+    },
+    {
+      "id": "vic-line-reason-to-buy",
+      "document": "vic-ar-2025-en",
+      "page": 55,
+      "box": [632, 528, 880, 792],
+      "kind": "line",
+      "truth": {
+        "title": "Reason to Buy Real Estate",
+        "unit": "% of consumer responses",
+        "series": {
+          "To live in - Owner-occupied": {"H2 2023": "53", "H1 2024": "55", "H2 2024": "53", "H1 2025": "64"},
+          "To invest - Speculator/Investor": {"H2 2023": "47", "H1 2024": "45", "H2 2024": "47", "H1 2025": "36"}
+        },
+        "source": "data labels on the chart"
+      }
     },
     {
       "id": "vic-bar-net-revenue",

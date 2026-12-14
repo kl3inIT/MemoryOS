@@ -6,7 +6,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from chart_eval.cases import cases_of, load_manifest
-from chart_eval.run import MAX_CALLS, MODELS, run
+from chart_eval.run import MODELS, run
 
 KEY = "test-key-that-is-not-a-real-secret"
 OK = {"choices": [{"message": {"content": "Kind: bar chart"}, "finish_reason": "stop"}]}
@@ -59,10 +59,10 @@ class RunTest(unittest.TestCase):
     def test_calls_are_capped_and_go_model_by_model(self):
         with Endpoint() as endpoint:
             calls, written = self.run_against(endpoint, 13)  # 13 cases x 3 models = 39 > cap
-        self.assertEqual(calls, MAX_CALLS)
-        self.assertEqual(len(endpoint.requests), MAX_CALLS)
+        self.assertEqual(calls, 36)
+        self.assertEqual(len(endpoint.requests), 36)
         self.assertEqual([r["model"] for r in endpoint.requests][:13], [MODELS[0]] * 13)
-        self.assertEqual(len(written.splitlines()), MAX_CALLS)
+        self.assertEqual(len(written.splitlines()), 36)
 
     def test_cap_follows_the_case_count_when_it_is_smaller(self):
         with Endpoint() as endpoint:
@@ -79,8 +79,9 @@ class RunTest(unittest.TestCase):
     def test_refusal_ends_the_run(self):
         refusal = {"choices": [{"message": {"content": None, "refusal": "I can't help"}, "finish_reason": "stop"}]}
         with Endpoint(body=refusal) as endpoint:
-            calls, _ = self.run_against(endpoint, 5)
+            calls, written = self.run_against(endpoint, 5)
         self.assertEqual(calls, 1)
+        self.assertEqual(json.loads(written)["refusal"], "I can't help")
 
     def test_other_failure_skips_only_that_models_remaining_cases(self):
         with Endpoint(status=500, body={"error": "boom"}) as endpoint:
@@ -117,6 +118,8 @@ class ManifestTest(unittest.TestCase):
         failed = {c["id"] for c in manifest["cases"] if c.get("failed_on_2026-09-24")}
         self.assertEqual(failed, {"hut-line-gdp-cpi", "hut-bars-trade"})
         self.assertEqual({c.kind for c in cases} >= {"line", "bar", "pie", "not-a-chart"}, True)
+        extra_lines = [c for c in cases if c.kind == "line" and c.id not in failed]
+        self.assertTrue(extra_lines)
 
 
 if __name__ == "__main__":

@@ -10,6 +10,7 @@ STOP_STATUSES = frozenset({401, 403, 429})
 
 def ask(base_url: str, api_key: str, model: str, prompt: str, png: bytes, timeout: float = 180) -> dict:
     """One chat call with one image. Never retries. Returns a record without the key or the request."""
+    image = base64.b64encode(png).decode()
     body = {
         "model": model,
         "messages": [
@@ -17,7 +18,7 @@ def ask(base_url: str, api_key: str, model: str, prompt: str, png: bytes, timeou
                 "role": "user",
                 "content": [
                     {"type": "text", "text": prompt},
-                    {"type": "image_url", "image_url": {"url": "data:image/png;base64," + base64.b64encode(png).decode()}},
+                    {"type": "image_url", "image_url": {"url": "data:image/png;base64," + image}},
                 ],
             }
         ],
@@ -29,7 +30,7 @@ def ask(base_url: str, api_key: str, model: str, prompt: str, png: bytes, timeou
         method="POST",
     )
     started = time.monotonic()
-    record: dict = {"model": model, "status": None, "answer": None, "finish_reason": None, "refusal": False}
+    record: dict = {"model": model, "status": None, "answer": None, "finish_reason": None, "refusal": None}
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:  # noqa: S310
             record["status"] = response.status
@@ -47,6 +48,8 @@ def ask(base_url: str, api_key: str, model: str, prompt: str, png: bytes, timeou
         message = choice.get("message") or {}
         record["answer"] = message.get("content")
         record["finish_reason"] = choice.get("finish_reason")
-        record["refusal"] = bool(message.get("refusal")) or choice.get("finish_reason") == "content_filter"
+        record["refusal"] = message.get("refusal") or (
+            "content_filter" if choice.get("finish_reason") == "content_filter" else None
+        )
         record["usage"] = payload.get("usage")
     return record
