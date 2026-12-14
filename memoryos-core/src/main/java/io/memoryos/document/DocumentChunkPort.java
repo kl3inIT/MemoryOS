@@ -10,6 +10,11 @@ import org.jspecify.annotations.Nullable;
 
 public interface DocumentChunkPort {
     Optional<DocumentChunkSet> prepare(TenantId tenantId, DocumentId documentId, UUID generation);
+    /**
+     * The code Search would refuse the content's artifact with when chunking it under its stored title, or empty when
+     * it would chunk it, so an extractor can drop an optional part before the generation is committed.
+     */
+    Optional<String> chunkRefusal(DocumentContent content);
     boolean markSearchReady(TenantId tenantId, DocumentId documentId, UUID generation, String indexIdentity);
     /** Eligible documents in (Tenant, Document) order after the cursor, or from the start when it is null. */
     List<DocumentIndexState> scan(String indexIdentity, DocumentIndexState.@Nullable Cursor after, int limit);

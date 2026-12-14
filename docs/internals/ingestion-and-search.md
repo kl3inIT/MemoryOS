@@ -23,6 +23,7 @@ Durable background work spans PostgreSQL, Object Storage, Redis Streams, `memory
 - **Route by content, not filename:** PDFs with a too-thin text layer (scans) and images route to the Tenant's configured OCR reader (PaddleOCR-VL on the serving node's GPU, a catalog vision model, or AI Hay OCR API). Other PDFs, DOCX and PPTX go to Docling (text layers only when an OCR reader is configured; otherwise Docling uses its own OCR).
 - **No silent OCR fallback:** A PaddleOCR-VL failure fails the attempt rather than silently falling back to a weaker reader.
 - **Canonical Document:** Every adapter writes the typed `memoryos-extraction-v2` Document (stored v1 artifacts upgrade on read). The standalone OCR image keeps a byte-only API boundary; Worker preserves raw document JSON and source-frame metadata rather than lossy SDK models.
+- **Optional parts never cost the document:** A part an extractor can publish a document without (Docling native chart tables, a figure model's text) is kept only when `DocumentAssembly.publish` and Search's chunker (`DocumentChunkPort.chunkRefusal`) both accept the document with it. Otherwise the blocks without it go through publish alone, as they would have before the part existed, so a document that indexed still indexes, and one past a bound fails as it did.
 - **Admission bounds:** 100 MiB for FILE and Drive binaries; 32 MiB for native snapshots.
 
 ## Search generations and authorization

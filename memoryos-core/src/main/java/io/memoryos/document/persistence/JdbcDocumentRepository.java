@@ -62,7 +62,7 @@ public class JdbcDocumentRepository implements DocumentCommandPort {
                     search_error_code=NULL,chunk_convention=NULL,
                     updated_at=CURRENT_TIMESTAMP
                 WHERE tenant_id=:tenant AND id=:id
-                """).param("title", truncate(content.title(), 255)).param("mediaType", truncate(content.mediaType(), 160))
+                """).param("title", content.storedTitle()).param("mediaType", truncate(content.mediaType(), 160))
                 .param("sha", sourceSha256).param("metadata", objectMapper.writeValueAsString(content.metadata()))
                 .param("artifact", content.extractionArtifactId()).param("tenant", tenantId.value())
                 .param("generation", generation)

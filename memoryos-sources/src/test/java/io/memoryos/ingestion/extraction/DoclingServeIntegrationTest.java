@@ -11,6 +11,7 @@ import java.io.ByteArrayOutputStream;
 import java.net.URI;
 import java.time.Duration;
 import java.nio.charset.StandardCharsets;
+import java.util.Optional;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 import org.apache.pdfbox.pdmodel.PDDocument;
@@ -63,7 +64,7 @@ class DoclingServeIntegrationTest {
             zip.finish();
             input = out.toByteArray();
         }
-        try (var extractor = new DoclingSourceContentExtractor(new DoclingProperties(URI.create(System.getenv("DOCLING_TEST_ENDPOINT")), null, Duration.ofMinutes(5), 200, null, null, false, System.getenv("DOCLING_TEST_API_KEY")), new ObjectMapper(), new SimpleMeterRegistry())) {
+        try (var extractor = new DoclingSourceContentExtractor(new DoclingProperties(URI.create(System.getenv("DOCLING_TEST_ENDPOINT")), null, Duration.ofMinutes(5), 200, null, null, false, System.getenv("DOCLING_TEST_API_KEY")), new ObjectMapper(), new SimpleMeterRegistry(), content -> Optional.empty())) {
             var result = extractor.extract(new ByteArrayInputStream(input), input.length, "slide.pptx", SourceInputDescriptor.binary(), null);
             assertTrue(result.normalizedText().contains("MemoryOS slide 127"));
         }
@@ -90,7 +91,7 @@ class DoclingServeIntegrationTest {
             pdf.save(output);
             input = output.toByteArray();
         }
-        try (var extractor = new DoclingSourceContentExtractor(new DoclingProperties(URI.create(System.getenv("DOCLING_TEST_ENDPOINT")), null, Duration.ofMinutes(5), 200, null, null, false, System.getenv("DOCLING_TEST_API_KEY")), new ObjectMapper(), new SimpleMeterRegistry())) {
+        try (var extractor = new DoclingSourceContentExtractor(new DoclingProperties(URI.create(System.getenv("DOCLING_TEST_ENDPOINT")), null, Duration.ofMinutes(5), 200, null, null, false, System.getenv("DOCLING_TEST_API_KEY")), new ObjectMapper(), new SimpleMeterRegistry(), content -> Optional.empty())) {
             var result = extractor.extract(new ByteArrayInputStream(input), input.length, "scan.pdf", SourceInputDescriptor.binary(), null);
             assertTrue(result.normalizedText().contains("127"));
             assertTrue(result.structuredJson().contains("page_no"));
@@ -125,7 +126,7 @@ class DoclingServeIntegrationTest {
             input = output.toByteArray();
         }
         try (var extractor = new DoclingSourceContentExtractor(new DoclingProperties(URI.create(System.getenv("DOCLING_TEST_ENDPOINT")), null, Duration.ofMinutes(5), 200, null, null, false, System.getenv("DOCLING_TEST_API_KEY")),
-                new ObjectMapper(), new SimpleMeterRegistry())) {
+                new ObjectMapper(), new SimpleMeterRegistry(), content -> Optional.empty())) {
             var result = extractor.extract(new ByteArrayInputStream(input), input.length, "hrod.docx", SourceInputDescriptor.binary(), null);
             assertTrue(result.normalizedText().contains("Báo cáo nhân sự HROD"));
             var blocks = new ObjectMapper().readTree(result.structuredJson()).path("blocks");

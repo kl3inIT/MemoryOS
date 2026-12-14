@@ -12,6 +12,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
@@ -38,7 +39,7 @@ public final class ChatFileResourceProbe {
                 new Class<?>[] {DoclingServeApi.class},
                 (_, method, _) -> { throw new AssertionError("OCR is outside this probe: " + method.getName()); });
         var docling = new DoclingSourceContentExtractor(new DoclingProperties(null, null, null, 0), mapper, noOcr,
-                new SimpleMeterRegistry());
+                new SimpleMeterRegistry(), content -> Optional.empty());
         var extractor = new BoundedChatFileExtractor(docling, tenant -> null, mapper);
         var active = new AtomicInteger(); var peakActive = new AtomicInteger(); var heapPeak = new AtomicLong();
         var memory = ManagementFactory.getMemoryMXBean();

@@ -1,6 +1,6 @@
 package io.memoryos.ingestion.extraction;
 
-
+import io.memoryos.document.DocumentChunkPort;
 import io.micrometer.core.instrument.MeterRegistry;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -13,7 +13,7 @@ public class FileProviderAutoConfiguration {
 
     @Bean(destroyMethod = "close")
     DoclingSourceContentExtractor fileSourceContentExtractor(DoclingProperties properties, ObjectMapper mapper,
-            MeterRegistry registry) {
-        return new DoclingSourceContentExtractor(properties, mapper, registry);
+            MeterRegistry registry, DocumentChunkPort chunks) {
+        return new DoclingSourceContentExtractor(properties, mapper, registry, chunks::chunkRefusal);
     }
 }

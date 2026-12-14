@@ -36,7 +36,9 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.encryption.InvalidPasswordException;
@@ -80,17 +82,24 @@ public final class DoclingSourceContentExtractor implements AutoCloseable {
     private final ObjectMapper mapper;
     private final TikaSourceContentExtractor nativeReader = new TikaSourceContentExtractor();
     private final DoclingFallbackMetrics fallbacks;
+    private final Function<DocumentContent, Optional<String>> chunkRefusal;
 
-    public DoclingSourceContentExtractor(DoclingProperties properties, ObjectMapper mapper, MeterRegistry registry) {
-        this(properties, mapper, BoundedDoclingClient.create(properties), registry);
+    /**
+     * @param chunkRefusal the code Search would refuse a document's artifact with, or empty when it would chunk it;
+     *        a part the document can be published without is kept only when Search would take the document with it
+     */
+    public DoclingSourceContentExtractor(DoclingProperties properties, ObjectMapper mapper, MeterRegistry registry,
+            Function<DocumentContent, Optional<String>> chunkRefusal) {
+        this(properties, mapper, BoundedDoclingClient.create(properties), registry, chunkRefusal);
     }
 
     DoclingSourceContentExtractor(DoclingProperties properties, ObjectMapper mapper, DoclingServeApi client,
-            MeterRegistry registry) {
+            MeterRegistry registry, Function<DocumentContent, Optional<String>> chunkRefusal) {
         this.properties = properties;
         this.mapper = mapper;
         this.client = client;
         this.fallbacks = new DoclingFallbackMetrics(registry, FALLBACK_ON);
+        this.chunkRefusal = chunkRefusal;
     }
 
     public static boolean usesDocling(String mediaType) { return FORMATS.containsKey(mediaType); }
@@ -255,12 +264,45 @@ public final class DoclingSourceContentExtractor implements AutoCloseable {
             JsonNode document = result.document().path("json_content");
             if (document.path("pages").size() > properties.maxPages()) throw failure(ExtractionFailure.WRITE_LIMIT);
             var blocks = new ArrayList<Block>();
-            visit(document, document.path("body"), blocks, new HashSet<>(), 0);
+            var charts = new ArrayList<DoclingCharts.Chart>();
+            visit(document, document.path("body"), blocks, charts, new HashSet<>(), 0);
             JsonNode orientation = document.path("body").path("meta").path("memoryos__orientation");
-            return DocumentAssembly.publish(mapper, blocks, pages(document.path("pages")),
-                    orientation.isObject() ? orientation : null, mediaType, filename,
-                    Map.of("parser", "docling", "parser_configuration", properties.parserConfiguration(maxInput, doclingOcr)),
-                    "docling");
+            var pages = pages(document.path("pages"));
+            var metadata = Map.of("parser", "docling", "parser_configuration",
+                    properties.parserConfiguration(maxInput, doclingOcr));
+            Publication publication = candidate -> DocumentAssembly.publish(mapper, candidate, pages,
+                    orientation.isObject() ? orientation : null, mediaType, filename, metadata, "docling");
+            var charted = DoclingCharts.apply(blocks, charts);
+            if (!charted.tables().isEmpty()) {
+                var content = optional(publication, charted.blocks(), "docling.charts.dropped", "chart_count",
+                        charted.tables().size());
+                if (content != null) return content;
+            }
+            return publication.publish(blocks);
+    }
+
+    @FunctionalInterface
+    private interface Publication { DocumentContent publish(List<Block> blocks) throws ExtractionException; }
+
+    /**
+     * The document with an optional part, or null when publish or Search would refuse it with that part. The blocks
+     * without it are then published as they would have been without the part, whose own outcome stands, so a part
+     * never turns a document that indexes into one that does not.
+     */
+    private @Nullable DocumentContent optional(Publication publication, List<Block> blocks, String event,
+            String countKey, int count) throws ExtractionException {
+        String refusal;
+        try {
+            var content = publication.publish(blocks);
+            var chunks = chunkRefusal.apply(content);
+            if (chunks.isEmpty()) return content;
+            refusal = chunks.get();
+        } catch (ExtractionException refused) {
+            refusal = refused.failure().name();
+        }
+        LOG.atWarn().addKeyValue("event", event).addKeyValue(countKey, count).addKeyValue("error_code", refusal)
+                .log("The document would pass a bound with an optional part; it is kept without it");
+        return null;
     }
 
     private static ExtractionException requestFailure(RuntimeException e) {
@@ -303,8 +345,8 @@ public final class DoclingSourceContentExtractor implements AutoCloseable {
             throw new IllegalStateException("Docling request failed");
     }
 
-    private void visit(JsonNode document, JsonNode node, List<Block> blocks, Set<String> visited, int depth)
-            throws ExtractionException {
+    private void visit(JsonNode document, JsonNode node, List<Block> blocks, List<DoclingCharts.Chart> charts,
+            Set<String> visited, int depth) throws ExtractionException {
         if (depth > 100 || blocks.size() > 100_000) throw failure(ExtractionFailure.WRITE_LIMIT);
         if (node.has("$ref")) {
             String ref = node.path("$ref").asString();
@@ -322,11 +364,13 @@ public final class DoclingSourceContentExtractor implements AutoCloseable {
                 case "list_item" -> Kind.LIST_ITEM;
                 default -> Kind.PARAGRAPH;
             };
+            JsonNode chart = node.path("meta").path("tabular_chart").path("chart_data");
+            if (kind == Kind.IMAGE && chart.isObject()) charts.add(new DoclingCharts.Chart(blocks.size(), table(chart)));
             blocks.add(new Block(blocks.size(), kind, node.path("text").asString(""),
                     node.has("level") ? node.path("level").asInt() : null, locations(node.path("prov")),
                     node.has("data") ? table(node.path("data")) : null, null, node.has("image") ? node.get("image") : null));
         }
-        for (JsonNode child : node.path("children")) visit(document, child, blocks, visited, depth + 1);
+        for (JsonNode child : node.path("children")) visit(document, child, blocks, charts, visited, depth + 1);
     }
 
     /** Docling `prov` items keep their page and box; `charspan` and other Docling keys are dropped. */

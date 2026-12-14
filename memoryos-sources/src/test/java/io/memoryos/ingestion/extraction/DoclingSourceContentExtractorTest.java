@@ -5,10 +5,16 @@ import static org.mockito.Mockito.*;
 
 import ai.docling.serve.api.convert.response.ResponseType;
 import ai.docling.serve.client.DoclingServeClientException;
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import io.memoryos.connector.SourceInputDescriptor;
 import io.memoryos.document.DocumentContent;
+import io.memoryos.document.DocumentContentException;
 import io.memoryos.document.ExtractionException;
 import io.memoryos.document.ExtractionFailure;
+import io.memoryos.document.application.StructuredDocumentChunker;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -18,18 +24,24 @@ import java.net.UnknownHostException;
 import java.net.http.HttpConnectTimeoutException;
 import java.net.http.HttpTimeoutException;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
+import java.util.function.Function;
 import java.util.stream.Stream;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.encryption.AccessPermission;
 import org.apache.pdfbox.pdmodel.encryption.StandardProtectionPolicy;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.slf4j.LoggerFactory;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 class DoclingSourceContentExtractorTest {
     private final ObjectMapper mapper = new ObjectMapper();
@@ -103,7 +115,7 @@ class DoclingSourceContentExtractorTest {
 
                     Theo Nghị quyết số 01/2025.""", result.normalizedText());
             assertEquals(5, mapper.readTree(result.structuredJson()).path("blocks").size());
-            assertTrue(result.metadata().get("parser_configuration").endsWith(";layers=body,notes;furniture=footnotes"));
+            assertTrue(result.metadata().get("parser_configuration").contains(";layers=body,notes;furniture=footnotes;"));
         }
     }
 
@@ -326,8 +338,223 @@ class DoclingSourceContentExtractorTest {
     }
 
     private DoclingSourceContentExtractor extractor() {
+        return extractor(this::searchRefusal);
+    }
+
+    private DoclingSourceContentExtractor extractor(Function<DocumentContent, Optional<String>> chunkRefusal) {
         return new DoclingSourceContentExtractor(new DoclingProperties(null, null, null, 0, null, null, false, null), mapper, client,
-                new SimpleMeterRegistry());
+                new SimpleMeterRegistry(), chunkRefusal);
+    }
+
+    /** What DocumentChunkService answers: the real chunker under the title the document is stored with. */
+    private Optional<String> searchRefusal(DocumentContent content) {
+        try {
+            new StructuredDocumentChunker(mapper).chunk(content.storedTitle(), content.structuredJson());
+            return Optional.empty();
+        } catch (DocumentContentException refused) {
+            return Optional.of(refused.code());
+        }
+    }
+
+    @Test
+    void readsANativeChartsSeriesAsATableAtThePicturesPlace() throws Exception {
+        var document = wordDocument(1, chart(5, 3), true);
+        when(client.convertDocument(any())).thenReturn(response(document, "", "success"));
+        try (var extractor = extractor()) {
+            var result = word(extractor);
+            var json = mapper.readTree(result.structuredJson());
+            var chart = json.at("/blocks/2");
+            assertEquals("TABLE", chart.path("kind").asString());
+            assertEquals(2, chart.path("index").asInt());
+            assertEquals(20, chart.at("/table/cells").size());
+            assertEquals("Series 1", chart.at("/table/cells/1/text").asString());
+            assertEquals(2, chart.at("/locations/0/page_no").asInt());
+            assertTrue(result.normalizedText().contains("Q1\t1.1\t1.2\t1.3"));
+            assertTrue(result.metadata().get("parser_configuration").endsWith(";charts=native-v1"));
+        }
+    }
+
+    @Test
+    void keepsAChartPastTheDocumentsBudgetOrMalformedAsAPicture() throws Exception {
+        ObjectNode tooLong = chart(DoclingCharts.MAX_DATA_ROWS + 2, 1);
+        ObjectNode duplicated = chart(3, 1);
+        ((ObjectNode) duplicated.withArray("table_cells").get(4)).put("start_row_offset_idx", 1);
+        var document = wordDocument(1, tooLong, false);
+        document.withArray("pictures").add(picture(1, duplicated, false));
+        document.withObject("body").withArray("children").add(mapper.createObjectNode().put("$ref", "#/pictures/1"));
+        when(client.convertDocument(any())).thenReturn(response(document, "", "success"));
+        try (var extractor = extractor(); var logs = new Logs()) {
+            var json = mapper.readTree(word(extractor).structuredJson());
+            assertEquals("IMAGE", json.at("/blocks/2/kind").asString());
+            assertEquals("IMAGE", json.at("/blocks/3/kind").asString());
+            assertEquals(List.of("OVER_BUDGET", "MALFORMED"), logs.values("docling.chart.unread", "reason"));
+        }
+    }
+
+    @Test
+    void dropsTheChartsWhenSearchWouldRefuseTheDocumentWithThem() throws Exception {
+        // The paragraph and 9,997 rows are 9,998 passages; a 4-row chart passes Search's 10,000.
+        var withChart = wordDocument(9_997, chart(5, 3), false);
+        var without = wordDocument(9_997, null, false);
+        DocumentContent expected;
+        when(client.convertDocument(any())).thenReturn(response(without, "", "success"));
+        try (var extractor = extractor()) {
+            expected = word(extractor);
+        }
+        when(client.convertDocument(any())).thenReturn(response(withChart, "", "success"));
+        try (var extractor = extractor(); var logs = new Logs()) {
+            var result = word(extractor);
+            assertEquals(expected.structuredJson(), result.structuredJson());
+            assertEquals(expected.normalizedText(), result.normalizedText());
+            assertEquals("IMAGE", mapper.readTree(result.structuredJson()).at("/blocks/2/kind").asString());
+            assertEquals(9_998, new StructuredDocumentChunker(mapper).chunk(result.storedTitle(), result.structuredJson()).size());
+            assertEquals(List.of("SEARCH_INDEX_CONTENT_LIMIT"), logs.values("docling.charts.dropped", "error_code"));
+            assertEquals(List.of("1"), logs.values("docling.charts.dropped", "chart_count"));
+        }
+    }
+
+    @Test
+    void keepsTheChartsWhenTheDocumentStaysWithinSearchsPassages() throws Exception {
+        when(client.convertDocument(any())).thenReturn(response(wordDocument(9_995, chart(5, 3), false), "", "success"));
+        try (var extractor = extractor()) {
+            var result = word(extractor);
+            assertEquals("TABLE", mapper.readTree(result.structuredJson()).at("/blocks/2/kind").asString());
+            assertEquals(10_000, new StructuredDocumentChunker(mapper).chunk(result.storedTitle(), result.structuredJson()).size());
+        }
+    }
+
+    @Test
+    void publishesADocumentPastSearchsPassagesWithoutItsChartsAsBefore() throws Exception {
+        DocumentContent expected;
+        when(client.convertDocument(any())).thenReturn(response(wordDocument(10_001, null, false), "", "success"));
+        try (var extractor = extractor()) {
+            expected = word(extractor);
+        }
+        when(client.convertDocument(any())).thenReturn(response(wordDocument(10_001, chart(5, 3), false), "", "success"));
+        try (var extractor = extractor()) {
+            var result = word(extractor);
+            assertEquals(expected.structuredJson(), result.structuredJson());
+            assertEquals(expected.normalizedText(), result.normalizedText());
+        }
+    }
+
+    @Test
+    void neverChecksADocumentWithoutAChartTable() throws Exception {
+        when(client.convertDocument(any())).thenReturn(response(wordDocument(3, null, true), "", "success"));
+        try (var extractor = extractor(content -> { throw new AssertionError("checked"); })) {
+            assertEquals("IMAGE", mapper.readTree(word(extractor).structuredJson()).at("/blocks/2/kind").asString());
+        }
+    }
+
+    @Test
+    void dropsTheChartsWhenTheyWouldCarryTheTextPastItsLimit() throws Exception {
+        var document = wordDocument(1, chart(5, 3), false);
+        // The body alone fits the 2,000,000-character limit; the chart's rows would carry it over.
+        ((ObjectNode) document.withArray("texts").get(0)).put("text", "x".repeat(1_999_940));
+        when(client.convertDocument(any())).thenReturn(response(document, "", "success"));
+        try (var extractor = extractor(); var logs = new Logs()) {
+            var result = word(extractor);
+            assertEquals("IMAGE", mapper.readTree(result.structuredJson()).at("/blocks/2/kind").asString());
+            assertEquals(List.of("WRITE_LIMIT"), logs.values("docling.charts.dropped", "error_code"));
+        }
+    }
+
+    private static final String DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+
+    private DocumentContent word(DoclingSourceContentExtractor extractor) throws Exception {
+        return extractor.extract("docx".getBytes(StandardCharsets.UTF_8), "report.docx", DOCX,
+                SourceInputDescriptor.binary(), null);
+    }
+
+    /**
+     * A Word document as Docling writes it: a paragraph, a two-column table of {@code rows} data rows, and a picture
+     * carrying {@code chartData} when given; nothing has a page, as in Word, except a located picture.
+     */
+    private ObjectNode wordDocument(int rows, @Nullable ObjectNode chartData, boolean locatedPicture) {
+        var document = mapper.createObjectNode().put("schema_name", "DoclingDocument").put("version", "1.10.0")
+                .put("name", "report");
+        var children = document.putObject("body").put("self_ref", "#/body").putArray("children");
+        children.addObject().put("$ref", "#/texts/0");
+        children.addObject().put("$ref", "#/tables/0");
+        children.addObject().put("$ref", "#/pictures/0");
+        document.putArray("texts").addObject().put("self_ref", "#/texts/0").put("label", "text")
+                .put("text", "Revenue grew in every region.");
+        var cells = mapper.createArrayNode();
+        cells.add(cell(0, 0, "Region", true, false)).add(cell(0, 1, "Revenue", true, false));
+        for (int row = 1; row <= rows; row++) {
+            cells.add(cell(row, 0, "Region " + row, false, false)).add(cell(row, 1, Integer.toString(row), false, false));
+        }
+        var table = document.putArray("tables").addObject().put("self_ref", "#/tables/0").put("label", "table");
+        table.putObject("data").put("num_rows", rows + 1).put("num_cols", 2).set("table_cells", cells);
+        document.putArray("pictures").add(picture(0, chartData, locatedPicture));
+        document.putObject("pages");
+        return document;
+    }
+
+    private ObjectNode picture(int index, @Nullable ObjectNode chartData, boolean located) {
+        var picture = mapper.createObjectNode().put("self_ref", "#/pictures/" + index).put("label", "picture");
+        if (located) {
+            picture.putArray("prov").addObject().put("page_no", 2).putObject("bbox").put("l", 10).put("t", 20)
+                    .put("r", 110).put("b", 120).put("coord_origin", "TOPLEFT");
+        }
+        if (chartData != null) picture.putObject("meta").putObject("tabular_chart").set("chart_data", chartData);
+        return picture;
+    }
+
+    /** Docling's native chart table: a header row of series names, then a category and its values a row. */
+    private ObjectNode chart(int rows, int series) {
+        var cells = mapper.createArrayNode();
+        cells.add(cell(0, 0, "", true, false));
+        for (int column = 1; column <= series; column++) cells.add(cell(0, column, "Series " + column, true, false));
+        for (int row = 1; row < rows; row++) {
+            cells.add(cell(row, 0, "Q" + row, false, true));
+            for (int column = 1; column <= series; column++) cells.add(cell(row, column, row + "." + column, false, false));
+        }
+        var data = mapper.createObjectNode().put("num_rows", rows).put("num_cols", series + 1);
+        data.set("table_cells", cells);
+        return data;
+    }
+
+    private ObjectNode cell(int row, int column, String text, boolean columnHeader, boolean rowHeader) {
+        return mapper.createObjectNode().put("text", text).put("row_span", 1).put("col_span", 1)
+                .put("start_row_offset_idx", row).put("end_row_offset_idx", row + 1)
+                .put("start_col_offset_idx", column).put("end_col_offset_idx", column + 1)
+                .put("column_header", columnHeader).put("row_header", rowHeader);
+    }
+
+    /** The extractor's and the chart reader's log events while it is open. */
+    private static final class Logs implements AutoCloseable {
+        private final ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        private final List<Logger> loggers = List.of((Logger) LoggerFactory.getLogger(DoclingSourceContentExtractor.class),
+                (Logger) LoggerFactory.getLogger(DoclingCharts.class));
+
+        private final List<Level> levels = new ArrayList<>();
+
+        Logs() {
+            appender.start();
+            for (var logger : loggers) {
+                levels.add(logger.getLevel());
+                logger.setLevel(Level.INFO);
+                logger.addAppender(appender);
+            }
+        }
+
+        List<String> values(String event, String key) {
+            var values = new ArrayList<String>();
+            for (var logged : appender.list) {
+                var pairs = logged.getKeyValuePairs();
+                if (pairs == null || pairs.stream().noneMatch(pair -> "event".equals(pair.key) && event.equals(pair.value))) continue;
+                pairs.stream().filter(pair -> key.equals(pair.key)).forEach(pair -> values.add(String.valueOf(pair.value)));
+            }
+            return values;
+        }
+
+        @Override public void close() {
+            for (int at = 0; at < loggers.size(); at++) {
+                loggers.get(at).detachAppender(appender);
+                loggers.get(at).setLevel(levels.get(at));
+            }
+        }
     }
 
     @Test
