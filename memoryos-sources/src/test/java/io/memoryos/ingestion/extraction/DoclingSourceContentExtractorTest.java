@@ -378,6 +378,32 @@ class DoclingSourceContentExtractorTest {
     }
 
     @Test
+    void readsASparseChartWhoseBlankCellsWouldPassTheBudgetIfLabelled() throws Exception {
+        // 199 categories x 20 long-named series, one value a row: about 22,000 labelled characters, 420,000 if blanks counted.
+        int rows = 200;
+        int series = 20;
+        var cells = mapper.createArrayNode();
+        cells.add(cell(0, 0, "", true, false));
+        for (int column = 1; column <= series; column++) {
+            cells.add(cell(0, column, "Series " + column + " " + "n".repeat(100), true, false));
+        }
+        for (int row = 1; row < rows; row++) {
+            cells.add(cell(row, 0, "Q" + row, false, true));
+            for (int column = 1; column <= series; column++) {
+                cells.add(cell(row, column, column == row % series + 1 ? row + ".5" : "", false, false));
+            }
+        }
+        var sparse = mapper.createObjectNode().put("num_rows", rows).put("num_cols", series + 1);
+        sparse.set("table_cells", cells);
+        when(client.convertDocument(any())).thenReturn(response(wordDocument(1, sparse, false), "", "success"));
+        try (var extractor = extractor(); var logs = new Logs()) {
+            var json = mapper.readTree(word(extractor).structuredJson());
+            assertEquals("TABLE", json.at("/blocks/2/kind").asString());
+            assertEquals(List.of(), logs.values("docling.chart.unread", "reason"));
+        }
+    }
+
+    @Test
     void keepsAChartPastTheDocumentsBudgetOrMalformedAsAPicture() throws Exception {
         ObjectNode tooLong = chart(DoclingCharts.MAX_DATA_ROWS + 2, 1);
         ObjectNode duplicated = chart(3, 1);
