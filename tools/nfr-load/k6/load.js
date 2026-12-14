@@ -191,6 +191,8 @@ function chat(index) {
     );
     chatStream.add(stream.timings.duration);
     errors.add(!(stream.status === 200 && terminalStatus(String(stream.body)) === "COMPLETED"));
+  } else if (sent.status < 400) {
+    errors.add(true);
   }
   call(index, "DELETE", `/api/chat/sessions/${session.id}`, null, "chat", "/api/chat/sessions/{id}");
 }
