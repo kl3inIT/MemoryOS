@@ -23,6 +23,10 @@ The cap is cases × models, at most 36. The run stops before the next call after
 any other failure ends that model's remaining cases. The last line printed is the number of calls made. Each JSONL
 line holds the case, model, HTTP status, raw answer, finish reason, token usage and seconds.
 
+## Results
+
+The step 1 measurement made with this harness (14 Dec) is the table on issue #1055. Raw answers are not kept in the repository.
+
 ## Test
 
 ```bash
