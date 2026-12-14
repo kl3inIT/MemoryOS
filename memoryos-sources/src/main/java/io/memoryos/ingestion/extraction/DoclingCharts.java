@@ -96,6 +96,8 @@ final class DoclingCharts {
         for (Cell cell : table.cells()) {
             if (cell.columnHeader()) continue;
             dataRows.add(cell.row());
+            // The chunker labels only a cell with a value; a sparse chart's blanks render nothing.
+            if (cell.text().isBlank()) continue;
             characters += cell.text().strip().length() + columnHeaders.getOrDefault(cell.column(), "").length()
                     + (cell.rowHeader() ? 0 : rowLabels.getOrDefault(cell.row(), "").length());
         }
