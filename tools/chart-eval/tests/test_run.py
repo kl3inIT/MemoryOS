@@ -8,7 +8,7 @@ from tempfile import TemporaryDirectory
 from chart_eval.cases import cases_of, load_manifest
 from chart_eval.run import MAX_CALLS, MODELS, run
 
-KEY = "sk-test-secret-0123456789"
+KEY = "test-key-that-is-not-a-real-secret"
 OK = {"choices": [{"message": {"content": "Kind: bar chart"}, "finish_reason": "stop"}]}
 
 
