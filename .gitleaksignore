@@ -23,3 +23,5 @@ fc1d3612c1865d65c6735a17fb361df3d633aa13:api/src/main/java/io/memoryos/api/chat/
 1344310b87fbd318341ff9a1836f6f898b53ffe1:connector/src/test/java/io/memoryos/provider/google/RestGoogleDriveProviderTest.java:private-key:483
 e1bf03e02d66dcbfe037427781918ef78c63ab6e:core/src/test/java/io/memoryos/connector/application/GoogleDriveServiceAccountCredentialTest.java:private-key:188
 ec78b6eb7d974ceb499d20948b7940613a558f74:api/src/test/java/io/memoryos/api/source/SourceApiIntegrationTest.java:private-key:1136
+# Loopback-endpoint test used a fake sk- shaped key in the first chart-eval commit; the literal is gone from HEAD.
+595e6d54ee83c22598d4ecbe5bc2feff018cbca5:tools/chart-eval/tests/test_run.py:generic-api-key:11
