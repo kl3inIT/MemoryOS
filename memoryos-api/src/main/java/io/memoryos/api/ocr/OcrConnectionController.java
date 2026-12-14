@@ -71,7 +71,8 @@ class OcrConnectionController {
         return OcrConnectionResponse.from(connections.save(identity.actorId(), provider,
                 new OcrConnectionService.Input(request.endpoint(),
                         new ProviderCredentials.Change(request.credentialAction(), request.credentialValue()),
-                        request.dataBoundary(), request.modelConfigurationId(), request.revision())));
+                        request.dataBoundary(), request.modelConfigurationId(),
+                        request.figureModelConfigurationId(), request.revision())));
     }
 
     @PutMapping("/selection")

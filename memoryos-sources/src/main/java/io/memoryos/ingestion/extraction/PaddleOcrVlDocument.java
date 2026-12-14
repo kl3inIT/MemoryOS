@@ -58,6 +58,10 @@ final class PaddleOcrVlDocument {
     private static final Set<String> FURNITURE = Set.of(
             "header", "footer", "number", "header_image", "footer_image", "aside_text");
     private static final Set<String> PICTURES = Set.of("image", "chart", "seal");
+    /** The pictures a figure model may read; a seal is a stamp, not a figure. */
+    private static final Set<String> FIGURES = Set.of("image", "chart");
+    /** The longest caption given to a figure model as context. */
+    private static final int MAX_CAPTION = 500;
     private static final int MAX_COLUMNS = 1_000;
     /** Blocks whose text a later figure title is compared with: titles and the running page header. */
     private static final Set<String> TITLES = Set.of("doc_title", "paragraph_title", "figure_title", "header");
@@ -88,13 +92,27 @@ final class PaddleOcrVlDocument {
     private PaddleOcrVlDocument() {}
 
     /**
+     * A chart or picture block a figure model may read: its block, the page result it is on, its box as fractions of
+     * that page as the service read it (from the top left), and the figure title printed next to it.
+     */
+    record Figure(int block, int page, double left, double top, double right, double bottom, @Nullable String caption) {}
+
+    /** The blocks of a layout answer and the figures among them. */
+    record Layout(List<Block> blocks, List<Figure> figures) {}
+
+    static List<Block> blocks(JsonNode results, List<PdfLayout.Frame> pages) throws ExtractionException {
+        return layout(results, pages).blocks();
+    }
+
+    /**
      * @param pages the PDF's page frames, one per result; empty for an image input, where each
      *        result is one frame (a multi-page TIFF has several) with its own page number
      */
-    static List<Block> blocks(JsonNode results, List<PdfLayout.Frame> pages) throws ExtractionException {
+    static Layout layout(JsonNode results, List<PdfLayout.Frame> pages) throws ExtractionException {
         if (!pages.isEmpty() && results.size() != pages.size()) throw failure(ExtractionFailure.MALFORMED);
         if (results.isEmpty()) throw failure(ExtractionFailure.MALFORMED);
         var blocks = new ArrayList<Block>();
+        var figures = new ArrayList<Figure>();
         int[] cells = {0};
         // Every title and running header read so far, as word sets: a figure title that repeats one is a
         // running page title, not the name of the table under it.
@@ -128,6 +146,11 @@ final class PaddleOcrVlDocument {
                 int position = blocks.size();
                 if (PICTURES.contains(label)) {
                     blocks.add(new Block(position, Kind.IMAGE, "", null, locations, null, null, null));
+                    // Only a block whose box is kept is placed on the page as it is sent, so only it can be cropped.
+                    if (FIGURES.contains(label) && pixels != null && box != null) {
+                        var figure = figure(position, index, pixels, page, caption(items, at));
+                        if (figure != null) figures.add(figure);
+                    }
                 } else if ("table".equals(label)) {
                     // PaddleX keeps its raw recognition when it cannot build table cells from it; that
                     // text is still the page's content, so it is kept as a paragraph.
@@ -149,7 +172,30 @@ final class PaddleOcrVlDocument {
                 }
             }
         }
-        return blocks;
+        return new Layout(List.copyOf(blocks), List.copyOf(figures));
+    }
+
+    private static @Nullable Figure figure(int block, int page, double[] pixels, JsonNode answer,
+            @Nullable String caption) {
+        double width = answer.path("width").asDouble();
+        double height = answer.path("height").asDouble();
+        double left = Math.clamp(Math.min(pixels[0], pixels[2]) / width, 0, 1);
+        double right = Math.clamp(Math.max(pixels[0], pixels[2]) / width, 0, 1);
+        double top = Math.clamp(Math.min(pixels[1], pixels[3]) / height, 0, 1);
+        double bottom = Math.clamp(Math.max(pixels[1], pixels[3]) / height, 0, 1);
+        return right > left && bottom > top ? new Figure(block, page, left, top, right, bottom, caption) : null;
+    }
+
+    /** The figure title just before or after a picture in reading order, where a report prints a chart's caption. */
+    private static @Nullable String caption(JsonNode items, int at) {
+        for (int near : new int[] {at - 1, at + 1}) {
+            if (near < 0 || near >= items.size()) continue;
+            JsonNode item = items.get(near);
+            if (!"figure_title".equals(item.path("block_label").asString(""))) continue;
+            String text = item.path("block_content").asString("").strip();
+            if (!text.isEmpty()) return text.length() <= MAX_CAPTION ? text : text.substring(0, MAX_CAPTION);
+        }
+        return null;
     }
 
     /**

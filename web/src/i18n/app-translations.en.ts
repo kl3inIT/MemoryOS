@@ -2172,6 +2172,10 @@ Object.assign(vietnameseUi, {
     "Testing the connection reads a real picture and may incur provider charges.",
   "Model đọc được ảnh": "A model that reads images",
   "Chọn model đọc được ảnh": "Choose a model that reads images",
+  // #1055 a vision model reads PaddleOCR-VL's chart and picture blocks
+  "Model đọc biểu đồ": "Chart reading model",
+  "Đọc biểu đồ và hình trong bản scan; ảnh cắt được gửi tới nhà cung cấp của model.":
+    "Reads charts and pictures in scans; each cropped picture is sent to the model's provider.",
   // MEM-198 System One: the page, its connections and the task
   "Không tải được cấu hình System One.": "Could not load the System One settings.",
   "Thêm kết nối": "Add a connection",

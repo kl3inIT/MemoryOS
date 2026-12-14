@@ -51,7 +51,7 @@ class OcrConnectionProbeTest {
     @Test
     void aModelConnectionPassesWhenItsModelReadsThePicture() {
         var connection = new OcrConnectionService.Connection(null, UUID.randomUUID(), OcrProvider.MODEL, "", null,
-                DataBoundary.EXTERNAL, UUID.randomUUID(), 0);
+                DataBoundary.EXTERNAL, UUID.randomUUID(), null, 0);
         when(pages.read(eq(connection), any(), eq("image/png"))).thenReturn("MemoryOS OCR 2026").thenReturn("");
 
         assertTrue(new OcrConnectionProbe(adapters).reads(connection, ""));
@@ -61,13 +61,13 @@ class OcrConnectionProbeTest {
     @Test
     void everyProviderHasExactlyOneAdapter() {
         assertThrows(IllegalStateException.class, () -> new OcrAdapterRegistry(List.of()));
-        var paddle = new PaddleOcrVlOcrAdapter(new PaddleOcrVlProperties(null, 0, null, null, null), mapper);
+        var paddle = new PaddleOcrVlOcrAdapter(new PaddleOcrVlProperties(null, 0, null, null, null), pages, mapper);
         assertThrows(IllegalStateException.class, () -> new OcrAdapterRegistry(List.of(paddle, paddle)));
     }
 
     private OcrConnectionService.Connection connection() {
         return new OcrConnectionService.Connection(UUID.randomUUID(), UUID.randomUUID(), OcrProvider.PADDLEOCR_VL,
-                "http://127.0.0.1:" + server.getAddress().getPort(), null, DataBoundary.INTERNAL, null, 1);
+                "http://127.0.0.1:" + server.getAddress().getPort(), null, DataBoundary.INTERNAL, null, null, 1);
     }
 
     private static String answer(String text) {
