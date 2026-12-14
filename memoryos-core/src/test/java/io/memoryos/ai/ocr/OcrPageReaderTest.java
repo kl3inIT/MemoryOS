@@ -55,6 +55,7 @@ class OcrPageReaderTest {
     private final ModelClients clients = new ModelClients(2);
     private HttpServer server;
     private OcrPageReader reader;
+    private volatile int status = 200;
 
     @BeforeEach
     @SuppressWarnings("unchecked")
@@ -63,6 +64,15 @@ class OcrPageReaderTest {
         server.createContext("/v1/messages", exchange -> {
             try (exchange) {
                 received.add(JSON.readTree(exchange.getRequestBody().readAllBytes()));
+                if (status != 200) {
+                    byte[] error = """
+                            {"type":"error","error":{"type":"api_error","message":"fixture failure"}}
+                            """.getBytes(StandardCharsets.UTF_8);
+                    exchange.getResponseHeaders().add("Content-Type", "application/json");
+                    exchange.sendResponseHeaders(status, error.length);
+                    exchange.getResponseBody().write(error);
+                    return;
+                }
                 byte[] body = """
                         {"id":"msg_1","type":"message","role":"assistant","model":"claude-fixture",
                         "content":[{"type":"text","text":" Tổng cộng tài sản 12.345.678 \\n"}],"stop_reason":"end_turn",
@@ -124,6 +134,63 @@ class OcrPageReaderTest {
         assertTrue(received.isEmpty());
     }
 
+    @Test
+    void aFigureIsSentWithTheChartPromptAndItsCaptionToTheFigureModelAndItsUsageIsRecorded() {
+        var connection = figureConnection(true);
+        byte[] picture = {9, 8, 7};
+
+        assertEquals("Tổng cộng tài sản 12.345.678",
+                reader.readFigure(connection, picture, "image/png", "Biểu đồ 3: Doanh thu 2021-2025"));
+
+        var request = received.getFirst();
+        String system = request.path("system").toString();
+        assertTrue(system.contains("not readable"), "a value the model cannot read is marked, not guessed");
+        assertTrue(system.contains("not a chart"));
+        assertTrue(system.contains("Note:"), "a doubtful legend is noted in the answer");
+        assertTrue(request.path("max_tokens").asInt() <= OcrPageReader.MAX_FIGURE_OUTPUT_TOKENS);
+        assertFalse(request.has("tools"));
+        var content = request.path("messages").get(0).path("content");
+        assertTrue(content.toString().contains("Biểu đồ 3: Doanh thu 2021-2025"), "the caption is given as context");
+        var image = content.findParent("source").path("source");
+        assertEquals("image/png", image.path("media_type").asString());
+        assertEquals(Base64.getEncoder().encodeToString(picture), image.path("data").asString());
+        var recorded = ArgumentCaptor.forClass(AiUsage.class);
+        verify(usage).record(recorded.capture());
+        assertEquals(AiUsageFlow.OCR, recorded.getValue().flow());
+    }
+
+    @Test
+    void aFailedFigureCallIsNotRepeated() {
+        var connection = figureConnection(true);
+        status = 500;
+
+        assertThrows(RuntimeException.class, () -> reader.readFigure(connection, new byte[] {1}, "image/png", null));
+        assertEquals(1, received.size(), "one call a block, no retry");
+    }
+
+    @Test
+    void aConnectionWithoutAFigureModelOrWithABlindOneIsRefusedBeforeACall() {
+        var blind = figureConnection(false);
+        var none = connection(true);
+
+        assertThrows(AiException.class, () -> reader.readFigure(blind, new byte[] {1}, "image/png", null));
+        assertThrows(AiException.class, () -> reader.readFigure(none, new byte[] {1}, "image/png", null));
+        assertTrue(received.isEmpty());
+    }
+
+    private OcrConnectionService.Connection figureConnection(boolean vision) {
+        var provider = new LlmProvider(UUID.randomUUID(), tenant, "Claude", "anthropic",
+                "http://127.0.0.1:" + server.getAddress().getPort(), true, true, "v1:stored", 1, Set.of(), Set.of(),
+                DataBoundary.EXTERNAL);
+        var model = new ModelConfiguration(UUID.randomUUID(), tenant, provider.id(), "claude-fixture", "Claude fixture", true,
+                new ModelSettings(200_000, 8192, new ModelSettings.Capabilities(true, true, vision, true, false), Map.of(),
+                        new ModelSettings.Pricing(1.0, 5.0), "openai-o200k-v1"), 1);
+        var connection = new OcrConnectionService.Connection(UUID.randomUUID(), tenant, OcrProvider.PADDLEOCR_VL,
+                "http://ocr.internal:8080", null, DataBoundary.INTERNAL, null, model.id(), 1);
+        when(connections.figureModel(connection)).thenReturn(new OcrConnectionService.ModelSelection(provider, model));
+        return connection;
+    }
+
     private OcrConnectionService.Connection connection(boolean vision) {
         var provider = new LlmProvider(UUID.randomUUID(), tenant, "Claude", "anthropic",
                 "http://127.0.0.1:" + server.getAddress().getPort(), true, true, "v1:stored", 1, Set.of(), Set.of(),
@@ -132,7 +199,7 @@ class OcrPageReaderTest {
                 new ModelSettings(200_000, 8192, new ModelSettings.Capabilities(true, true, vision, true, false), Map.of(),
                         new ModelSettings.Pricing(1.0, 5.0), "openai-o200k-v1"), 1);
         var connection = new OcrConnectionService.Connection(UUID.randomUUID(), tenant, OcrProvider.MODEL, "", null,
-                DataBoundary.EXTERNAL, model.id(), 1);
+                DataBoundary.EXTERNAL, model.id(), null, 1);
         when(connections.model(connection)).thenReturn(new OcrConnectionService.ModelSelection(provider, model));
         return connection;
     }

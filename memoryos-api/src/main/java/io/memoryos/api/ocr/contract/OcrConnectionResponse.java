@@ -13,9 +13,11 @@ public record OcrConnectionResponse(@Schema(requiredMode = Schema.RequiredMode.R
         boolean credentialConfigured,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) DataBoundary dataBoundary,
         @Schema(description = "The catalog model a model connection reads with") @Nullable UUID modelConfigurationId,
+        @Schema(description = "The catalog model that reads chart and picture blocks; null leaves them unread")
+        @Nullable UUID figureModelConfigurationId,
         boolean active, long revision) {
     public static OcrConnectionResponse from(OcrConnectionService.View view) {
         return new OcrConnectionResponse(view.provider(), view.endpoint(), view.credentialConfigured(),
-                view.dataBoundary(), view.modelConfigurationId(), view.active(), view.revision());
+                view.dataBoundary(), view.modelConfigurationId(), view.figureModelConfigurationId(), view.active(), view.revision());
     }
 }

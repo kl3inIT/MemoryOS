@@ -210,7 +210,8 @@ class PaddleOcrVlRoutingTest {
         var closed = URI.create("http://127.0.0.1:" + server.getAddress().getPort());
         server.stop(0);
         server = null;
-        ocr = new PaddleOcrVlExtractor(new PaddleOcrVlProperties(Duration.ofSeconds(10), 200, null, null, null), closed, mapper);
+        ocr = new PaddleOcrVlExtractor(new PaddleOcrVlProperties(Duration.ofSeconds(10), 200, null, null, null), closed, mapper,
+                null, null);
         try (var extractor = new DoclingSourceContentExtractor(properties(), mapper, docling, new SimpleMeterRegistry())) {
             var error = assertThrows(ExtractionException.class, () -> extract(extractor, scan(1), "scan.pdf"));
             assertEquals(ExtractionFailure.CONNECTION_FAILED, error.failure());
@@ -406,7 +407,7 @@ class PaddleOcrVlRoutingTest {
 
     private DoclingSourceContentExtractor withPaddle(int maxPages) {
         ocr = new PaddleOcrVlExtractor(new PaddleOcrVlProperties(Duration.ofSeconds(10), maxPages, null, null, null),
-                URI.create("http://127.0.0.1:" + server.getAddress().getPort()), mapper);
+                URI.create("http://127.0.0.1:" + server.getAddress().getPort()), mapper, null, null);
         return new DoclingSourceContentExtractor(properties(), mapper, docling, new SimpleMeterRegistry());
     }
 

@@ -41,6 +41,7 @@ const paddle: OcrProviderResponse = {
   provider: "PADDLEOCR_VL",
   requiresKey: false,
   usesModel: false,
+  readsFigures: true,
   dataBoundary: "INTERNAL",
 };
 const aiHay: OcrProviderResponse = {
@@ -188,6 +189,40 @@ it("saves a PaddleOCR-VL connection with its address and an internal boundary", 
         credentialAction: "KEEP",
       },
     }),
+  );
+});
+
+it("names a model that reads images to read PaddleOCR-VL's charts, and turns it off again", async () => {
+  show([connection()]);
+  await userEvent.click(await screen.findByRole("button", { name: "Cấu hình" }));
+  const figures = screen.getByRole("combobox", { name: "Model đọc biểu đồ" });
+  expect(figures).toHaveTextContent("Tắt");
+  await userEvent.click(figures);
+  expect(screen.queryByRole("option", { name: "Text Only" })).not.toBeInTheDocument();
+  await userEvent.click(await screen.findByRole("option", { name: "Claude Haiku" }));
+  await userEvent.click(screen.getByRole("button", { name: "Lưu" }));
+  await waitFor(() =>
+    expect(saveOcrConnection).toHaveBeenCalledWith({
+      path: { provider: "PADDLEOCR_VL" },
+      body: {
+        endpoint: "https://ocr.vadan.app",
+        dataBoundary: "INTERNAL",
+        revision: 1,
+        credentialAction: "KEEP",
+        figureModelConfigurationId: haiku.id,
+      },
+    }),
+  );
+  cleanup();
+  vi.clearAllMocks();
+  show([connection({ figureModelConfigurationId: haiku.id })]);
+  await userEvent.click(await screen.findByRole("button", { name: "Cấu hình" }));
+  await userEvent.click(screen.getByRole("combobox", { name: "Model đọc biểu đồ" }));
+  await userEvent.click(await screen.findByRole("option", { name: "Tắt" }));
+  await userEvent.click(screen.getByRole("button", { name: "Lưu" }));
+  await waitFor(() => expect(saveOcrConnection).toHaveBeenCalled());
+  expect(saveOcrConnection.mock.calls[0]?.[0].body).not.toHaveProperty(
+    "figureModelConfigurationId",
   );
 });
 

@@ -27,10 +27,19 @@ final class PaddleOcrVlExtractor implements OcrReader {
     private final PaddleOcrVlProperties properties;
     private final PaddleOcrVlClient client;
     private final ObjectMapper mapper;
+    private final PaddleOcrVlFigures.@Nullable FigureText figures;
+    private final @Nullable String figureModel;
 
-    PaddleOcrVlExtractor(PaddleOcrVlProperties properties, URI service, ObjectMapper mapper) {
+    /**
+     * @param figures the connection's figure model, which reads chart and picture blocks; null leaves them without text
+     * @param figureModel what names that model in {@code parser_configuration}; null exactly when {@code figures} is
+     */
+    PaddleOcrVlExtractor(PaddleOcrVlProperties properties, URI service, ObjectMapper mapper,
+            PaddleOcrVlFigures.@Nullable FigureText figures, @Nullable String figureModel) {
         this.properties = properties;
         this.mapper = mapper;
+        this.figures = figures;
+        this.figureModel = figureModel;
         this.client = new PaddleOcrVlClient(properties, service, mapper);
     }
 
@@ -45,11 +54,14 @@ final class PaddleOcrVlExtractor implements OcrReader {
         var results = client.parse(input, type, PaddleOcrVlClient.Task.LAYOUT);
         List<Page> pages = layout == null ? List.of() : layout.sizes();
         List<PdfLayout.Frame> frames = layout == null ? List.of() : layout.frames();
-        var blocks = PaddleOcrVlDocument.blocks(results, frames);
+        var answer = PaddleOcrVlDocument.layout(results, frames);
+        var blocks = figures == null ? answer.blocks()
+                : PaddleOcrVlFigures.read(answer.blocks(), answer.figures(), input, layout != null, figures);
         if (DocumentAssembly.semanticText(blocks).isBlank()) return null;
         List<Line> located = lines ? lines(input, type, frames, blocks) : List.of();
         return DocumentAssembly.publish(mapper, blocks, pages, located, null, mediaType, filename,
-                Map.of("parser", "paddleocr-vl", "parser_configuration", properties.parserConfiguration(maxInput, lines)),
+                Map.of("parser", "paddleocr-vl", "parser_configuration", properties.parserConfiguration(maxInput, lines)
+                        + (figureModel == null ? "" : ";figures=" + figureModel + "-v1")),
                 "paddleocr_vl");
     }
 

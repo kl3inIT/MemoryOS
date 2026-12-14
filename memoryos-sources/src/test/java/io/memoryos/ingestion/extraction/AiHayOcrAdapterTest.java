@@ -120,6 +120,6 @@ class AiHayOcrAdapterTest {
         });
         server.start();
         return new OcrConnectionService.Connection(UUID.randomUUID(), UUID.randomUUID(), OcrProvider.AIHAY,
-                "http://127.0.0.1:" + server.getAddress().getPort() + "/v1/", "v1:stored", DataBoundary.EXTERNAL, null, 1);
+                "http://127.0.0.1:" + server.getAddress().getPort() + "/v1/", "v1:stored", DataBoundary.EXTERNAL, null, null, 1);
     }
 }

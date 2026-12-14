@@ -24123,6 +24123,9 @@ components:
         modelConfigurationId:
           type: string
           format: uuid
+        figureModelConfigurationId:
+          type: string
+          format: uuid
         revision:
           type: integer
           format: int64
@@ -24152,6 +24155,11 @@ components:
           type: string
           format: uuid
           description: The catalog model a model connection reads with
+        figureModelConfigurationId:
+          type: string
+          format: uuid
+          description: The catalog model that reads chart and picture blocks; null
+            leaves them unread
         active:
           type: boolean
         revision:
@@ -31517,6 +31525,8 @@ components:
         requiresKey:
           type: boolean
         usesModel:
+          type: boolean
+        readsFigures:
           type: boolean
         dataBoundary:
           type: string
