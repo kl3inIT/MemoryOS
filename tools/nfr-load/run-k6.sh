@@ -23,7 +23,7 @@ if [ "$(stat -c %a "$accounts")" != "600" ]; then
 fi
 
 env_args=()
-for name in STEP_HOLD HOLD_MINUTES SHARE_SEARCH SHARE_LIST SHARE_CHAT SHARE_SAVE THINK_MIN_S THINK_MAX_S SEARCH_QUERIES CHAT_QUESTION; do
+for name in SMOKE STEP_HOLD HOLD_MINUTES SHARE_SEARCH SHARE_LIST SHARE_CHAT SHARE_SAVE THINK_MIN_S THINK_MAX_S SEARCH_QUERIES CHAT_QUESTION; do
   if [ -n "${!name:-}" ]; then env_args+=(-e "$name=${!name}"); fi
 done
 

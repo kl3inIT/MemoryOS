@@ -13,7 +13,9 @@ const ACCOUNTS = parseAccounts(open(__ENV.ACCOUNTS_FILE || "/run/nfr/accounts.tx
 
 const STEP_HOLD = __ENV.STEP_HOLD || "2m";
 const HOLD_MINUTES = Number(__ENV.HOLD_MINUTES || 6);
-if (!(HOLD_MINUTES >= 5)) throw new Error("HOLD_MINUTES must be at least 5 (the 200-user hold)");
+// SMOKE=1: 2 VUs for 1 minute, a dry check of the accounts, the URLs and the thresholds before the full run.
+const SMOKE = __ENV.SMOKE === "1";
+if (!SMOKE && !(HOLD_MINUTES >= 5)) throw new Error("HOLD_MINUTES must be at least 5 (the 200-user hold)");
 const THINK_MIN = Number(__ENV.THINK_MIN_S || 1);
 const THINK_MAX = Number(__ENV.THINK_MAX_S || 4);
 const SHARE = {
@@ -26,28 +28,37 @@ const QUERIES = (__ENV.SEARCH_QUERIES || "policy,report,meeting,contract,schedul
 const QUESTION = __ENV.CHAT_QUESTION || "Reply with one short sentence: what is a load test?";
 const STALL_LIMIT = 5;
 
+const KINDS = ["search", "list", "chat", "save", "save_read"];
+const perKind = {};
+for (const kind of KINDS) {
+  perKind[`http_reqs{kind:${kind}}`] = ["count>=0"];
+  perKind[`errors{kind:${kind}}`] = ["rate>=0"];
+}
+
+const FULL_MIX = {
+  executor: "ramping-vus",
+  startVUs: 0,
+  gracefulRampDown: "30s",
+  gracefulStop: "2m",
+  stages: [
+    { duration: "1m", target: 20 },
+    { duration: STEP_HOLD, target: 20 },
+    { duration: "1m", target: 50 },
+    { duration: STEP_HOLD, target: 50 },
+    { duration: "1m", target: 100 },
+    { duration: STEP_HOLD, target: 100 },
+    { duration: "1m", target: 200 },
+    { duration: `${HOLD_MINUTES}m`, target: 200 },
+    { duration: "1m", target: 0 },
+  ],
+};
+const SMOKE_MIX = { executor: "constant-vus", vus: 2, duration: "1m", gracefulStop: "2m" };
+
 export const options = {
   setupTimeout: "10m",
   noCookiesReset: true,
-  scenarios: {
-    mix: {
-      executor: "ramping-vus",
-      startVUs: 0,
-      gracefulRampDown: "30s",
-      gracefulStop: "2m",
-      stages: [
-        { duration: "1m", target: 20 },
-        { duration: STEP_HOLD, target: 20 },
-        { duration: "1m", target: 50 },
-        { duration: STEP_HOLD, target: 50 },
-        { duration: "1m", target: 100 },
-        { duration: STEP_HOLD, target: 100 },
-        { duration: "1m", target: 200 },
-        { duration: `${HOLD_MINUTES}m`, target: 200 },
-        { duration: "1m", target: 0 },
-      ],
-    },
-  },
+  summaryTrendStats: ["avg", "min", "med", "max", "p(90)", "p(95)", "p(99)"],
+  scenarios: { mix: SMOKE ? SMOKE_MIX : FULL_MIX },
   thresholds: {
     // P-06: fewer than 1% errors. Above 10% the run stops at once (rate<=0.10 passes exactly 10%).
     // `errors` counts every API call that answered 4xx/5xx or not at all, and every chat stream that did not end COMPLETED.
@@ -59,6 +70,7 @@ export const options = {
     // No target; listed so the summary reports them.
     "http_req_duration{kind:chat}": ["max>=0"],
     chat_stream_ms: ["max>=0"],
+    ...perKind,
   },
 };
 
@@ -125,7 +137,7 @@ function call(index, method, path, body, kind, name, extra = {}) {
     renew(index);
     res = http.request(method, `${BASE}${path}`, payload, params);
   }
-  if (!extra.deferError) errors.add(res.status === 0 || res.status >= 400);
+  if (!extra.deferError) errors.add(res.status === 0 || res.status >= 400, { kind });
   // k6 reports a request that timed out or never connected as status 0.
   if (res.status === 0) {
     stalled += 1;
@@ -181,8 +193,10 @@ function chat(index) {
   const sent = call(
     index, "POST", `/api/chat/sessions/${session.id}/messages`,
     { clientRequestId: uuid(), parentMessageId: session.rootMessageId, text: QUESTION },
-    "chat", "/api/chat/sessions/{id}/messages",
+    "chat", "/api/chat/sessions/{id}/messages", { deferError: true },
   );
+  // 202 is the only success; any other answer, or none (status 0), is one error and no stream is read.
+  errors.add(sent.status !== 202, { kind: "chat" });
   if (sent.status === 202) {
     const stream = call(
       index, "GET", `/api/chat/sessions/${session.id}/messages/${sent.json().assistantMessageId}/events`,
@@ -190,9 +204,7 @@ function chat(index) {
       { headers: { Accept: "text/event-stream" }, timeout: "180s", deferError: true },
     );
     chatStream.add(stream.timings.duration);
-    errors.add(!(stream.status === 200 && terminalStatus(String(stream.body)) === "COMPLETED"));
-  } else if (sent.status < 400) {
-    errors.add(true);
+    errors.add(!(stream.status === 200 && terminalStatus(String(stream.body)) === "COMPLETED"), { kind: "chat" });
   }
   call(index, "DELETE", `/api/chat/sessions/${session.id}`, null, "chat", "/api/chat/sessions/{id}");
 }

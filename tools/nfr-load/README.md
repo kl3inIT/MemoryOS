@@ -30,6 +30,12 @@ Authentication follows the browser: `GET /oauth2/authorization/memoryos` → Key
 VUs share the 20 sessions round-robin and sign in again on a `401` (counter `reauth`). Every unsafe call carries
 `X-MemoryOS-CSRF: 1`.
 
+One account instead of 20: an accounts file with a single line works. All VUs then share that one session (each VU signs in again on its own `401`), so the run measures the system under one user's session, and per-user limits (the AI cost limit, rate limits) apply to every VU together; expect throttling errors there that 20 accounts would spread out.
+
+`SMOKE=1` runs 2 VUs for 1 minute with the same mix and thresholds, for a dry check of the accounts file and URLs before the full run.
+
+Chat counts one error per sample: a message send that answers anything but `202` (a dropped connection included) is exactly one error, and a `202` is followed by the stream, which is one more sample that is an error unless it ends `COMPLETED`.
+
 Stop rules: the run aborts as soon as the `errors` rate is above 10 % (an exact 10 % passes) or when one VU sees 5 requests in a
 row time out or fail to connect (30 s timeout; chat stream 180 s). The target thresholds above only mark the run failed (a p95 exactly at its limit passes).
 
@@ -53,7 +59,7 @@ row time out or fail to connect (30 s timeout; chat stream 180 s). The target th
    ```
 
    The image is `grafana/k6:2.4.0` pinned by digest in `run-k6.sh`. Tuning variables: `STEP_HOLD`, `HOLD_MINUTES`,
-   `SHARE_SEARCH|LIST|CHAT|SAVE`, `THINK_MIN_S`, `THINK_MAX_S`, `SEARCH_QUERIES` (comma separated), `CHAT_QUESTION`.
+   `SMOKE`, `SHARE_SEARCH|LIST|CHAT|SAVE`, `THINK_MIN_S`, `THINK_MAX_S`, `SEARCH_QUERIES` (comma separated), `CHAT_QUESTION`.
 4. Stop the sampler (Ctrl-C), then read the host and the services:
 
    ```bash
@@ -65,6 +71,8 @@ row time out or fail to connect (30 s timeout; chat stream 180 s). The target th
 
 5. Delete the accounts (same flags, `--out` not needed): `python3 tools/nfr-load/scripts/accounts.py delete … --count 20`. The deactivated members' `INACTIVE` rows in `tenant_memberships` stay (see Credentials).
 
+6. Print the k6 results per kind (requests, req/s, p50/p95/p99 ms, error rate): `python3 tools/nfr-load/scripts/k6_report.py ~/nfr/run1/summary.json`. Take the Prometheus report (step 4) right after the run.
+
 ## Outputs
 
 - `summary.json` (k6 `--summary-export`): per metric avg/min/med/max/p90/p95 and threshold pass/fail. Read
@@ -75,7 +83,7 @@ row time out or fail to connect (30 s timeout; chat stream 180 s). The target th
   `host-summary.json` gives average/max host CPU over the start–end window only, `host_cpu_under_80_percent`, and min/avg/max memory per container.
 - `prometheus-report.json`: for each service reporting over OTLP, average/max `system_cpu_usage` and `process_cpu_usage`,
   heap and resident memory, and `restarts_seen_by_uptime` (a drop of `process_uptime_milliseconds`); `containers` lists
-  every Docker container with `restart_count`, `oom_killed` and whether it `started_in_window`. `container_events` counts, per container inside the window, `oom_kills`, `deaths` and `starts` from `docker events`, and `oom_kills_in_window` totals them: Docker clears the `oom_killed` flag when a restart policy starts the container again, so that flag alone can miss an OOM kill. The daemon keeps a limited event history, so run the report soon after the run. A service with fewer samples
+  every Docker container with `restart_count`, `oom_killed` and whether it `started_in_window`. `container_events` counts, per container inside the window, `oom_kills`, `deaths` and `starts` from `docker events`, and `oom_kills_in_window` totals them: Docker clears the `oom_killed` flag when a restart policy starts the container again, so that flag alone can miss an OOM kill. Docker keeps its event history only for a limited time (the daemon holds the most recent events), so take the report right after the run; late, an OOM kill that a restart policy hid may be gone, and then `oom_killed` and `restart_count` from `docker inspect` are all that is left. A service with fewer samples
   than `samples_expected` stopped reporting for part of the run.
 
 ## What exists to measure with
@@ -93,7 +101,7 @@ OpenSearch have no Prometheus series. Grafana's service dashboard shows the same
 
 MemoryOS has no provisioning CLI or member-delete endpoint, so the supported path is the invitation flow: the API creates the
 Keycloak user, the new user follows the invitation link and signs in, and the sign-in admits them as a Basic member.
-`delete` deactivates the member (or revokes a pending invitation) and removes the Keycloak user. MemoryOS has no way to remove a membership: the `INACTIVE` row in `tenant_memberships` and the Actor row stay after `delete`. This tooling adds no endpoint and runs no SQL; whether to clean those rows is the owner's decision. If `create` stops half-way, run `delete` with the same `--count`.
+`delete` deactivates the member (or revokes a pending invitation), reads the Users list again, and deletes the Keycloak user only if no ACTIVE membership is left for that address; a refused deactivation stops the run with the Keycloak user kept. MemoryOS has no member-removal API, so the `INACTIVE` row in `tenant_memberships` and the Actor row stay after `delete`; the owner accepts that, and this tooling adds no endpoint and runs no SQL. If `create` stops half-way, run `delete` with the same `--count`.
 
 ## Offline tests
 
@@ -102,4 +110,4 @@ node --test tools/nfr-load/tests/*.test.mjs
 python3 -I -m unittest discover -s tools/nfr-load/tests -p 'test_*.py'
 ```
 
-They cover the accounts-file reader (k6 and Python), the Keycloak form parser and the window maths (instants, restarts, host CPU).
+They cover the accounts-file reader (k6 and Python), the Keycloak form parser, the window maths (instants, restarts, host CPU), the order and guard of `delete` (membership first, Keycloak user only if none is ACTIVE) and the `k6_report.py` table.

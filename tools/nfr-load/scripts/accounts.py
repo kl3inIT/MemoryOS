@@ -4,9 +4,10 @@
 create: for each number, an administrator invites the address (POST /api/invitations; the API creates the Keycloak
         user), the provisioner service account sets a random password and marks the address verified, and the new
         user follows the invitation link and signs in once, which admits them as a Tenant member.
-delete: for each number, an administrator deactivates the member (or revokes a pending invitation), and the
-        provisioner service account deletes the Keycloak user. MemoryOS has no way to remove a membership: the
-        `INACTIVE` membership row and the Actor row stay (the owner decides about them).
+delete: for each number, an administrator deactivates the member (or revokes a pending invitation) and the run
+        checks that no ACTIVE membership is left; only then the provisioner service account deletes that Keycloak
+        user. MemoryOS has no member-removal API (accepted by the owner): the `INACTIVE` membership row and the Actor
+        row stay.
 
 Credentials come from files, never arguments:
   --admin-file          `username:password` of a Tenant administrator who may manage Users (mode 0600)
@@ -176,17 +177,26 @@ def create(args, admin: Session, keycloak: Keycloak) -> None:
             print(f"created #{number:03d}")
 
 
+def member_rows(admin: Session, name: str) -> list[dict]:
+    _, page = admin.json("GET", "/api/users?" + urllib.parse.urlencode({"search": name, "size": 20}))
+    return [row for row in page["items"] if (row.get("email") or "").lower() == name]
+
+
+def remove_membership(admin: Session, name: str) -> None:
+    """Deactivates the member or revokes the invitation; raises unless no ACTIVE membership is left for the address."""
+    for row in member_rows(admin, name):
+        if row.get("actorId") and row.get("status") != "INACTIVE":
+            admin.request("POST", f"/api/users/{row['actorId']}/deactivate", ok=(200, 204))
+        elif row.get("invitationId"):
+            admin.request("POST", f"/api/invitations/{row['invitationId']}/revoke", ok=(200, 204))
+    if any(row.get("actorId") and row.get("status") != "INACTIVE" for row in member_rows(admin, name)):
+        raise Failure("the membership is still ACTIVE; the Keycloak user was not deleted")
+
+
 def delete(args, admin: Session, keycloak: Keycloak) -> None:
     for number in range(1, args.count + 1):
         name = account_file.username(number)
-        _, page = admin.json("GET", "/api/users?" + urllib.parse.urlencode({"search": name, "size": 20}))
-        for row in page["items"]:
-            if (row.get("email") or "").lower() != name:
-                continue
-            if row.get("actorId"):
-                admin.request("POST", f"/api/users/{row['actorId']}/deactivate", ok=(200, 204, 409))
-            elif row.get("invitationId"):
-                admin.request("POST", f"/api/invitations/{row['invitationId']}/revoke", ok=(200, 204, 409))
+        remove_membership(admin, name)
         removed = keycloak.delete(name)
         print(f"deleted #{number:03d} (keycloak user {'removed' if removed else 'absent'})")
 
