@@ -29,7 +29,7 @@ public record DoclingProperties(URI endpoint, String engineRevision, Duration ti
         }
         endpoint = endpoint == null ? URI.create("http://localhost:5001") : endpoint;
         engineRevision = engineRevision == null
-                ? "sha256:0525640504db7ed8a53e0e443882727888f6a3746948b1b7a8820efe95567bd3" : engineRevision;
+                ? "sha256:7a480a1604fa3b42efeddc7db9527690d9f9bc903226136013e2bfe6b1a4dfb0" : engineRevision;
         timeout = timeout == null ? Duration.ofMinutes(5) : timeout;
         maxPages = maxPages == 0 ? 200 : maxPages;
         ocrEngine = ocrEngine == null ? OcrEngine.EASYOCR : ocrEngine;
@@ -82,7 +82,7 @@ public record DoclingProperties(URI endpoint, String engineRevision, Duration ti
                 + ";tables=accurate;images=embedded;maxPages=" + maxPages
                 + ";timeoutSeconds=" + timeout.toSeconds() + ";maxInput=" + maxInput
                 + ";maxOutput=33554432;native=tika-4.0.0"
-                + ";tableText=sparse-offsets-v1;financialChecks=cash-flow-income-v2;layers=body,notes;furniture=footnotes";
+                + ";tableText=sparse-offsets-v1;financialChecks=cash-flow-income-v2;layers=body,notes;furniture=footnotes;charts=native-v1";
     }
 
     @Override public @NonNull String toString() { return "DoclingProperties[redacted]"; }

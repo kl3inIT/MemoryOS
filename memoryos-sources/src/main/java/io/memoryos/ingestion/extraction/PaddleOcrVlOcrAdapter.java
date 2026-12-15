@@ -22,13 +22,13 @@ final class PaddleOcrVlOcrAdapter implements OcrAdapter {
 
     /**
      * The service takes no key; it is reached by network only. A connection that names a figure model has its chart and
-     * picture blocks read by that model through its own provider.
+     * picture blocks, and the pictures of the documents Docling reads for the Tenant, read by that model through its
+     * own provider.
      */
     @Override public OcrReader reader(OcrConnectionService.Connection connection, String key) {
         var figureModel = connection.figureModelConfigurationId();
-        PaddleOcrVlFigures.FigureText figures = figureModel == null ? null
-                : (picture, mediaType, caption) -> models.readFigure(connection, picture, mediaType, caption);
-        return new PaddleOcrVlExtractor(properties, URI.create(connection.endpoint()), mapper, figures,
-                figureModel == null ? null : figureModel.toString());
+        var figures = figureModel == null ? null : new FigureReading.FigureModel(figureModel.toString(),
+                (picture, mediaType, caption) -> models.readFigure(connection, picture, mediaType, caption));
+        return new PaddleOcrVlExtractor(properties, URI.create(connection.endpoint()), mapper, figures);
     }
 }

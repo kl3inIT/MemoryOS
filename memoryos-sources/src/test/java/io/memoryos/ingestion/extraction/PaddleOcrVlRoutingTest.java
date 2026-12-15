@@ -29,6 +29,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
@@ -181,7 +182,7 @@ class PaddleOcrVlRoutingTest {
     @Test
     void withoutPaddleOcrVlDoclingKeepsReadingScansWithItsOwnOcr() throws Exception {
         doclingAnswers();
-        try (var extractor = new DoclingSourceContentExtractor(properties(), mapper, docling, new SimpleMeterRegistry())) {
+        try (var extractor = new DoclingSourceContentExtractor(properties(), mapper, docling, new SimpleMeterRegistry(), content -> Optional.empty())) {
             var result = extract(extractor, scan(2), "scan.pdf");
 
             assertEquals("docling", result.metadata().get("parser"));
@@ -211,8 +212,8 @@ class PaddleOcrVlRoutingTest {
         server.stop(0);
         server = null;
         ocr = new PaddleOcrVlExtractor(new PaddleOcrVlProperties(Duration.ofSeconds(10), 200, null, null, null), closed, mapper,
-                null, null);
-        try (var extractor = new DoclingSourceContentExtractor(properties(), mapper, docling, new SimpleMeterRegistry())) {
+                null);
+        try (var extractor = new DoclingSourceContentExtractor(properties(), mapper, docling, new SimpleMeterRegistry(), content -> Optional.empty())) {
             var error = assertThrows(ExtractionException.class, () -> extract(extractor, scan(1), "scan.pdf"));
             assertEquals(ExtractionFailure.CONNECTION_FAILED, error.failure());
             verifyNoInteractions(docling);
@@ -253,7 +254,7 @@ class PaddleOcrVlRoutingTest {
 
     @Test
     void withoutPaddleOcrVlAnImageIsNotReadAsASource() throws Exception {
-        try (var extractor = new DoclingSourceContentExtractor(properties(), mapper, docling, new SimpleMeterRegistry())) {
+        try (var extractor = new DoclingSourceContentExtractor(properties(), mapper, docling, new SimpleMeterRegistry(), content -> Optional.empty())) {
             byte[] png = png();
             var error = assertThrows(ExtractionException.class, () -> new SourceContentExtractorRouter(extractor, tenant -> null, mapper, List.of())
                     .extract(TENANT, new ByteArrayInputStream(png), png.length, "scan.png", SourceInputDescriptor.binary()));
@@ -407,8 +408,8 @@ class PaddleOcrVlRoutingTest {
 
     private DoclingSourceContentExtractor withPaddle(int maxPages) {
         ocr = new PaddleOcrVlExtractor(new PaddleOcrVlProperties(Duration.ofSeconds(10), maxPages, null, null, null),
-                URI.create("http://127.0.0.1:" + server.getAddress().getPort()), mapper, null, null);
-        return new DoclingSourceContentExtractor(properties(), mapper, docling, new SimpleMeterRegistry());
+                URI.create("http://127.0.0.1:" + server.getAddress().getPort()), mapper, null);
+        return new DoclingSourceContentExtractor(properties(), mapper, docling, new SimpleMeterRegistry(), content -> Optional.empty());
     }
 
     private static DoclingProperties properties() {

@@ -33,7 +33,7 @@ import tools.jackson.databind.ObjectMapper;
  * #1055: a chart block of a PaddleOCR-VL layout is read by the connection's figure model when it names one. The scan is
  * a generated A4 page with one blue chart area; the layout service and the model are loopback fakes.
  */
-class PaddleOcrVlFiguresTest {
+class FigureReadingTest {
     private static final String CHART_TEXT = """
             Kind: bar chart
             Title: Doanh thu 2021-2025
@@ -128,13 +128,13 @@ class PaddleOcrVlFiguresTest {
 
     @Test
     void aDocumentSendsAtMostTheCapOfFigures() throws Exception {
-        layout(PaddleOcrVlFigures.MAX_FIGURES + 3);
+        layout(FigureReading.MAX_FIGURES + 3);
 
         var blocks = read(() -> CHART_TEXT);
 
         // Each chart is followed by its caption's block: the n-th chart is block 2n - 1.
-        int last = 2 * PaddleOcrVlFigures.MAX_FIGURES - 1;
-        assertEquals(PaddleOcrVlFigures.MAX_FIGURES, calls.size());
+        int last = 2 * FigureReading.MAX_FIGURES - 1;
+        assertEquals(FigureReading.MAX_FIGURES, calls.size());
         assertEquals("PARAGRAPH", blocks.get(last).path("kind").asString());
         assertEquals("IMAGE", blocks.get(last + 2).path("kind").asString());
         assertEquals("", blocks.get(last + 2).path("text").asString(""));
@@ -166,13 +166,12 @@ class PaddleOcrVlFiguresTest {
     /** The blocks the reader publishes for the scan; a null model is a connection without a figure model. */
     private JsonNode read(@Nullable Supplier<String> model) throws Exception {
         if (reader != null) reader.close();
-        PaddleOcrVlFigures.FigureText figures = model == null ? null : (picture, mediaType, caption) -> {
+        var figures = model == null ? null : new FigureReading.FigureModel("fixture-model", (picture, mediaType, caption) -> {
             calls.add(new Call(picture, mediaType, caption));
             return model.get();
-        };
+        });
         reader = new PaddleOcrVlExtractor(new PaddleOcrVlProperties(Duration.ofSeconds(10), 200, null, null, null),
-                URI.create("http://127.0.0.1:" + server.getAddress().getPort()), mapper, figures,
-                model == null ? null : "fixture-model");
+                URI.create("http://127.0.0.1:" + server.getAddress().getPort()), mapper, figures);
         byte[] pdf = scan();
         try (var document = Loader.loadPDF(pdf)) {
             var content = reader.read(PaddleOcrVlClient.Input.of(pdf), PdfLayout.of(document, false), "scan.pdf",

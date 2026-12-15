@@ -27,23 +27,23 @@ final class PaddleOcrVlExtractor implements OcrReader {
     private final PaddleOcrVlProperties properties;
     private final PaddleOcrVlClient client;
     private final ObjectMapper mapper;
-    private final PaddleOcrVlFigures.@Nullable FigureText figures;
-    private final @Nullable String figureModel;
+    private final FigureReading.@Nullable FigureModel figureModel;
 
     /**
-     * @param figures the connection's figure model, which reads chart and picture blocks; null leaves them without text
-     * @param figureModel what names that model in {@code parser_configuration}; null exactly when {@code figures} is
+     * @param figureModel the connection's figure model, which reads chart and picture blocks; null leaves them without
+     *        text
      */
     PaddleOcrVlExtractor(PaddleOcrVlProperties properties, URI service, ObjectMapper mapper,
-            PaddleOcrVlFigures.@Nullable FigureText figures, @Nullable String figureModel) {
+            FigureReading.@Nullable FigureModel figureModel) {
         this.properties = properties;
         this.mapper = mapper;
-        this.figures = figures;
         this.figureModel = figureModel;
         this.client = new PaddleOcrVlClient(properties, service, mapper);
     }
 
     @Override public boolean readsImage(String mediaType) { return IMAGES.contains(mediaType); }
+
+    @Override public FigureReading.@Nullable FigureModel figureModel() { return figureModel; }
 
     @Override public @Nullable DocumentContent read(PaddleOcrVlClient.Input input, @Nullable PdfLayout layout, String filename,
             String mediaType, long maxInput, boolean lines) throws ExtractionException {
@@ -55,13 +55,15 @@ final class PaddleOcrVlExtractor implements OcrReader {
         List<Page> pages = layout == null ? List.of() : layout.sizes();
         List<PdfLayout.Frame> frames = layout == null ? List.of() : layout.frames();
         var answer = PaddleOcrVlDocument.layout(results, frames);
-        var blocks = figures == null ? answer.blocks()
-                : PaddleOcrVlFigures.read(answer.blocks(), answer.figures(), input, layout != null, figures);
+        var blocks = figureModel == null ? answer.blocks()
+                : FigureReading.read(answer.blocks(), FigureReading.figures(answer.figures()),
+                        FigureReading.pageCrops(answer.figures(), input, layout != null), figureModel.text(),
+                        "paddleocr_vl").blocks();
         if (DocumentAssembly.semanticText(blocks).isBlank()) return null;
         List<Line> located = lines ? lines(input, type, frames, blocks) : List.of();
         return DocumentAssembly.publish(mapper, blocks, pages, located, null, mediaType, filename,
                 Map.of("parser", "paddleocr-vl", "parser_configuration", properties.parserConfiguration(maxInput, lines)
-                        + (figureModel == null ? "" : ";figures=" + figureModel + "-v1")),
+                        + (figureModel == null ? "" : ";figures=" + figureModel.name() + "-v1")),
                 "paddleocr_vl");
     }
 

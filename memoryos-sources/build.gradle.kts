@@ -53,3 +53,9 @@ dependencies {
     testImplementation(libs.archunit.junit5)
     testRuntimeOnly(libs.junit.platform.launcher)
 }
+
+tasks.withType<Test>().configureEach {
+    // LargeChatSpreadsheetExtractionTest builds a 250 MiB workbook in memory, which alone needs more than 400 MiB
+    // and left Gradle's 512 MiB default without headroom for the rest of the suite.
+    maxHeapSize = "1g"
+}

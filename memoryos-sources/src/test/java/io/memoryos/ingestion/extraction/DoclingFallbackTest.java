@@ -22,6 +22,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
@@ -167,7 +168,7 @@ class DoclingFallbackTest {
 
     private DoclingSourceContentExtractor extractor() {
         return new DoclingSourceContentExtractor(new DoclingProperties(null, null, null, 0, null, null, false, null),
-                new ObjectMapper(), client, registry);
+                new ObjectMapper(), client, registry, content -> Optional.empty());
     }
 
     private static DocumentContent extract(DoclingSourceContentExtractor extractor, byte[] bytes, String name)

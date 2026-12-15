@@ -22,6 +22,13 @@ public record DocumentContent(
         this(mediaType, title, normalizedText, metadata, "", null);
     }
 
+    /** The title as {@code documents.title} stores it, and as every passage header of the document carries it. */
+    public String storedTitle() {
+        String normalized = title.strip();
+        if (normalized.isEmpty()) return "Untitled document";
+        return normalized.length() <= 255 ? normalized : normalized.substring(0, 255);
+    }
+
     public DocumentContent withArtifact(UUID artifactId) {
         return new DocumentContent(mediaType, title, normalizedText, metadata,
                 structuredJson, artifactId);

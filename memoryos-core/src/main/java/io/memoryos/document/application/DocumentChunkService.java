@@ -2,6 +2,8 @@ package io.memoryos.document.application;
 
 import io.memoryos.document.DocumentChunkPort;
 import io.memoryos.document.DocumentChunkSet;
+import io.memoryos.document.DocumentContent;
+import io.memoryos.document.DocumentContentException;
 import io.memoryos.document.DocumentId;
 import io.memoryos.document.DocumentIndexState;
 import io.memoryos.document.PassageLine;
@@ -53,6 +55,19 @@ public class DocumentChunkService implements DocumentChunkPort {
             throw new IllegalStateException("cannot read extraction artifact", failure);
         } finally {
             repository.closeReader(reader.readerId());
+        }
+    }
+
+    @Override
+    public Optional<String> chunkRefusal(DocumentContent content) {
+        try {
+            chunker.chunk(content.storedTitle(), content.structuredJson());
+            return Optional.empty();
+        } catch (DocumentContentException refused) {
+            return Optional.of(refused.code());
+        } catch (IllegalArgumentException invalid) {
+            // DocumentChunk's own bounds check, past the chunker's codes.
+            return Optional.of("SEARCH_INDEX_ARTIFACT_INVALID");
         }
     }
 

@@ -25,6 +25,7 @@ import java.time.Duration;
 import java.util.Base64;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.LinkedBlockingQueue;
@@ -304,7 +305,7 @@ class BoundedDoclingClientTest {
         return new DoclingSourceContentExtractor(new DoclingProperties(
                 URI.create("http://127.0.0.1:" + server.getAddress().getPort()), null,
                 Duration.ofSeconds(5), 200, null, null, false, TEST_API_KEY), new ObjectMapper(),
-                new SimpleMeterRegistry());
+                new SimpleMeterRegistry(), content -> Optional.empty());
     }
 
     private DocumentContent extractPdf(DoclingSourceContentExtractor extractor) throws Exception {
