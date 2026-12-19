@@ -110,6 +110,7 @@ memoryos:
       timeout: ${MEMORYOS_EXTRACTION_PADDLEOCR_VL_TIMEOUT:30m}
       revision: ${MEMORYOS_EXTRACTION_PADDLEOCR_VL_REVISION:}
       max-concurrent-requests: ${MEMORYOS_EXTRACTION_PADDLEOCR_VL_MAX_CONCURRENT_REQUESTS:2}
+      lines-timeout: ${MEMORYOS_EXTRACTION_PADDLEOCR_VL_LINES_TIMEOUT:10m}
   lark:
     # MEM-245. Empty: Lark credentials cannot be stored or read; the other providers are unaffected.
     credential-encryption-key: ${MEMORYOS_LARK_CREDENTIAL_ENCRYPTION_KEY:}
