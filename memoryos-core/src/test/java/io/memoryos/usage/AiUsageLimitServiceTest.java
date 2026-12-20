@@ -214,15 +214,15 @@ class AiUsageLimitServiceTest {
                 .param("tenant", tenant).param("group", group).param("actor", who).update();
     }
 
-    @Test void aNewBudgetKeepsThePeriodAndWhatWasUsed() {
-        Instant anchoredAt = NOW.minus(Duration.ofDays(2));
-        UUID id = limit(AiUsageLimitScope.PERSON, null, 1_000L, null, 7, anchoredAt);
-        spend(actor, 1_200, 0, 0.1, NOW);
-        assertTrue(limits.check(new ActorId(actor)).isPresent());
-        var raised = limits.update(new ActorId(other), id, changed(id, 2_000L, 7, true));
-        assertEquals(1_200L, raised.tokensUsed(), "a new budget keeps what was used");
-        assertEquals(anchoredAt, raised.periodStart(), "a new budget keeps the period");
-        assertTrue(limits.check(new ActorId(actor)).isEmpty(), "raising the budget lifts the refusal at once");
+    @Test void aNewBudgetCountsAgainFromNowAtZero() {
+        UUID id = limit(AiUsageLimitScope.PERSON, null, 5_000L, null, 7, NOW.minus(Duration.ofDays(2)));
+        spend(actor, 3_000, 0, 0.1, NOW.minus(Duration.ofDays(1)));
+        spend(actor, 200, 0, 0.1, NOW);
+        // Lowering the budget below what was already spent must not refuse the next turn at once.
+        var lowered = limits.update(new ActorId(other), id, changed(id, 2_000L, 7, true));
+        assertEquals(0L, lowered.tokensUsed(), "spend before the new budget does not count");
+        assertEquals(NOW, lowered.periodStart());
+        assertTrue(limits.check(new ActorId(actor)).isEmpty());
     }
 
     @Test void aNewPeriodLengthCountsAgainFromNowAtZero() {

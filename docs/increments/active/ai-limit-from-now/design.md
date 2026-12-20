@@ -14,7 +14,7 @@ counts, where a turn is refused and who may change a limit stay as MEM-123 deliv
 1. A limit counts only the spend settled from the moment it was set (its anchor) and adds it up through a period of
    `period_days` whole UTC days. When the period ends, what was used goes back to 0 and the next period starts at
    that boundary.
-2. Changing a budget keeps the anchor, the current period and what has been used.
+2. Changing a budget starts the count again from now at 0, as a new period length does: spend before the change never uses up the new budget (owner decision 2026-12-20).
 3. Changing the period's length, or switching a disabled limit back on, starts the count again from now at 0.
 4. A **Recalculate from now** action starts the count again from now at 0 and is recorded in the audit stream.
 5. Every limit that exists when this ships starts again from 0 at deployment.
