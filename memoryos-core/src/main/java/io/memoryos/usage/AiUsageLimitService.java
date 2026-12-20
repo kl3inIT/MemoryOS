@@ -235,9 +235,9 @@ public class AiUsageLimitService {
     }
 
     /**
-     * A new budget keeps the current period and what has been used in it. A new period length, or switching a
-     * disabled limit back on, starts the count again from now at 0: the old count was measured against another
-     * period, or against nothing while the limit was off.
+     * A new budget, a new period length, or switching a disabled limit back on starts the count again from now at 0:
+     * a limit counts from the moment it is set, so spend before the change never uses up the new budget. Switching a
+     * limit off keeps its count.
      */
     @Transactional
     public Configured update(ActorId manager, UUID id, AiUsageLimit changes) {
@@ -251,7 +251,9 @@ public class AiUsageLimitService {
         limits.update(tenant.value(), after);
         Instant now = now();
         Instant anchoredAt = before.anchoredAt();
-        if (after.periodDays() != previous.periodDays() || after.enabled() && !previous.enabled()) {
+        boolean budgetChanged = !Objects.equals(after.tokenBudget(), previous.tokenBudget())
+                || !Objects.equals(after.costBudgetUsd(), previous.costBudgetUsd());
+        if (budgetChanged || after.periodDays() != previous.periodDays() || after.enabled() && !previous.enabled()) {
             anchoredAt = now;
             limits.anchor(tenant.value(), id, anchoredAt);
         }

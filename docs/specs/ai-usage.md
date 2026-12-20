@@ -70,9 +70,9 @@ both, over a period of `period_days` whole UTC days, and can be kept but switche
   ends, what was used goes back to 0 and the next period starts at that boundary. Because the ledger is a daily
   rollup, anchoring a limit copies what each actor has already spent that UTC day into `ai_usage_limit_baseline`,
   which is subtracted while the first period runs.
-- **What starts the count again.** Changing a token or cost budget, or switching a limit off, keeps the anchor, the
-  period and what was used, so raising a budget lifts a refusal at once. Creating a limit, changing `period_days`,
-  switching a disabled limit back on and *Recalculate from now* anchor it at now with 0 used. V208 re-anchored every
+- **What starts the count again.** Creating a limit, changing a token or cost budget or `period_days`, switching a
+  disabled limit back on and *Recalculate from now* anchor it at now with 0 used, so spend before a budget is set never
+  uses it up. Switching a limit off keeps the anchor, the period and what was used. V208 re-anchored every
   limit that existed at deployment.
 - **What counts.** Input and output tokens, and known cost, from rows that carry an actor. System work has no actor,
   so indexing a Source never fills anyone's budget. Cache reads are excluded from the token budget, as in Onyx.
