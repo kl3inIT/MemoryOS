@@ -1,0 +1,18 @@
+[project]
+name = "chart-eval"
+version = "0.1.0"
+description = "Measures small vision models on cropped charts from public reports (MEM #1055, step 1)"
+requires-python = ">=3.11"
+# Only the rendering needs these; the model call and the tests use the standard library.
+dependencies = ["pypdfium2>=4.30", "pillow>=10"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "B", "UP", "I", "SIM", "S", "BLE"]
+ignore = ["S310"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S101"]
